@@ -13,14 +13,14 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { NAV_LINKS } from '@/lib/constants';
-import { Gem, LogOut, Moon, ChevronLeft } from 'lucide-react';
+import { Gem, LogOut, Moon, ChevronLeft, Menu } from 'lucide-react';
 import { Switch } from './ui/switch';
 import { Separator } from './ui/separator';
 
 export function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, state } = useSidebar();
 
   const handleLogout = () => {
     // In a real app, you would clear the session here
@@ -38,13 +38,13 @@ export function AppSidebar() {
           </div>
            <button 
             onClick={toggleSidebar}
-            className="absolute -right-10 top-1/2 -translate-y-1/2 bg-sidebar-background border-2 border-sidebar-border rounded-full p-1.5 group-data-[collapsible=icon]:-right-12 group-data-[collapsible=icon]:rotate-180 transition-all duration-300 ease-in-out"
+            className="absolute -right-10 top-1/2 -translate-y-1/2 bg-sidebar-background border-2 border-sidebar-border rounded-full p-1.5 group-data-[collapsible=icon]:-right-12 transition-all duration-300 ease-in-out"
            >
-              <ChevronLeft className="h-4 w-4 text-sidebar-foreground" />
+              {state === 'collapsed' ? <Menu className="h-4 w-4 text-sidebar-foreground" /> : <ChevronLeft className="h-4 w-4 text-sidebar-foreground" />}
            </button>
         </SidebarHeader>
         <SidebarContent>
-          <SidebarMenu className="gap-2">
+          <SidebarMenu className="gap-4 mt-8">
             {NAV_LINKS.map((link) => (
               <SidebarMenuItem key={link.href}>
                 <SidebarMenuButton
