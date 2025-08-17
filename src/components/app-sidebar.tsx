@@ -38,9 +38,9 @@ export function AppSidebar() {
           </div>
            <button 
             onClick={toggleSidebar}
-            className="absolute -right-10 top-1/2 -translate-y-1/2 bg-sidebar-background border-2 border-sidebar-border rounded-full p-1.5 group-data-[collapsible=icon]:-right-12 transition-all duration-300 ease-in-out"
+            className="absolute -right-8 top-1/2 -translate-y-1/2 group-data-[collapsible=icon]:-right-10"
            >
-              <Menu className="h-4 w-4 text-sidebar-foreground" />
+              <Menu className="h-6 w-6 text-sidebar-foreground" />
            </button>
         </SidebarHeader>
         <SidebarContent>
