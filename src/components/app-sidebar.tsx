@@ -36,11 +36,11 @@ export function AppSidebar() {
             </div>
             <span className="font-semibold text-lg group-data-[collapsible=icon]:hidden">FacturaPro</span>
           </div>
-           <button 
+           <button
             onClick={toggleSidebar}
             className="absolute -right-8 top-1/2 -translate-y-1/2 group-data-[collapsible=icon]:-right-10"
            >
-              <Menu className="h-6 w-6 text-sidebar-foreground" />
+              <Menu className="h-6 w-6 text-foreground" />
            </button>
         </SidebarHeader>
         <SidebarContent>
