@@ -13,7 +13,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { NAV_LINKS } from '@/lib/constants';
-import { Gem, LogOut, Moon, ChevronLeft, Menu } from 'lucide-react';
+import { Gem, LogOut, Moon, Menu } from 'lucide-react';
 import { Switch } from './ui/switch';
 import { Separator } from './ui/separator';
 
@@ -40,7 +40,7 @@ export function AppSidebar() {
             onClick={toggleSidebar}
             className="absolute -right-10 top-1/2 -translate-y-1/2 bg-sidebar-background border-2 border-sidebar-border rounded-full p-1.5 group-data-[collapsible=icon]:-right-12 transition-all duration-300 ease-in-out"
            >
-              {state === 'collapsed' ? <Menu className="h-4 w-4 text-sidebar-foreground" /> : <ChevronLeft className="h-4 w-4 text-sidebar-foreground" />}
+              <Menu className="h-4 w-4 text-sidebar-foreground" />
            </button>
         </SidebarHeader>
         <SidebarContent>
