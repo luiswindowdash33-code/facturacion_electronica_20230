@@ -1,11 +1,15 @@
 import { AppSidebar } from '@/components/app-sidebar';
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
+import { SidebarProvider, SidebarInset, Sidebar } from '@/components/ui/sidebar';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>{children}</SidebarInset>
+      <div className="flex">
+        <AppSidebar />
+        <main className="flex-1">
+            {children}
+        </main>
+      </div>
     </SidebarProvider>
   );
 }

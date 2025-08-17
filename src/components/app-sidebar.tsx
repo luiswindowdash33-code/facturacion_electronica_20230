@@ -11,15 +11,19 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarFooter,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { NAV_LINKS } from '@/lib/constants';
-import { Gem, LogOut } from 'lucide-react';
+import { Gem, LogOut, Moon, Sun, ChevronLeft } from 'lucide-react';
 import { Button } from './ui/button';
+import { Switch } from './ui/switch';
+import { Separator } from './ui/separator';
 
 export function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const { toggleSidebar, state } = useSidebar();
 
   const handleLogout = () => {
     // In a real app, you would clear the session here
@@ -27,15 +31,20 @@ export function AppSidebar() {
   };
 
   return (
-      <Sidebar>
-        <SidebarHeader>
+      <Sidebar collapsible='icon'>
+        <SidebarHeader className="relative">
           <div className="flex items-center gap-2">
              <div className="bg-primary text-primary-foreground rounded-lg p-1.5">
               <Gem className="h-5 w-5" />
             </div>
             <span className="font-semibold text-lg group-data-[collapsible=icon]:hidden">FacturaPro</span>
           </div>
-          <SidebarTrigger />
+           <button 
+            onClick={toggleSidebar}
+            className="absolute -right-10 top-1/2 -translate-y-1/2 bg-sidebar-background border-2 border-sidebar-border rounded-full p-1.5 group-data-[collapsible=icon]:-right-12 group-data-[collapsible=icon]:rotate-180 transition-all duration-300 ease-in-out"
+           >
+              <ChevronLeft className="h-4 w-4 text-sidebar-foreground" />
+           </button>
         </SidebarHeader>
         <SidebarContent>
           <SidebarMenu>
@@ -43,7 +52,7 @@ export function AppSidebar() {
               <SidebarMenuItem key={link.href}>
                 <SidebarMenuButton
                   asChild
-                  isActive={pathname === link.href}
+                  isActive={pathname.startsWith(link.href)}
                   tooltip={{ children: link.label, side: 'right', align: 'center' }}
                 >
                   <Link href={link.href}>
@@ -55,19 +64,21 @@ export function AppSidebar() {
             ))}
           </SidebarMenu>
         </SidebarContent>
-        <SidebarFooter>
-          <div className="flex items-center gap-3 w-full">
-            <Avatar className="h-8 w-8">
-              <AvatarImage src="https://placehold.co/40x40.png" alt="Usuario" data-ai-hint="profile avatar" />
-              <AvatarFallback>U</AvatarFallback>
-            </Avatar>
-            <div className="flex flex-col text-sm group-data-[collapsible=icon]:hidden grow">
-              <span className="font-semibold">Usuario Demo</span>
-              <span className="text-muted-foreground text-xs">Administrador</span>
+        <SidebarFooter className='flex-col items-start gap-4'>
+            <Separator className="bg-sidebar-border/50" />
+             <div className="flex items-center justify-between w-full group-data-[collapsible=icon]:justify-center">
+                <div className='flex items-center gap-2'>
+                    <Moon className="h-5 w-5"/>
+                    <span className="group-data-[collapsible=icon]:hidden">Dark Mode</span>
+                </div>
+                <Switch id="dark-mode" className="group-data-[collapsible=icon]:hidden" />
             </div>
-             <Button onClick={handleLogout} variant="ghost" size="icon" className="group-data-[collapsible=icon]:w-8 group-data-[collapsible=icon]:h-8 shrink-0" aria-label="Cerrar sesión">
-                <LogOut className="h-4 w-4" />
-            </Button>
+            <Separator className="bg-sidebar-border/50"/>
+          <div className="flex items-center gap-3 w-full">
+            <button onClick={handleLogout} className="flex items-center gap-2 w-full">
+                <LogOut className="h-5 w-5" />
+                <span className="group-data-[collapsible=icon]:hidden">Cerrar sesión</span>
+            </button>
           </div>
         </SidebarFooter>
       </Sidebar>
