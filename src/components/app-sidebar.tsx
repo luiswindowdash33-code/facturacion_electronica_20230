@@ -12,15 +12,19 @@ import {
   SidebarFooter,
   useSidebar,
 } from '@/components/ui/sidebar';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { NAV_LINKS } from '@/lib/constants';
-import { Gem, LogOut, Moon, Menu } from 'lucide-react';
+import { Gem, LogOut, Moon, Menu, ChevronDown } from 'lucide-react';
 import { Switch } from './ui/switch';
 import { Separator } from './ui/separator';
+import { cn } from '@/lib/utils';
+import { useState } from 'react';
 
 export function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { toggleSidebar, state } = useSidebar();
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
 
   const handleLogout = () => {
     // In a real app, you would clear the session here
@@ -46,18 +50,55 @@ export function AppSidebar() {
         <SidebarContent>
           <SidebarMenu className="gap-4 mt-8">
             {NAV_LINKS.map((link) => (
-              <SidebarMenuItem key={link.href}>
-                <SidebarMenuButton
-                  asChild
-                  isActive={pathname.startsWith(link.href)}
-                  tooltip={{ children: link.label, side: 'right', align: 'center' }}
-                >
-                  <Link href={link.href}>
-                    <link.icon />
-                    <span>{link.label}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+              link.subLinks ? (
+                <Collapsible key={link.href} open={openMenu === link.href} onOpenChange={() => setOpenMenu(openMenu === link.href ? null : link.href)}>
+                  <CollapsibleTrigger asChild>
+                     <SidebarMenuButton
+                      isActive={pathname.startsWith(link.href)}
+                      tooltip={{ children: link.label, side: 'right', align: 'center' }}
+                      className="justify-between"
+                    >
+                      <div className="flex items-center gap-2">
+                        <link.icon />
+                        <span>{link.label}</span>
+                      </div>
+                      <ChevronDown className={cn("h-4 w-4 transition-transform", openMenu === link.href && "rotate-180")} />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="group-data-[collapsible=icon]:hidden">
+                    <ul className='ml-4 mt-2 border-l border-border pl-4 space-y-2'>
+                       {link.subLinks.map((subLink) => (
+                        <li key={subLink.href}>
+                           <SidebarMenuButton
+                            asChild
+                            isActive={pathname === subLink.href}
+                            variant='ghost'
+                            className='h-auto py-1.5'
+                          >
+                            <Link href={subLink.href}>
+                              <subLink.icon />
+                              <span>{subLink.label}</span>
+                            </Link>
+                          </SidebarMenuButton>
+                        </li>
+                      ))}
+                    </ul>
+                  </CollapsibleContent>
+                </Collapsible>
+              ) : (
+                <SidebarMenuItem key={link.href}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={pathname.startsWith(link.href)}
+                    tooltip={{ children: link.label, side: 'right', align: 'center' }}
+                  >
+                    <Link href={link.href}>
+                      <link.icon />
+                      <span>{link.label}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )
             ))}
           </SidebarMenu>
         </SidebarContent>
