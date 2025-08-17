@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   Sidebar,
   SidebarHeader,
-  SidebarTrigger,
   SidebarContent,
   SidebarMenu,
   SidebarMenuItem,
@@ -13,17 +12,15 @@ import {
   SidebarFooter,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { NAV_LINKS } from '@/lib/constants';
-import { Gem, LogOut, Moon, Sun, ChevronLeft } from 'lucide-react';
-import { Button } from './ui/button';
+import { Gem, LogOut, Moon, ChevronLeft } from 'lucide-react';
 import { Switch } from './ui/switch';
 import { Separator } from './ui/separator';
 
 export function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { toggleSidebar, state } = useSidebar();
+  const { toggleSidebar } = useSidebar();
 
   const handleLogout = () => {
     // In a real app, you would clear the session here
@@ -47,7 +44,7 @@ export function AppSidebar() {
            </button>
         </SidebarHeader>
         <SidebarContent>
-          <SidebarMenu>
+          <SidebarMenu className="gap-2">
             {NAV_LINKS.map((link) => (
               <SidebarMenuItem key={link.href}>
                 <SidebarMenuButton
