@@ -59,7 +59,7 @@ export function AppSidebar() {
                       className="justify-between"
                     >
                       <div className="flex items-center gap-2">
-                        <link.icon />
+                        <link.icon className="h-5 w-5" />
                         <span>{link.label}</span>
                       </div>
                       <ChevronDown className={cn("h-4 w-4 transition-transform", openMenu === link.href && "rotate-180")} />
@@ -76,7 +76,7 @@ export function AppSidebar() {
                             className='h-auto py-1.5'
                           >
                             <Link href={subLink.href}>
-                              <subLink.icon />
+                              <subLink.icon className="h-5 w-5" />
                               <span>{subLink.label}</span>
                             </Link>
                           </SidebarMenuButton>
@@ -93,7 +93,7 @@ export function AppSidebar() {
                     tooltip={{ children: link.label, side: 'right', align: 'center' }}
                   >
                     <Link href={link.href}>
-                      <link.icon />
+                      <link.icon className="h-5 w-5" />
                       <span>{link.label}</span>
                     </Link>
                   </SidebarMenuButton>
