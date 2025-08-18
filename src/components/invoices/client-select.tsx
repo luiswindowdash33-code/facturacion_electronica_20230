@@ -46,7 +46,7 @@ export function ClientSelect() {
                 <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
                 <CommandInput placeholder="Buscar aquí..." className="flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 border-0 focus-visible:ring-0 focus-visible:ring-offset-0"/>
             </div>
-          <CommandList>
+          <CommandList className='max-h-[200px]'>
             <CommandEmpty>No se encontraron clientes.</CommandEmpty>
             <CommandGroup>
               {clients.map((client) => (
