@@ -69,7 +69,7 @@ export function RecentInvoices() {
                   </Badge>
                 </TableCell>
                 <TableCell>
-                  <Button variant="outline" size="sm">Aceptado</Button>
+                  <Button size="sm">Aceptado</Button>
                 </TableCell>
               </TableRow>
             ))}
