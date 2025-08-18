@@ -10,11 +10,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 
 const recentInvoices = [
-  { id: 'INV-005', client: 'Tech Solutions', amount: '$250.00', status: 'Pagado' },
-  { id: 'INV-004', client: 'Innovate Co.', amount: '$150.00', status: 'Pendiente' },
-  { id: 'INV-003', client: 'Marketing Group', amount: '$350.00', status: 'Pagado' },
-  { id: 'INV-002', client: 'Alpha Corp', amount: '$450.00', status: 'Pagado' },
-  { id: 'INV-001', client: 'Beta LLC', amount: '$200.00', status: 'Vencido' },
+  { id: 'INV-005', client: 'Tech Solutions', amount: 'S/ 250.00', status: 'Pagado', date: '2023-11-05' },
+  { id: 'INV-004', client: 'Innovate Co.', amount: 'S/ 150.00', status: 'Pendiente', date: '2023-11-04' },
+  { id: 'INV-003', client: 'Marketing Group', amount: 'S/ 350.00', status: 'Pagado', date: '2023-11-02' },
+  { id: 'INV-002', client: 'Alpha Corp', amount: 'S/ 450.00', status: 'Pagado', date: '2023-11-01' },
+  { id: 'INV-001', client: 'Beta LLC', amount: 'S/ 200.00', status: 'Vencido', date: '2023-10-30' },
 ];
 
 export default function DashboardPage() {
@@ -77,8 +77,9 @@ export default function DashboardPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>ID</TableHead>
+                <TableHead>Fecha</TableHead>
                 <TableHead>Cliente</TableHead>
+                <TableHead>N° de documento</TableHead>
                 <TableHead>Monto</TableHead>
                 <TableHead>Estado</TableHead>
               </TableRow>
@@ -86,8 +87,9 @@ export default function DashboardPage() {
             <TableBody>
               {recentInvoices.map((invoice) => (
                 <TableRow key={invoice.id}>
-                  <TableCell className="font-medium">{invoice.id}</TableCell>
+                  <TableCell>{invoice.date}</TableCell>
                   <TableCell>{invoice.client}</TableCell>
+                  <TableCell className="font-medium">{invoice.id}</TableCell>
                   <TableCell>{invoice.amount}</TableCell>
                   <TableCell>
                     <Badge variant={
