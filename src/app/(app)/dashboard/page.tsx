@@ -10,16 +10,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 
 const recentInvoices = [
-  { id: 'INV-005', client: 'Tech Solutions', amount: 'S/ 250.00', status: 'Pagado', date: '2023-11-05', situation: 'Aceptado' },
-  { id: 'INV-004', client: 'Innovate Co.', amount: 'S/ 150.00', status: 'Pendiente', date: '2023-11-04', situation: 'Aceptado' },
-  { id: 'INV-003', client: 'Marketing Group', amount: 'S/ 350.00', status: 'Pagado', date: '2023-11-02', situation: 'Aceptado' },
-  { id: 'INV-002', client: 'Alpha Corp', amount: 'S/ 450.00', status: 'Pagado', date: '2023-11-01', situation: 'Aceptado' },
-  { id: 'INV-001', client: 'Beta LLC', amount: 'S/ 200.00', status: 'Vencido', date: '2023-10-30', situation: 'Aceptado' },
+  { id: 'F001-005', docType: 'Factura', client: 'Tech Solutions', amount: 'S/ 250.00', status: 'Pagado', date: '2023-11-05', situation: 'Aceptado' },
+  { id: 'B001-008', docType: 'Boleta', client: 'Innovate Co.', amount: 'S/ 150.00', status: 'Pendiente', date: '2023-11-04', situation: 'Aceptado' },
+  { id: 'F001-004', docType: 'Factura', client: 'Marketing Group', amount: 'S/ 350.00', status: 'Pagado', date: '2023-11-02', situation: 'Aceptado' },
+  { id: 'F001-003', docType: 'Factura', client: 'Alpha Corp', amount: 'S/ 450.00', status: 'Pagado', date: '2023-11-01', situation: 'Aceptado' },
+  { id: 'B001-007', docType: 'Boleta', client: 'Beta LLC', amount: 'S/ 200.00', status: 'Vencido', date: '2023-10-30', situation: 'Aceptado' },
 ];
 
 export default function DashboardPage() {
   return (
-    <div className="flex flex-col gap-8 p-4 md:p-8">
+    <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-1">
         <h1 className="text-3xl font-bold tracking-tight">Bienvenido, Usuario Demo</h1>
         <p className="text-muted-foreground">Empresa: Mi Negocio S.A.C.</p>
@@ -78,6 +78,7 @@ export default function DashboardPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Fecha</TableHead>
+                <TableHead>Tipo Doc.</TableHead>
                 <TableHead className="w-[250px]">Cliente</TableHead>
                 <TableHead>N° de documento</TableHead>
                 <TableHead>Monto</TableHead>
@@ -89,6 +90,7 @@ export default function DashboardPage() {
               {recentInvoices.map((invoice) => (
                 <TableRow key={invoice.id}>
                   <TableCell>{invoice.date}</TableCell>
+                  <TableCell>{invoice.docType}</TableCell>
                   <TableCell>{invoice.client}</TableCell>
                   <TableCell className="font-medium">{invoice.id}</TableCell>
                   <TableCell>{invoice.amount}</TableCell>
