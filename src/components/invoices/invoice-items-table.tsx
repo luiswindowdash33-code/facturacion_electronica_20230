@@ -37,7 +37,7 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
             <TableBody>
                 {items.map((item) => (
                     <TableRow key={item.id}>
-                        <TableCell>
+                        <TableCell className="py-2">
                             <Input
                                 type="number"
                                 value={item.quantity}
@@ -45,9 +45,9 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                                 className="w-20"
                             />
                         </TableCell>
-                        <TableCell>{item.code}</TableCell>
-                        <TableCell>{item.description}</TableCell>
-                        <TableCell>
+                        <TableCell className="py-2">{item.code}</TableCell>
+                        <TableCell className="py-2">{item.description}</TableCell>
+                        <TableCell className="py-2">
                              <Input
                                 type="number"
                                 value={item.unitPrice.toFixed(2)}
@@ -55,8 +55,8 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                                 className="w-28"
                             />
                         </TableCell>
-                        <TableCell>{item.total.toFixed(2)}</TableCell>
-                        <TableCell>
+                        <TableCell className="py-2">{item.total.toFixed(2)}</TableCell>
+                        <TableCell className="py-2">
                             <div className="flex gap-2">
                                 <Button size="icon" className="bg-green-500 hover:bg-green-600">
                                     <FilePenLine className="h-4 w-4" />
