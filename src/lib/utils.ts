@@ -1,3 +1,4 @@
+
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
 
@@ -7,7 +8,7 @@ export function cn(...inputs: ClassValue[]) {
 
 // Function to convert number to words in Spanish
 export function numberToWords(num: number): string {
-  if (num === 0) return "CERO";
+  if (num === 0) return "";
 
   const a = Math.round(num * 100) / 100;
   const entero = Math.floor(a);
