@@ -12,7 +12,7 @@ export default function NewReceiptPage() {
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-              <BreadcrumbLink href="/invoices">Comprobantes</BreadcrumbLink>
+              <span>Comprobantes</span>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>

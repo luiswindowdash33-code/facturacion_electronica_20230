@@ -32,7 +32,7 @@ export type NavLink = {
 export const NAV_LINKS: NavLink[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { 
-    href: '/invoices', 
+    href: '/invoices/new-invoice', 
     label: 'Comprobantes', 
     icon: FileText,
     subLinks: [
