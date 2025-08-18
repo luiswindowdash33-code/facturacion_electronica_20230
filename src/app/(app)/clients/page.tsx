@@ -13,11 +13,11 @@ import { ChevronDown, FilePenLine, Trash2 } from "lucide-react";
 import { ClientForm } from "@/components/clients/client-form";
 
 const clients = [
-  { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc', email: 'contact@schamberger.com', address: '123 Main St' },
-  { id: '9', type: 'RUC', doc: '20857778491', name: 'Goodwin Group', email: 'info@goodwin.co', address: '456 Oak Ave' },
-  { id: '8', type: 'RUC', doc: '10621413901', name: 'Lindgren-Huel', email: 'support@lindgren.com', address: '789 Pine Rd' },
-  { id: '7', type: 'RUC', doc: '10283198931', name: 'Rohan Group', email: 'sales@rohan.net', address: '101 Maple Ln' },
-  { id: '6', type: 'RUC', doc: '10236095114', name: 'Witting LLC', email: 'contact@witting.org', address: '212 Birch Blvd' },
+  { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc', email: 'contact@schamberger.com', phone: '987654321', address: '123 Main St' },
+  { id: '9', type: 'RUC', doc: '20857778491', name: 'Goodwin Group', email: 'info@goodwin.co', phone: '987654322', address: '456 Oak Ave' },
+  { id: '8', type: 'RUC', doc: '10621413901', name: 'Lindgren-Huel', email: 'support@lindgren.com', phone: '987654323', address: '789 Pine Rd' },
+  { id: '7', type: 'RUC', doc: '10283198931', name: 'Rohan Group', email: 'sales@rohan.net', phone: '987654324', address: '101 Maple Ln' },
+  { id: '6', type: 'RUC', doc: '10236095114', name: 'Witting LLC', email: 'contact@witting.org', phone: '987654325', address: '212 Birch Blvd' },
 ];
 
 export default function ClientsPage() {
@@ -60,6 +60,7 @@ export default function ClientsPage() {
                     <DropdownMenuItem>Num. Doc.</DropdownMenuItem>
                     <DropdownMenuItem>Razón Social</DropdownMenuItem>
                     <DropdownMenuItem>Correo Electrónico</DropdownMenuItem>
+                    <DropdownMenuItem>Teléfono</DropdownMenuItem>
                     <DropdownMenuItem>Dirección</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -85,6 +86,7 @@ export default function ClientsPage() {
                   <TableHead>NUM. DOC.</TableHead>
                   <TableHead>RAZÓN SOCIAL</TableHead>
                   <TableHead>CORREO ELECTRÓNICO</TableHead>
+                  <TableHead>TELÉFONO</TableHead>
                   <TableHead>DIRECCIÓN</TableHead>
                   <TableHead>ACCIONES</TableHead>
                 </TableRow>
@@ -96,6 +98,7 @@ export default function ClientsPage() {
                     <TableCell>{client.doc}</TableCell>
                     <TableCell className="font-medium">{client.name}</TableCell>
                     <TableCell>{client.email}</TableCell>
+                    <TableCell>{client.phone}</TableCell>
                     <TableCell>{client.address}</TableCell>
                     <TableCell>
                       <div className="flex gap-2">
