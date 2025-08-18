@@ -81,8 +81,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
   
   const totalAmount = items.reduce((acc, item) => acc + item.total, 0);
-  const igv = totalAmount * 0.18;
-  const subtotal = totalAmount - igv;
+  const subtotal = totalAmount / 1.18;
+  const igv = totalAmount - subtotal;
+  
 
 
   return (
@@ -196,9 +197,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <div className="flex flex-col items-center justify-center gap-4 text-center text-muted-foreground h-48 border-2 border-dashed rounded-lg">
                     <Archive className="h-12 w-12" />
                     <Button variant="outline" onClick={() => {
-                        // This is a placeholder action. In a real app, you might open a product search modal.
-                        // For now, let's simulate adding a product.
-                         const sampleProduct = { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', price: 'S/ 90.00' };
+                         const sampleProduct = { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', price: 'S/ 106.20' };
                          handleProductSelect(sampleProduct);
                     }}>
                         <PlusCircle className="mr-2 h-4 w-4" />Agregar un item
@@ -214,19 +213,40 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         </CardContent>
       </Card>
 
-      <div className="flex justify-end">
-        <div className="w-full max-w-sm space-y-4">
-            <div className="flex justify-between">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="space-y-4">
+             <Card>
+                <CardContent className="p-4 flex items-center gap-4">
+                    <Label className="min-w-max">IMPORTE EN LETRAS</Label>
+                    <Input readOnly value="CIENTO SEIS CON 20/100 SOLES" className="font-medium bg-gray-100" />
+                </CardContent>
+            </Card>
+        </div>
+
+        <div className="space-y-4">
+            <div className="flex justify-between items-center">
                 <span className="font-medium">Ope. Gravada</span>
-                <span>S/ {subtotal.toFixed(2)}</span>
+                <Input readOnly value={`S/ ${subtotal.toFixed(2)}`} className="max-w-[120px] text-right" />
             </div>
-             <div className="flex justify-between">
+             <div className="flex justify-between items-center">
                 <span className="font-medium">IGV (18%)</span>
-                <span>S/ {igv.toFixed(2)}</span>
+                <Input readOnly value={`S/ ${igv.toFixed(2)}`} className="max-w-[120px] text-right" />
             </div>
-          <div className="flex justify-between text-lg font-bold">
+          <div className="flex justify-between items-center text-lg font-bold">
             <span>Importe Total</span>
-            <span>S/ {totalAmount.toFixed(2)}</span>
+            <Input readOnly value={`S/ ${totalAmount.toFixed(2)}`} className="max-w-[120px] text-right text-lg font-bold" />
+          </div>
+           <div className="flex justify-between items-center">
+            <span className="font-medium">Forma de Pago</span>
+            <Select defaultValue="contado">
+                <SelectTrigger className="max-w-[120px]">
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="contado">Contado</SelectItem>
+                    <SelectItem value="credito">Crédito</SelectItem>
+                </SelectContent>
+            </Select>
           </div>
         </div>
       </div>

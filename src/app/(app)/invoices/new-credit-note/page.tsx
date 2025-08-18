@@ -75,7 +75,8 @@ export default function NewCreditNotePage() {
   };
   
   const totalAmount = items.reduce((acc, item) => acc + item.total, 0);
-  const igv = totalAmount * 0.18;
+  const subtotal = totalAmount / 1.18;
+  const igv = totalAmount - subtotal;
 
 
   return (
@@ -215,18 +216,30 @@ export default function NewCreditNotePage() {
             </CardContent>
           </Card>
 
-          <div className="flex justify-end">
-            <div className="w-full max-w-xs space-y-2">
-              <div className="flex justify-between">
-                <span className="font-medium">IGV</span>
-                <span>S/ {igv.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-lg font-bold">
-                <span>Importe Total</span>
-                <span>S/ {totalAmount.toFixed(2)}</span>
-              </div>
+           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="space-y-4">
+                <Card>
+                    <CardContent className="p-4 flex items-center gap-4">
+                        <Label className="min-w-max">IMPORTE EN LETRAS</Label>
+                        <Input readOnly value="CIENTO SEIS CON 20/100 SOLES" className="font-medium bg-gray-100" />
+                    </CardContent>
+                </Card>
             </div>
-          </div>
+            <div className="space-y-4">
+                <div className="flex justify-between items-center">
+                    <span className="font-medium">Ope. Gravada</span>
+                    <Input readOnly value={`S/ ${subtotal.toFixed(2)}`} className="max-w-[120px] text-right" />
+                </div>
+                <div className="flex justify-between items-center">
+                    <span className="font-medium">IGV (18%)</span>
+                    <Input readOnly value={`S/ ${igv.toFixed(2)}`} className="max-w-[120px] text-right" />
+                </div>
+                <div className="flex justify-between items-center text-lg font-bold">
+                    <span>Importe Total</span>
+                    <Input readOnly value={`S/ ${totalAmount.toFixed(2)}`} className="max-w-[120px] text-right text-lg font-bold" />
+                </div>
+            </div>
+        </div>
 
           <div className="flex justify-end gap-2 mt-4">
             <Button variant="outline">Cancelar</Button>
@@ -245,4 +258,3 @@ export default function NewCreditNotePage() {
     </>
   );
 }
-
