@@ -8,12 +8,7 @@ import {
   Briefcase,
   type LucideIcon,
   PlusCircle,
-  ClipboardList,
   FilePlus,
-  Archive,
-  FilePenLine,
-  Trash2,
-  Search,
 } from 'lucide-react';
 
 export type SubNavLink = {
@@ -32,7 +27,7 @@ export type NavLink = {
 export const NAV_LINKS: NavLink[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { 
-    href: '/invoices/new-invoice', 
+    href: '/invoices', 
     label: 'Comprobantes', 
     icon: FileText,
     subLinks: [

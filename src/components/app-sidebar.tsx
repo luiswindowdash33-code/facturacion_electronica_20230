@@ -1,3 +1,4 @@
+
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
@@ -44,7 +45,7 @@ export function AppSidebar() {
             {NAV_LINKS.map((link) => (
               link.subLinks ? (
                 <Collapsible key={link.href} open={openMenu === link.href} onOpenChange={() => setOpenMenu(openMenu === link.href ? null : link.href)}>
-                  <CollapsibleTrigger asChild>
+                  <CollapsibleTrigger asChild={false}>
                      <SidebarMenuButton
                       isActive={pathname.startsWith(link.href)}
                       className="justify-between"
