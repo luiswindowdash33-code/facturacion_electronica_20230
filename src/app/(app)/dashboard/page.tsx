@@ -1,6 +1,6 @@
 export default function DashboardPage() {
   return (
-    <div className="flex flex-col gap-8 p-4 md:p-8">
+    <div className="flex flex-col gap-8 pt-12 md:pt-16 px-4 md:px-6">
       <header>
         <h1 className="text-3xl font-bold tracking-tight">
           Bienvenido, Usuario Demo
