@@ -10,11 +10,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 
 const recentInvoices = [
-  { id: 'INV-005', client: 'Tech Solutions', amount: 'S/ 250.00', status: 'Pagado', date: '2023-11-05' },
-  { id: 'INV-004', client: 'Innovate Co.', amount: 'S/ 150.00', status: 'Pendiente', date: '2023-11-04' },
-  { id: 'INV-003', client: 'Marketing Group', amount: 'S/ 350.00', status: 'Pagado', date: '2023-11-02' },
-  { id: 'INV-002', client: 'Alpha Corp', amount: 'S/ 450.00', status: 'Pagado', date: '2023-11-01' },
-  { id: 'INV-001', client: 'Beta LLC', amount: 'S/ 200.00', status: 'Vencido', date: '2023-10-30' },
+  { id: 'INV-005', client: 'Tech Solutions', amount: 'S/ 250.00', status: 'Pagado', date: '2023-11-05', situation: 'Aceptado' },
+  { id: 'INV-004', client: 'Innovate Co.', amount: 'S/ 150.00', status: 'Pendiente', date: '2023-11-04', situation: 'Aceptado' },
+  { id: 'INV-003', client: 'Marketing Group', amount: 'S/ 350.00', status: 'Pagado', date: '2023-11-02', situation: 'Aceptado' },
+  { id: 'INV-002', client: 'Alpha Corp', amount: 'S/ 450.00', status: 'Pagado', date: '2023-11-01', situation: 'Aceptado' },
+  { id: 'INV-001', client: 'Beta LLC', amount: 'S/ 200.00', status: 'Vencido', date: '2023-10-30', situation: 'Aceptado' },
 ];
 
 export default function DashboardPage() {
@@ -82,6 +82,7 @@ export default function DashboardPage() {
                 <TableHead>N° de documento</TableHead>
                 <TableHead>Monto</TableHead>
                 <TableHead>Estado</TableHead>
+                <TableHead>Situación</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -96,6 +97,11 @@ export default function DashboardPage() {
                       invoice.status === 'Pagado' ? 'default' : invoice.status === 'Pendiente' ? 'secondary' : 'destructive'
                     } className={invoice.status === 'Pagado' ? 'bg-green-500/20 text-green-700 border-green-500/20' : invoice.status === 'Pendiente' ? 'bg-yellow-500/20 text-yellow-700 border-yellow-500/20' : 'bg-red-500/20 text-red-700 border-red-500/20'}>
                       {invoice.status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Badge className="bg-accent text-accent-foreground hover:bg-accent/80">
+                      {invoice.situation}
                     </Badge>
                   </TableCell>
                 </TableRow>
