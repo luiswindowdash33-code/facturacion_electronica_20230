@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, Archive, PlusCircle, Search } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { ClientForm } from "@/components/clients/client-form";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
@@ -77,6 +77,7 @@ export default function NewCreditNotePage() {
   const totalAmount = items.reduce((acc, item) => acc + item.total, 0);
   const subtotal = totalAmount / 1.18;
   const igv = totalAmount - subtotal;
+  const totalAmountInWords = numberToWords(totalAmount);
 
 
   return (
@@ -221,7 +222,7 @@ export default function NewCreditNotePage() {
                 <Card>
                     <CardContent className="p-4 flex items-center gap-4">
                         <Label className="min-w-max">IMPORTE EN LETRAS</Label>
-                        <Input readOnly value="CIENTO SEIS CON 20/100 SOLES" className="font-medium bg-gray-100" />
+                        <Input readOnly value={totalAmountInWords} className="font-medium bg-gray-100" />
                     </CardContent>
                 </Card>
             </div>

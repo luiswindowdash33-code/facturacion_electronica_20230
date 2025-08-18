@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, Archive, PlusCircle, Search } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { useState } from "react";
 import { ClientForm } from "../clients/client-form";
@@ -84,6 +84,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const subtotal = totalAmount / 1.18;
   const igv = totalAmount - subtotal;
   
+  const totalAmountInWords = numberToWords(totalAmount);
 
 
   return (
@@ -218,7 +219,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
              <Card>
                 <CardContent className="p-4 flex items-center gap-4">
                     <Label className="min-w-max">IMPORTE EN LETRAS</Label>
-                    <Input readOnly value="CIENTO SEIS CON 20/100 SOLES" className="font-medium bg-gray-100" />
+                    <Input readOnly value={totalAmountInWords} className="font-medium bg-gray-100" />
                 </CardContent>
             </Card>
         </div>
