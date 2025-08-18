@@ -19,12 +19,33 @@ interface InvoiceFormProps {
   type: 'factura' | 'boleta';
 }
 
+const clients = [
+  { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc' },
+  { id: '9', type: 'RUC', doc: '20857778491', name: 'Goodwin Group' },
+  { id: '8', type: 'RUC', doc: '10621413901', name: 'Lindgren-Huel' },
+  { id: '7', type: 'RUC', doc: '10283198931', name: 'Rohan Group' },
+  { id: '6', type: 'RUC', doc: '10236095114', name: 'Witting LLC' },
+  { id: '5', type: 'RUC', doc: '10985804995', name: 'Walker, Walter and Farrell' },
+  { id: '4', type: 'RUC', doc: '10617625151', name: 'Hammes, Lind and Reynolds' },
+];
+
 export function InvoiceForm({ type }: InvoiceFormProps) {
   const [date, setDate] = useState<Date | undefined>(new Date());
   const [dueDate, setDueDate] = useState<Date | undefined>();
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
+  const [clientDoc, setClientDoc] = useState('');
+  const [clientName, setClientName] = useState('');
 
   const isFactura = type === 'factura';
+
+  const handleSearchClient = () => {
+    const foundClient = clients.find(c => c.doc === clientDoc);
+    if (foundClient) {
+      setClientName(foundClient.name);
+    } else {
+      setClientName('');
+    }
+  };
 
   return (
     <>
@@ -106,13 +127,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                  <div className="space-y-2">
                     <Label htmlFor="client-doc">DNI/RUC</Label>
                     <div className="flex gap-2">
-                        <Input id="client-doc" placeholder="Buscar por DNI o RUC" />
-                        <Button size="icon" variant="outline"><Search /></Button>
+                        <Input id="client-doc" placeholder="Buscar por DNI o RUC" value={clientDoc} onChange={(e) => setClientDoc(e.target.value)} />
+                        <Button size="icon" variant="outline" onClick={handleSearchClient}><Search /></Button>
                     </div>
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="client-name">Razón Social</Label>
-                    <Input id="client-name" placeholder="Nombre o Razón Social" />
+                    <Input id="client-name" placeholder="Nombre o Razón Social" value={clientName} onChange={(e) => setClientName(e.target.value)} />
                 </div>
             </div>
              <div className="lg:col-span-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
