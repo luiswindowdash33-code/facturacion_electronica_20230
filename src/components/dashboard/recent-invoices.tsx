@@ -55,12 +55,12 @@ export function RecentInvoices() {
           <TableBody>
             {recentInvoices.map((invoice, index) => (
               <TableRow key={index}>
-                <TableCell>{invoice.date}</TableCell>
-                <TableCell>{invoice.type}</TableCell>
-                <TableCell>{invoice.client}</TableCell>
-                <TableCell>{invoice.documentNumber}</TableCell>
-                <TableCell>{invoice.amount}</TableCell>
-                <TableCell>
+                <TableCell className="py-2">{invoice.date}</TableCell>
+                <TableCell className="py-2">{invoice.type}</TableCell>
+                <TableCell className="py-2">{invoice.client}</TableCell>
+                <TableCell className="py-2">{invoice.documentNumber}</TableCell>
+                <TableCell className="py-2">{invoice.amount}</TableCell>
+                <TableCell className="py-2">
                   <Badge
                     variant={invoice.status === 'Pagado' ? 'default' : invoice.status === 'Pendiente' ? 'secondary' : 'destructive'}
                     className={invoice.status === 'Pagado' ? 'bg-green-500/20 text-green-700 border-green-500/20' : 'bg-yellow-500/20 text-yellow-700 border-yellow-500/20'}
@@ -68,7 +68,7 @@ export function RecentInvoices() {
                     {invoice.status}
                   </Badge>
                 </TableCell>
-                <TableCell>
+                <TableCell className="py-2">
                   <Button size="sm">Aceptado</Button>
                 </TableCell>
               </TableRow>
