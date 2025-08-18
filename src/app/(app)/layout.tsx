@@ -6,7 +6,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <SidebarProvider>
       <div className="flex">
         <AppSidebar />
-        <main className="flex flex-1 flex-col items-center">
+        <main className="flex-1">
           {children}
         </main>
       </div>
