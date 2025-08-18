@@ -53,7 +53,7 @@ export default function NewCreditNotePage() {
               </BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
-                <span>Comprobantes</span>
+                <BreadcrumbLink href="/invoices/new-invoice">Comprobantes</BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem>

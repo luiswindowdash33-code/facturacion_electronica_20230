@@ -1,3 +1,4 @@
+
 import { InvoiceForm } from '@/components/invoices/invoice-form';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 
@@ -12,7 +13,7 @@ export default function NewInvoicePage() {
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-              <span>Comprobantes</span>
+              <BreadcrumbLink href="/invoices/new-invoice">Comprobantes</BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
