@@ -1,7 +1,7 @@
 export default function DashboardPage() {
   return (
-    <div className="px-2 md:px-4 py-4 md:py-8">
-      <header className="text-left -ml-2">
+    <main className="flex-1 px-2 md:px-4">
+      <header>
         <h1 className="text-3xl font-bold tracking-tight">
           Bienvenido, Usuario Demo
         </h1>
@@ -9,6 +9,6 @@ export default function DashboardPage() {
           Empresa: Mi Negocio S.A.C.
         </p>
       </header>
-    </div>
+    </main>
   );
 }
