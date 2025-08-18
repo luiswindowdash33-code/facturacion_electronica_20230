@@ -1,0 +1,74 @@
+
+'use client';
+
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "../ui/button";
+import { FilePenLine, Trash2 } from "lucide-react";
+
+export interface InvoiceItem {
+    id: string;
+    code: string;
+    description: string;
+    quantity: number;
+    unitPrice: number;
+    total: number;
+}
+
+interface InvoiceItemsTableProps {
+    items: InvoiceItem[];
+    onItemChange: (id: string, field: keyof InvoiceItem, value: any) => void;
+    onItemDelete: (id: string) => void;
+}
+
+export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: InvoiceItemsTableProps) {
+    return (
+        <Table>
+            <TableHeader>
+                <TableRow>
+                    <TableHead className="w-[100px]">CANTIDAD</TableHead>
+                    <TableHead className="w-[120px]">CÓDIGO</TableHead>
+                    <TableHead>DESCRIPCIÓN</TableHead>
+                    <TableHead className="w-[120px]">P.UNIT</TableHead>
+                    <TableHead className="w-[120px]">TOTAL</TableHead>
+                    <TableHead className="w-[120px]">ACCIONES</TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {items.map((item) => (
+                    <TableRow key={item.id}>
+                        <TableCell>
+                            <Input
+                                type="number"
+                                value={item.quantity}
+                                onChange={(e) => onItemChange(item.id, 'quantity', parseInt(e.target.value) || 0)}
+                                className="w-20"
+                            />
+                        </TableCell>
+                        <TableCell>{item.code}</TableCell>
+                        <TableCell>{item.description}</TableCell>
+                        <TableCell>
+                             <Input
+                                type="number"
+                                value={item.unitPrice.toFixed(2)}
+                                onChange={(e) => onItemChange(item.id, 'unitPrice', parseFloat(e.target.value) || 0)}
+                                className="w-28"
+                            />
+                        </TableCell>
+                        <TableCell>{item.total.toFixed(2)}</TableCell>
+                        <TableCell>
+                            <div className="flex gap-2">
+                                <Button size="icon" className="bg-green-500 hover:bg-green-600">
+                                    <FilePenLine className="h-4 w-4" />
+                                </Button>
+                                <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)}>
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                            </div>
+                        </TableCell>
+                    </TableRow>
+                ))}
+            </TableBody>
+        </Table>
+    );
+}

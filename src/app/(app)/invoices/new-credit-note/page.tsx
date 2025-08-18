@@ -16,6 +16,7 @@ import { format } from "date-fns";
 import { ClientForm } from "@/components/clients/client-form";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { ProductSelect } from "@/components/invoices/product-select";
+import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 
 const clients = [
   { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc' },
@@ -32,6 +33,7 @@ export default function NewCreditNotePage() {
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [clientDoc, setClientDoc] = useState('');
   const [clientName, setClientName] = useState('');
+  const [items, setItems] = useState<InvoiceItem[]>([]);
 
   const handleSearchClient = () => {
     const foundClient = clients.find(c => c.doc === clientDoc);
@@ -41,6 +43,40 @@ export default function NewCreditNotePage() {
       setClientName('');
     }
   };
+
+  const handleProductSelect = (product: { id: string; code: string; description: string; price: string; }) => {
+    const price = parseFloat(product.price.replace('S/ ', ''));
+    const newItem: InvoiceItem = {
+      id: product.id,
+      code: product.code,
+      description: product.description,
+      quantity: 1,
+      unitPrice: price,
+      total: price,
+    };
+    setItems(prevItems => [...prevItems, newItem]);
+  };
+
+  const handleItemChange = (id: string, field: keyof InvoiceItem, value: any) => {
+    setItems(prevItems => prevItems.map(item => {
+      if (item.id === id) {
+        const updatedItem = { ...item, [field]: value };
+        if (field === 'quantity' || field === 'unitPrice') {
+          updatedItem.total = updatedItem.quantity * updatedItem.unitPrice;
+        }
+        return updatedItem;
+      }
+      return item;
+    }));
+  };
+
+  const handleItemDelete = (id: string) => {
+    setItems(prevItems => prevItems.filter(item => item.id !== id));
+  };
+  
+  const totalAmount = items.reduce((acc, item) => acc + item.total, 0);
+  const igv = totalAmount * 0.18;
+
 
   return (
     <>
@@ -146,7 +182,7 @@ export default function NewCreditNotePage() {
                 <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                     <div className="space-y-2 md:col-span-2">
                         <Label htmlFor="producto">Producto</Label>
-                         <ProductSelect />
+                         <ProductSelect onProductSelect={handleProductSelect} />
                     </div>
                     <div className="flex gap-2">
                          <Button className="w-full">Item Detallado</Button>
@@ -159,10 +195,23 @@ export default function NewCreditNotePage() {
 
           <Card>
             <CardContent className="p-6">
-              <div className="flex flex-col items-center justify-center gap-4 text-center text-muted-foreground h-48 border-2 border-dashed rounded-lg">
-                <Archive className="h-12 w-12" />
-                <Button variant="outline"><PlusCircle className="mr-2 h-4 w-4" />Agregar un item</Button>
-              </div>
+               {items.length === 0 ? (
+                <div className="flex flex-col items-center justify-center gap-4 text-center text-muted-foreground h-48 border-2 border-dashed rounded-lg">
+                    <Archive className="h-12 w-12" />
+                    <Button variant="outline" onClick={() => {
+                         const sampleProduct = { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', price: 'S/ 90.00' };
+                         handleProductSelect(sampleProduct);
+                    }}>
+                        <PlusCircle className="mr-2 h-4 w-4" />Agregar un item
+                    </Button>
+                </div>
+               ) : (
+                <InvoiceItemsTable 
+                    items={items} 
+                    onItemChange={handleItemChange} 
+                    onItemDelete={handleItemDelete} 
+                />
+               )}
             </CardContent>
           </Card>
 
@@ -170,11 +219,11 @@ export default function NewCreditNotePage() {
             <div className="w-full max-w-xs space-y-2">
               <div className="flex justify-between">
                 <span className="font-medium">IGV</span>
-                <span>0.00</span>
+                <span>S/ {igv.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-lg font-bold">
                 <span>Importe Total</span>
-                <span>0.00</span>
+                <span>S/ {totalAmount.toFixed(2)}</span>
               </div>
             </div>
           </div>
@@ -196,3 +245,4 @@ export default function NewCreditNotePage() {
     </>
   );
 }
+

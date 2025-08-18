@@ -15,6 +15,7 @@ import { format } from "date-fns";
 import { useState } from "react";
 import { ClientForm } from "../clients/client-form";
 import { ProductSelect } from "./product-select";
+import { InvoiceItemsTable, type InvoiceItem } from "./invoice-items-table";
 
 interface InvoiceFormProps {
   type: 'factura' | 'boleta';
@@ -36,6 +37,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [clientDoc, setClientDoc] = useState('');
   const [clientName, setClientName] = useState('');
+  const [items, setItems] = useState<InvoiceItem[]>([]);
 
   const isFactura = type === 'factura';
 
@@ -47,6 +49,41 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       setClientName('');
     }
   };
+
+  const handleProductSelect = (product: { id: string; code: string; description: string; price: string; }) => {
+    const price = parseFloat(product.price.replace('S/ ', ''));
+    const newItem: InvoiceItem = {
+      id: product.id,
+      code: product.code,
+      description: product.description,
+      quantity: 1,
+      unitPrice: price,
+      total: price,
+    };
+    setItems(prevItems => [...prevItems, newItem]);
+  };
+
+  const handleItemChange = (id: string, field: keyof InvoiceItem, value: any) => {
+    setItems(prevItems => prevItems.map(item => {
+      if (item.id === id) {
+        const updatedItem = { ...item, [field]: value };
+        if (field === 'quantity' || field === 'unitPrice') {
+          updatedItem.total = updatedItem.quantity * updatedItem.unitPrice;
+        }
+        return updatedItem;
+      }
+      return item;
+    }));
+  };
+
+  const handleItemDelete = (id: string) => {
+    setItems(prevItems => prevItems.filter(item => item.id !== id));
+  };
+  
+  const totalAmount = items.reduce((acc, item) => acc + item.total, 0);
+  const igv = totalAmount * 0.18;
+  const subtotal = totalAmount - igv;
+
 
   return (
     <>
@@ -124,8 +161,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 </SelectContent>
               </Select>
             </div>
-            <div className="lg:col-span-5 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-                 <div className="space-y-2">
+            <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                <div className="space-y-2">
                     <Label htmlFor="client-doc">DNI/RUC</Label>
                     <div className="flex gap-2">
                         <Input id="client-doc" placeholder="Buscar por DNI o RUC" value={clientDoc} onChange={(e) => setClientDoc(e.target.value)} />
@@ -137,14 +174,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                     <Input id="client-name" placeholder="Nombre o Razón Social" value={clientName} onChange={(e) => setClientName(e.target.value)} />
                 </div>
             </div>
+             <div className="flex items-end">
+                <Button onClick={() => setIsClientModalOpen(true)} className="w-full">Nuevo Cliente</Button>
+            </div>
              <div className="lg:col-span-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                 <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="producto">Producto</Label>
-                    <ProductSelect />
+                    <ProductSelect onProductSelect={handleProductSelect}/>
                 </div>
-                 <div className="flex gap-2">
+                 <div className="flex items-end">
                     <Button className="w-full">Item Detallado</Button>
-                    <Button onClick={() => setIsClientModalOpen(true)} className="w-full">Nuevo Cliente</Button>
                 </div>
             </div>
           </div>
@@ -153,22 +192,41 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
       <Card>
         <CardContent className="p-6">
-            <div className="flex flex-col items-center justify-center gap-4 text-center text-muted-foreground h-48 border-2 border-dashed rounded-lg">
-                <Archive className="h-12 w-12" />
-                <Button variant="outline"><PlusCircle className="mr-2 h-4 w-4" />Agregar un item</Button>
-            </div>
+            {items.length === 0 ? (
+                <div className="flex flex-col items-center justify-center gap-4 text-center text-muted-foreground h-48 border-2 border-dashed rounded-lg">
+                    <Archive className="h-12 w-12" />
+                    <Button variant="outline" onClick={() => {
+                        // This is a placeholder action. In a real app, you might open a product search modal.
+                        // For now, let's simulate adding a product.
+                         const sampleProduct = { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', price: 'S/ 90.00' };
+                         handleProductSelect(sampleProduct);
+                    }}>
+                        <PlusCircle className="mr-2 h-4 w-4" />Agregar un item
+                    </Button>
+                </div>
+            ) : (
+                <InvoiceItemsTable 
+                    items={items} 
+                    onItemChange={handleItemChange} 
+                    onItemDelete={handleItemDelete} 
+                />
+            )}
         </CardContent>
       </Card>
 
       <div className="flex justify-end">
-        <div className="w-full max-w-xs space-y-2">
-          <div className="flex justify-between">
-            <span className="font-medium">IGV</span>
-            <span>0.00</span>
-          </div>
+        <div className="w-full max-w-sm space-y-4">
+            <div className="flex justify-between">
+                <span className="font-medium">Ope. Gravada</span>
+                <span>S/ {subtotal.toFixed(2)}</span>
+            </div>
+             <div className="flex justify-between">
+                <span className="font-medium">IGV (18%)</span>
+                <span>S/ {igv.toFixed(2)}</span>
+            </div>
           <div className="flex justify-between text-lg font-bold">
             <span>Importe Total</span>
-            <span>0.00</span>
+            <span>S/ {totalAmount.toFixed(2)}</span>
           </div>
         </div>
       </div>
