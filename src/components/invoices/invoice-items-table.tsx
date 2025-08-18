@@ -37,31 +37,31 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
             <TableBody>
                 {items.map((item) => (
                     <TableRow key={item.id}>
-                        <TableCell className="py-2">
+                        <TableCell className="py-1">
                             <Input
                                 type="number"
                                 value={item.quantity}
                                 onChange={(e) => onItemChange(item.id, 'quantity', parseInt(e.target.value) || 0)}
-                                className="w-20"
+                                className="w-20 h-8"
                             />
                         </TableCell>
-                        <TableCell className="py-2">{item.code}</TableCell>
-                        <TableCell className="py-2">{item.description}</TableCell>
-                        <TableCell className="py-2">
+                        <TableCell className="py-1">{item.code}</TableCell>
+                        <TableCell className="py-1">{item.description}</TableCell>
+                        <TableCell className="py-1">
                              <Input
                                 type="number"
                                 value={item.unitPrice.toFixed(2)}
                                 onChange={(e) => onItemChange(item.id, 'unitPrice', parseFloat(e.target.value) || 0)}
-                                className="w-28"
+                                className="w-28 h-8"
                             />
                         </TableCell>
-                        <TableCell className="py-2">{item.total.toFixed(2)}</TableCell>
-                        <TableCell className="py-2">
+                        <TableCell className="py-1">{item.total.toFixed(2)}</TableCell>
+                        <TableCell className="py-1">
                             <div className="flex gap-2">
-                                <Button size="icon" className="bg-green-500 hover:bg-green-600">
+                                <Button size="icon" className="bg-green-500 hover:bg-green-600 h-8 w-8">
                                     <FilePenLine className="h-4 w-4" />
                                 </Button>
-                                <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)}>
+                                <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)} className="h-8 w-8">
                                     <Trash2 className="h-4 w-4" />
                                 </Button>
                             </div>
