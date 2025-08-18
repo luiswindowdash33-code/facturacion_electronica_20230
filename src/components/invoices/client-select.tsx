@@ -57,10 +57,11 @@ export function ClientSelect() {
                     setValue(currentValue === value ? '' : currentValue);
                     setOpen(false);
                   }}
+                  className="group"
                 >
                     <div>
                         <p>{client.name}</p>
-                        <p className="text-sm text-muted-foreground">{client.doc}</p>
+                        <p className="text-sm text-muted-foreground group-aria-selected:text-accent-foreground">{client.doc}</p>
                     </div>
                 </CommandItem>
               ))}
