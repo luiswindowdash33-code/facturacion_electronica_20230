@@ -78,7 +78,7 @@ export default function DashboardPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Fecha</TableHead>
-                <TableHead>Cliente</TableHead>
+                <TableHead className="w-[250px]">Cliente</TableHead>
                 <TableHead>N° de documento</TableHead>
                 <TableHead>Monto</TableHead>
                 <TableHead>Estado</TableHead>
