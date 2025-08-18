@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { Check, ChevronsUpDown, Search } from 'lucide-react';
+import { Check, ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const clients = [
@@ -56,6 +56,12 @@ export function ClientSelect() {
                   }}
                   className="group"
                 >
+                    <Check
+                      className={cn(
+                        "mr-2 h-4 w-4",
+                        value === client.name.toLowerCase() ? "opacity-100" : "opacity-0"
+                      )}
+                    />
                     <div>
                         <p>{client.name}</p>
                         <p className="text-sm text-muted-foreground group-aria-selected:text-accent-foreground">{client.doc}</p>
