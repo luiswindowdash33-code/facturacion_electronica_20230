@@ -19,7 +19,7 @@ const recentInvoices = [
 
 export default function DashboardPage() {
   return (
-    <div className="w-full max-w-7xl mx-auto p-4 md:p-8">
+    <div className="w-full max-w-7xl mx-auto p-4 md:p-8 mt-8">
       <div className="flex flex-col gap-8">
         <header className="flex flex-col gap-1">
           <h1 className="text-3xl font-bold tracking-tight">Bienvenido, Usuario Demo</h1>
