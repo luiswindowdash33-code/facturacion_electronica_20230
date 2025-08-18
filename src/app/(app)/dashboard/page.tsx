@@ -19,14 +19,14 @@ const recentInvoices = [
 
 export default function DashboardPage() {
   return (
-    <div className="w-full max-w-7xl mx-auto mt-8">
+    <div className="w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
       <div className="flex flex-col gap-8">
-        <header className="p-4 md:p-8 md:pb-0">
+        <header>
           <h1 className="text-3xl font-bold tracking-tight">Bienvenido, Usuario Demo</h1>
           <p className="text-muted-foreground">Empresa: Mi Negocio S.A.C.</p>
         </header>
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 p-4 md:p-8">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Ingresos Totales</CardTitle>
@@ -69,7 +69,7 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        <div className="p-4 md:p-8 md:pt-0">
+        <div>
             <Card>
             <CardHeader>
                 <CardTitle>Comprobantes Recientes</CardTitle>
