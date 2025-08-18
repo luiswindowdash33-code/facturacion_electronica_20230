@@ -1,10 +1,16 @@
+
+'use client';
+
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from "@/components/ui/input";
 import { ChevronDown, FilePenLine, Trash2 } from "lucide-react";
+import { ClientForm } from "@/components/clients/client-form";
 
 const clients = [
   { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc' },
@@ -17,92 +23,104 @@ const clients = [
 ];
 
 export default function ClientsPage() {
-  return (
-    <div className="flex flex-col gap-4 p-4 md:p-8">
-      <header>
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink href="/dashboard">Dashboard</BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>Clientes</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-        <div className="flex items-center justify-between mt-4">
-          <h1 className="text-3xl font-bold tracking-tight">Clientes</h1>
-          <Button>Nuevo</Button>
-        </div>
-      </header>
-      
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex items-center justify-between mb-6">
-            <Input placeholder="Buscar" className="max-w-xs" />
-            <div className="flex items-center gap-2">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline">
-                    Columnas <ChevronDown className="ml-2 h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  <DropdownMenuItem>ID</DropdownMenuItem>
-                  <DropdownMenuItem>Tipo Doc.</DropdownMenuItem>
-                  <DropdownMenuItem>Num. Doc.</DropdownMenuItem>
-                  <DropdownMenuItem>Razón Social</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline">
-                    10 <ChevronDown className="ml-2 h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  <DropdownMenuItem>10</DropdownMenuItem>
-                  <DropdownMenuItem>20</DropdownMenuItem>
-                  <DropdownMenuItem>50</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>ID</TableHead>
-                <TableHead>TIPO DOC</TableHead>
-                <TableHead>NUM. DOC.</TableHead>
-                <TableHead>RAZÓN SOCIAL</TableHead>
-                <TableHead>ACTIONS</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {clients.map((client) => (
-                <TableRow key={client.id}>
-                  <TableCell className="font-medium">{client.id}</TableCell>
-                  <TableCell>{client.type}</TableCell>
-                  <TableCell>{client.doc}</TableCell>
-                  <TableCell>{client.name}</TableCell>
-                  <TableCell>
-                    <div className="flex gap-2">
-                      <Button size="icon" className="bg-green-500 hover:bg-green-600">
-                        <FilePenLine className="h-4 w-4" />
-                      </Button>
-                       <Button size="icon" variant="destructive">
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
+  return (
+    <>
+      <div className="flex flex-col gap-4 p-4 md:p-8">
+        <header>
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink href="/dashboard">Dashboard</BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage>Clientes</BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+          <div className="flex items-center justify-between mt-4">
+            <h1 className="text-3xl font-bold tracking-tight">Clientes</h1>
+            <Button onClick={() => setIsModalOpen(true)}>Nuevo</Button>
+          </div>
+        </header>
+        
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between mb-6">
+              <Input placeholder="Buscar" className="max-w-xs" />
+              <div className="flex items-center gap-2">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline">
+                      Columnas <ChevronDown className="ml-2 h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem>ID</DropdownMenuItem>
+                    <DropdownMenuItem>Tipo Doc.</DropdownMenuItem>
+                    <DropdownMenuItem>Num. Doc.</DropdownMenuItem>
+                    <DropdownMenuItem>Razón Social</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline">
+                      10 <ChevronDown className="ml-2 h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem>10</DropdownMenuItem>
+                    <DropdownMenuItem>20</DropdownMenuItem>
+                    <DropdownMenuItem>50</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
+
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>ID</TableHead>
+                  <TableHead>TIPO DOC</TableHead>
+                  <TableHead>NUM. DOC.</TableHead>
+                  <TableHead>RAZÓN SOCIAL</TableHead>
+                  <TableHead>ACTIONS</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </div>
+              </TableHeader>
+              <TableBody>
+                {clients.map((client) => (
+                  <TableRow key={client.id}>
+                    <TableCell className="font-medium">{client.id}</TableCell>
+                    <TableCell>{client.type}</TableCell>
+                    <TableCell>{client.doc}</TableCell>
+                    <TableCell>{client.name}</TableCell>
+                    <TableCell>
+                      <div className="flex gap-2">
+                        <Button size="icon" className="bg-green-500 hover:bg-green-600">
+                          <FilePenLine className="h-4 w-4" />
+                        </Button>
+                         <Button size="icon" variant="destructive">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      </div>
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent className="sm:max-w-[650px]">
+          <DialogHeader>
+            <DialogTitle>Cliente</DialogTitle>
+          </DialogHeader>
+          <ClientForm onSave={() => setIsModalOpen(false)} onCancel={() => setIsModalOpen(false)}/>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

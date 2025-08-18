@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -6,11 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, ChevronsUpDown, Archive, PlusCircle } from "lucide-react";
+import { CalendarIcon, Archive, PlusCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useState } from "react";
+import { ClientForm } from "../clients/client-form";
 
 interface InvoiceFormProps {
   type: 'factura' | 'boleta';
@@ -19,10 +22,12 @@ interface InvoiceFormProps {
 export function InvoiceForm({ type }: InvoiceFormProps) {
   const [date, setDate] = useState<Date | undefined>(new Date());
   const [dueDate, setDueDate] = useState<Date | undefined>();
+  const [isClientModalOpen, setIsClientModalOpen] = useState(false);
 
   const isFactura = type === 'factura';
 
   return (
+    <>
     <div className="space-y-6">
       <Card>
         <CardContent className="p-6">
@@ -108,7 +113,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         {/* Client options here */}
                     </SelectContent>
                 </Select>
-                <Button>Nuevo Cliente</Button>
+                <Button onClick={() => setIsClientModalOpen(true)}>Nuevo Cliente</Button>
                </div>
             </div>
              <div className="space-y-2 lg:col-span-4">
@@ -156,5 +161,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           <Button>Guardar y Emitir</Button>
         </div>
     </div>
+     <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}>
+        <DialogContent className="sm:max-w-[650px]">
+          <DialogHeader>
+            <DialogTitle>Cliente</DialogTitle>
+          </DialogHeader>
+          <ClientForm onSave={() => setIsClientModalOpen(false)} onCancel={() => setIsClientModalOpen(false)} />
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
