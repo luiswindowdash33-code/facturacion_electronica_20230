@@ -1,52 +1,102 @@
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle } from "lucide-react";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { ChevronDown, FilePenLine, Trash2 } from "lucide-react";
 
 const clients = [
-  { id: 'CLI-001', name: 'Soluciones Tech Perú S.A.C.', ruc: '20601234567', email: 'contacto@techperu.com', phone: '+51 987654321' },
-  { id: 'CLI-002', name: 'Innovate Latam Co.', ruc: '20509876543', email: 'admin@innovatelatam.com', phone: '+51 912345678' },
-  { id: 'CLI-003', name: 'Grupo Marketing Digital EIRL', ruc: '20401122334', email: 'info@gmd.pe', phone: '+51 998877665' },
-  { id: 'CLI-004', name: 'Alpha Corp Sucursal Perú', ruc: '20304455667', email: 'peru@alphacorp.com', phone: '+51 945612378' },
-  { id: 'CLI-005', name: 'Beta Logistics LLC', ruc: '20207788990', email: 'logistica@betallc.pe', phone: '+51 932165498' },
+  { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc' },
+  { id: '9', type: 'RUC', doc: '20857778491', name: 'Goodwin Group' },
+  { id: '8', type: 'RUC', doc: '10621413901', name: 'Lindgren-Huel' },
+  { id: '7', type: 'RUC', doc: '10283198931', name: 'Rohan Group' },
+  { id: '6', type: 'RUC', doc: '10236095114', name: 'Witting LLC' },
+  { id: '5', type: 'RUC', doc: '10985804995', name: 'Walker, Walter and Farrell' },
+  { id: '4', type: 'RUC', doc: '10617625151', name: 'Hammes, Lind and Reynolds' },
 ];
 
 export default function ClientsPage() {
   return (
-    <div className="flex flex-col gap-8 p-4 md:p-8">
-      <header className="flex items-center justify-between gap-4">
-        <div>
+    <div className="flex flex-col gap-4 p-4 md:p-8">
+      <header>
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink href="/dashboard">Dashboard</BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>Clientes</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+        <div className="flex items-center justify-between mt-4">
           <h1 className="text-3xl font-bold tracking-tight">Clientes</h1>
-          <p className="text-muted-foreground">Gestiona tus clientes registrados.</p>
+          <Button>Nuevo</Button>
         </div>
-        <Button>
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Nuevo Cliente
-        </Button>
       </header>
-
+      
       <Card>
-        <CardHeader>
-          <CardTitle>Lista de Clientes</CardTitle>
-          <CardDescription>Aquí puedes ver y buscar todos tus clientes.</CardDescription>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="p-6">
+          <div className="flex items-center justify-between mb-6">
+            <Input placeholder="Buscar" className="max-w-xs" />
+            <div className="flex items-center gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline">
+                    Columnas <ChevronDown className="ml-2 h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem>ID</DropdownMenuItem>
+                  <DropdownMenuItem>Tipo Doc.</DropdownMenuItem>
+                  <DropdownMenuItem>Num. Doc.</DropdownMenuItem>
+                  <DropdownMenuItem>Razón Social</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline">
+                    10 <ChevronDown className="ml-2 h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem>10</DropdownMenuItem>
+                  <DropdownMenuItem>20</DropdownMenuItem>
+                  <DropdownMenuItem>50</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Nombre / Razón Social</TableHead>
-                <TableHead>RUC</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Teléfono</TableHead>
+                <TableHead>ID</TableHead>
+                <TableHead>TIPO DOC</TableHead>
+                <TableHead>NUM. DOC.</TableHead>
+                <TableHead>RAZÓN SOCIAL</TableHead>
+                <TableHead>ACTIONS</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {clients.map((client) => (
                 <TableRow key={client.id}>
-                  <TableCell className="font-medium">{client.name}</TableCell>
-                  <TableCell>{client.ruc}</TableCell>
-                  <TableCell>{client.email}</TableCell>
-                  <TableCell>{client.phone}</TableCell>
+                  <TableCell className="font-medium">{client.id}</TableCell>
+                  <TableCell>{client.type}</TableCell>
+                  <TableCell>{client.doc}</TableCell>
+                  <TableCell>{client.name}</TableCell>
+                  <TableCell>
+                    <div className="flex gap-2">
+                      <Button size="icon" className="bg-green-500 hover:bg-green-600">
+                        <FilePenLine className="h-4 w-4" />
+                      </Button>
+                       <Button size="icon" variant="destructive">
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

@@ -11,6 +11,8 @@ import {
   ClipboardList,
   FilePlus,
   Archive,
+  FilePenLine,
+  Trash2,
 } from 'lucide-react';
 
 export type SubNavLink = {
