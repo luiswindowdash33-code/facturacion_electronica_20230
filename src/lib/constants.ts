@@ -10,6 +10,7 @@ import {
   PlusCircle,
   ClipboardList,
   FilePlus,
+  Archive,
 } from 'lucide-react';
 
 export type SubNavLink = {

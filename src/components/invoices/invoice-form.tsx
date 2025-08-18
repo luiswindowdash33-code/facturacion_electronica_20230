@@ -1,0 +1,160 @@
+'use client';
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { CalendarIcon, ChevronsUpDown, Archive, PlusCircle } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { format } from "date-fns";
+import { useState } from "react";
+
+interface InvoiceFormProps {
+  type: 'factura' | 'boleta';
+}
+
+export function InvoiceForm({ type }: InvoiceFormProps) {
+  const [date, setDate] = useState<Date | undefined>(new Date());
+  const [dueDate, setDueDate] = useState<Date | undefined>();
+
+  const isFactura = type === 'factura';
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardContent className="p-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-6">
+            <div className="space-y-2">
+              <Label>Tipo Comprobante</Label>
+              <Input readOnly value={isFactura ? 'FACTURA' : 'BOLETA'} className="font-medium bg-gray-100" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="serie">Serie</Label>
+              <Select defaultValue={isFactura ? 'F001' : 'B001'}>
+                <SelectTrigger id="serie">
+                  <SelectValue placeholder="Seleccionar" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={isFactura ? 'F001' : 'B001'}>{isFactura ? 'F001' : 'B001'}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="correlativo">Correlativo</Label>
+              <Input id="correlativo" placeholder="0005" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="moneda">Moneda</Label>
+              <Select defaultValue="soles">
+                <SelectTrigger id="moneda">
+                  <SelectValue placeholder="Seleccionar" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="soles">Soles</SelectItem>
+                  <SelectItem value="dolares">Dólares</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="fecha">Fecha</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")}>
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {date ? format(date, "dd/MM/yyyy") : <span>dd/mm/aaaa</span>}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0">
+                  <Calendar mode="single" selected={date} onSelect={setDate} initialFocus />
+                </PopoverContent>
+              </Popover>
+            </div>
+             <div className="space-y-2">
+              <Label htmlFor="vencimiento">F. Vencimiento</Label>
+               <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !dueDate && "text-muted-foreground")}>
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {dueDate ? format(dueDate, "dd/MM/yyyy") : <span>dd/mm/aaaa</span>}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0">
+                  <Calendar mode="single" selected={dueDate} onSelect={setDueDate} initialFocus />
+                </PopoverContent>
+              </Popover>
+            </div>
+             <div className="space-y-2">
+              <Label htmlFor="operacion">Tipo de operación</Label>
+              <Select defaultValue="interna">
+                <SelectTrigger id="operacion">
+                  <SelectValue placeholder="Seleccionar" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="interna">Venta interna</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2 lg:col-span-3">
+               <Label htmlFor="cliente">Cliente</Label>
+                <div className="flex gap-2">
+                   <Select>
+                    <SelectTrigger>
+                        <SelectValue placeholder="Buscar cliente por numero de documento o razón social" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {/* Client options here */}
+                    </SelectContent>
+                </Select>
+                <Button>Nuevo Cliente</Button>
+               </div>
+            </div>
+             <div className="space-y-2 lg:col-span-4">
+                <Label htmlFor="producto">Producto</Label>
+                <div className="flex gap-2">
+                    <Select>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Buscar producto por código o descripción" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {/* Product options here */}
+                        </SelectContent>
+                    </Select>
+                    <Button>Item Detallado</Button>
+                </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-6">
+            <div className="flex flex-col items-center justify-center gap-4 text-center text-muted-foreground h-48 border-2 border-dashed rounded-lg">
+                <Archive className="h-12 w-12" />
+                <Button variant="outline"><PlusCircle className="mr-2 h-4 w-4" />Agregar un item</Button>
+            </div>
+        </CardContent>
+      </Card>
+
+      <div className="flex justify-end">
+        <div className="w-full max-w-xs space-y-2">
+          <div className="flex justify-between">
+            <span className="font-medium">IGV</span>
+            <span>0.00</span>
+          </div>
+          <div className="flex justify-between text-lg font-bold">
+            <span>Importe Total</span>
+            <span>0.00</span>
+          </div>
+        </div>
+      </div>
+
+       <div className="flex justify-end gap-2 mt-4">
+          <Button variant="outline">Cancelar</Button>
+          <Button>Guardar y Emitir</Button>
+        </div>
+    </div>
+  );
+}
