@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useState } from "react";
 import { ClientForm } from "../clients/client-form";
+import { ClientSelect } from "./client-select";
 
 interface InvoiceFormProps {
   type: 'factura' | 'boleta';
@@ -105,15 +106,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             <div className="space-y-2 lg:col-span-3">
                <Label htmlFor="cliente">Cliente</Label>
                 <div className="flex gap-2">
-                   <Select>
-                    <SelectTrigger>
-                        <SelectValue placeholder="Buscar cliente por numero de documento o razón social" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {/* Client options here */}
-                    </SelectContent>
-                </Select>
-                <Button onClick={() => setIsClientModalOpen(true)}>Nuevo Cliente</Button>
+                   <ClientSelect />
+                   <Button onClick={() => setIsClientModalOpen(true)}>Nuevo Cliente</Button>
                </div>
             </div>
              <div className="space-y-2 lg:col-span-4">

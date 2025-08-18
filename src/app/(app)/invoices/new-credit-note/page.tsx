@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ClientForm } from "@/components/clients/client-form";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
+import { ClientSelect } from "@/components/invoices/client-select";
 
 export default function NewCreditNotePage() {
   const [date, setDate] = useState<Date | undefined>(new Date());
@@ -106,14 +107,7 @@ export default function NewCreditNotePage() {
                 <div className="space-y-2 lg:col-span-3">
                   <Label htmlFor="cliente">Cliente</Label>
                   <div className="flex gap-2">
-                    <Select>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Buscar cliente por numero de documento o razón social" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {/* Client options here */}
-                      </SelectContent>
-                    </Select>
+                    <ClientSelect />
                     <Button onClick={() => setIsClientModalOpen(true)}>Nuevo Cliente</Button>
                   </div>
                 </div>

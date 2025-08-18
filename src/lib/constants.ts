@@ -13,6 +13,7 @@ import {
   Archive,
   FilePenLine,
   Trash2,
+  Search,
 } from 'lucide-react';
 
 export type SubNavLink = {
