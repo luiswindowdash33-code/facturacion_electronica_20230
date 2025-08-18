@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ClientForm } from "@/components/clients/client-form";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
+import { ProductSelect } from "@/components/invoices/product-select";
 
 const clients = [
   { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc' },
@@ -145,14 +146,7 @@ export default function NewCreditNotePage() {
                 <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                     <div className="space-y-2 md:col-span-2">
                         <Label htmlFor="producto">Producto</Label>
-                         <Select>
-                            <SelectTrigger>
-                                <SelectValue placeholder="Buscar producto por código o descripción" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {/* Product options here */}
-                            </SelectContent>
-                        </Select>
+                         <ProductSelect />
                     </div>
                     <div className="flex gap-2">
                          <Button className="w-full">Item Detallado</Button>

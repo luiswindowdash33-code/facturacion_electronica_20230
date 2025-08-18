@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useState } from "react";
 import { ClientForm } from "../clients/client-form";
+import { ProductSelect } from "./product-select";
 
 interface InvoiceFormProps {
   type: 'factura' | 'boleta';
@@ -139,14 +140,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
              <div className="lg:col-span-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                 <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="producto">Producto</Label>
-                    <Select>
-                        <SelectTrigger>
-                            <SelectValue placeholder="Buscar producto por código o descripción" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {/* Product options here */}
-                        </SelectContent>
-                    </Select>
+                    <ProductSelect />
                 </div>
                  <div className="flex gap-2">
                     <Button className="w-full">Item Detallado</Button>
