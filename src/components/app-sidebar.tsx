@@ -45,7 +45,7 @@ export function AppSidebar() {
             {NAV_LINKS.map((link) => (
               link.subLinks ? (
                 <Collapsible key={link.href} open={openMenu === link.href} onOpenChange={() => setOpenMenu(openMenu === link.href ? null : link.href)}>
-                  <CollapsibleTrigger asChild={false}>
+                  <CollapsibleTrigger asChild>
                      <SidebarMenuButton
                       isActive={pathname.startsWith(link.href)}
                       className="justify-between"
