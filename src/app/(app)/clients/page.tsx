@@ -13,13 +13,11 @@ import { ChevronDown, FilePenLine, Trash2 } from "lucide-react";
 import { ClientForm } from "@/components/clients/client-form";
 
 const clients = [
-  { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc' },
-  { id: '9', type: 'RUC', doc: '20857778491', name: 'Goodwin Group' },
-  { id: '8', type: 'RUC', doc: '10621413901', name: 'Lindgren-Huel' },
-  { id: '7', type: 'RUC', doc: '10283198931', name: 'Rohan Group' },
-  { id: '6', type: 'RUC', doc: '10236095114', name: 'Witting LLC' },
-  { id: '5', type: 'RUC', doc: '10985804995', name: 'Walker, Walter and Farrell' },
-  { id: '4', type: 'RUC', doc: '10617625151', name: 'Hammes, Lind and Reynolds' },
+  { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc', email: 'contact@schamberger.com', address: '123 Main St' },
+  { id: '9', type: 'RUC', doc: '20857778491', name: 'Goodwin Group', email: 'info@goodwin.co', address: '456 Oak Ave' },
+  { id: '8', type: 'RUC', doc: '10621413901', name: 'Lindgren-Huel', email: 'support@lindgren.com', address: '789 Pine Rd' },
+  { id: '7', type: 'RUC', doc: '10283198931', name: 'Rohan Group', email: 'sales@rohan.net', address: '101 Maple Ln' },
+  { id: '6', type: 'RUC', doc: '10236095114', name: 'Witting LLC', email: 'contact@witting.org', address: '212 Birch Blvd' },
 ];
 
 export default function ClientsPage() {
@@ -58,10 +56,11 @@ export default function ClientsPage() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
-                    <DropdownMenuItem>ID</DropdownMenuItem>
                     <DropdownMenuItem>Tipo Doc.</DropdownMenuItem>
                     <DropdownMenuItem>Num. Doc.</DropdownMenuItem>
                     <DropdownMenuItem>Razón Social</DropdownMenuItem>
+                    <DropdownMenuItem>Correo Electrónico</DropdownMenuItem>
+                    <DropdownMenuItem>Dirección</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
                 <DropdownMenu>
@@ -82,20 +81,22 @@ export default function ClientsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>ID</TableHead>
-                  <TableHead>TIPO DOC</TableHead>
+                  <TableHead>TIPO DOC.</TableHead>
                   <TableHead>NUM. DOC.</TableHead>
                   <TableHead>RAZÓN SOCIAL</TableHead>
-                  <TableHead>ACTIONS</TableHead>
+                  <TableHead>CORREO ELECTRÓNICO</TableHead>
+                  <TableHead>DIRECCIÓN</TableHead>
+                  <TableHead>ACCIONES</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {clients.map((client) => (
                   <TableRow key={client.id}>
-                    <TableCell className="font-medium">{client.id}</TableCell>
                     <TableCell>{client.type}</TableCell>
                     <TableCell>{client.doc}</TableCell>
-                    <TableCell>{client.name}</TableCell>
+                    <TableCell className="font-medium">{client.name}</TableCell>
+                    <TableCell>{client.email}</TableCell>
+                    <TableCell>{client.address}</TableCell>
                     <TableCell>
                       <div className="flex gap-2">
                         <Button size="icon" className="bg-green-500 hover:bg-green-600">
