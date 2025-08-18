@@ -9,12 +9,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, Archive, PlusCircle } from "lucide-react";
+import { CalendarIcon, Archive, PlusCircle, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useState } from "react";
 import { ClientForm } from "../clients/client-form";
-import { ClientSelect } from "./client-select";
 
 interface InvoiceFormProps {
   type: 'factura' | 'boleta';
@@ -103,16 +102,22 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2 lg:col-span-3">
-               <Label htmlFor="cliente">Cliente</Label>
-                <div className="flex gap-2">
-                   <ClientSelect />
-                   <Button onClick={() => setIsClientModalOpen(true)}>Nuevo Cliente</Button>
-               </div>
+            <div className="lg:col-span-5 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                 <div className="space-y-2">
+                    <Label htmlFor="client-doc">DNI/RUC</Label>
+                    <div className="flex gap-2">
+                        <Input id="client-doc" placeholder="Buscar por DNI o RUC" />
+                        <Button size="icon" variant="outline"><Search /></Button>
+                    </div>
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="client-name">Razón Social</Label>
+                    <Input id="client-name" placeholder="Nombre o Razón Social" />
+                </div>
             </div>
-             <div className="space-y-2 lg:col-span-4">
-                <Label htmlFor="producto">Producto</Label>
-                <div className="flex gap-2">
+             <div className="lg:col-span-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                <div className="space-y-2 md:col-span-2">
+                    <Label htmlFor="producto">Producto</Label>
                     <Select>
                         <SelectTrigger>
                             <SelectValue placeholder="Buscar producto por código o descripción" />
@@ -121,7 +126,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                             {/* Product options here */}
                         </SelectContent>
                     </Select>
-                    <Button>Item Detallado</Button>
+                </div>
+                 <div className="flex gap-2">
+                    <Button className="w-full">Item Detallado</Button>
+                    <Button onClick={() => setIsClientModalOpen(true)} className="w-full">Nuevo Cliente</Button>
                 </div>
             </div>
           </div>

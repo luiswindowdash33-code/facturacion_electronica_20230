@@ -14,7 +14,6 @@ import {
   FilePenLine,
   Trash2,
   Search,
-  ChevronsUpDown,
 } from 'lucide-react';
 
 export type SubNavLink = {

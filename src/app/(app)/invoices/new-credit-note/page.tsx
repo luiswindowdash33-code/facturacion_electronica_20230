@@ -10,12 +10,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, Archive, PlusCircle } from "lucide-react";
+import { CalendarIcon, Archive, PlusCircle, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ClientForm } from "@/components/clients/client-form";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { ClientSelect } from "@/components/invoices/client-select";
 
 export default function NewCreditNotePage() {
   const [date, setDate] = useState<Date | undefined>(new Date());
@@ -104,30 +103,40 @@ export default function NewCreditNotePage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-2 lg:col-span-3">
-                  <Label htmlFor="cliente">Cliente</Label>
-                  <div className="flex gap-2">
-                    <ClientSelect />
-                    <Button onClick={() => setIsClientModalOpen(true)}>Nuevo Cliente</Button>
-                  </div>
+                <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                    <div className="space-y-2">
+                        <Label htmlFor="client-doc">DNI/RUC</Label>
+                        <div className="flex gap-2">
+                            <Input id="client-doc" placeholder="Buscar por DNI o RUC" />
+                            <Button size="icon" variant="outline"><Search /></Button>
+                        </div>
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="client-name">Cliente</Label>
+                        <Input id="client-name" placeholder="Nombre del cliente" />
+                    </div>
                 </div>
+
                  <div className="space-y-2 lg:col-span-2">
                   <Label htmlFor="documento-afectado">Documento Afectado</Label>
                   <Input id="documento-afectado" placeholder="Ejm: F001-111" />
                 </div>
-                 <div className="space-y-2 lg:col-span-3">
-                  <Label htmlFor="producto">Producto</Label>
-                  <div className="flex gap-2">
-                    <Select>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Buscar producto por código o descripción" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {/* Product options here */}
-                      </SelectContent>
-                    </Select>
-                    <Button>Item Detallado</Button>
-                  </div>
+                <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                    <div className="space-y-2 md:col-span-2">
+                        <Label htmlFor="producto">Producto</Label>
+                         <Select>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Buscar producto por código o descripción" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {/* Product options here */}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="flex gap-2">
+                         <Button className="w-full">Item Detallado</Button>
+                         <Button onClick={() => setIsClientModalOpen(true)} className="w-full">Nuevo Cliente</Button>
+                    </div>
                 </div>
               </div>
             </CardContent>
