@@ -8,7 +8,8 @@ export function cn(...inputs: ClassValue[]) {
 
 // Function to convert number to words in Spanish
 export function numberToWords(num: number): string {
-  if (num === 0) return "";
+  if (num === null || num === undefined) return "";
+  if (num === 0) return "SON: CERO CON 00/100 SOLES";
 
   const a = Math.round(num * 100) / 100;
   const entero = Math.floor(a);
@@ -43,12 +44,15 @@ export function numberToWords(num: number): string {
   const centenas = (n: number) => {
     const c = Math.floor(n / 100);
     const d = n % 100;
-    if (n === 100) return "CIEN";
-    if (c === 0) return decenas(d);
     
     const Centenas = [
       "CIENTO", "DOSCIENTOS", "TRESCIENTOS", "CUATROCIENTOS", "QUINIENTOS", "SEISCIENTOS", "SETECIENTOS", "OCHOCIENTOS", "NOVECIENTOS"
     ];
+
+    if (n === 100) return "CIEN";
+    if (c === 0) return decenas(d);
+    if (d === 0) return Centenas[c-1]; // Fix for round numbers like 200, 300.
+    
     return `${Centenas[c-1]} ${decenas(d)}`;
   };
   
@@ -82,5 +86,6 @@ export function numberToWords(num: number): string {
   
   const decimalStr = `CON ${decimal.toString().padStart(2, '0')}/100 SOLES`;
   
-  return `${words} ${decimalStr}`;
+  // Add "SON: " prefix
+  return `SON: ${words} ${decimalStr}`;
 }
