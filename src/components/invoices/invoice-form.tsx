@@ -113,7 +113,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         descripcion: item.description,
         cantidad: item.quantity,
         precio: item.unitPrice,
-        tipAfeIgv: 10, // Assuming 'Gravado' by default
+        tipAfeIgv: 10,
       })),
       formaPago: {
         moneda: "PEN",
