@@ -55,8 +55,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         code: product.code,
         description: product.description,
         quantity: 1,
-        unitPrice: product.price,
-        total: product.price,
+        unitPrice: parseFloat(String(product.price)),
+        total: parseFloat(String(product.price)),
       }
     ]);
   };
@@ -96,9 +96,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const total = subTotal + igv;
 
   const handleSubmit = async () => {
-    // Apuntando directamente al webhook de n8n.
-    // ADVERTENCIA: Esto probablemente causará un error de CORS en el navegador.
-    const webhookUrl = 'http://localhost:5678/webhook/6132a120-0f35-4330-a7e0-f86344ab4f9c';
+    const webhookUrl = 'http://localhost:5678/webhook-test/6132a120-0f35-4330-a7e0-f86344ab4f9c';
     
     const invoiceData = {
       tipoDoc: type === 'factura' ? '01' : '03',

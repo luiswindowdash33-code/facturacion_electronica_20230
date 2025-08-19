@@ -92,9 +92,7 @@ export default function NewCreditNotePage() {
   const total = subTotal + igv;
   
   const handleSubmit = async () => {
-    // Apuntando directamente al webhook de n8n.
-    // ADVERTENCIA: Esto probablemente causará un error de CORS en el navegador.
-    const webhookUrl = 'http://localhost:5678/webhook/6132a120-0f35-4330-a7e0-f86344ab4f9c';
+    const webhookUrl = 'http://localhost:5678/webhook-test/6132a120-0f35-4330-a7e0-f86344ab4f9c';
     
     const creditNoteData = {
       tipoDoc: '07',
