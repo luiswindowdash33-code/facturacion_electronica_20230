@@ -92,7 +92,9 @@ export default function NewCreditNotePage() {
   const total = subTotal + igv;
   
   const handleSubmit = async () => {
-    const webhookUrl = '/api/send-to-n8n';
+    // Apuntando directamente al webhook de n8n.
+    // ADVERTENCIA: Esto probablemente causará un error de CORS en el navegador.
+    const webhookUrl = 'http://localhost:5678/webhook/6132a120-0f35-4330-a7e0-f86344ab4f9c';
     
     const creditNoteData = {
       tipoDoc: '07',
@@ -142,7 +144,7 @@ export default function NewCreditNotePage() {
       })),
     };
 
-    console.log("Enviando a n8n via API route:", JSON.stringify(creditNoteData, null, 2));
+    console.log("Enviando a n8n:", JSON.stringify(creditNoteData, null, 2));
 
     try {
       const response = await fetch(webhookUrl, {

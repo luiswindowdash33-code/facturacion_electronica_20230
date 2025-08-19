@@ -96,7 +96,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const total = subTotal + igv;
 
   const handleSubmit = async () => {
-    const webhookUrl = '/api/send-to-n8n';
+    // Apuntando directamente al webhook de n8n.
+    // ADVERTENCIA: Esto probablemente causará un error de CORS en el navegador.
+    const webhookUrl = 'http://localhost:5678/webhook/6132a120-0f35-4330-a7e0-f86344ab4f9c';
     
     const invoiceData = {
       tipoDoc: type === 'factura' ? '01' : '03',
@@ -146,7 +148,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       },
     };
 
-    console.log("Enviando a n8n via API route:", JSON.stringify(invoiceData, null, 2));
+    console.log("Enviando a n8n:", JSON.stringify(invoiceData, null, 2));
 
     try {
       const response = await fetch(webhookUrl, {
