@@ -66,9 +66,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       if (item.id === id) {
         const newItem = { ...item, [field]: value };
         if (field === 'quantity' || field === 'unitPrice') {
-          const quantity = parseFloat(String(newItem.quantity) || '0');
-          const unitPrice = parseFloat(String(newItem.unitPrice) || '0');
-          newItem.total = quantity * unitPrice;
+           const quantity = parseFloat(String(newItem.quantity) || '0');
+           const unitPrice = parseFloat(String(newItem.unitPrice) || '0');
+           newItem.total = quantity * unitPrice;
         }
         return newItem;
       }
