@@ -136,9 +136,19 @@ export default function NewCreditNotePage() {
         tipAfeIgv: 10,
       })),
     };
+    
+    const webhookUrl = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
+    if (!webhookUrl) {
+      toast({
+        variant: "destructive",
+        title: "Error de Configuración",
+        description: "La URL del webhook de n8n no está configurada.",
+      });
+      return;
+    }
 
     try {
-      const response = await fetch('/api/send-to-n8n', {
+      const response = await fetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(creditNoteData),
