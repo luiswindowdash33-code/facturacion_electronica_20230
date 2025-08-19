@@ -66,11 +66,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       if (item.id === id) {
         const newItem = { ...item, [field]: value };
         if (field === 'quantity' || field === 'unitPrice') {
-           const quantity = typeof value === 'string' ? parseFloat(value) : value;
-           const unitPrice = field === 'unitPrice' ? quantity : (typeof newItem.unitPrice === 'string' ? parseFloat(newItem.unitPrice) : newItem.unitPrice);
-           const currentQuantity = field === 'quantity' ? quantity : (typeof newItem.quantity === 'string' ? parseFloat(newItem.quantity) : newItem.quantity);
-          
-          newItem.total = (currentQuantity || 0) * (unitPrice || 0);
+          const quantity = parseFloat(String(newItem.quantity) || '0');
+          const unitPrice = parseFloat(String(newItem.unitPrice) || '0');
+          newItem.total = quantity * unitPrice;
         }
         return newItem;
       }
@@ -98,7 +96,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const total = subTotal + igv;
 
   const handleSubmit = async () => {
-    // Usar la ruta de API interna como proxy
     const webhookUrl = '/api/send-to-n8n';
     
     const invoiceData = {
