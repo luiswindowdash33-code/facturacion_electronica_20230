@@ -11,8 +11,8 @@ export interface InvoiceItem {
     code: string;
     description: string;
     quantity: number;
-    unitPrice: number;
-    total: number;
+    unitPrice: number; // Este es el valor unitario SIN IGV
+    total: number; // Este es el total SIN IGV (quantity * unitPrice)
 }
 
 interface InvoiceItemsTableProps {
@@ -50,12 +50,14 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                         <TableCell className="py-1">
                              <Input
                                 type="number"
+                                step="0.01"
                                 value={item.unitPrice.toFixed(2)}
                                 onChange={(e) => onItemChange(item.id, 'unitPrice', parseFloat(e.target.value) || 0)}
                                 className="w-28 h-8"
                             />
                         </TableCell>
-                        <TableCell className="py-1">{item.total.toFixed(2)}</TableCell>
+                        {/* El total que se muestra es el valor de venta CON IGV */}
+                        <TableCell className="py-1">{(item.total * 1.18).toFixed(2)}</TableCell>
                         <TableCell className="py-1">
                             <div className="flex gap-2">
                                 <Button size="icon" className="bg-green-500 hover:bg-green-600 h-8 w-8">

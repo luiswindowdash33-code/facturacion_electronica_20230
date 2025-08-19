@@ -35,6 +35,14 @@ export default function NewCreditNotePage() {
   const [clientDoc, setClientDoc] = useState('');
   const [clientName, setClientName] = useState('');
   const [items, setItems] = useState<InvoiceItem[]>([]);
+  
+  const [serie, setSerie] = useState('FC01');
+  const [correlativo, setCorrelativo] = useState('');
+  const [codMotivo, setCodMotivo] = useState('07'); // Devolucion por item
+  const [desMotivo, setDesMotivo] = useState('DEVOLUCION POR ITEM');
+  const [numDocAfectado, setNumDocAfectado] = useState('');
+  const [tipDocAfectado, setTipDocAfectado] = useState('01'); // Factura
+
   const { toast } = useToast();
 
   const handleSearchClient = () => {
@@ -47,14 +55,16 @@ export default function NewCreditNotePage() {
   };
 
   const handleProductSelect = (product: { id: string; code: string; description: string; price: string; }) => {
-    const price = parseFloat(product.price.replace('S/ ', ''));
+    // El precio del producto ya incluye IGV, lo retro-calculamos.
+    const priceWithIgv = parseFloat(product.price.replace('S/ ', ''));
+    const unitPrice = priceWithIgv / 1.18; // Valor Unitario (sin IGV)
     const newItem: InvoiceItem = {
       id: product.id,
       code: product.code,
       description: product.description,
       quantity: 1,
-      unitPrice: price,
-      total: price,
+      unitPrice: unitPrice,
+      total: unitPrice,
     };
     setItems(prevItems => [...prevItems, newItem]);
   };
@@ -76,36 +86,54 @@ export default function NewCreditNotePage() {
     setItems(prevItems => prevItems.filter(item => item.id !== id));
   };
   
-  const totalAmount = items.reduce((acc, item) => acc + item.total, 0);
-  const subtotal = totalAmount / 1.18;
-  const igv = totalAmount - subtotal;
-  const totalAmountInWords = numberToWords(totalAmount);
+  const mtoOperGravadas = items.reduce((acc, item) => acc + item.total, 0);
+  const mtoIGV = mtoOperGravadas * 0.18;
+  const mtoImpVenta = mtoOperGravadas + mtoIGV;
+  const totalAmountInWords = mtoImpVenta > 0 ? numberToWords(mtoImpVenta) : '';
   
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    const formattedDetails = items.map(item => ({
+      codProducto: item.code,
+      unidad: "NIU",
+      descripcion: item.description,
+      cantidad: item.quantity,
+      mtoValorUnitario: parseFloat(item.unitPrice.toFixed(2)),
+      mtoValorVenta: parseFloat(item.total.toFixed(2)),
+      mtoBaseIgv: parseFloat(item.total.toFixed(2)),
+      porcentajeIgv: 18,
+      igv: parseFloat((item.total * 0.18).toFixed(2)),
+      tipAfeIgv: 10,
+      totalImpuestos: parseFloat((item.total * 0.18).toFixed(2)),
+      mtoPrecioUnitario: parseFloat((item.unitPrice * 1.18).toFixed(2))
+    }));
+
     const creditNoteData = {
-      type: 'nota-de-credito',
-      serie: 'FC01',
-      correlativo: '0001', // This should be dynamic
-      moneda: 'soles',
-      fecha: date ? format(date, 'yyyy-MM-dd') : '',
-      codigoMotivo: 'anulacion',
-      documentoAfectado: 'F001-111', // This should be dynamic
-      cliente: {
-        doc: clientDoc,
-        nombre: clientName,
-      },
-      items,
-      totales: {
-        operacionGravada: subtotal.toFixed(2),
-        igv: igv.toFixed(2),
-        importeTotal: totalAmount.toFixed(2),
-        importeEnLetras: totalAmountInWords,
-      },
+      // Datos del Comprobante
+      tipoDoc: '07',
+      serie,
+      correlativo,
+      
+      // Documento Afectado
+      tipDocAfectado, 
+      numDocAfectado: numDocAfectado,
+      
+      // Motivo
+      codMotivo,
+      desMotivo,
+      
+      // Cliente
+      numDoc: clientDoc,
+      rznSocial: clientName,
+
+      // Items
+      details: formattedDetails,
+      
+      // Adicional
+      importeLetras: totalAmountInWords,
     };
     
-    // IMPORTANTE: Reemplaza esta URL con tu webhook de n8n
     const webhookUrl = 'https://webhook.site/d4a3b8d9-2e1a-4f3b-8b9a-1b9c7d8e2a6f'; // << REEMPLAZAR
 
     try {
@@ -172,18 +200,19 @@ export default function NewCreditNotePage() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="serie">Serie</Label>
-                    <Select defaultValue="FC01">
+                    <Select value={serie} onValueChange={setSerie}>
                       <SelectTrigger id="serie">
                         <SelectValue placeholder="Seleccionar" />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="FC01">FC01</SelectItem>
+                        <SelectItem value="BC01">BC01</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="correlativo">Correlativo</Label>
-                    <Input id="correlativo" placeholder="0001" />
+                    <Input id="correlativo" placeholder="0001" value={correlativo} onChange={(e) => setCorrelativo(e.target.value)} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="moneda">Moneda</Label>
@@ -213,16 +242,42 @@ export default function NewCreditNotePage() {
                   </div>
                   <div className="space-y-2 lg:col-span-2">
                     <Label htmlFor="motivo">Código Motivo</Label>
-                    <Select defaultValue="anulacion">
+                    <Select value={codMotivo} onValueChange={(val) => {
+                        setCodMotivo(val);
+                        // Opcional: actualizar descripción al cambiar código
+                        const motivos = { '07': 'DEVOLUCION POR ITEM', '01': 'ANULACIÓN DE LA OPERACIÓN' };
+                        setDesMotivo(motivos[val as keyof typeof motivos] || '');
+                    }}>
                       <SelectTrigger id="motivo">
                         <SelectValue placeholder="Seleccionar motivo" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="anulacion">Anulación de la operación</SelectItem>
-                        <SelectItem value="descuento">Descuento global</SelectItem>
+                        <SelectItem value="07">Devolucion por item</SelectItem>
+                        <SelectItem value="01">Anulación de la operación</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="tipDocAfectado">Tipo Doc. Afectado</Label>
+                     <Select value={tipDocAfectado} onValueChange={setTipDocAfectado}>
+                        <SelectTrigger id="tipDocAfectado">
+                            <SelectValue/>
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="01">Factura</SelectItem>
+                            <SelectItem value="03">Boleta</SelectItem>
+                        </SelectContent>
+                    </Select>
+                  </div>
+                   <div className="space-y-2">
+                    <Label htmlFor="documento-afectado">Doc. Afectado</Label>
+                    <Input id="documento-afectado" placeholder="Ejm: F001-111" value={numDocAfectado} onChange={e => setNumDocAfectado(e.target.value)} />
+                  </div>
+                   <div className="space-y-2 lg:col-span-2">
+                    <Label htmlFor="des-motivo">Descripción Motivo</Label>
+                    <Input id="des-motivo" value={desMotivo} onChange={e => setDesMotivo(e.target.value)} />
+                  </div>
+                  
                   <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                       <div className="space-y-2">
                           <Label htmlFor="client-doc">DNI/RUC</Label>
@@ -237,11 +292,7 @@ export default function NewCreditNotePage() {
                       </div>
                   </div>
 
-                  <div className="space-y-2 lg:col-span-2">
-                    <Label htmlFor="documento-afectado">Documento Afectado</Label>
-                    <Input id="documento-afectado" placeholder="Ejm: F001-111" />
-                  </div>
-                  <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                  <div className="lg:col-span-5 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                       <div className="space-y-2 md:col-span-2">
                           <Label htmlFor="producto">Producto</Label>
                           <ProductSelect onProductSelect={handleProductSelect} />
@@ -289,15 +340,15 @@ export default function NewCreditNotePage() {
               <div className="space-y-4">
                   <div className="flex justify-between items-center">
                       <span className="font-medium">Ope. Gravada</span>
-                      <Input readOnly value={`S/ ${subtotal.toFixed(2)}`} className="max-w-[120px] text-right" />
+                      <Input readOnly value={`S/ ${mtoOperGravadas.toFixed(2)}`} className="max-w-[120px] text-right" />
                   </div>
                   <div className="flex justify-between items-center">
                       <span className="font-medium">IGV (18%)</span>
-                      <Input readOnly value={`S/ ${igv.toFixed(2)}`} className="max-w-[120px] text-right" />
+                      <Input readOnly value={`S/ ${mtoIGV.toFixed(2)}`} className="max-w-[120px] text-right" />
                   </div>
                   <div className="flex justify-between items-center text-lg font-bold">
                       <span>Importe Total</span>
-                      <Input readOnly value={`S/ ${totalAmount.toFixed(2)}`} className="max-w-[120px] text-right text-lg font-bold" />
+                      <Input readOnly value={`S/ ${mtoImpVenta.toFixed(2)}`} className="max-w-[120px] text-right text-lg font-bold" />
                   </div>
               </div>
           </div>
@@ -320,5 +371,3 @@ export default function NewCreditNotePage() {
     </>
   );
 }
-
-    

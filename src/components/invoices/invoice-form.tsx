@@ -39,7 +39,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [clientDoc, setClientDoc] = useState('');
   const [clientName, setClientName] = useState('');
   const [items, setItems] = useState<InvoiceItem[]>([]);
-  const [paymentMethod, setPaymentMethod] = useState('contado');
+  const [paymentMethod, setPaymentMethod] = useState('Contado');
 
   const { toast } = useToast();
 
@@ -55,14 +55,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
 
   const handleProductSelect = (product: { id: string; code: string; description: string; price: string; }) => {
-    const price = parseFloat(product.price.replace('S/ ', ''));
+    // El precio del producto ya incluye IGV, lo retro-calculamos.
+    const priceWithIgv = parseFloat(product.price.replace('S/ ', ''));
+    const unitPrice = priceWithIgv / 1.18; // Valor Unitario (sin IGV)
+    
     const newItem: InvoiceItem = {
       id: product.id,
       code: product.code,
       description: product.description,
       quantity: 1,
-      unitPrice: price,
-      total: price,
+      unitPrice: unitPrice,
+      total: unitPrice, // El total inicial es por 1 unidad
     };
     setItems(prevItems => [...prevItems, newItem]);
   };
@@ -84,38 +87,50 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setItems(prevItems => prevItems.filter(item => item.id !== id));
   };
   
-  const totalAmount = items.reduce((acc, item) => acc + item.total, 0);
-  const subtotal = totalAmount / 1.18;
-  const igv = totalAmount - subtotal;
-  
-  const totalAmountInWords = numberToWords(totalAmount);
+  const mtoOperGravadas = items.reduce((acc, item) => acc + item.total, 0);
+  const mtoIGV = mtoOperGravadas * 0.18;
+  const mtoImpVenta = mtoOperGravadas + mtoIGV;
+  const totalAmountInWords = mtoImpVenta > 0 ? numberToWords(mtoImpVenta) : '';
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    const formattedDetails = items.map(item => ({
+      codProducto: item.code,
+      unidad: "NIU",
+      descripcion: item.description,
+      cantidad: item.quantity,
+      mtoValorUnitario: parseFloat(item.unitPrice.toFixed(2)),
+      mtoValorVenta: parseFloat(item.total.toFixed(2)),
+      mtoBaseIgv: parseFloat(item.total.toFixed(2)),
+      porcentajeIgv: 18,
+      igv: parseFloat((item.total * 0.18).toFixed(2)),
+      tipAfeIgv: 10, // Gravado - Operación Onerosa
+      totalImpuestos: parseFloat((item.total * 0.18).toFixed(2)),
+      mtoPrecioUnitario: parseFloat((item.unitPrice * 1.18).toFixed(2))
+    }));
+
     const invoiceData = {
-      type,
+      // Datos del Comprobante
+      tipoDoc: isFactura ? '01' : '03',
       serie: isFactura ? 'F001' : 'B001',
       correlativo: '0005', // This should be dynamic
-      moneda: 'soles',
-      fecha: date ? format(date, 'yyyy-MM-dd') : '',
-      fechaVencimiento: dueDate ? format(dueDate, 'yyyy-MM-dd') : '',
-      tipoOperacion: 'Venta interna',
-      cliente: {
-        doc: clientDoc,
-        nombre: clientName,
+      
+      // Datos del Cliente
+      numDoc: clientDoc,
+      rznSocial: clientName,
+      
+      // Items
+      details: formattedDetails,
+
+      // Adicionales
+      formaPago: {
+        tipo: paymentMethod
       },
-      items,
-      totales: {
-        operacionGravada: subtotal.toFixed(2),
-        igv: igv.toFixed(2),
-        importeTotal: totalAmount.toFixed(2),
-        importeEnLetras: totalAmountInWords,
-      },
-      formaPago: paymentMethod,
+      importeLetras: totalAmountInWords,
     };
     
-    // IMPORTANTE: Reemplaza esta URL con tu webhook de n8n
     const webhookUrl = 'https://webhook.site/d4a3b8d9-2e1a-4f3b-8b9a-1b9c7d8e2a6f'; // << REEMPLAZAR
 
     try {
@@ -137,9 +152,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         variant: "default",
         className: 'bg-green-500 text-white',
       });
-
-      // Opcional: Resetear el formulario después de un envío exitoso
-      // resetForm(); 
 
     } catch (error) {
       console.error("Error al enviar a n8n:", error);
@@ -293,15 +305,15 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           <div className="space-y-4">
               <div className="flex justify-between items-center">
                   <span className="font-medium">Ope. Gravada</span>
-                  <Input readOnly value={`S/ ${subtotal.toFixed(2)}`} className="max-w-[120px] text-right" />
+                  <Input readOnly value={`S/ ${mtoOperGravadas.toFixed(2)}`} className="max-w-[120px] text-right" />
               </div>
               <div className="flex justify-between items-center">
                   <span className="font-medium">IGV (18%)</span>
-                  <Input readOnly value={`S/ ${igv.toFixed(2)}`} className="max-w-[120px] text-right" />
+                  <Input readOnly value={`S/ ${mtoIGV.toFixed(2)}`} className="max-w-[120px] text-right" />
               </div>
             <div className="flex justify-between items-center text-lg font-bold">
               <span>Importe Total</span>
-              <Input readOnly value={`S/ ${totalAmount.toFixed(2)}`} className="max-w-[120px] text-right text-lg font-bold" />
+              <Input readOnly value={`S/ ${mtoImpVenta.toFixed(2)}`} className="max-w-[120px] text-right text-lg font-bold" />
             </div>
             <div className="flex justify-between items-center">
               <span className="font-medium">Forma de Pago</span>
@@ -310,8 +322,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                       <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                      <SelectItem value="contado">Contado</SelectItem>
-                      <SelectItem value="credito">Crédito</SelectItem>
+                      <SelectItem value="Contado">Contado</SelectItem>
+                      <SelectItem value="Credito">Crédito</SelectItem>
                   </SelectContent>
               </Select>
             </div>
@@ -335,5 +347,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
