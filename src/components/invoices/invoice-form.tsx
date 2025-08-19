@@ -103,12 +103,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const total = subTotal + igv;
   
   useEffect(() => {
-    setTotalInWords(numberToWords(total));
-  }, [total]);
+    if (isClient) {
+      setTotalInWords(numberToWords(total));
+    }
+  }, [total, isClient]);
 
 
   const handleSubmit = async () => {
-    const webhookUrl = 'http://localhost:5678/webhook-test/6132a120-0f35-4330-a7e0-f86344ab4f9c';
+    const webhookUrl = '/api/send-to-n8n';
 
     const invoiceData = {
       tipoDoc: type === 'factura' ? '01' : '03',
