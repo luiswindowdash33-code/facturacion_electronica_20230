@@ -197,12 +197,17 @@ export default function NewCreditNotePage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="client-name">Cliente</Label>
-                    <Input 
-                      id="client-name" 
-                      placeholder="Nombre o Razón Social" 
-                      value={clientName}
-                      onChange={(e) => setClientName(e.target.value)}
-                    />
+                    <div className="flex gap-2">
+                        <Input 
+                          id="client-name" 
+                          placeholder="Nombre o Razón Social" 
+                          value={clientName}
+                          onChange={(e) => setClientName(e.target.value)}
+                        />
+                        <Button variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)}>
+                            <PlusCircle className="h-4 w-4" />
+                        </Button>
+                    </div>
                   </div>
                    <div className="space-y-2">
                       <Label htmlFor="client-doc">RUC/DNI</Label>

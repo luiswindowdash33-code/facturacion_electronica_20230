@@ -102,12 +102,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       correlativo: '1',
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
       
-      // Client details
       numDoc: clientDoc,
       rznSocial: clientName,
-      direccionCliente: "Direccion cliente", // Placeholder
+      direccionCliente: "Direccion cliente",
       
-      // Company details
       company: {
         ruc: 20415800369,
         razonSocial: "LUIS LOPEZ SAC",
@@ -121,7 +119,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         }
       },
       
-      // Totals
       mtoOperGravadas: parseFloat(subTotal.toFixed(2)),
       mtoIGV: parseFloat(igv.toFixed(2)),
       mtoImpVenta: parseFloat(total.toFixed(2)),
@@ -184,12 +181,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                     <Label htmlFor="client-name">Cliente</Label>
-                    <Input 
-                      id="client-name" 
-                      placeholder="Nombre o Razón Social" 
-                      value={clientName}
-                      onChange={(e) => setClientName(e.target.value)}
-                    />
+                     <div className="flex gap-2">
+                        <Input 
+                          id="client-name" 
+                          placeholder="Nombre o Razón Social" 
+                          value={clientName}
+                          onChange={(e) => setClientName(e.target.value)}
+                        />
+                        <Button variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)}>
+                            <PlusCircle className="h-4 w-4" />
+                        </Button>
+                    </div>
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="client-doc">RUC/DNI</Label>
