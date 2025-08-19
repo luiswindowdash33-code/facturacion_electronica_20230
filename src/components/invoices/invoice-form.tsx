@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -46,6 +46,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [clientName, setClientName] = useState('');
   const [clientDoc, setClientDoc] = useState('');
+  const [totalInWords, setTotalInWords] = useState('');
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
 
   const handleProductSelect = (product: typeof products[0]) => {
     setItems(prevItems => [
@@ -94,16 +101,19 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
+  
+  useEffect(() => {
+    setTotalInWords(numberToWords(total));
+  }, [total]);
+
 
   const handleSubmit = async () => {
-    // Esta es la URL de prueba de n8n. Cámbiala por tu URL de producción cuando sea necesario.
     const webhookUrl = 'http://localhost:5678/webhook-test/6132a120-0f35-4330-a7e0-f86344ab4f9c';
 
-    // Construimos el objeto de datos que espera el script de n8n
     const invoiceData = {
       tipoDoc: type === 'factura' ? '01' : '03',
       serie: type === 'factura' ? 'F001' : 'B001',
-      correlativo: '1', // Esto debería ser dinámico en una app real
+      correlativo: '1',
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
       numDoc: clientDoc,
       rznSocial: clientName,
@@ -116,7 +126,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         descripcion: item.description,
         cantidad: item.quantity,
         precio: item.unitPrice,
-        tipAfeIgv: 10, // Asumiendo 'Gravado' por defecto
+        tipAfeIgv: 10,
       }))
     };
     
@@ -302,7 +312,18 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 </div>
               </div>
                <div className="text-xs text-muted-foreground pt-2">
-                  <span className="font-bold">IMPORTE EN LETRAS:</span> {numberToWords(total)}
+                  {isClient ? (
+                    <>
+                      <span className="font-bold">IMPORTE EN LETRAS:</span> {totalInWords}
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-bold">IMPORTE EN LETRAS:</span>
+                      <span className="animate-pulse bg-muted-foreground/20 rounded-md">
+                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                      </span>
+                    </>
+                  )}
               </div>
             </CardContent>
           </Card>
@@ -320,3 +341,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
