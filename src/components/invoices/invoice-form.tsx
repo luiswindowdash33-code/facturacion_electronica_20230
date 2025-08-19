@@ -66,7 +66,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       if (item.id === id) {
         const newItem = { ...item, [field]: value };
         if (field === 'quantity' || field === 'unitPrice') {
-          const quantity = typeof newItem.quantity === 'string' ? parseFloat(newItem.quantity) : newItem.quantity;
+           const quantity = typeof newItem.quantity === 'string' ? parseFloat(newItem.quantity) : newItem.quantity;
           const unitPrice = typeof newItem.unitPrice === 'string' ? parseFloat(newItem.unitPrice) : newItem.unitPrice;
           newItem.total = (quantity || 0) * (unitPrice || 0);
         }
@@ -96,12 +96,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const total = subTotal + igv;
 
   const handleSubmit = async () => {
+    // IMPORTANTE: Reemplazar con la URL de producción de tu webhook de n8n
     const webhookUrl = 'https://webhook.site/b95d4dae-6751-4d35-968b-1428f5370d06';
     
     const invoiceData = {
       tipoDoc: type === 'factura' ? '01' : '03',
       serie: type === 'factura' ? 'F001' : 'B001',
-      correlativo: '1',
+      correlativo: '1', // Esto debería ser dinámico
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
       
       numDoc: clientDoc,
@@ -135,7 +136,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         mtoBaseIgv: parseFloat(item.total.toFixed(2)),
         porcentajeIgv: 18,
         igv: parseFloat((item.total * 0.18).toFixed(2)),
-        tipAfeIgv: 10,
+        tipAfeIgv: 10, // Asumiendo 'Gravado' por defecto
         totalImpuestos: parseFloat((item.total * 0.18).toFixed(2)),
         mtoPrecioUnitario: parseFloat((item.unitPrice * 1.18).toFixed(2))
       })),
@@ -145,6 +146,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         tipo: 'Contado'
       },
     };
+
+    console.log("Enviando a n8n:", JSON.stringify(invoiceData, null, 2));
 
     try {
       const response = await fetch(webhookUrl, {
@@ -159,14 +162,15 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           description: "El comprobante ha sido enviado a n8n correctamente.",
         });
       } else {
-        throw new Error('La respuesta del webhook no fue exitosa.');
+        const errorText = await response.text();
+        throw new Error(`Error del servidor: ${response.status} - ${errorText}`);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error al enviar a n8n:", error);
       toast({
         variant: "destructive",
-        title: "Error",
-        description: "No se pudo enviar el comprobante a n8n.",
+        title: "Error al enviar",
+        description: `No se pudo enviar el comprobante a n8n: ${error.message}`,
       });
     }
   };

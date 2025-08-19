@@ -92,16 +92,17 @@ export default function NewCreditNotePage() {
   const total = subTotal + igv;
   
   const handleSubmit = async () => {
+    // IMPORTANTE: Reemplazar con la URL de producción de tu webhook de n8n
     const webhookUrl = 'https://webhook.site/b95d4dae-6751-4d35-968b-1428f5370d06';
     
     const creditNoteData = {
       tipoDoc: '07',
       serie: 'FC01',
-      correlativo: '1',
+      correlativo: '1', // Esto debería ser dinámico
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
       
       tipDocAfectado: '01',
-      numDocfectado: 'F001-1',
+      numDocfectado: 'F001-1', // Esto debería ser dinámico
       codMotivo: '07',
       desMotivo: 'DEVOLUCION POR ITEM',
 
@@ -136,11 +137,13 @@ export default function NewCreditNotePage() {
         mtoBaseIgv: parseFloat(item.total.toFixed(2)),
         porcentajeIgv: 18,
         igv: parseFloat((item.total * 0.18).toFixed(2)),
-        tipAfeIgv: 10, 
+        tipAfeIgv: 10, // Asumiendo 'Gravado' por defecto
         totalImpuestos: parseFloat((item.total * 0.18).toFixed(2)),
         mtoPrecioUnitario: parseFloat((item.unitPrice * 1.18).toFixed(2))
       })),
     };
+
+    console.log("Enviando a n8n:", JSON.stringify(creditNoteData, null, 2));
 
     try {
       const response = await fetch(webhookUrl, {
@@ -155,14 +158,15 @@ export default function NewCreditNotePage() {
           description: "La nota de crédito ha sido enviada a n8n correctamente.",
         });
       } else {
-        throw new Error('La respuesta del webhook no fue exitosa.');
+        const errorText = await response.text();
+        throw new Error(`Error del servidor: ${response.status} - ${errorText}`);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error al enviar a n8n:", error);
       toast({
         variant: "destructive",
-        title: "Error",
-        description: "No se pudo enviar la nota de crédito a n8n.",
+        title: "Error al enviar",
+        description: `No se pudo enviar la nota de crédito a n8n: ${error.message}`,
       });
     }
   };
