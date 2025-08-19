@@ -66,9 +66,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       if (item.id === id) {
         const newItem = { ...item, [field]: value };
         if (field === 'quantity' || field === 'unitPrice') {
-           const quantity = typeof newItem.quantity === 'string' ? parseFloat(newItem.quantity) : newItem.quantity;
-          const unitPrice = typeof newItem.unitPrice === 'string' ? parseFloat(newItem.unitPrice) : newItem.unitPrice;
-          newItem.total = (quantity || 0) * (unitPrice || 0);
+           const quantity = typeof value === 'string' ? parseFloat(value) : value;
+           const unitPrice = field === 'unitPrice' ? quantity : (typeof newItem.unitPrice === 'string' ? parseFloat(newItem.unitPrice) : newItem.unitPrice);
+           const currentQuantity = field === 'quantity' ? quantity : (typeof newItem.quantity === 'string' ? parseFloat(newItem.quantity) : newItem.quantity);
+          
+          newItem.total = (currentQuantity || 0) * (unitPrice || 0);
         }
         return newItem;
       }
@@ -96,13 +98,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const total = subTotal + igv;
 
   const handleSubmit = async () => {
-    // IMPORTANTE: Reemplazar con la URL de producción de tu webhook de n8n
-    const webhookUrl = 'https://webhook.site/b95d4dae-6751-4d35-968b-1428f5370d06';
+    // Use the internal API route as a proxy
+    const webhookUrl = '/api/send-to-n8n';
     
     const invoiceData = {
       tipoDoc: type === 'factura' ? '01' : '03',
       serie: type === 'factura' ? 'F001' : 'B001',
-      correlativo: '1', // Esto debería ser dinámico
+      correlativo: '1', // This should be dynamic
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
       
       numDoc: clientDoc,
@@ -136,7 +138,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         mtoBaseIgv: parseFloat(item.total.toFixed(2)),
         porcentajeIgv: 18,
         igv: parseFloat((item.total * 0.18).toFixed(2)),
-        tipAfeIgv: 10, // Asumiendo 'Gravado' por defecto
+        tipAfeIgv: 10, // Assuming 'Gravado' by default
         totalImpuestos: parseFloat((item.total * 0.18).toFixed(2)),
         mtoPrecioUnitario: parseFloat((item.unitPrice * 1.18).toFixed(2))
       })),
@@ -147,7 +149,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       },
     };
 
-    console.log("Enviando a n8n:", JSON.stringify(invoiceData, null, 2));
+    console.log("Enviando a n8n via API route:", JSON.stringify(invoiceData, null, 2));
 
     try {
       const response = await fetch(webhookUrl, {
@@ -162,8 +164,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           description: "El comprobante ha sido enviado a n8n correctamente.",
         });
       } else {
-        const errorText = await response.text();
-        throw new Error(`Error del servidor: ${response.status} - ${errorText}`);
+        const errorData = await response.json();
+        throw new Error(errorData.message || `Error del servidor: ${response.status}`);
       }
     } catch (error: any) {
       console.error("Error al enviar a n8n:", error);

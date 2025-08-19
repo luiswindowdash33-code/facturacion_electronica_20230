@@ -62,9 +62,11 @@ export default function NewCreditNotePage() {
       if (item.id === id) {
         const newItem = { ...item, [field]: value };
         if (field === 'quantity' || field === 'unitPrice') {
-           const quantity = typeof newItem.quantity === 'string' ? parseFloat(newItem.quantity) : newItem.quantity;
-          const unitPrice = typeof newItem.unitPrice === 'string' ? parseFloat(newItem.unitPrice) : newItem.unitPrice;
-          newItem.total = (quantity || 0) * (unitPrice || 0);
+           const quantity = typeof value === 'string' ? parseFloat(value) : value;
+           const unitPrice = field === 'unitPrice' ? quantity : (typeof newItem.unitPrice === 'string' ? parseFloat(newItem.unitPrice) : newItem.unitPrice);
+           const currentQuantity = field === 'quantity' ? quantity : (typeof newItem.quantity === 'string' ? parseFloat(newItem.quantity) : newItem.quantity);
+          
+          newItem.total = (currentQuantity || 0) * (unitPrice || 0);
         }
         return newItem;
       }
@@ -92,17 +94,17 @@ export default function NewCreditNotePage() {
   const total = subTotal + igv;
   
   const handleSubmit = async () => {
-    // IMPORTANTE: Reemplazar con la URL de producción de tu webhook de n8n
-    const webhookUrl = 'https://webhook.site/b95d4dae-6751-4d35-968b-1428f5370d06';
+    // Use the internal API route as a proxy
+    const webhookUrl = '/api/send-to-n8n';
     
     const creditNoteData = {
       tipoDoc: '07',
       serie: 'FC01',
-      correlativo: '1', // Esto debería ser dinámico
+      correlativo: '1', // This should be dynamic
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
       
       tipDocAfectado: '01',
-      numDocfectado: 'F001-1', // Esto debería ser dinámico
+      numDocfectado: 'F001-1', // This should be dynamic
       codMotivo: '07',
       desMotivo: 'DEVOLUCION POR ITEM',
 
@@ -137,13 +139,13 @@ export default function NewCreditNotePage() {
         mtoBaseIgv: parseFloat(item.total.toFixed(2)),
         porcentajeIgv: 18,
         igv: parseFloat((item.total * 0.18).toFixed(2)),
-        tipAfeIgv: 10, // Asumiendo 'Gravado' por defecto
+        tipAfeIgv: 10, // Assuming 'Gravado' by default
         totalImpuestos: parseFloat((item.total * 0.18).toFixed(2)),
         mtoPrecioUnitario: parseFloat((item.unitPrice * 1.18).toFixed(2))
       })),
     };
 
-    console.log("Enviando a n8n:", JSON.stringify(creditNoteData, null, 2));
+    console.log("Enviando a n8n via API route:", JSON.stringify(creditNoteData, null, 2));
 
     try {
       const response = await fetch(webhookUrl, {
@@ -158,8 +160,8 @@ export default function NewCreditNotePage() {
           description: "La nota de crédito ha sido enviada a n8n correctamente.",
         });
       } else {
-        const errorText = await response.text();
-        throw new Error(`Error del servidor: ${response.status} - ${errorText}`);
+        const errorData = await response.json();
+        throw new Error(errorData.message || `Error del servidor: ${response.status}`);
       }
     } catch (error: any) {
       console.error("Error al enviar a n8n:", error);
