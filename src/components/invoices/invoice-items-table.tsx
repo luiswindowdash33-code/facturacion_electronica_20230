@@ -41,7 +41,7 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                             <Input
                                 type="number"
                                 value={item.quantity}
-                                onChange={(e) => onItemChange(item.id, 'quantity', parseInt(e.target.value) || 0)}
+                                onChange={(e) => onItemChange(item.id, 'quantity', parseInt(e.target.value))}
                                 className="w-20 h-8"
                             />
                         </TableCell>
@@ -51,8 +51,8 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                              <Input
                                 type="number"
                                 step="0.01"
-                                value={item.unitPrice.toFixed(2)}
-                                onChange={(e) => onItemChange(item.id, 'unitPrice', parseFloat(e.target.value) || 0)}
+                                value={typeof item.unitPrice === 'number' ? item.unitPrice.toFixed(2) : item.unitPrice}
+                                onChange={(e) => onItemChange(item.id, 'unitPrice', parseFloat(e.target.value))}
                                 className="w-28 h-8"
                             />
                         </TableCell>

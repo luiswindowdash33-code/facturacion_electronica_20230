@@ -66,7 +66,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       if (item.id === id) {
         const newItem = { ...item, [field]: value };
         if (field === 'quantity' || field === 'unitPrice') {
-          newItem.total = newItem.quantity * newItem.unitPrice;
+          const quantity = typeof newItem.quantity === 'string' ? parseFloat(newItem.quantity) : newItem.quantity;
+          const unitPrice = typeof newItem.unitPrice === 'string' ? parseFloat(newItem.unitPrice) : newItem.unitPrice;
+          newItem.total = (quantity || 0) * (unitPrice || 0);
         }
         return newItem;
       }
@@ -94,7 +96,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const total = subTotal + igv;
 
   const handleSubmit = async () => {
-    const webhookUrl = 'https://webhook.site/d9dd555a-4d7a-4071-a832-475a28399525';
+    const webhookUrl = 'https://webhook.site/b95d4dae-6751-4d35-968b-1428f5370d06';
     
     const invoiceData = {
       tipoDoc: type === 'factura' ? '01' : '03',
@@ -104,7 +106,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       
       numDoc: clientDoc,
       rznSocial: clientName,
-      direccionCliente: "Direccion cliente",
       
       company: {
         ruc: 20415800369,
