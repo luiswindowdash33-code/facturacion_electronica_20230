@@ -52,18 +52,19 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
-
-  useEffect(() => {
-    setIsClient(true);
-    setTotalInWords(numberToWords(total));
-  }, [total]);
-
+  
   const resetForm = () => {
     setClientName('');
     setClientDoc('');
     setItems([]);
     setDate(new Date());
+    setCorrelative(prev => prev + 1);
   };
+
+  useEffect(() => {
+    setIsClient(true);
+    setTotalInWords(numberToWords(total));
+  }, [total]);
 
   const handleProductSelect = (product: typeof products[0]) => {
     setItems(prevItems => [
@@ -109,7 +110,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
   };
   
-  const handleSubmit = async () => {
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    
     const invoiceData = {
       tipoDoc: type === 'factura' ? '01' : '03',
       serie: type === 'factura' ? 'F001' : 'B001',
@@ -152,7 +155,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           title: "Éxito",
           description: `El comprobante ${invoiceData.serie}-${invoiceData.correlativo} ha sido emitido.`,
         });
-        setCorrelative(prev => prev + 1);
         resetForm();
       } else {
         const errorData = await response.json();
@@ -172,7 +174,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   return (
     <>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="md:col-span-2 space-y-6">
           <Card>
             <CardContent className="p-6">
@@ -186,7 +188,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                           value={clientName}
                           onChange={(e) => setClientName(e.target.value)}
                         />
-                        <Button variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)}>
+                        <Button type="button" variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)}>
                             <PlusCircle className="h-4 w-4" />
                         </Button>
                     </div>
@@ -200,7 +202,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         value={clientDoc}
                         onChange={(e) => setClientDoc(e.target.value)} 
                       />
-                      <Button variant="outline" size="icon" onClick={handleSearchClient}>
+                      <Button type="button" variant="outline" size="icon" onClick={handleSearchClient}>
                         <Search className="h-4 w-4" />
                       </Button>
                     </div>
@@ -253,6 +255,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Popover>
                   <PopoverTrigger asChild>
                     <Button
+                      type="button"
                       variant={"outline"}
                       className={cn(
                         "w-full justify-start text-left font-normal",
@@ -319,11 +322,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                <div className="text-xs text-muted-foreground pt-2">
                   {isClient ? (
                     <>
-                      <span className="font-bold">IMPORTE EN LETRAS:</span> {totalInWords}
+                      <span className="font-bold">SON:</span> {totalInWords}
                     </>
                   ) : (
                     <>
-                      <span className="font-bold">IMPORTE EN LETRAS:</span>
+                      <span className="font-bold">SON:</span>
                       <span className="animate-pulse bg-muted-foreground/20 rounded-md">
                         &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
                       </span>
@@ -332,11 +335,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               </div>
             </CardContent>
           </Card>
-           <Button className="w-full" size="lg" onClick={handleSubmit} disabled={items.length === 0 || !clientDoc}>
+           <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc}>
             {buttonText}
            </Button>
         </div>
-      </div>
+      </form>
       <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}>
         <DialogContent className="sm:max-w-[650px]">
           <DialogHeader>

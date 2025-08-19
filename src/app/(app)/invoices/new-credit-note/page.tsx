@@ -50,17 +50,18 @@ export default function NewCreditNotePage() {
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
 
-  useEffect(() => {
-    setIsClient(true);
-    setTotalInWords(numberToWords(total));
-  }, [total]);
-
   const resetForm = () => {
     setClientName('');
     setClientDoc('');
     setItems([]);
     setDate(new Date());
+    setCorrelative(prev => prev + 1);
   };
+
+  useEffect(() => {
+    setIsClient(true);
+    setTotalInWords(numberToWords(total));
+  }, [total]);
 
   const handleProductSelect = (product: typeof products[0]) => {
     setItems(prevItems => [
@@ -106,7 +107,8 @@ export default function NewCreditNotePage() {
     }
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
     const creditNoteData = {
       tipoDoc: '07',
       serie: 'FC01',
@@ -155,7 +157,6 @@ export default function NewCreditNotePage() {
           title: "Éxito",
           description: `La nota de crédito ${creditNoteData.serie}-${creditNoteData.correlativo} ha sido emitida.`,
         });
-        setCorrelative(prev => prev + 1);
         resetForm();
       } else {
         const errorData = await response.json();
@@ -194,7 +195,7 @@ export default function NewCreditNotePage() {
           <h1 className="text-3xl font-bold tracking-tight mt-4">Nota de Crédito</h1>
         </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="md:col-span-2 space-y-6">
             <Card>
               <CardContent className="p-6">
@@ -208,7 +209,7 @@ export default function NewCreditNotePage() {
                           value={clientName}
                           onChange={(e) => setClientName(e.target.value)}
                         />
-                        <Button variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)}>
+                        <Button type="button" variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)}>
                             <PlusCircle className="h-4 w-4" />
                         </Button>
                     </div>
@@ -222,7 +223,7 @@ export default function NewCreditNotePage() {
                           value={clientDoc}
                           onChange={(e) => setClientDoc(e.target.value)} 
                         />
-                        <Button variant="outline" size="icon" onClick={handleSearchClient}>
+                        <Button type="button" variant="outline" size="icon" onClick={handleSearchClient}>
                           <Search className="h-4 w-4" />
                         </Button>
                       </div>
@@ -246,7 +247,7 @@ export default function NewCreditNotePage() {
                                 </SelectContent>
                             </Select>
                             <Input placeholder="F001-123" />
-                             <Button size="icon" variant="outline"><Search className="h-4 w-4"/></Button>
+                             <Button type="button" size="icon" variant="outline"><Search className="h-4 w-4"/></Button>
                         </div>
                     </div>
                      <div className="space-y-2">
@@ -306,6 +307,7 @@ export default function NewCreditNotePage() {
                   <Popover>
                     <PopoverTrigger asChild>
                       <Button
+                        type="button"
                         variant={"outline"}
                         className={cn("w-full justify-start text-left font-normal",!date && "text-muted-foreground")}>
                         <CalendarIcon className="mr-2 h-4 w-4" />
@@ -351,11 +353,11 @@ export default function NewCreditNotePage() {
                 <div className="text-xs text-muted-foreground pt-2">
                   {isClient ? (
                       <>
-                        <span className="font-bold">IMPORTE EN LETRAS:</span> {totalInWords}
+                        <span className="font-bold">SON:</span> {totalInWords}
                       </>
                     ) : (
                       <>
-                        <span className="font-bold">IMPORTE EN LETRAS:</span>
+                        <span className="font-bold">SON:</span>
                         <span className="animate-pulse bg-muted-foreground/20 rounded-md">
                           &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
                         </span>
@@ -364,11 +366,11 @@ export default function NewCreditNotePage() {
                 </div>
               </CardContent>
             </Card>
-             <Button className="w-full" size="lg" onClick={handleSubmit} disabled={items.length === 0 || !clientDoc}>
+             <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc}>
                Emitir Nota de Crédito
              </Button>
           </div>
-        </div>
+        </form>
       </div>
 
       <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}>
