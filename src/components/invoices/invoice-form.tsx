@@ -103,43 +103,18 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       serie: type === 'factura' ? 'F001' : 'B001',
       correlativo: '1', // This should be dynamic
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
-      
       numDoc: clientDoc,
       rznSocial: clientName,
-      
-      company: {
-        ruc: 20415800369,
-        razonSocial: "LUIS LOPEZ SAC",
-        nombreComercial: "LUIS LOPEZ SAC",
-        address: {
-          direccion: "Direccion empresa",
-          provincia: "LIMA",
-          departamento: "LIMA",
-          distrito: "LIMA",
-          ubigueo: "150101"
-        }
-      },
-      
       mtoOperGravadas: parseFloat(subTotal.toFixed(2)),
       mtoIGV: parseFloat(igv.toFixed(2)),
       mtoImpVenta: parseFloat(total.toFixed(2)),
       legends: [{ code: '1000', value: numberToWords(total) }],
-
-      details: items.map((item, index) => ({
-        codProducto: `P${(index + 1).toString().padStart(3, '0')}`,
-        unidad: "NIU",
+      details: items.map((item) => ({
         descripcion: item.description,
         cantidad: item.quantity,
-        mtoValorUnitario: parseFloat(item.unitPrice.toFixed(2)),
-        mtoValorVenta: parseFloat(item.total.toFixed(2)),
-        mtoBaseIgv: parseFloat(item.total.toFixed(2)),
-        porcentajeIgv: 18,
-        igv: parseFloat((item.total * 0.18).toFixed(2)),
+        precio: item.unitPrice,
         tipAfeIgv: 10, // Assuming 'Gravado' by default
-        totalImpuestos: parseFloat((item.total * 0.18).toFixed(2)),
-        mtoPrecioUnitario: parseFloat((item.unitPrice * 1.18).toFixed(2))
       })),
-      
       formaPago: {
         moneda: "PEN",
         tipo: 'Contado'
