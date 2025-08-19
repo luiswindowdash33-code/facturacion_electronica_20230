@@ -44,6 +44,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [date, setDate] = useState<Date | undefined>(new Date());
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [items, setItems] = useState<InvoiceItem[]>([]);
+  const [clientName, setClientName] = useState('');
+  const [clientDoc, setClientDoc] = useState('');
 
   const handleProductSelect = (product: typeof products[0]) => {
     setItems(prevItems => [
@@ -53,8 +55,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         code: product.code,
         description: product.description,
         quantity: 1,
-        unitPrice: product.price, // Precio base sin IGV
-        total: product.price, // Total sin IGV
+        unitPrice: product.price,
+        total: product.price,
       }
     ]);
   };
@@ -75,27 +77,34 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleItemDelete = (id: string) => {
     setItems(prevItems => prevItems.filter(item => item.id !== id));
   };
+
+  const handleSearchClient = () => {
+    const foundClient = clients.find(c => c.doc === clientDoc);
+    if (foundClient) {
+      setClientName(foundClient.name);
+      toast({ title: 'Cliente encontrado', description: `Se ha cargado la información de ${foundClient.name}` });
+    } else {
+      setClientName('');
+      toast({ variant: 'destructive', title: 'Cliente no encontrado', description: 'El RUC/DNI ingresado no está registrado.' });
+    }
+  };
   
   const subTotal = items.reduce((acc, item) => acc + item.total, 0);
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
 
   const handleSubmit = async () => {
-    const selectedClient = clients[0]; // Placeholder
-    
-    // NOTE: Replace this with your actual n8n Production URL
     const webhookUrl = 'https://webhook.site/d9dd555a-4d7a-4071-a832-475a28399525';
     
     const invoiceData = {
-      // Document details
       tipoDoc: type === 'factura' ? '01' : '03',
       serie: type === 'factura' ? 'F001' : 'B001',
-      correlativo: '1', // Placeholder, should be dynamic
+      correlativo: '1',
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
       
       // Client details
-      numDoc: selectedClient.doc,
-      rznSocial: selectedClient.name,
+      numDoc: clientDoc,
+      rznSocial: clientName,
       direccionCliente: "Direccion cliente", // Placeholder
       
       // Company details
@@ -116,23 +125,26 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       mtoOperGravadas: parseFloat(subTotal.toFixed(2)),
       mtoIGV: parseFloat(igv.toFixed(2)),
       mtoImpVenta: parseFloat(total.toFixed(2)),
-      importeLetras: numberToWords(total),
+      legends: [{ code: '1000', value: numberToWords(total) }],
 
-      // Details array
       details: items.map((item, index) => ({
         codProducto: `P${(index + 1).toString().padStart(3, '0')}`,
+        unidad: "NIU",
         descripcion: item.description,
         cantidad: item.quantity,
         mtoValorUnitario: parseFloat(item.unitPrice.toFixed(2)),
         mtoValorVenta: parseFloat(item.total.toFixed(2)),
-        tipAfeIgv: 10, // Gravado - Operación Onerosa
+        mtoBaseIgv: parseFloat(item.total.toFixed(2)),
+        porcentajeIgv: 18,
         igv: parseFloat((item.total * 0.18).toFixed(2)),
+        tipAfeIgv: 10,
+        totalImpuestos: parseFloat((item.total * 0.18).toFixed(2)),
         mtoPrecioUnitario: parseFloat((item.unitPrice * 1.18).toFixed(2))
       })),
       
-      // Payment
       formaPago: {
-        tipo: 'Contado' // Placeholder
+        moneda: "PEN",
+        tipo: 'Contado'
       },
     };
 
@@ -171,24 +183,27 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             <CardContent className="p-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Cliente</Label>
-                  <div className="flex gap-2">
-                    <Select defaultValue={clients[0].id}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Seleccionar cliente" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {clients.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                    <Button variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)}>
-                      <PlusCircle />
-                    </Button>
-                  </div>
+                    <Label htmlFor="client-name">Cliente</Label>
+                    <Input 
+                      id="client-name" 
+                      placeholder="Nombre o Razón Social" 
+                      value={clientName}
+                      onChange={(e) => setClientName(e.target.value)}
+                    />
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="client-doc">RUC/DNI</Label>
-                    <Input id="client-doc" value={clients[0].doc} readOnly />
+                    <div className="flex gap-2">
+                      <Input 
+                        id="client-doc"
+                        placeholder="Número de documento"
+                        value={clientDoc}
+                        onChange={(e) => setClientDoc(e.target.value)} 
+                      />
+                      <Button variant="outline" size="icon" onClick={handleSearchClient}>
+                        <Search className="h-4 w-4" />
+                      </Button>
+                    </div>
                 </div>
               </div>
             </CardContent>
@@ -322,5 +337,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
