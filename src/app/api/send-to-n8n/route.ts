@@ -1,10 +1,16 @@
 
 import { NextResponse, type NextRequest } from 'next/server';
 
-// IMPORTANTE: Reemplaza esta URL con tu webhook de producción real de n8n
-const N8N_WEBHOOK_URL = 'https://webhook.site/b95d4dae-6751-4d35-968b-1428f5370d06'; // <-- REEMPLAZA ESTO
+// La URL del webhook ahora se lee desde las variables de entorno.
+// Asegúrate de que el archivo .env en la raíz del proyecto tenga la URL correcta.
+const N8N_WEBHOOK_URL = process.env.N8N_WEBHOOK_URL;
 
 export async function POST(request: NextRequest) {
+  if (!N8N_WEBHOOK_URL) {
+    console.error('Error: La variable de entorno N8N_WEBHOOK_URL no está configurada.');
+    return NextResponse.json({ message: 'La configuración del servidor es incorrecta: no se encontró la URL del webhook.' }, { status: 500 });
+  }
+
   try {
     const invoiceData = await request.json();
 
@@ -23,8 +29,10 @@ export async function POST(request: NextRequest) {
       // Intentar parsear el error por si es JSON
       try {
         const errorJson = JSON.parse(errorText);
+        console.error('Error recibido de n8n (JSON):', errorJson);
         return NextResponse.json({ message: `Error from n8n: ${JSON.stringify(errorJson)}` }, { status: response.status });
       } catch (e) {
+        console.error('Error recibido de n8n (texto):', errorText);
         return NextResponse.json({ message: `Error from n8n: ${errorText}` }, { status: response.status });
       }
     }
