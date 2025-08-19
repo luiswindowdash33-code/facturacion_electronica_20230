@@ -134,11 +134,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       }))
     };
     
-    const webhookUrl = 'http://localhost:5678/webhook/6132a120-0f35-4330-a7e0-f86344ab4f9c';
-    console.log("Enviando a n8n (POST):", JSON.stringify(invoiceData, null, 2));
-
     try {
-      const response = await fetch(webhookUrl, {
+      const response = await fetch('/api/send-to-n8n', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(invoiceData),
@@ -152,11 +149,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         setCorrelative(prev => prev + 1);
         resetForm();
       } else {
-        const errorText = await response.json();
-        throw new Error(errorText.message || 'Error del servidor n8n');
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Error desconocido desde el servidor');
       }
     } catch (error: any) {
-      console.error("Error al enviar a n8n:", error);
+      console.error("Error al enviar a la API:", error);
       toast({
         variant: "destructive",
         title: "Error al emitir",
