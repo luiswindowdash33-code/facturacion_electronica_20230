@@ -93,12 +93,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
   };
   
-  const subTotal = items.reduce((acc, item) => acc + item.total, 0);
+  const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
 
   const handleSubmit = async () => {
-    // Use the internal API route as a proxy
+    // Usar la ruta de API interna como proxy
     const webhookUrl = '/api/send-to-n8n';
     
     const invoiceData = {
