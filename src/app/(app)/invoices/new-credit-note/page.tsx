@@ -92,16 +92,16 @@ export default function NewCreditNotePage() {
   const total = subTotal + igv;
   
   const handleSubmit = async () => {
-    const baseUrl = 'http://localhost:5678/webhook-test/6132a120-0f35-4330-a7e0-f86344ab4f9c';
+    const webhookUrl = 'http://localhost:5678/webhook-test/6132a120-0f35-4330-a7e0-f86344ab4f9c';
     
-    const params = new URLSearchParams({
+    const creditNoteData = {
       tipoDoc: '07',
       serie: 'FC01',
       correlativo: '1', // This should be dynamic
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
       
       tipDocAfectado: '01',
-      numDocfectado: 'F001-1', // This should be dynamic
+      numDocAfectado: 'F001-1', // This should be dynamic
       codMotivo: '07',
       desMotivo: 'DEVOLUCION POR ITEM',
 
@@ -112,22 +112,23 @@ export default function NewCreditNotePage() {
       mtoIGV: igv.toFixed(2),
       mtoImpVenta: total.toFixed(2),
       importeLetras: numberToWords(total),
-    });
+      details: items.map(item => ({
+        descripcion: item.description,
+        cantidad: item.quantity,
+        precio: item.unitPrice,
+        tipAfeIgv: 10,
+      })),
+    };
 
-    if (items.length > 0) {
-      params.append('descripcion', items[0].description);
-      params.append('cantidad', items[0].quantity.toString());
-      params.append('precio', items[0].unitPrice.toString());
-      params.append('tipAfeIgv', '10'); 
-    }
-
-    const webhookUrl = `${baseUrl}?${params.toString()}`;
-
-    console.log("Enviando a n8n:", webhookUrl);
+    console.log("Enviando a n8n (POST):", JSON.stringify(creditNoteData, null, 2));
 
     try {
       const response = await fetch(webhookUrl, {
-        method: 'GET',
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(creditNoteData),
       });
 
       if (response.ok) {
@@ -136,8 +137,9 @@ export default function NewCreditNotePage() {
           description: "La nota de crédito ha sido enviada a n8n correctamente.",
         });
       } else {
-        const errorData = await response.json();
-        throw new Error(errorData.message || `Error del servidor: ${response.status}`);
+        const errorText = await response.text();
+        console.error("Respuesta de error de n8n:", errorText);
+        throw new Error(`Error del servidor n8n: ${response.status} - ${errorText}`);
       }
     } catch (error: any) {
       console.error("Error al enviar a n8n:", error);
@@ -351,5 +353,3 @@ export default function NewCreditNotePage() {
     </>
   );
 }
-
-    
