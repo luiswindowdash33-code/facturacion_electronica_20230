@@ -11,12 +11,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: 'La configuración del servidor es incorrecta: no se encontró la URL del webhook.' }, { status: 500 });
   }
 
-  // Validar que la URL no sea de localhost
-  if (N8N_WEBHOOK_URL.includes('localhost') || N8N_WEBHOOK_URL.includes('127.0.0.1')) {
-      console.error('Error: La N8N_WEBHOOK_URL apunta a localhost.');
-      return NextResponse.json({ message: "La URL del webhook apunta a 'localhost', que no es accesible desde el servidor. Por favor, usa tu URL de producción de n8n." }, { status: 500 });
-  }
-
   try {
     const invoiceData = await request.json();
 
