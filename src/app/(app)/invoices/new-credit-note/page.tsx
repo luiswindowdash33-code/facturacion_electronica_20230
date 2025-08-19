@@ -48,9 +48,14 @@ export default function NewCreditNotePage() {
   const [correlative, setCorrelative] = useState(1);
   const [isConfirming, setIsConfirming] = useState(false);
 
+  const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
+  const igv = subTotal * 0.18;
+  const total = subTotal + igv;
+
   useEffect(() => {
     setIsClient(true);
-  }, []);
+    setTotalInWords(numberToWords(total));
+  }, [total]);
 
   const resetForm = () => {
     setClientName('');
@@ -103,18 +108,8 @@ export default function NewCreditNotePage() {
     }
   };
 
-  const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
-  const igv = subTotal * 0.18;
-  const total = subTotal + igv;
-  
-  useEffect(() => {
-    if (isClient) {
-      setTotalInWords(numberToWords(total));
-    }
-  }, [total, isClient]);
-
   const handleSubmit = async () => {
-    setIsConfirming(false); // Close confirmation dialog first
+    setIsConfirming(false); 
 
     const creditNoteData = {
       tipoDoc: '07',
@@ -142,10 +137,11 @@ export default function NewCreditNotePage() {
       })),
     };
 
+    const webhookUrl = 'http://localhost:5678/webhook/6132a120-0f35-4330-a7e0-f86344ab4f9c';
     console.log("Enviando a n8n (POST):", JSON.stringify(creditNoteData, null, 2));
 
     try {
-      const response = await fetch('/api/send-to-n8n', {
+      const response = await fetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(creditNoteData),
@@ -398,5 +394,3 @@ export default function NewCreditNotePage() {
     </>
   );
 }
-
-    
