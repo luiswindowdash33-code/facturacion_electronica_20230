@@ -92,9 +92,9 @@ export default function NewCreditNotePage() {
   const total = subTotal + igv;
   
   const handleSubmit = async () => {
-    const webhookUrl = 'http://localhost:5678/webhook-test/6132a120-0f35-4330-a7e0-f86344ab4f9c';
+    const baseUrl = 'http://localhost:5678/webhook-test/6132a120-0f35-4330-a7e0-f86344ab4f9c';
     
-    const creditNoteData = {
+    const params = new URLSearchParams({
       tipoDoc: '07',
       serie: 'FC01',
       correlativo: '1', // This should be dynamic
@@ -108,26 +108,26 @@ export default function NewCreditNotePage() {
       numDoc: clientDoc,
       rznSocial: clientName,
       
-      mtoOperGravadas: parseFloat(subTotal.toFixed(2)),
-      mtoIGV: parseFloat(igv.toFixed(2)),
-      mtoImpVenta: parseFloat(total.toFixed(2)),
-      legends: [{ code: '1000', value: numberToWords(total) }],
+      mtoOperGravadas: subTotal.toFixed(2),
+      mtoIGV: igv.toFixed(2),
+      mtoImpVenta: total.toFixed(2),
+      importeLetras: numberToWords(total),
+    });
 
-      details: items.map((item) => ({
-        descripcion: item.description,
-        cantidad: item.quantity,
-        precio: item.unitPrice,
-        tipAfeIgv: 10,
-      })),
-    };
+    if (items.length > 0) {
+      params.append('descripcion', items[0].description);
+      params.append('cantidad', items[0].quantity.toString());
+      params.append('precio', items[0].unitPrice.toString());
+      params.append('tipAfeIgv', '10'); 
+    }
 
-    console.log("Enviando a n8n:", JSON.stringify(creditNoteData, null, 2));
+    const webhookUrl = `${baseUrl}?${params.toString()}`;
+
+    console.log("Enviando a n8n:", webhookUrl);
 
     try {
       const response = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(creditNoteData),
+        method: 'GET',
       });
 
       if (response.ok) {
@@ -351,3 +351,5 @@ export default function NewCreditNotePage() {
     </>
   );
 }
+
+    

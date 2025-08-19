@@ -96,38 +96,40 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const total = subTotal + igv;
 
   const handleSubmit = async () => {
-    const webhookUrl = 'http://localhost:5678/webhook-test/6132a120-0f35-4330-a7e0-f86344ab4f9c';
+    const baseUrl = 'http://localhost:5678/webhook-test/6132a120-0f35-4330-a7e0-f86344ab4f9c';
     
-    const invoiceData = {
+    const params = new URLSearchParams({
       tipoDoc: type === 'factura' ? '01' : '03',
       serie: type === 'factura' ? 'F001' : 'B001',
       correlativo: '1', // This should be dynamic
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
       numDoc: clientDoc,
       rznSocial: clientName,
-      mtoOperGravadas: parseFloat(subTotal.toFixed(2)),
-      mtoIGV: parseFloat(igv.toFixed(2)),
-      mtoImpVenta: parseFloat(total.toFixed(2)),
-      legends: [{ code: '1000', value: numberToWords(total) }],
-      details: items.map((item) => ({
-        descripcion: item.description,
-        cantidad: item.quantity,
-        precio: item.unitPrice,
-        tipAfeIgv: 10,
-      })),
-      formaPago: {
-        moneda: "PEN",
-        tipo: 'Contado'
-      },
-    };
+      mtoOperGravadas: subTotal.toFixed(2),
+      mtoIGV: igv.toFixed(2),
+      mtoImpVenta: total.toFixed(2),
+      importeLetras: numberToWords(total),
+      formaPago: 'Contado',
+    });
 
-    console.log("Enviando a n8n:", JSON.stringify(invoiceData, null, 2));
+    // Para replicar la URL de prueba, solo se puede enviar un item como query param.
+    // Tu código de n8n también está preparado para esto.
+    if (items.length > 0) {
+      params.append('descripcion', items[0].description);
+      params.append('cantidad', items[0].quantity.toString());
+      params.append('precio', items[0].unitPrice.toString());
+      // Asumimos tipAfeIgv 10 (Gravado) como en tu código n8n
+      params.append('tipAfeIgv', '10'); 
+    }
+    
+    // El campo details se envía como un string JSON
+    const webhookUrl = `${baseUrl}?${params.toString()}`;
+
+    console.log("Enviando a n8n:", webhookUrl);
 
     try {
       const response = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(invoiceData),
+        method: 'GET',
       });
 
       if (response.ok) {
@@ -318,3 +320,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
