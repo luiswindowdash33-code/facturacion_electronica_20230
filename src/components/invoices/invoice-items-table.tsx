@@ -29,9 +29,9 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                     <TableHead className="w-[10%]">CANTIDAD</TableHead>
                     <TableHead className="w-[15%]">CÓDIGO</TableHead>
                     <TableHead className="w-[40%]">DESCRIPCIÓN</TableHead>
-                    <TableHead className="w-[15%]">P.UNIT</TableHead>
+                    <TableHead className="w-[10%]">P.UNIT</TableHead>
                     <TableHead className="w-[10%]">TOTAL</TableHead>
-                    <TableHead className="w-[10%]">ACCIONES</TableHead>
+                    <TableHead className="w-[15%]">ACCIONES</TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
