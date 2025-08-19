@@ -23,15 +23,15 @@ interface InvoiceItemsTableProps {
 
 export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: InvoiceItemsTableProps) {
     return (
-        <Table>
+        <Table className="table-fixed w-full">
             <TableHeader>
                 <TableRow>
-                    <TableHead className="w-[100px]">CANTIDAD</TableHead>
-                    <TableHead className="w-[110px]">CÓDIGO</TableHead>
-                    <TableHead>DESCRIPCIÓN</TableHead>
-                    <TableHead className="w-[120px]">P.UNIT</TableHead>
-                    <TableHead className="w-[120px]">TOTAL</TableHead>
-                    <TableHead className="w-[100px]">ACCIONES</TableHead>
+                    <TableHead className="w-[10%]">CANTIDAD</TableHead>
+                    <TableHead className="w-[15%]">CÓDIGO</TableHead>
+                    <TableHead className="w-[40%]">DESCRIPCIÓN</TableHead>
+                    <TableHead className="w-[15%]">P.UNIT</TableHead>
+                    <TableHead className="w-[10%]">TOTAL</TableHead>
+                    <TableHead className="w-[10%]">ACCIONES</TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
@@ -42,7 +42,7 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                                 type="number"
                                 value={item.quantity}
                                 onChange={(e) => onItemChange(item.id, 'quantity', parseInt(e.target.value))}
-                                className="w-20 h-8"
+                                className="h-8 w-full"
                             />
                         </TableCell>
                         <TableCell className="py-1">{item.code}</TableCell>
@@ -53,7 +53,7 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                                 step="0.01"
                                 value={typeof item.unitPrice === 'number' ? item.unitPrice.toFixed(2) : item.unitPrice}
                                 onChange={(e) => onItemChange(item.id, 'unitPrice', parseFloat(e.target.value))}
-                                className="w-24 h-8"
+                                className="h-8 w-full"
                             />
                         </TableCell>
                         {/* El total que se muestra es el valor de venta CON IGV */}
