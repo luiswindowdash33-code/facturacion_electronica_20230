@@ -16,6 +16,7 @@ import { useState } from "react";
 import { ClientForm } from "../clients/client-form";
 import { ProductSelect } from "./product-select";
 import { InvoiceItemsTable, type InvoiceItem } from "./invoice-items-table";
+import { useToast } from "@/hooks/use-toast";
 
 interface InvoiceFormProps {
   type: 'factura' | 'boleta';
@@ -38,6 +39,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [clientDoc, setClientDoc] = useState('');
   const [clientName, setClientName] = useState('');
   const [items, setItems] = useState<InvoiceItem[]>([]);
+  const [paymentMethod, setPaymentMethod] = useState('contado');
+
+  const { toast } = useToast();
 
   const isFactura = type === 'factura';
 
@@ -86,177 +90,240 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const totalAmountInWords = numberToWords(totalAmount);
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const invoiceData = {
+      type,
+      serie: isFactura ? 'F001' : 'B001',
+      correlativo: '0005', // This should be dynamic
+      moneda: 'soles',
+      fecha: date ? format(date, 'yyyy-MM-dd') : '',
+      fechaVencimiento: dueDate ? format(dueDate, 'yyyy-MM-dd') : '',
+      tipoOperacion: 'Venta interna',
+      cliente: {
+        doc: clientDoc,
+        nombre: clientName,
+      },
+      items,
+      totales: {
+        operacionGravada: subtotal.toFixed(2),
+        igv: igv.toFixed(2),
+        importeTotal: totalAmount.toFixed(2),
+        importeEnLetras: totalAmountInWords,
+      },
+      formaPago: paymentMethod,
+    };
+    
+    // IMPORTANTE: Reemplaza esta URL con tu webhook de n8n
+    const webhookUrl = 'https://webhook.site/d4a3b8d9-2e1a-4f3b-8b9a-1b9c7d8e2a6f'; // << REEMPLAZAR
+
+    try {
+      const response = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(invoiceData),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      toast({
+        title: "¡Éxito!",
+        description: "El comprobante ha sido enviado a n8n correctamente.",
+        variant: "default",
+        className: 'bg-green-500 text-white',
+      });
+
+      // Opcional: Resetear el formulario después de un envío exitoso
+      // resetForm(); 
+
+    } catch (error) {
+      console.error("Error al enviar a n8n:", error);
+      toast({
+        title: "Error de envío",
+        description: "No se pudo enviar el comprobante a n8n. Inténtalo de nuevo.",
+        variant: "destructive",
+      });
+    }
+  };
+
 
   return (
     <>
-    <div className="space-y-6">
-      <Card>
-        <CardContent className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-6">
-            <div className="space-y-2">
-              <Label>Tipo Comprobante</Label>
-              <Input readOnly value={isFactura ? 'FACTURA' : 'BOLETA'} className="font-medium bg-gray-100" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="serie">Serie</Label>
-              <Select defaultValue={isFactura ? 'F001' : 'B001'}>
-                <SelectTrigger id="serie">
-                  <SelectValue placeholder="Seleccionar" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={isFactura ? 'F001' : 'B001'}>{isFactura ? 'F001' : 'B001'}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="correlativo">Correlativo</Label>
-              <Input id="correlativo" placeholder="0005" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="moneda">Moneda</Label>
-              <Select defaultValue="soles">
-                <SelectTrigger id="moneda">
-                  <SelectValue placeholder="Seleccionar" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="soles">Soles</SelectItem>
-                  <SelectItem value="dolares">Dólares</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="fecha">Fecha</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")}>
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {date ? format(date, "dd/MM/yyyy") : <span>dd/mm/aaaa</span>}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar mode="single" selected={date} onSelect={setDate} initialFocus />
-                </PopoverContent>
-              </Popover>
-            </div>
-             <div className="space-y-2">
-              <Label htmlFor="vencimiento">F. Vencimiento</Label>
-               <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !dueDate && "text-muted-foreground")}>
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dueDate ? format(dueDate, "dd/MM/yyyy") : <span>dd/mm/aaaa</span>}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar mode="single" selected={dueDate} onSelect={setDueDate} initialFocus />
-                </PopoverContent>
-              </Popover>
-            </div>
-             <div className="space-y-2">
-              <Label htmlFor="operacion">Tipo de operación</Label>
-              <Select defaultValue="interna">
-                <SelectTrigger id="operacion">
-                  <SelectValue placeholder="Seleccionar" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="interna">Venta interna</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-                <div className="space-y-2">
-                    <Label htmlFor="client-doc">DNI/RUC</Label>
-                    <div className="flex gap-2">
-                        <Input id="client-doc" placeholder="Buscar por DNI o RUC" value={clientDoc} onChange={(e) => setClientDoc(e.target.value)} />
-                        <Button size="icon" variant="outline" onClick={handleSearchClient}><Search /></Button>
-                    </div>
-                </div>
-                 <div className="space-y-2">
-                    <Label htmlFor="client-name">Razón Social</Label>
-                    <Input id="client-name" placeholder="Nombre o Razón Social" value={clientName} onChange={(e) => setClientName(e.target.value)} />
-                </div>
-            </div>
-             <div className="flex items-end">
-                <Button onClick={() => setIsClientModalOpen(true)} className="w-full">Nuevo Cliente</Button>
-            </div>
-             <div className="lg:col-span-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-                <div className="space-y-2 md:col-span-2">
-                    <Label htmlFor="producto">Producto</Label>
-                    <ProductSelect onProductSelect={handleProductSelect}/>
-                </div>
-                 <div className="flex items-end">
-                    <Button className="w-full">Item Detallado</Button>
-                </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent className="p-6">
-            {items.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-4 text-center text-muted-foreground h-48 border-2 border-dashed rounded-lg">
-                    <Archive className="h-12 w-12" />
-                    <Button variant="outline" onClick={() => {
-                         const sampleProduct = { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', price: 'S/ 106.20' };
-                         handleProductSelect(sampleProduct);
-                    }}>
-                        <PlusCircle className="mr-2 h-4 w-4" />Agregar un item
+    <form onSubmit={handleSubmit}>
+      <div className="space-y-6">
+        <Card>
+          <CardContent className="p-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-6">
+              <div className="space-y-2">
+                <Label>Tipo Comprobante</Label>
+                <Input readOnly value={isFactura ? 'FACTURA' : 'BOLETA'} className="font-medium bg-gray-100" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="serie">Serie</Label>
+                <Select defaultValue={isFactura ? 'F001' : 'B001'}>
+                  <SelectTrigger id="serie">
+                    <SelectValue placeholder="Seleccionar" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={isFactura ? 'F001' : 'B001'}>{isFactura ? 'F001' : 'B001'}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="correlativo">Correlativo</Label>
+                <Input id="correlativo" placeholder="0005" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="moneda">Moneda</Label>
+                <Select defaultValue="soles">
+                  <SelectTrigger id="moneda">
+                    <SelectValue placeholder="Seleccionar" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="soles">Soles</SelectItem>
+                    <SelectItem value="dolares">Dólares</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="fecha">Fecha</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")}>
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {date ? format(date, "dd/MM/yyyy") : <span>dd/mm/aaaa</span>}
                     </Button>
-                </div>
-            ) : (
-                <InvoiceItemsTable 
-                    items={items} 
-                    onItemChange={handleItemChange} 
-                    onItemDelete={handleItemDelete} 
-                />
-            )}
-        </CardContent>
-      </Card>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar mode="single" selected={date} onSelect={setDate} initialFocus />
+                  </PopoverContent>
+                </Popover>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="vencimiento">F. Vencimiento</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !dueDate && "text-muted-foreground")}>
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dueDate ? format(dueDate, "dd/MM/yyyy") : <span>dd/mm/aaaa</span>}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar mode="single" selected={dueDate} onSelect={setDueDate} initialFocus />
+                  </PopoverContent>
+                </Popover>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="operacion">Tipo de operación</Label>
+                <Select defaultValue="interna">
+                  <SelectTrigger id="operacion">
+                    <SelectValue placeholder="Seleccionar" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="interna">Venta interna</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                  <div className="space-y-2">
+                      <Label htmlFor="client-doc">DNI/RUC</Label>
+                      <div className="flex gap-2">
+                          <Input id="client-doc" placeholder="Buscar por DNI o RUC" value={clientDoc} onChange={(e) => setClientDoc(e.target.value)} />
+                          <Button type="button" size="icon" variant="outline" onClick={handleSearchClient}><Search /></Button>
+                      </div>
+                  </div>
+                  <div className="space-y-2">
+                      <Label htmlFor="client-name">Razón Social</Label>
+                      <Input id="client-name" placeholder="Nombre o Razón Social" value={clientName} onChange={(e) => setClientName(e.target.value)} />
+                  </div>
+              </div>
+              <div className="flex items-end">
+                  <Button type="button" onClick={() => setIsClientModalOpen(true)} className="w-full">Nuevo Cliente</Button>
+              </div>
+              <div className="lg:col-span-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                  <div className="space-y-2 md:col-span-2">
+                      <Label htmlFor="producto">Producto</Label>
+                      <ProductSelect onProductSelect={handleProductSelect}/>
+                  </div>
+                  <div className="flex items-end">
+                      <Button type="button" className="w-full">Item Detallado</Button>
+                  </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        <div className="space-y-4">
-             <Card>
-                <CardContent className="p-4 flex items-center gap-4">
-                    <Label className="min-w-max">IMPORTE EN LETRAS</Label>
-                    <Input readOnly value={totalAmountInWords} className="font-medium bg-gray-100" />
-                </CardContent>
-            </Card>
-        </div>
+        <Card>
+          <CardContent className="p-6">
+              {items.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-4 text-center text-muted-foreground h-48 border-2 border-dashed rounded-lg">
+                      <Archive className="h-12 w-12" />
+                      <Button type="button" variant="outline" onClick={() => {
+                          const sampleProduct = { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', price: 'S/ 106.20' };
+                          handleProductSelect(sampleProduct);
+                      }}>
+                          <PlusCircle className="mr-2 h-4 w-4" />Agregar un item
+                      </Button>
+                  </div>
+              ) : (
+                  <InvoiceItemsTable 
+                      items={items} 
+                      onItemChange={handleItemChange} 
+                      onItemDelete={handleItemDelete} 
+                  />
+              )}
+          </CardContent>
+        </Card>
 
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div className="space-y-4">
+              <Card>
+                  <CardContent className="p-4 flex items-center gap-4">
+                      <Label className="min-w-max">IMPORTE EN LETRAS</Label>
+                      <Input readOnly value={totalAmountInWords} className="font-medium bg-gray-100" />
+                  </CardContent>
+              </Card>
+          </div>
+
+          <div className="space-y-4">
+              <div className="flex justify-between items-center">
+                  <span className="font-medium">Ope. Gravada</span>
+                  <Input readOnly value={`S/ ${subtotal.toFixed(2)}`} className="max-w-[120px] text-right" />
+              </div>
+              <div className="flex justify-between items-center">
+                  <span className="font-medium">IGV (18%)</span>
+                  <Input readOnly value={`S/ ${igv.toFixed(2)}`} className="max-w-[120px] text-right" />
+              </div>
+            <div className="flex justify-between items-center text-lg font-bold">
+              <span>Importe Total</span>
+              <Input readOnly value={`S/ ${totalAmount.toFixed(2)}`} className="max-w-[120px] text-right text-lg font-bold" />
+            </div>
             <div className="flex justify-between items-center">
-                <span className="font-medium">Ope. Gravada</span>
-                <Input readOnly value={`S/ ${subtotal.toFixed(2)}`} className="max-w-[120px] text-right" />
+              <span className="font-medium">Forma de Pago</span>
+              <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+                  <SelectTrigger className="max-w-[120px]">
+                      <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                      <SelectItem value="contado">Contado</SelectItem>
+                      <SelectItem value="credito">Crédito</SelectItem>
+                  </SelectContent>
+              </Select>
             </div>
-             <div className="flex justify-between items-center">
-                <span className="font-medium">IGV (18%)</span>
-                <Input readOnly value={`S/ ${igv.toFixed(2)}`} className="max-w-[120px] text-right" />
-            </div>
-          <div className="flex justify-between items-center text-lg font-bold">
-            <span>Importe Total</span>
-            <Input readOnly value={`S/ ${totalAmount.toFixed(2)}`} className="max-w-[120px] text-right text-lg font-bold" />
-          </div>
-           <div className="flex justify-between items-center">
-            <span className="font-medium">Forma de Pago</span>
-            <Select defaultValue="contado">
-                <SelectTrigger className="max-w-[120px]">
-                    <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem value="contado">Contado</SelectItem>
-                    <SelectItem value="credito">Crédito</SelectItem>
-                </SelectContent>
-            </Select>
           </div>
         </div>
-      </div>
 
-       <div className="flex justify-end gap-2 mt-4">
-          <Button variant="outline">Cancelar</Button>
-          <Button>Guardar y Emitir</Button>
-        </div>
-    </div>
+        <div className="flex justify-end gap-2 mt-4">
+            <Button variant="outline" type="button">Cancelar</Button>
+            <Button type="submit">Guardar y Emitir</Button>
+          </div>
+      </div>
+    </form>
      <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}>
         <DialogContent className="sm:max-w-[650px]">
           <DialogHeader>
@@ -268,3 +335,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
