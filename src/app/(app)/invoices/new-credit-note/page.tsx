@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, Archive, PlusCircle, Search } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
@@ -44,10 +45,19 @@ export default function NewCreditNotePage() {
   const [clientDoc, setClientDoc] = useState('');
   const [totalInWords, setTotalInWords] = useState('');
   const [isClient, setIsClient] = useState(false);
+  const [correlative, setCorrelative] = useState(1);
+  const [isConfirming, setIsConfirming] = useState(false);
 
   useEffect(() => {
     setIsClient(true);
   }, []);
+
+  const resetForm = () => {
+    setClientName('');
+    setClientDoc('');
+    setItems([]);
+    setDate(new Date());
+  };
 
   const handleProductSelect = (product: typeof products[0]) => {
     setItems(prevItems => [
@@ -104,16 +114,16 @@ export default function NewCreditNotePage() {
   }, [total, isClient]);
 
   const handleSubmit = async () => {
-    const webhookUrl = '/api/send-to-n8n';
-    
+    setIsConfirming(false); // Close confirmation dialog first
+
     const creditNoteData = {
       tipoDoc: '07',
       serie: 'FC01',
-      correlativo: '1', // This should be dynamic
+      correlativo: String(correlative).padStart(6, '0'),
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
       
       tipDocAfectado: '01',
-      numDocAfectado: 'F001-1', // This should be dynamic
+      numDocAfectado: 'F001-1',
       codMotivo: '07',
       desMotivo: 'DEVOLUCION POR ITEM',
 
@@ -135,30 +145,29 @@ export default function NewCreditNotePage() {
     console.log("Enviando a n8n (POST):", JSON.stringify(creditNoteData, null, 2));
 
     try {
-      const response = await fetch(webhookUrl, {
+      const response = await fetch('/api/send-to-n8n', {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(creditNoteData),
       });
 
       if (response.ok) {
         toast({
           title: "Éxito",
-          description: "La nota de crédito ha sido enviada a n8n correctamente.",
+          description: `La nota de crédito ${creditNoteData.serie}-${creditNoteData.correlativo} ha sido emitida.`,
         });
+        setCorrelative(prev => prev + 1);
+        resetForm();
       } else {
-        const errorText = await response.text();
-        console.error("Respuesta de error de n8n:", errorText);
-        throw new Error(`Error del servidor n8n: ${response.status} - ${errorText}`);
+        const errorText = await response.json();
+        throw new Error(errorText.message || 'Error del servidor n8n');
       }
     } catch (error: any) {
       console.error("Error al enviar a n8n:", error);
       toast({
         variant: "destructive",
-        title: "Error al enviar",
-        description: `No se pudo enviar la nota de crédito a n8n: ${error.message}`,
+        title: "Error al emitir",
+        description: `No se pudo emitir la nota de crédito: ${error.message}`,
       });
     }
   };
@@ -175,7 +184,7 @@ export default function NewCreditNotePage() {
               </BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
-                <BreadcrumbLink href="/invoices/new-invoice">Comprobantes</BreadcrumbLink>
+                <BreadcrumbLink href="/invoices">Comprobantes</BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
@@ -188,7 +197,6 @@ export default function NewCreditNotePage() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="md:col-span-2 space-y-6">
-            {/* Client Card */}
             <Card>
               <CardContent className="p-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -224,8 +232,7 @@ export default function NewCreditNotePage() {
               </CardContent>
             </Card>
 
-             {/* Affected Document Card */}
-            <Card>
+             <Card>
                 <CardContent className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                         <Label>Documento a Modificar</Label>
@@ -258,7 +265,6 @@ export default function NewCreditNotePage() {
                 </CardContent>
             </Card>
             
-            {/* Items Card */}
             <Card>
               <CardContent className="p-6 space-y-4">
                 <ProductSelect onProductSelect={handleProductSelect} />
@@ -278,7 +284,6 @@ export default function NewCreditNotePage() {
             </Card>
           </div>
 
-          {/* Invoice Details Card */}
           <div className="space-y-6">
             <Card>
               <CardContent className="p-6 space-y-4">
@@ -294,7 +299,7 @@ export default function NewCreditNotePage() {
                          <SelectItem value="BC01">BC01</SelectItem>
                       </SelectContent>
                     </Select>
-                    <Input value="000001" readOnly />
+                    <Input value={String(correlative).padStart(6, '0')} readOnly />
                   </div>
                 </div>
                 <div className="space-y-2">
@@ -360,7 +365,9 @@ export default function NewCreditNotePage() {
                 </div>
               </CardContent>
             </Card>
-             <Button className="w-full" size="lg" onClick={handleSubmit}>Guardar y Emitir</Button>
+             <Button className="w-full" size="lg" onClick={() => setIsConfirming(true)} disabled={items.length === 0 || !clientDoc}>
+               Emitir Nota de Crédito
+             </Button>
           </div>
         </div>
       </div>
@@ -373,6 +380,23 @@ export default function NewCreditNotePage() {
           <ClientForm onSave={() => setIsClientModalOpen(false)} onCancel={() => setIsClientModalOpen(false)}/>
         </DialogContent>
       </Dialog>
+      
+       <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Confirmar Emisión?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se emitirá una nota de crédito a nombre de <span className="font-bold">{clientName || 'Consumidor Final'}</span> por un total de <span className="font-bold">S/ {total.toFixed(2)}</span>. Esta acción no se puede deshacer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleSubmit}>Confirmar Emisión</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
+
+    

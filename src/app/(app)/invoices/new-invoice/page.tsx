@@ -13,7 +13,7 @@ export default function NewInvoicePage() {
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-              <BreadcrumbLink href="/invoices/new-invoice">Comprobantes</BreadcrumbLink>
+              <BreadcrumbLink href="/invoices">Comprobantes</BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
@@ -21,9 +21,11 @@ export default function NewInvoicePage() {
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        <h1 className="text-3xl font-bold tracking-tight mt-4">Factura</h1>
+        <h1 className="text-3xl font-bold tracking-tight mt-4">Nueva Factura</h1>
       </header>
       <InvoiceForm type="factura" />
     </div>
   );
 }
+
+    
