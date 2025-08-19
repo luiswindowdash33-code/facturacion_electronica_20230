@@ -152,7 +152,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       const response = await fetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(invoiceData),
+        body: JSON.stringify({ body: invoiceData }),
       });
 
       if (response.ok) {
