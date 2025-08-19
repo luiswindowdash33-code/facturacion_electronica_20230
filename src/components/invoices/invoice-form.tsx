@@ -9,7 +9,6 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, Archive, PlusCircle, Search } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
@@ -49,8 +48,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [totalInWords, setTotalInWords] = useState('');
   const [isClient, setIsClient] = useState(false);
   const [correlative, setCorrelative] = useState(1);
-  const [isConfirming, setIsConfirming] = useState(false);
-
+  
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
@@ -112,8 +110,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
   
   const handleSubmit = async () => {
-    setIsConfirming(false);
-
     const invoiceData = {
       tipoDoc: type === 'factura' ? '01' : '03',
       serie: type === 'factura' ? 'F001' : 'B001',
@@ -336,7 +332,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               </div>
             </CardContent>
           </Card>
-           <Button className="w-full" size="lg" onClick={() => setIsConfirming(true)} disabled={items.length === 0 || !clientDoc}>
+           <Button className="w-full" size="lg" onClick={handleSubmit} disabled={items.length === 0 || !clientDoc}>
             {buttonText}
            </Button>
         </div>
@@ -349,21 +345,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           <ClientForm onSave={() => setIsClientModalOpen(false)} onCancel={() => setIsClientModalOpen(false)}/>
         </DialogContent>
       </Dialog>
-      
-      <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>¿Confirmar Emisión?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Se emitirá {type === 'factura' ? 'una factura' : 'una boleta'} a nombre de <span className="font-bold">{clientName || 'Consumidor Final'}</span> por un total de <span className="font-bold">S/ {total.toFixed(2)}</span>. Esta acción no se puede deshacer.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleSubmit}>Confirmar Emisión</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }

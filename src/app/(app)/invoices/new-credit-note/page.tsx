@@ -9,7 +9,6 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, Archive, PlusCircle, Search } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
@@ -46,8 +45,7 @@ export default function NewCreditNotePage() {
   const [totalInWords, setTotalInWords] = useState('');
   const [isClient, setIsClient] = useState(false);
   const [correlative, setCorrelative] = useState(1);
-  const [isConfirming, setIsConfirming] = useState(false);
-
+  
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
@@ -109,8 +107,6 @@ export default function NewCreditNotePage() {
   };
 
   const handleSubmit = async () => {
-    setIsConfirming(false); 
-
     const creditNoteData = {
       tipoDoc: '07',
       serie: 'FC01',
@@ -368,7 +364,7 @@ export default function NewCreditNotePage() {
                 </div>
               </CardContent>
             </Card>
-             <Button className="w-full" size="lg" onClick={() => setIsConfirming(true)} disabled={items.length === 0 || !clientDoc}>
+             <Button className="w-full" size="lg" onClick={handleSubmit} disabled={items.length === 0 || !clientDoc}>
                Emitir Nota de Crédito
              </Button>
           </div>
@@ -383,21 +379,6 @@ export default function NewCreditNotePage() {
           <ClientForm onSave={() => setIsClientModalOpen(false)} onCancel={() => setIsClientModalOpen(false)}/>
         </DialogContent>
       </Dialog>
-      
-       <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>¿Confirmar Emisión?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Se emitirá una nota de crédito a nombre de <span className="font-bold">{clientName || 'Consumidor Final'}</span> por un total de <span className="font-bold">S/ {total.toFixed(2)}</span>. Esta acción no se puede deshacer.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleSubmit}>Confirmar Emisión</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }
