@@ -125,7 +125,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       mtoImpVenta: parseFloat(total.toFixed(2)),
       legends: [{ code: '1000', value: numberToWords(total) }],
 
-      inputDetails: items.map((item, index) => ({
+      details: items.map((item, index) => ({
         codProducto: `P${(index + 1).toString().padStart(3, '0')}`,
         unidad: "NIU",
         descripcion: item.description,
