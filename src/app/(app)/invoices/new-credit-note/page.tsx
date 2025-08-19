@@ -148,7 +148,7 @@ export default function NewCreditNotePage() {
       const response = await fetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ body: creditNoteData }),
+        body: JSON.stringify(creditNoteData),
       });
 
       if (response.ok) {
