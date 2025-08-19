@@ -27,11 +27,11 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
             <TableHeader>
                 <TableRow>
                     <TableHead className="w-[100px]">CANTIDAD</TableHead>
-                    <TableHead className="w-[120px]">CÓDIGO</TableHead>
-                    <TableHead>DESCRIPCIÓN</TableHead>
-                    <TableHead className="w-[120px]">P.UNIT</TableHead>
-                    <TableHead className="w-[120px]">TOTAL</TableHead>
-                    <TableHead className="w-[120px]">ACCIONES</TableHead>
+                    <TableHead className="w-[100px]">CÓDIGO</TableHead>
+                    <TableHead className="w-[300px]">DESCRIPCIÓN</TableHead>
+                    <TableHead className="w-[110px]">P.UNIT</TableHead>
+                    <TableHead className="w-[110px]">TOTAL</TableHead>
+                    <TableHead className="w-[100px]">ACCIONES</TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
@@ -53,7 +53,7 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                                 step="0.01"
                                 value={typeof item.unitPrice === 'number' ? item.unitPrice.toFixed(2) : item.unitPrice}
                                 onChange={(e) => onItemChange(item.id, 'unitPrice', parseFloat(e.target.value))}
-                                className="w-28 h-8"
+                                className="w-24 h-8"
                             />
                         </TableCell>
                         {/* El total que se muestra es el valor de venta CON IGV */}
