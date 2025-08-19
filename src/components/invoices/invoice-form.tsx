@@ -17,6 +17,7 @@ import { ClientForm } from "@/components/clients/client-form";
 import { ProductSelect } from "@/components/invoices/product-select";
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 
 const clients = [
   { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc' },
@@ -48,17 +49,31 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [totalInWords, setTotalInWords] = useState('');
   const [isClient, setIsClient] = useState(false);
   const [correlative, setCorrelative] = useState(1);
-  
+  const [isConfirming, setIsConfirming] = useState(false);
+
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
   
+  const correlativeKey = `correlative_${type}`;
+
+  useEffect(() => {
+    const savedCorrelative = localStorage.getItem(correlativeKey);
+    if (savedCorrelative) {
+      setCorrelative(parseInt(savedCorrelative, 10));
+    } else {
+      setCorrelative(1);
+    }
+  }, [type, correlativeKey]);
+
   const resetForm = () => {
     setClientName('');
     setClientDoc('');
     setItems([]);
     setDate(new Date());
-    setCorrelative(prev => prev + 1);
+    const newCorrelative = correlative + 1;
+    setCorrelative(newCorrelative);
+    localStorage.setItem(correlativeKey, String(newCorrelative));
   };
 
   useEffect(() => {
@@ -110,8 +125,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
   };
   
-  const handleSubmit = async (event: React.FormEvent) => {
+  const handleOpenConfirmDialog = (event: React.FormEvent) => {
     event.preventDefault();
+    setIsConfirming(true);
+  };
+  
+  const handleSubmit = async () => {
+    setIsConfirming(false);
     
     const invoiceData = {
       tipoDoc: type === 'factura' ? '01' : '03',
@@ -174,7 +194,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <form onSubmit={handleOpenConfirmDialog} className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="md:col-span-2 space-y-6">
           <Card>
             <CardContent className="p-6">
@@ -322,11 +342,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                <div className="text-xs text-muted-foreground pt-2">
                   {isClient ? (
                     <>
-                      <span className="font-bold">SON:</span> {totalInWords}
+                      SON: {totalInWords}
                     </>
                   ) : (
                     <>
-                      <span className="font-bold">SON:</span>
+                      SON:
                       <span className="animate-pulse bg-muted-foreground/20 rounded-md">
                         &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
                       </span>
@@ -348,6 +368,26 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           <ClientForm onSave={() => setIsClientModalOpen(false)} onCancel={() => setIsClientModalOpen(false)}/>
         </DialogContent>
       </Dialog>
+       <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar Emisión</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se emitirá el siguiente comprobante:
+              <br />
+              <strong>Cliente:</strong> {clientName} ({clientDoc})
+              <br />
+              <strong>Total:</strong> S/ {total.toFixed(2)}
+              <br />
+              ¿Está seguro de que desea continuar?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleSubmit}>Confirmar Emisión</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
