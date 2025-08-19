@@ -98,6 +98,20 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       rznSocial: selectedClient.name,
       direccionCliente: "Direccion cliente", // Placeholder
       
+      // Company details
+      company: {
+        ruc: 20415800369,
+        razonSocial: "LUIS LOPEZ SAC",
+        nombreComercial: "LUIS LOPEZ SAC",
+        address: {
+          direccion: "Direccion empresa",
+          provincia: "LIMA",
+          departamento: "LIMA",
+          distrito: "LIMA",
+          ubigueo: "150101"
+        }
+      },
+      
       // Totals
       mtoOperGravadas: parseFloat(subTotal.toFixed(2)),
       mtoIGV: parseFloat(igv.toFixed(2)),
@@ -109,10 +123,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         codProducto: `P${(index + 1).toString().padStart(3, '0')}`,
         descripcion: item.description,
         cantidad: item.quantity,
-        precio: item.unitPrice,
-        tipAfeIgv: 10, // Gravado - Operación Onerosa
         mtoValorUnitario: parseFloat(item.unitPrice.toFixed(2)),
         mtoValorVenta: parseFloat(item.total.toFixed(2)),
+        tipAfeIgv: 10, // Gravado - Operación Onerosa
+        igv: parseFloat((item.total * 0.18).toFixed(2)),
+        mtoPrecioUnitario: parseFloat((item.unitPrice * 1.18).toFixed(2))
       })),
       
       // Payment
@@ -308,3 +323,4 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   );
 }
 
+    
