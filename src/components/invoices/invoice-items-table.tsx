@@ -27,10 +27,10 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
             <TableHeader>
                 <TableRow>
                     <TableHead className="w-[100px]">CANTIDAD</TableHead>
-                    <TableHead className="w-[100px]">CÓDIGO</TableHead>
+                    <TableHead className="w-[110px]">CÓDIGO</TableHead>
                     <TableHead>DESCRIPCIÓN</TableHead>
-                    <TableHead className="w-[110px]">P.UNIT</TableHead>
-                    <TableHead className="w-[110px]">TOTAL</TableHead>
+                    <TableHead className="w-[120px]">P.UNIT</TableHead>
+                    <TableHead className="w-[120px]">TOTAL</TableHead>
                     <TableHead className="w-[100px]">ACCIONES</TableHead>
                 </TableRow>
             </TableHeader>
