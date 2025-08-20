@@ -275,7 +275,7 @@ export default function NewCreditNotePage() {
                         <Label>Documento a Modificar</Label>
                          <div className="flex items-center gap-2">
                             <Select value={affectedDocType} onValueChange={handleAffectedDocTypeChange}>
-                                <SelectTrigger className="w-[150px]">
+                                <SelectTrigger className="w-[140px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -283,10 +283,10 @@ export default function NewCreditNotePage() {
                                     <SelectItem value="03">Boleta</SelectItem>
                                 </SelectContent>
                             </Select>
-                            <Input className="w-[80px]" value={affectedDocSerie} readOnly />
+                            <Input className="w-[90px]" value={affectedDocSerie} readOnly />
                             <Input 
                               placeholder="Correlativo" 
-                              className="w-[120px]"
+                              className="w-[110px]"
                               value={affectedDocCorrelative} 
                               onChange={(e) => setAffectedDocCorrelative(e.target.value)}
                             />
@@ -438,5 +438,8 @@ export default function NewCreditNotePage() {
       </AlertDialog>
     </>
   );
+
+    
+
 
     
