@@ -48,11 +48,14 @@ export default function NewCreditNotePage() {
   const [correlative, setCorrelative] = useState(1);
   const [isConfirming, setIsConfirming] = useState(false);
 
+  const [affectedDocType, setAffectedDocType] = useState('01'); // '01' for Factura, '03' for Boleta
+  const [creditNoteSerie, setCreditNoteSerie] = useState('FC01');
+
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
 
-  const correlativeKey = 'correlative_credit_note';
+  const correlativeKey = `correlative_credit_note_${creditNoteSerie}`;
 
   useEffect(() => {
     const savedCorrelative = localStorage.getItem(correlativeKey);
@@ -61,7 +64,13 @@ export default function NewCreditNotePage() {
     } else {
       setCorrelative(1);
     }
-  }, []);
+  }, [correlativeKey]);
+  
+  const handleAffectedDocTypeChange = (value: string) => {
+    setAffectedDocType(value);
+    const newSerie = value === '01' ? 'FC01' : 'BC01';
+    setCreditNoteSerie(newSerie);
+  };
 
   const resetForm = () => {
     setClientName('');
@@ -132,12 +141,12 @@ export default function NewCreditNotePage() {
     
     const creditNoteData = {
       tipoDoc: '07',
-      serie: 'FC01',
+      serie: creditNoteSerie,
       correlativo: String(correlative).padStart(6, '0'),
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
       
-      tipDocAfectado: '01',
-      numDocAfectado: 'F001-1',
+      tipDocAfectado: affectedDocType,
+      numDocAfectado: 'F001-1', // This should be dynamic
       codMotivo: '07',
       desMotivo: 'DEVOLUCION POR ITEM',
 
@@ -258,7 +267,7 @@ export default function NewCreditNotePage() {
                     <div className="space-y-2">
                         <Label>Documento a Modificar</Label>
                          <div className="flex gap-2">
-                            <Select defaultValue="01">
+                            <Select value={affectedDocType} onValueChange={handleAffectedDocTypeChange}>
                                 <SelectTrigger className="w-[150px]">
                                     <SelectValue />
                                 </SelectTrigger>
@@ -311,7 +320,7 @@ export default function NewCreditNotePage() {
                 <div className="space-y-2">
                   <Label>Serie y Correlativo</Label>
                   <div className="flex gap-2">
-                    <Select defaultValue="FC01">
+                    <Select value={creditNoteSerie} onValueChange={setCreditNoteSerie}>
                       <SelectTrigger>
                         <SelectValue />
                       </SelectTrigger>
@@ -425,3 +434,4 @@ export default function NewCreditNotePage() {
     </>
   );
 }
+
