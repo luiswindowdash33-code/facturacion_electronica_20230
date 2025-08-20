@@ -310,7 +310,6 @@ export default function NewCreditNotePage() {
             
             <Card>
               <CardContent className="p-6 space-y-4">
-                <ProductSelect onProductSelect={handleProductSelect} />
                 {items.length > 0 ? (
                   <InvoiceItemsTable 
                     items={items} 
@@ -443,3 +442,4 @@ export default function NewCreditNotePage() {
 
 
     
+
