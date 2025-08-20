@@ -194,8 +194,10 @@ export default function NewCreditNotePage() {
       codMotivo: '07',
       desMotivo: 'DEVOLUCION POR ITEM',
 
-      numDoc: clientDoc,
-      rznSocial: clientName,
+      client: {
+        numDoc: clientDoc,
+        rznSocial: clientName,
+      },
       
       mtoOperGravadas: subTotal.toFixed(2),
       mtoIGV: igv.toFixed(2),
@@ -470,3 +472,4 @@ export default function NewCreditNotePage() {
   );
 
     
+
