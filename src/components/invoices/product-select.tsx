@@ -45,9 +45,7 @@ export function ProductSelect({ onProductSelect }: ProductSelectProps) {
           aria-expanded={open}
           className="w-full justify-between"
         >
-          {value
-            ? products.find((product) => product.description.toLowerCase() === value)?.description
-            : "Buscar producto por código o descripción"}
+          Buscar producto por código o descripción
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
@@ -63,9 +61,9 @@ export function ProductSelect({ onProductSelect }: ProductSelectProps) {
                   value={product.description}
                   className="group"
                   onSelect={(currentValue) => {
-                    setValue(currentValue === value ? "" : currentValue);
                     onProductSelect(product);
                     setOpen(false);
+                    setValue(""); 
                   }}
                 >
                   <Check
