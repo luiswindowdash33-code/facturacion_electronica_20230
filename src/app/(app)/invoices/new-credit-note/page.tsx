@@ -15,26 +15,61 @@ import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { ClientForm } from "@/components/clients/client-form";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { ProductSelect } from "@/components/invoices/product-select";
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
-const clients = [
-  { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc' },
-  { id: '9', type: 'RUC', doc: '20857778491', name: 'Goodwin Group' },
-  { id: '8', type: 'RUC', doc: '1021413901', name: 'Lindgren-Huel' },
-  { id: '7', type: 'RUC', doc: '10283198931', name: 'Rohan Group' },
-  { id: '6', type: 'RUC', doc: '10236095114', name: 'Witting LLC' },
+const mockInvoices = [
+  {
+    serie: 'F001',
+    correlativo: '1',
+    client: {
+      doc: '20678834778',
+      name: 'Schamberger Inc',
+    },
+    items: [
+      { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', quantity: 2, unitPrice: 90.00, total: 180.00 },
+      { id: 'P002', code: '28175', description: 'Doloribus enim similique quia autem necessitatibus consectetur.', quantity: 1, unitPrice: 60.00, total: 60.00 },
+      { id: 'P003', code: '42632', description: 'Debitis sit numquam voluptas omnis doloribus aut.', quantity: 3, unitPrice: 60.00, total: 180.00 },
+    ],
+  },
+  {
+    serie: 'F001',
+    correlativo: '2',
+    client: {
+      doc: '20857778491',
+      name: 'Goodwin Group',
+    },
+    items: [
+      { id: 'P004', code: '93783', description: 'Voluptatibus ullam dolorem qui cum impedit voluptatem.', quantity: 1, unitPrice: 90.00, total: 90.00 },
+      { id: 'P005', code: '41747', description: 'Quis non saepe dolor a ut veniam.', quantity: 1, unitPrice: 80.00, total: 80.00 },
+    ],
+  },
+    {
+    serie: 'F001',
+    correlativo: '3',
+    client: {
+      doc: '10621413901',
+      name: 'Lindgren-Huel',
+    },
+    items: [
+      { id: 'P002', code: '28175', description: 'Doloribus enim similique quia autem necessitatibus consectetur.', quantity: 5, unitPrice: 60.00, total: 300.00 },
+    ],
+  },
+  {
+    serie: 'B001',
+    correlativo: '1',
+    client: {
+      doc: '10283198931',
+      name: 'Rohan Group',
+    },
+    items: [
+      { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', quantity: 1, unitPrice: 90.00, total: 90.00 },
+      { id: 'P003', code: '42632', description: 'Debitis sit numquam voluptas omnis doloribus aut.', quantity: 1, unitPrice: 60.00, total: 60.00 },
+    ],
+  },
 ];
 
-const products = [
-    { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', price: 90.00 },
-    { id: 'P002', code: '28175', description: 'Doloribus enim similique quia autem necessitatibus consectetur.', category: 'Bebidas', price: 60.00 },
-    { id: 'P003', code: '42632', description: 'Debitis sit numquam voluptas omnis doloribus aut.', category: 'Limpieza', price: 60.00 },
-    { id: 'P004', code: '93783', description: 'Voluptatibus ullam dolorem qui cum impedit voluptatem.', category: 'Abarrotes', price: 90.00 },
-    { id: 'P005', code: '41747', description: 'Quis non saepe dolor a ut veniam.', category: 'Carnes', price: 80.00 },
-];
 
 export default function NewCreditNotePage() {
   const { toast } = useToast();
@@ -84,6 +119,7 @@ export default function NewCreditNotePage() {
     setClientDoc('');
     setItems([]);
     setDate(new Date());
+    setAffectedDocCorrelative('');
     const newCorrelative = correlative + 1;
     setCorrelative(newCorrelative);
     localStorage.setItem(correlativeKey, String(newCorrelative));
@@ -93,20 +129,6 @@ export default function NewCreditNotePage() {
     setIsClient(true);
     setTotalInWords(numberToWords(total));
   }, [total]);
-
-  const handleProductSelect = (product: typeof products[0]) => {
-    setItems(prevItems => [
-      ...prevItems,
-      {
-        id: product.id,
-        code: product.code,
-        description: product.description,
-        quantity: 1,
-        unitPrice: product.price,
-        total: product.price,
-      }
-    ]);
-  };
   
   const handleItemChange = (id: string, field: keyof InvoiceItem, value: any) => {
     setItems(prevItems => prevItems.map(item => {
@@ -127,14 +149,28 @@ export default function NewCreditNotePage() {
     setItems(prevItems => prevItems.filter(item => item.id !== id));
   };
   
-  const handleSearchClient = () => {
-    const foundClient = clients.find(c => c.doc === clientDoc);
-    if (foundClient) {
-      setClientName(foundClient.name);
-      toast({ title: 'Cliente encontrado', description: `Se ha cargado la información de ${foundClient.name}` });
+  const handleSearchInvoice = () => {
+    const foundInvoice = mockInvoices.find(
+      (inv) => inv.serie === affectedDocSerie && inv.correlativo === affectedDocCorrelative
+    );
+
+    if (foundInvoice) {
+      setClientName(foundInvoice.client.name);
+      setClientDoc(foundInvoice.client.doc);
+      setItems(foundInvoice.items);
+      toast({
+        title: 'Comprobante encontrado',
+        description: `Se cargaron los datos de la ${affectedDocType === '01' ? 'Factura' : 'Boleta'} ${affectedDocSerie}-${affectedDocCorrelative}.`,
+      });
     } else {
       setClientName('');
-      toast({ variant: 'destructive', title: 'Cliente no encontrado', description: 'El RUC/DNI ingresado no está registrado.' });
+      setClientDoc('');
+      setItems([]);
+      toast({
+        variant: 'destructive',
+        title: 'Comprobante no encontrado',
+        description: 'No se encontró un comprobante con la serie y correlativo especificados.',
+      });
     }
   };
 
@@ -244,11 +280,8 @@ export default function NewCreditNotePage() {
                           id="client-name" 
                           placeholder="Nombre o Razón Social" 
                           value={clientName}
-                          onChange={(e) => setClientName(e.target.value)}
+                          readOnly
                         />
-                        <Button type="button" variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)}>
-                            <PlusCircle className="h-4 w-4" />
-                        </Button>
                     </div>
                   </div>
                    <div className="space-y-2">
@@ -258,11 +291,8 @@ export default function NewCreditNotePage() {
                           id="client-doc"
                           placeholder="Número de documento"
                           value={clientDoc}
-                          onChange={(e) => setClientDoc(e.target.value)} 
+                          readOnly
                         />
-                        <Button type="button" variant="outline" size="icon" onClick={handleSearchClient}>
-                          <Search className="h-4 w-4" />
-                        </Button>
                       </div>
                   </div>
                 </div>
@@ -290,7 +320,7 @@ export default function NewCreditNotePage() {
                               value={affectedDocCorrelative} 
                               onChange={(e) => setAffectedDocCorrelative(e.target.value)}
                             />
-                            <Button type="button" className="px-3"><Search className="h-4 w-4"/></Button>
+                            <Button type="button" className="px-3" onClick={handleSearchInvoice}><Search className="h-4 w-4"/></Button>
                         </div>
                     </div>
                      <div className="space-y-2">
@@ -319,7 +349,7 @@ export default function NewCreditNotePage() {
                 ) : (
                   <div className="flex flex-col items-center justify-center border-2 border-dashed border-muted rounded-lg p-8 text-center">
                     <Archive className="h-10 w-10 text-muted-foreground" />
-                    <p className="mt-4 text-muted-foreground">Aún no se han agregado productos.</p>
+                    <p className="mt-4 text-muted-foreground">Busque un comprobante para cargar sus productos.</p>
                   </div>
                 )}
               </CardContent>
@@ -439,7 +469,3 @@ export default function NewCreditNotePage() {
   );
 
     
-
-
-    
-
