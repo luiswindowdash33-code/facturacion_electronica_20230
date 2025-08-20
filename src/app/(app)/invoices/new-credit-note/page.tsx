@@ -290,7 +290,7 @@ export default function NewCreditNotePage() {
                               value={affectedDocCorrelative} 
                               onChange={(e) => setAffectedDocCorrelative(e.target.value)}
                             />
-                            <Button type="button" size="icon"><Search className="h-4 w-4"/></Button>
+                            <Button type="button" className="px-3"><Search className="h-4 w-4"/></Button>
                         </div>
                     </div>
                      <div className="space-y-2">
