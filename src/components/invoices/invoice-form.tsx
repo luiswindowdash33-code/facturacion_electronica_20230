@@ -143,11 +143,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         moneda: "PEN",
         tipo: "Contado"
       },
-      client: {
-        tipoDoc: '6',
-        numDoc: clientDoc,
-        rznSocial: clientName,
-      },
+      numDoc: clientDoc,
+      rznSocial: clientName,
       mtoOperGravadas: subTotal.toFixed(2),
       mtoIGV: igv.toFixed(2),
       mtoImpVenta: total.toFixed(2),
