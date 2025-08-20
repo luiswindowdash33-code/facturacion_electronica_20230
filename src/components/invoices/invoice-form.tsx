@@ -140,11 +140,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       correlativo: String(correlative).padStart(6, '0'),
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
       
-      client: {
-        numDoc: clientDoc,
-        rznSocial: clientName,
-        tipoDoc: clientDoc.length === 8 ? '1' : '6',
-      },
+      numDoc: clientDoc,
+      rznSocial: clientName,
       
       formaPago: {
         moneda: "PEN",
@@ -400,3 +397,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
