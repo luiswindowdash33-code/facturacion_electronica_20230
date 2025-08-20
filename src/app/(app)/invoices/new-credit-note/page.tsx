@@ -82,7 +82,6 @@ export default function NewCreditNotePage() {
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [clientName, setClientName] = useState('');
   const [clientDoc, setClientDoc] = useState('');
-  const [clientDocType, setClientDocType] = useState('6');
   const [totalInWords, setTotalInWords] = useState('');
   const [isClient, setIsClient] = useState(false);
   const [correlative, setCorrelative] = useState(1);
@@ -92,7 +91,6 @@ export default function NewCreditNotePage() {
   const [affectedDocSerie, setAffectedDocSerie] = useState('F001');
   const [affectedDocCorrelative, setAffectedDocCorrelative] = useState('');
   const [creditNoteSerie, setCreditNoteSerie] = useState('FC01');
-  const [guiaRemision, setGuiaRemision] = useState('');
 
 
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
@@ -124,11 +122,9 @@ export default function NewCreditNotePage() {
   const resetForm = () => {
     setClientName('');
     setClientDoc('');
-    setClientDocType('6');
     setItems([]);
     setDate(new Date());
     setAffectedDocCorrelative('');
-    setGuiaRemision('');
     const newCorrelative = correlative + 1;
     setCorrelative(newCorrelative);
     localStorage.setItem(correlativeKey, String(newCorrelative));
@@ -166,7 +162,6 @@ export default function NewCreditNotePage() {
     if (foundInvoice) {
       setClientName(foundInvoice.client.name);
       setClientDoc(foundInvoice.client.doc);
-      setClientDocType(foundInvoice.client.tipoDoc)
       setItems(foundInvoice.items);
       toast({
         title: 'Comprobante encontrado',
@@ -205,13 +200,8 @@ export default function NewCreditNotePage() {
       desMotivo: 'DEVOLUCION POR ITEM',
       tipoMoneda: 'PEN',
       
-      client: {
-        tipoDoc: clientDocType,
-        numDoc: clientDoc,
-        rznSocial: clientName,
-      },
-      
-      guias: guiaRemision ? [{ tipoDoc: '09', nroDoc: guiaRemision }] : [],
+      numDoc: clientDoc,
+      rznSocial: clientName,
 
       mtoOperGravadas: subTotal.toFixed(2),
       mtoIGV: igv.toFixed(2),
@@ -367,15 +357,6 @@ export default function NewCreditNotePage() {
                                 <SelectItem value="07">Devolución por item</SelectItem>
                             </SelectContent>
                         </Select>
-                    </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="guia-remision">Guía de Remisión (Opcional)</Label>
-                        <Input 
-                            id="guia-remision" 
-                            placeholder="Ej: T001-123" 
-                            value={guiaRemision}
-                            onChange={(e) => setGuiaRemision(e.target.value)}
-                        />
                     </div>
                 </CardContent>
             </Card>
