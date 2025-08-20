@@ -23,7 +23,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 const clients = [
   { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc' },
   { id: '9', type: 'RUC', doc: '20857778491', name: 'Goodwin Group' },
-  { id: '8', type: 'RUC', doc: '10621413901', name: 'Lindgren-Huel' },
+  { id: '8', type: 'RUC', doc: '1021413901', name: 'Lindgren-Huel' },
   { id: '7', type: 'RUC', doc: '10283198931', name: 'Rohan Group' },
   { id: '6', type: 'RUC', doc: '10236095114', name: 'Witting LLC' },
 ];
@@ -49,6 +49,8 @@ export default function NewCreditNotePage() {
   const [isConfirming, setIsConfirming] = useState(false);
 
   const [affectedDocType, setAffectedDocType] = useState('01'); // '01' for Factura, '03' for Boleta
+  const [affectedDocSerie, setAffectedDocSerie] = useState('F001');
+  const [affectedDocCorrelative, setAffectedDocCorrelative] = useState('');
   const [creditNoteSerie, setCreditNoteSerie] = useState('FC01');
 
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
@@ -68,8 +70,13 @@ export default function NewCreditNotePage() {
   
   const handleAffectedDocTypeChange = (value: string) => {
     setAffectedDocType(value);
-    const newSerie = value === '01' ? 'FC01' : 'BC01';
-    setCreditNoteSerie(newSerie);
+    if (value === '01') {
+      setAffectedDocSerie('F001');
+      setCreditNoteSerie('FC01');
+    } else {
+      setAffectedDocSerie('B001');
+      setCreditNoteSerie('BC01');
+    }
   };
 
   const resetForm = () => {
@@ -146,7 +153,7 @@ export default function NewCreditNotePage() {
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
       
       tipDocAfectado: affectedDocType,
-      numDocAfectado: 'F001-1', // This should be dynamic
+      numDocAfectado: `${affectedDocSerie}-${affectedDocCorrelative}`,
       codMotivo: '07',
       desMotivo: 'DEVOLUCION POR ITEM',
 
@@ -266,7 +273,7 @@ export default function NewCreditNotePage() {
                 <CardContent className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                         <Label>Documento a Modificar</Label>
-                         <div className="flex gap-2">
+                         <div className="flex items-center gap-2">
                             <Select value={affectedDocType} onValueChange={handleAffectedDocTypeChange}>
                                 <SelectTrigger className="w-[150px]">
                                     <SelectValue />
@@ -276,8 +283,13 @@ export default function NewCreditNotePage() {
                                     <SelectItem value="03">Boleta</SelectItem>
                                 </SelectContent>
                             </Select>
-                            <Input placeholder="F001-123" />
-                             <Button type="button" size="icon" variant="outline"><Search className="h-4 w-4"/></Button>
+                            <Input className="w-[80px]" value={affectedDocSerie} readOnly />
+                            <Input 
+                              placeholder="Correlativo" 
+                              value={affectedDocCorrelative} 
+                              onChange={(e) => setAffectedDocCorrelative(e.target.value)}
+                            />
+                            <Button type="button" size="icon" variant="outline"><Search className="h-4 w-4"/></Button>
                         </div>
                     </div>
                      <div className="space-y-2">
@@ -320,15 +332,7 @@ export default function NewCreditNotePage() {
                 <div className="space-y-2">
                   <Label>Serie y Correlativo</Label>
                   <div className="flex gap-2">
-                    <Select value={creditNoteSerie} onValueChange={setCreditNoteSerie}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                         <SelectItem value="FC01">FC01</SelectItem>
-                         <SelectItem value="BC01">BC01</SelectItem>
-                      </SelectContent>
-                    </Select>
+                     <Input className="w-[120px]" value={creditNoteSerie} readOnly />
                     <Input value={String(correlative).padStart(6, '0')} readOnly />
                   </div>
                 </div>
@@ -435,3 +439,4 @@ export default function NewCreditNotePage() {
   );
 }
 
+    
