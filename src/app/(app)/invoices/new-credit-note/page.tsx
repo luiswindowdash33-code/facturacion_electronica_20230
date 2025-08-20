@@ -29,9 +29,9 @@ const mockInvoices = [
       name: 'Schamberger Inc',
     },
     items: [
-      { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', quantity: 2, unitPrice: 90.00, total: 180.00 },
-      { id: 'P002', code: '28175', description: 'Doloribus enim similique quia autem necessitatibus consectetur.', quantity: 1, unitPrice: 60.00, total: 60.00 },
-      { id: 'P003', code: '42632', description: 'Debitis sit numquam voluptas omnis doloribus aut.', quantity: 3, unitPrice: 60.00, total: 180.00 },
+      { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', quantity: 2, unitPrice: 90.00, total: 180.00, tipAfeIgv: 10, precio: 90.00 },
+      { id: 'P002', code: '28175', description: 'Doloribus enim similique quia autem necessitatibus consectetur.', quantity: 1, unitPrice: 60.00, total: 60.00, tipAfeIgv: 10, precio: 60.00 },
+      { id: 'P003', code: '42632', description: 'Debitis sit numquam voluptas omnis doloribus aut.', quantity: 3, unitPrice: 60.00, total: 180.00, tipAfeIgv: 10, precio: 60.00 },
     ],
   },
   {
@@ -43,8 +43,8 @@ const mockInvoices = [
       name: 'Goodwin Group',
     },
     items: [
-      { id: 'P004', code: '93783', description: 'Voluptatibus ullam dolorem qui cum impedit voluptatem.', quantity: 1, unitPrice: 90.00, total: 90.00 },
-      { id: 'P005', code: '41747', description: 'Quis non saepe dolor a ut veniam.', quantity: 1, unitPrice: 80.00, total: 80.00 },
+      { id: 'P004', code: '93783', description: 'Voluptatibus ullam dolorem qui cum impedit voluptatem.', quantity: 1, unitPrice: 90.00, total: 90.00, tipAfeIgv: 10, precio: 90.00 },
+      { id: 'P005', code: '41747', description: 'Quis non saepe dolor a ut veniam.', quantity: 1, unitPrice: 80.00, total: 80.00, tipAfeIgv: 10, precio: 80.00 },
     ],
   },
     {
@@ -56,7 +56,7 @@ const mockInvoices = [
       name: 'Lindgren-Huel',
     },
     items: [
-      { id: 'P002', code: '28175', description: 'Doloribus enim similique quia autem necessitatibus consectetur.', quantity: 5, unitPrice: 60.00, total: 300.00 },
+      { id: 'P002', code: '28175', description: 'Doloribus enim similique quia autem necessitatibus consectetur.', quantity: 5, unitPrice: 60.00, total: 300.00, tipAfeIgv: 10, precio: 60.00 },
     ],
   },
   {
@@ -68,8 +68,8 @@ const mockInvoices = [
       name: 'Rohan Group',
     },
     items: [
-      { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', quantity: 1, unitPrice: 90.00, total: 90.00 },
-      { id: 'P003', code: '42632', description: 'Debitis sit numquam voluptas omnis doloribus aut.', quantity: 1, unitPrice: 60.00, total: 60.00 },
+      { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', quantity: 1, unitPrice: 90.00, total: 90.00, tipAfeIgv: 10, precio: 90.00 },
+      { id: 'P003', code: '42632', description: 'Debitis sit numquam voluptas omnis doloribus aut.', quantity: 1, unitPrice: 60.00, total: 60.00, tipAfeIgv: 10, precio: 60.00 },
     ],
   },
 ];
@@ -117,6 +117,10 @@ export default function NewCreditNotePage() {
       setAffectedDocSerie('B001');
       setCreditNoteSerie('BC01');
     }
+    setAffectedDocCorrelative('');
+    setClientName('');
+    setClientDoc('');
+    setItems([]);
   };
 
   const resetForm = () => {
@@ -162,7 +166,14 @@ export default function NewCreditNotePage() {
     if (foundInvoice) {
       setClientName(foundInvoice.client.name);
       setClientDoc(foundInvoice.client.doc);
-      setItems(foundInvoice.items);
+      
+      const itemsWithPrice = foundInvoice.items.map(item => ({
+        ...item,
+        precio: item.unitPrice, 
+        tipAfeIgv: 10
+      }));
+      setItems(itemsWithPrice);
+
       toast({
         title: 'Comprobante encontrado',
         description: `Se cargaron los datos de la ${affectedDocType === '01' ? 'Factura' : 'Boleta'} ${affectedDocSerie}-${affectedDocCorrelative}.`,
@@ -188,7 +199,6 @@ export default function NewCreditNotePage() {
     setIsConfirming(false);
     
     const creditNoteData = {
-      tipoOperacion: "0101",
       tipoDoc: '07',
       serie: creditNoteSerie,
       correlativo: String(correlative).padStart(6, '0'),
@@ -196,36 +206,21 @@ export default function NewCreditNotePage() {
       
       tipDocAfectado: affectedDocType,
       numDocAfectado: `${affectedDocSerie}-${affectedDocCorrelative}`,
-      codMotivo: '07',
+      codMotivo: '07', // Devolucion por item
       desMotivo: 'DEVOLUCION POR ITEM',
-      tipoMoneda: 'PEN',
       
+      // Datos del cliente (formato plano)
       numDoc: clientDoc,
       rznSocial: clientName,
-
-      mtoOperGravadas: subTotal.toFixed(2),
-      mtoIGV: igv.toFixed(2),
-      mtoImpVenta: total.toFixed(2),
-      totalImpuestos: igv.toFixed(2),
-      valorVenta: subTotal.toFixed(2),
-      subTotal: total.toFixed(2),
+      
       importeLetras: numberToWords(total),
 
+      // Array de items
       details: items.map(item => ({
-        codProducto: item.code,
-        unidad: 'NIU',
         descripcion: item.description,
         cantidad: item.quantity,
-        mtoValorUnitario: item.unitPrice,
-        mtoValorVenta: item.total,
-        mtoBaseIgv: item.total,
-        porcentajeIgv: 18.0,
-        igv: item.total * 0.18,
-        tipAfeIgv: 10, // Gravado
-        totalImpuestos: item.total * 0.18,
-        mtoPrecioUnitario: item.unitPrice * 1.18,
-        // Campos que n8n espera
         precio: item.unitPrice,
+        tipAfeIgv: 10, // Gravado
       })),
     };
     
