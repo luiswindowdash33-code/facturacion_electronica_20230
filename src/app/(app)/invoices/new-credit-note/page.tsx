@@ -286,10 +286,11 @@ export default function NewCreditNotePage() {
                             <Input className="w-[80px]" value={affectedDocSerie} readOnly />
                             <Input 
                               placeholder="Correlativo" 
+                              className="w-[120px]"
                               value={affectedDocCorrelative} 
                               onChange={(e) => setAffectedDocCorrelative(e.target.value)}
                             />
-                            <Button type="button" size="icon" variant="outline"><Search className="h-4 w-4"/></Button>
+                            <Button type="button" size="icon"><Search className="h-4 w-4"/></Button>
                         </div>
                     </div>
                      <div className="space-y-2">
@@ -437,6 +438,5 @@ export default function NewCreditNotePage() {
       </AlertDialog>
     </>
   );
-}
 
     
