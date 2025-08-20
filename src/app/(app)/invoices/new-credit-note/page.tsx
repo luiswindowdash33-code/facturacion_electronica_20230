@@ -321,7 +321,9 @@ export default function NewCreditNotePage() {
                               value={affectedDocCorrelative} 
                               onChange={(e) => setAffectedDocCorrelative(e.target.value)}
                             />
-                            <Button type="button" className="px-3" onClick={handleSearchInvoice}><Search className="h-4 w-4"/></Button>
+                            <Button type="button" className="bg-primary text-primary-foreground hover:bg-primary/90 px-3" onClick={handleSearchInvoice}>
+                                <Search className="h-4 w-4"/>
+                            </Button>
                         </div>
                     </div>
                      <div className="space-y-2">
@@ -468,4 +470,3 @@ export default function NewCreditNotePage() {
       </AlertDialog>
     </>
   );
-
