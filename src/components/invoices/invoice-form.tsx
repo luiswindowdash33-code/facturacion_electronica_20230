@@ -139,12 +139,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       serie: type === 'factura' ? 'F001' : 'B001',
       correlativo: String(correlative).padStart(6, '0'),
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
+      
+      numDoc: clientDoc,
+      rznSocial: clientName,
+      
       formaPago: {
         moneda: "PEN",
         tipo: "Contado"
       },
-      numDoc: clientDoc,
-      rznSocial: clientName,
       mtoOperGravadas: subTotal.toFixed(2),
       mtoIGV: igv.toFixed(2),
       mtoImpVenta: total.toFixed(2),
