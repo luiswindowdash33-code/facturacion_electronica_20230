@@ -183,6 +183,7 @@ export default function NewCreditNotePage() {
     setIsConfirming(false);
     
     const creditNoteData = {
+      tipoOperacion: "0101",
       tipoDoc: '07',
       serie: creditNoteSerie,
       correlativo: String(correlative).padStart(6, '0'),
@@ -193,8 +194,11 @@ export default function NewCreditNotePage() {
       codMotivo: '07',
       desMotivo: 'DEVOLUCION POR ITEM',
 
-      numDoc: clientDoc,
-      rznSocial: clientName,
+      client: {
+          tipoDoc: '6',
+          numDoc: clientDoc,
+          rznSocial: clientName,
+      },
       
       mtoOperGravadas: subTotal.toFixed(2),
       mtoIGV: igv.toFixed(2),

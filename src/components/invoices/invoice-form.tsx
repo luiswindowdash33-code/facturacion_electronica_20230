@@ -134,17 +134,24 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setIsConfirming(false);
     
     const invoiceData = {
+      tipoOperacion: "0101",
       tipoDoc: type === 'factura' ? '01' : '03',
       serie: type === 'factura' ? 'F001' : 'B001',
       correlativo: String(correlative).padStart(6, '0'),
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
-      numDoc: clientDoc,
-      rznSocial: clientName,
+      formaPago: {
+        moneda: "PEN",
+        tipo: "Contado"
+      },
+      client: {
+        tipoDoc: '6',
+        numDoc: clientDoc,
+        rznSocial: clientName,
+      },
       mtoOperGravadas: subTotal.toFixed(2),
       mtoIGV: igv.toFixed(2),
       mtoImpVenta: total.toFixed(2),
       importeLetras: numberToWords(total),
-      formaPago: 'Contado',
       details: items.map(item => ({
         descripcion: item.description,
         cantidad: item.quantity,
