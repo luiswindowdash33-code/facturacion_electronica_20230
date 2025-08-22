@@ -214,7 +214,7 @@ export default function NewCreditNotePage() {
     };
     
     try {
-      // Call our own backend proxy
+      // Llamamos a nuestro propio backend (el proxy) en lugar del webhook directo
       const response = await fetch('/api/webhook', { 
         method: 'POST',
         headers: {
