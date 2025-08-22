@@ -136,41 +136,25 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setIsConfirming(false);
     
     const invoiceData = {
-      // Datos de cabecera del comprobante
       tipoOperacion: "0101",
       tipoDoc: type === 'factura' ? '01' : '03',
       serie: type === 'factura' ? 'F001' : 'B001',
       correlativo: String(correlative).padStart(6, '0'),
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
-      formaPago: {
-          moneda: "PEN",
-          tipo: "Contado"
-      },
-      // Datos del cliente
-      client: {
-          tipoDoc: clientDocType, // 6 para RUC, 1 para DNI
-          numDoc: clientDoc,
-          rznSocial: clientName,
-          address: {
-              direccion: "-",
-          }
-      },
-      // Totales
-      mtoOperGravadas: subTotal,
-      mtoIGV: igv,
-      totalImpuestos: igv,
-      valorVenta: subTotal,
-      subTotal: total,
-      mtoImpVenta: total,
-      // Leyenda
-      legends: [
-        {
-          code: "1000",
-          value: numberToWords(total)
-        }
-      ],
-      // Items del comprobante
-      details: items.map(item => ({
+      moneda: "PEN",
+      formaPago: "Contado",
+      tipoDocCliente: clientDocType,
+      numDocCliente: clientDoc,
+      rznSocialCliente: clientName,
+      direccionCliente: "-",
+      mtoOperGravadas: subTotal.toFixed(2),
+      mtoIGV: igv.toFixed(2),
+      totalImpuestos: igv.toFixed(2),
+      valorVenta: subTotal.toFixed(2),
+      subTotal: total.toFixed(2),
+      mtoImpVenta: total.toFixed(2),
+      leyenda: `SON: ${numberToWords(total)}`,
+      items: JSON.stringify(items.map(item => ({
         codProducto: item.code,
         unidad: "NIU",
         cantidad: item.quantity,
@@ -183,16 +167,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         tipAfeIgv: 10,
         totalImpuestos: item.total * 0.18,
         mtoPrecioUnitario: item.unitPrice * 1.18
-      })),
+      }))),
     };
+
+    const queryParams = new URLSearchParams(invoiceData as any).toString();
     
     try {
-      const response = await fetch('/api/webhook', {
-        method: 'POST',
+      const response = await fetch(`/api/webhook?${queryParams}`, {
+        method: 'GET',
         headers: {
-          'Content-Type': 'application/json',
+          'Accept': 'application/json',
         },
-        body: JSON.stringify(invoiceData)
       });
 
       if (response.ok) {
@@ -420,5 +405,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    

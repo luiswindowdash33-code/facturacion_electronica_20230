@@ -210,31 +210,17 @@ export default function NewCreditNotePage() {
       desMotivo: 'DEVOLUCION POR ITEM',
       tipDocAfectado: affectedDocType,
       numDocAfectado: `${affectedDocSerie}-${affectedDocCorrelative}`,
-      // Datos del cliente
-      client: {
-          tipoDoc: clientDocType,
-          numDoc: clientDoc,
-          rznSocial: clientName,
-          address: {
-              direccion: "-",
-          }
-      },
-      // Totales
-      mtoOperGravadas: subTotal,
-      mtoIGV: igv,
-      totalImpuestos: igv,
-      valorVenta: subTotal,
-      subTotal: total,
-      mtoImpVenta: total,
-       // Leyenda
-      legends: [
-        {
-          code: "1000",
-          value: numberToWords(total)
-        }
-      ],
-      // Items del comprobante
-      details: items.map(item => ({
+      tipoDocCliente: clientDocType,
+      numDocCliente: clientDoc,
+      rznSocialCliente: clientName,
+      mtoOperGravadas: subTotal.toFixed(2),
+      mtoIGV: igv.toFixed(2),
+      totalImpuestos: igv.toFixed(2),
+      valorVenta: subTotal.toFixed(2),
+      subTotal: total.toFixed(2),
+      mtoImpVenta: total.toFixed(2),
+      leyenda: `SON: ${numberToWords(total)}`,
+      items: JSON.stringify(items.map(item => ({
         codProducto: item.code,
         unidad: "NIU",
         cantidad: item.quantity,
@@ -247,16 +233,17 @@ export default function NewCreditNotePage() {
         tipAfeIgv: 10,
         totalImpuestos: item.total * 0.18,
         mtoPrecioUnitario: item.unitPrice * 1.18
-      })),
+      }))),
     };
     
+    const queryParams = new URLSearchParams(creditNoteData as any).toString();
+
     try {
-      const response = await fetch('/api/webhook', { 
-        method: 'POST',
+      const response = await fetch(`/api/webhook?${queryParams}`, { 
+        method: 'GET',
         headers: {
-          'Content-Type': 'application/json',
+          'Accept': 'application/json',
         },
-        body: JSON.stringify(creditNoteData),
       });
 
       if (response.ok) {
@@ -508,5 +495,3 @@ export default function NewCreditNotePage() {
     </>
   );
 }
-
-    
