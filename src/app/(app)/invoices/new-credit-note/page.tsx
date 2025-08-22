@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, Archive, PlusCircle, Search } from "lucide-react";
+import { CalendarIcon, Archive, Search } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { ClientForm } from "@/components/clients/client-form";
@@ -82,6 +82,7 @@ export default function NewCreditNotePage() {
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [clientName, setClientName] = useState('');
   const [clientDoc, setClientDoc] = useState('');
+  const [clientDocType, setClientDocType] = useState('6');
   const [totalInWords, setTotalInWords] = useState('');
   const [isClient, setIsClient] = useState(false);
   const [correlative, setCorrelative] = useState(1);
@@ -166,6 +167,7 @@ export default function NewCreditNotePage() {
     if (foundInvoice) {
       setClientName(foundInvoice.client.name);
       setClientDoc(foundInvoice.client.doc);
+      setClientDocType(foundInvoice.client.tipoDoc);
       
       const itemsWithPrice = foundInvoice.items.map(item => ({
         ...item,
@@ -199,22 +201,56 @@ export default function NewCreditNotePage() {
     setIsConfirming(false);
     
     const creditNoteData = {
+      tipoOperacion: "0101",
       tipoDoc: '07',
       serie: creditNoteSerie,
       correlativo: String(correlative).padStart(6, '0'),
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
-      tipDocAfectado: affectedDocType,
-      numDocAfectado: `${affectedDocSerie}-${affectedDocCorrelative}`,
       codMotivo: '07',
       desMotivo: 'DEVOLUCION POR ITEM',
-      numDoc: clientDoc,
-      rznSocial: clientName,
-      importeLetras: numberToWords(total),
-      details: items,
+      tipDocAfectado: affectedDocType,
+      numDocAfectado: `${affectedDocSerie}-${affectedDocCorrelative}`,
+      // Datos del cliente
+      client: {
+          tipoDoc: clientDocType,
+          numDoc: clientDoc,
+          rznSocial: clientName,
+          address: {
+              direccion: "-",
+          }
+      },
+      // Totales
+      mtoOperGravadas: subTotal,
+      mtoIGV: igv,
+      totalImpuestos: igv,
+      valorVenta: subTotal,
+      subTotal: total,
+      mtoImpVenta: total,
+       // Leyenda
+      legends: [
+        {
+          code: "1000",
+          value: numberToWords(total)
+        }
+      ],
+      // Items del comprobante
+      details: items.map(item => ({
+        codProducto: item.code,
+        unidad: "NIU",
+        cantidad: item.quantity,
+        descripcion: item.description,
+        mtoValorUnitario: item.unitPrice,
+        mtoValorVenta: item.total,
+        mtoBaseIgv: item.total,
+        porcentajeIgv: 18,
+        igv: item.total * 0.18,
+        tipAfeIgv: 10,
+        totalImpuestos: item.total * 0.18,
+        mtoPrecioUnitario: item.unitPrice * 1.18
+      })),
     };
     
     try {
-      // Llamamos a nuestro propio backend (el proxy) en lugar del webhook directo
       const response = await fetch('/api/webhook', { 
         method: 'POST',
         headers: {
@@ -472,3 +508,5 @@ export default function NewCreditNotePage() {
     </>
   );
 }
+
+    

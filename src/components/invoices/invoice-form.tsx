@@ -50,6 +50,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [isClient, setIsClient] = useState(false);
   const [correlative, setCorrelative] = useState(1);
   const [isConfirming, setIsConfirming] = useState(false);
+  const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
 
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
   const igv = subTotal * 0.18;
@@ -118,6 +119,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const foundClient = clients.find(c => c.doc === clientDoc);
     if (foundClient) {
       setClientName(foundClient.name);
+      setClientDocType(foundClient.type === 'RUC' ? '6' : '1');
       toast({ title: 'Cliente encontrado', description: `Se ha cargado la información de ${foundClient.name}` });
     } else {
       setClientName('');
@@ -134,23 +136,57 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setIsConfirming(false);
     
     const invoiceData = {
+      // Datos de cabecera del comprobante
       tipoOperacion: "0101",
       tipoDoc: type === 'factura' ? '01' : '03',
       serie: type === 'factura' ? 'F001' : 'B001',
       correlativo: String(correlative).padStart(6, '0'),
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
-      numDoc: clientDoc,
-      rznSocial: clientName,
-      formaPago: "Contado",
-      mtoOperGravadas: subTotal.toFixed(2),
-      mtoIGV: igv.toFixed(2),
-      mtoImpVenta: total.toFixed(2),
-      importeLetras: numberToWords(total),
-      details: items,
+      formaPago: {
+          moneda: "PEN",
+          tipo: "Contado"
+      },
+      // Datos del cliente
+      client: {
+          tipoDoc: clientDocType, // 6 para RUC, 1 para DNI
+          numDoc: clientDoc,
+          rznSocial: clientName,
+          address: {
+              direccion: "-",
+          }
+      },
+      // Totales
+      mtoOperGravadas: subTotal,
+      mtoIGV: igv,
+      totalImpuestos: igv,
+      valorVenta: subTotal,
+      subTotal: total,
+      mtoImpVenta: total,
+      // Leyenda
+      legends: [
+        {
+          code: "1000",
+          value: numberToWords(total)
+        }
+      ],
+      // Items del comprobante
+      details: items.map(item => ({
+        codProducto: item.code,
+        unidad: "NIU",
+        cantidad: item.quantity,
+        descripcion: item.description,
+        mtoValorUnitario: item.unitPrice,
+        mtoValorVenta: item.total,
+        mtoBaseIgv: item.total,
+        porcentajeIgv: 18,
+        igv: item.total * 0.18,
+        tipAfeIgv: 10,
+        totalImpuestos: item.total * 0.18,
+        mtoPrecioUnitario: item.unitPrice * 1.18
+      })),
     };
     
     try {
-      // Llamamos a nuestro propio backend (el proxy) en lugar del webhook directo
       const response = await fetch('/api/webhook', {
         method: 'POST',
         headers: {
@@ -384,3 +420,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
