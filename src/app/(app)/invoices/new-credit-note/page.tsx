@@ -223,12 +223,7 @@ export default function NewCreditNotePage() {
     };
     
     try {
-      const webhookUrl = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
-      if (!webhookUrl) {
-          throw new Error("La URL del webhook de n8n no está configurada.");
-      }
-
-      const response = await fetch(webhookUrl, {
+      const response = await fetch('/api/webhook', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(creditNoteData),

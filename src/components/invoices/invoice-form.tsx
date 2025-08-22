@@ -71,7 +71,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setClientDoc('');
     setItems([]);
     setDate(new Date());
-    const newCorrelative = correlative + 1;
+    const newCorrelative = correlrelative + 1;
     setCorrelative(newCorrelative);
     localStorage.setItem(correlativeKey, String(newCorrelative));
   };
@@ -160,12 +160,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
     
     try {
-      const webhookUrl = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
-      if (!webhookUrl) {
-          throw new Error("La URL del webhook de n8n no está configurada.");
-      }
-      
-      const response = await fetch(webhookUrl, {
+      const response = await fetch('/api/webhook', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(invoiceData),
