@@ -170,10 +170,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       }))),
     };
 
+    const N8N_WEBHOOK_URL = 'https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392';
     const queryString = new URLSearchParams(invoiceData as any).toString();
+    const finalUrl = `${N8N_WEBHOOK_URL}?${queryString}`;
     
     try {
-      const response = await fetch(`/api/webhook?${queryString}`, {
+      const response = await fetch(finalUrl, {
         method: 'GET',
         headers: {
           'Accept': 'application/json',
@@ -187,19 +189,18 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         });
         resetForm();
       } else {
-        const errorData = await response.json().catch(() => ({}));
-        const errorMessage = errorData.message || 'Error desconocido desde el servidor';
+        const errorText = await response.text();
         toast({
             variant: "destructive",
             title: "Error al emitir",
-            description: `No se pudo emitir el comprobante: ${errorMessage}`,
+            description: `No se pudo emitir el comprobante: ${errorText || response.statusText}`,
         });
       }
     } catch (error: any) {
         toast({
             variant: "destructive",
             title: "Error de Conexión",
-            description: `No se pudo conectar con el servicio: ${error.message}`,
+            description: `No se pudo conectar con el servicio: ${error.message}. Verifique la configuración de CORS en el servidor de n8n.`,
         });
     }
   };
@@ -405,5 +406,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
