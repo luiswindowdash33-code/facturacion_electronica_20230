@@ -160,7 +160,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
     
     try {
-      const response = await fetch('/api/webhook', {
+      const webhookUrl = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
+      if (!webhookUrl) {
+          throw new Error("La URL del webhook de n8n no está configurada.");
+      }
+      
+      const response = await fetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(invoiceData),
@@ -173,7 +178,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         });
         resetForm();
       } else {
-        const errorData = await response.json();
+        const errorData = await response.json().catch(() => ({}));
         const errorMessage = errorData.message || 'Error desconocido desde el servidor';
         toast({
             variant: "destructive",
