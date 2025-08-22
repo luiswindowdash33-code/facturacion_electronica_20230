@@ -3,14 +3,12 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
-// La URL de producción del webhook de n8n para recibir POST.
 const N8N_WEBHOOK_URL = 'https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392';
 
 export async function POST(request: NextRequest) {
   try {
     const requestData = await request.json();
 
-    // La llamada se hace desde el servidor (el proxy) a n8n usando POST.
     const n8nResponse = await fetch(N8N_WEBHOOK_URL, {
       method: 'POST',
       headers: {
@@ -20,24 +18,18 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify(requestData),
     });
     
-    // Si la respuesta de n8n es exitosa (status 2xx), procedemos.
     if (n8nResponse.ok) {
-        // Intentamos leer la respuesta como JSON.
-        const responseData = await n8nResponse.json().catch(() => {
-            // Si falla (porque n8n no devolvió un JSON válido, sino texto), 
-            // creamos un objeto de éxito nosotros mismos.
-            return { success: true, message: 'Workflow ejecutado exitosamente.' };
-        });
-        
-        return NextResponse.json(
-            responseData,
-            { status: 200 }
-        );
-
+        try {
+            const responseData = await n8nResponse.json();
+            return NextResponse.json(responseData, { status: 200 });
+        } catch (e) {
+            // Si n8n responde con éxito pero sin un cuerpo JSON, devolvemos un éxito genérico.
+            return NextResponse.json({ success: true, message: 'Workflow ejecutado exitosamente.' }, { status: 200 });
+        }
     } else {
       // Si n8n responde con un error, intentamos leer el mensaje de error.
       const errorData = await n8nResponse.json().catch(() => ({}));
-      const errorMessage = errorData.message || 'Error desconocido desde el webhook de n8n';
+      const errorMessage = errorData.message || `Error desde n8n con status: ${n8nResponse.status}`;
       return NextResponse.json({ message: errorMessage }, { status: n8nResponse.status || 500 });
     }
 
