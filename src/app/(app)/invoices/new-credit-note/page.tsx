@@ -197,76 +197,14 @@ export default function NewCreditNotePage() {
     setIsConfirming(true);
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     setIsConfirming(false);
-    
-    const creditNoteData = {
-      tipoOperacion: "0101",
-      tipoDoc: '07',
-      serie: creditNoteSerie,
-      correlativo: String(correlative).padStart(6, '0'),
-      fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
-      codMotivo: '07',
-      desMotivo: 'DEVOLUCION POR ITEM',
-      tipDocAfectado: affectedDocType,
-      numDocAfectado: `${affectedDocSerie}-${affectedDocCorrelative}`,
-      tipoDocCliente: clientDocType,
-      numDocCliente: clientDoc,
-      rznSocialCliente: clientName,
-      mtoOperGravadas: subTotal.toFixed(2),
-      mtoIGV: igv.toFixed(2),
-      totalImpuestos: igv.toFixed(2),
-      valorVenta: subTotal.toFixed(2),
-      subTotal: total.toFixed(2),
-      mtoImpVenta: total.toFixed(2),
-      leyenda: `SON: ${numberToWords(total)}`,
-      items: JSON.stringify(items.map(item => ({
-        codProducto: item.code,
-        unidad: "NIU",
-        cantidad: item.quantity,
-        descripcion: item.description,
-        mtoValorUnitario: item.unitPrice,
-        mtoValorVenta: item.total,
-        mtoBaseIgv: item.total,
-        porcentajeIgv: 18,
-        igv: (item.total || 0) * 0.18,
-        tipAfeIgv: 10,
-        totalImpuestos: (item.total || 0) * 0.18,
-        mtoPrecioUnitario: (item.unitPrice || 0) * 1.18
-      }))),
-    };
-    
-    const queryString = new URLSearchParams(creditNoteData as any).toString();
-
-    try {
-      const response = await fetch(`/api/webhook?${queryString}`, { 
-        method: 'GET',
-        headers: {
-          'Accept': 'application/json',
-        },
-      });
-
-      if (response.ok) {
-        toast({
-          title: "Éxito",
-          description: `El comprobante ${creditNoteData.serie}-${creditNoteData.correlativo} ha sido emitido.`,
-        });
-        resetForm();
-      } else {
-        const errorText = await response.text();
-        toast({
-          variant: "destructive",
-          title: "Error al emitir",
-          description: `No se pudo emitir el comprobante: ${errorText}`,
-        });
-      }
-    } catch (error: any) {
-        toast({
-            variant: "destructive",
-            title: "Error de Conexión",
-            description: `No se pudo conectar con el servidor: ${error.message}.`,
-        });
-    }
+    const correlativoStr = String(correlative).padStart(6, '0');
+    toast({
+      title: "Éxito (Simulación)",
+      description: `El comprobante ${creditNoteSerie}-${correlativoStr} ha sido emitido.`,
+    });
+    resetForm();
   };
 
 
