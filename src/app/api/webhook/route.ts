@@ -3,7 +3,8 @@
 
 import {NextRequest, NextResponse} from 'next/server';
 
-const N8N_WEBHOOK_BASE_URL =
+// This is the production webhook URL, designed to receive complex POST requests.
+const N8N_WEBHOOK_URL =
   'https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392';
 
 export async function POST(request: NextRequest) {
@@ -11,7 +12,7 @@ export async function POST(request: NextRequest) {
     const requestData = await request.json();
 
     // The server makes the POST request to the n8n webhook with the data in the body
-    const n8nResponse = await fetch(N8N_WEBHOOK_BASE_URL, {
+    const n8nResponse = await fetch(N8N_WEBHOOK_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
