@@ -4,10 +4,10 @@ import { NextResponse } from 'next/server';
 export async function POST(request: Request) {
   try {
     const requestBody = await request.json();
-    const webhookUrl = process.env.N8N_WEBHOOK_URL;
+    const webhookUrl = "https://facturacion-plus.com/webhook/5b9a895b-0644-4a43-a602-a7071f0088c4";
 
     if (!webhookUrl) {
-      throw new Error("La URL del webhook de n8n no está configurada en el servidor.");
+      throw new Error("La URL del webhook no está configurada en el servidor.");
     }
 
     const response = await fetch(webhookUrl, {

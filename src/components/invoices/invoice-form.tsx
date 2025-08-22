@@ -155,7 +155,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
     
     try {
-      const response = await fetch('https://facturacion-plus.com/webhook/5b9a895b-0644-4a43-a602-a7071f0088c4', {
+      const response = await fetch('/api/webhook', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
