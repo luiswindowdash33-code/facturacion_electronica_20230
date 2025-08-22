@@ -154,7 +154,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       subTotal: total.toFixed(2),
       mtoImpVenta: total.toFixed(2),
       leyenda: `SON: ${numberToWords(total)}`,
-      items: items.map(item => ({
+      items: JSON.stringify(items.map(item => ({
         codProducto: item.code,
         unidad: "NIU",
         cantidad: item.quantity,
@@ -167,16 +167,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         tipAfeIgv: 10,
         totalImpuestos: item.total * 0.18,
         mtoPrecioUnitario: item.unitPrice * 1.18
-      })),
+      }))),
     };
+
+    const queryString = new URLSearchParams(invoiceData as any).toString();
     
     try {
-      const response = await fetch(`/api/webhook`, {
-        method: 'POST',
+      const response = await fetch(`/api/webhook?${queryString}`, {
+        method: 'GET',
         headers: {
-          'Content-Type': 'application/json',
+          'Accept': 'application/json',
         },
-        body: JSON.stringify(invoiceData),
       });
 
       if (response.ok) {
@@ -404,3 +405,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
