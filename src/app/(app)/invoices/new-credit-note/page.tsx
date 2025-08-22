@@ -210,16 +210,12 @@ export default function NewCreditNotePage() {
       numDoc: clientDoc,
       rznSocial: clientName,
       importeLetras: numberToWords(total),
-      details: items.map(item => ({
-        descripcion: item.description,
-        cantidad: item.quantity,
-        precio: item.unitPrice,
-        tipAfeIgv: 10,
-      })),
+      details: items,
     };
     
     try {
-      const response = await fetch('/api/webhook', { 
+      const webhookUrl = "https://facturacion-plus.com/webhook/5b9a895b-0644-4a43-a602-a7071f0088c4";
+      const response = await fetch(webhookUrl, { 
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
