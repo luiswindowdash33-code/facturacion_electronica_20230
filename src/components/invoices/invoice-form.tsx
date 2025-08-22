@@ -187,11 +187,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         });
         resetForm();
       } else {
-        const errorData = await response.json();
+        const errorText = await response.text();
         toast({
             variant: "destructive",
             title: "Error al emitir",
-            description: `No se pudo emitir el comprobante: ${errorData.message || response.statusText}`,
+            description: `No se pudo emitir el comprobante: ${errorText}`,
         });
       }
     } catch (error: any) {
