@@ -71,7 +71,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setClientDoc('');
     setItems([]);
     setDate(new Date());
-    const newCorrelative = correlrelative + 1;
+    const newCorrelative = correlative + 1;
     setCorrelative(newCorrelative);
     localStorage.setItem(correlativeKey, String(newCorrelative));
   };
