@@ -3,13 +3,14 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
-// Apunta a la URL de producción de n8n.
-const N8N_WEBHOOK_URL = 'https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392';
+// Lee la URL desde las variables de entorno, con un valor por defecto.
+const N8N_WEBHOOK_URL = process.env.N8N_WEBHOOK_URL || 'https://facturacion-plus.com/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
 
 export async function POST(request: NextRequest) {
   try {
     const requestData = await request.json();
 
+    // Log para verificar los datos que llegan desde el formulario.
     console.log('Datos recibidos para enviar a n8n:', JSON.stringify(requestData, null, 2));
 
     const n8nResponse = await fetch(N8N_WEBHOOK_URL, {
@@ -18,6 +19,7 @@ export async function POST(request: NextRequest) {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
       },
+      // Envía los datos recibidos directamente en el body.
       body: JSON.stringify(requestData),
     });
     
@@ -38,14 +40,12 @@ export async function POST(request: NextRequest) {
       } catch (e) {
         // Si la respuesta de error no es JSON, y es un HTML (como una página 404),
         // mostramos un mensaje más limpio en lugar del HTML completo.
-        if (errorText.toLowerCase().includes('<html>')) {
-             if (n8nResponse.status === 404) {
-                errorMessage = 'Error 404: El recurso no fue encontrado en el servidor de n8n. Verifique la URL del webhook.';
-             } else {
-                errorMessage = `Error ${n8nResponse.status} desde el servidor de n8n.`;
-             }
+        if (n8nResponse.status === 404) {
+           errorMessage = 'Error 404: No encontrado. La URL del webhook es incorrecta o no es accesible.';
+        } else if (errorText.toLowerCase().includes('<html>')) {
+           errorMessage = `Error ${n8nResponse.status} desde el servidor de n8n.`;
         } else {
-            errorMessage = errorText || errorMessage;
+           errorMessage = errorText || errorMessage;
         }
       }
 
