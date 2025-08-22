@@ -71,7 +71,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setClientDoc('');
     setItems([]);
     setDate(new Date());
-    const newCorrelative = correlrelative + 1;
+    const newCorrelative = correlative + 1;
     setCorrelative(newCorrelative);
     localStorage.setItem(correlativeKey, String(newCorrelative));
   };
@@ -150,8 +150,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
     
     try {
-      // Llamamos a nuestro propio backend (el proxy) en lugar de a n8n directamente
-      const response = await fetch('https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392', {
+      // Call our own backend proxy
+      const response = await fetch('/api/webhook', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
