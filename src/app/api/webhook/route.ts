@@ -3,51 +3,48 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
-const N8N_WEBHOOK_URL_BASE = process.env.N8N_WEBHOOK_URL || 'https://facturacion-plus.com/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
+const N8N_WEBHOOK_URL = process.env.N8N_WEBHOOK_URL || 'https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392';
 
-export async function GET(request: NextRequest) {
+export async function POST(request: NextRequest) {
   try {
-    // Tomar los parámetros de búsqueda directamente de la URL de la solicitud entrante.
-    const { search } = new URL(request.url);
+    const requestData = await request.json();
     
-    // Construir la URL final para n8n, adjuntando los parámetros de búsqueda.
-    const finalN8nUrl = `${N8N_WEBHOOK_URL_BASE}${search}`;
-    
-    console.log('Enviando solicitud GET a n8n:', finalN8nUrl);
+    console.log('Datos recibidos del formulario:', requestData);
 
-    // Realizar la solicitud GET a n8n.
-    const n8nResponse = await fetch(finalN8nUrl, {
-      method: 'GET',
+    const n8nResponse = await fetch(N8N_WEBHOOK_URL, {
+      method: 'POST',
       headers: {
+        'Content-Type': 'application/json',
         'Accept': 'application/json',
       },
+      body: JSON.stringify(requestData),
     });
-    
+
     if (n8nResponse.ok) {
-        try {
-            const responseData = await n8nResponse.json();
-            return NextResponse.json(responseData, { status: 200 });
-        } catch (e) {
-            return NextResponse.json({ success: true, message: 'Workflow ejecutado exitosamente (sin respuesta JSON).' }, { status: 200 });
-        }
+      try {
+        const responseData = await n8nResponse.json();
+        return NextResponse.json(responseData, { status: 200 });
+      } catch (e) {
+        return NextResponse.json({ success: true, message: 'Workflow ejecutado exitosamente (sin respuesta JSON).' }, { status: 200 });
+      }
     } else {
       const errorText = await n8nResponse.text();
       let errorMessage = `Error desde n8n con status ${n8nResponse.status}: ${n8nResponse.statusText}`;
-      
+
       try {
         const errorJson = JSON.parse(errorText);
         errorMessage = errorJson.message || errorMessage;
       } catch (e) {
-        if (n8nResponse.status === 404) {
-           errorMessage = 'Error 404: No encontrado. La URL del webhook es incorrecta o no es accesible.';
+         if (n8nResponse.status === 404) {
+           errorMessage = `Error 404: No Encontrado. La URL del webhook (${N8N_WEBHOOK_URL}) es incorrecta o no es accesible públicamente.`;
         } else if (errorText.toLowerCase().includes('<html>')) {
-           errorMessage = `Error ${n8nResponse.status} desde el servidor de n8n.`;
+           errorMessage = `Error ${n8nResponse.status} desde el servidor de n8n. Revise la URL del webhook.`;
         } else {
            errorMessage = errorText || errorMessage;
         }
       }
-
-      console.error('Error desde n8n:', errorMessage);
+      
+      console.error('Error detallado desde n8n:', errorMessage);
       return NextResponse.json({ message: errorMessage }, { status: n8nResponse.status });
     }
 
@@ -58,4 +55,8 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+export async function GET(request: NextRequest) {
+  return NextResponse.json({ message: 'Este endpoint solo acepta peticiones POST.' }, { status: 405 });
 }
