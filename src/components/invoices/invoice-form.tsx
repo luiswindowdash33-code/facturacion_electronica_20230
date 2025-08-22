@@ -18,7 +18,6 @@ import { ProductSelect } from "@/components/invoices/product-select";
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
-import { sendToWebhook } from "@/app/actions";
 
 const clients = [
   { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc' },
@@ -160,20 +159,44 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       }))
     };
     
-    const result = await sendToWebhook(invoiceData);
-
-    if (result.success) {
-      toast({
-        title: "Éxito",
-        description: result.message,
-      });
-      resetForm();
-    } else {
-      toast({
+    const webhookUrl = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
+    if (!webhookUrl) {
+       toast({
         variant: "destructive",
-        title: "Error al emitir",
-        description: result.message,
+        title: "Error de Configuración",
+        description: "La URL del webhook de n8n no está configurada.",
       });
+      return;
+    }
+
+    try {
+      const response = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(invoiceData),
+      });
+
+      if (response.ok) {
+        toast({
+            title: "Éxito",
+            description: `El comprobante ${invoiceData.serie}-${invoiceData.correlativo} ha sido emitido.`,
+        });
+        resetForm();
+      } else {
+        const errorData = await response.json();
+        const errorMessage = errorData.message || 'Error desconocido desde el servidor';
+        toast({
+            variant: "destructive",
+            title: "Error al emitir",
+            description: `No se pudo emitir el comprobante: ${errorMessage}`,
+        });
+      }
+    } catch (error: any) {
+        toast({
+            variant: "destructive",
+            title: "Error de Conexión",
+            description: `No se pudo conectar con el servicio: ${error.message}`,
+        });
     }
   };
 
@@ -378,6 +401,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
-    
