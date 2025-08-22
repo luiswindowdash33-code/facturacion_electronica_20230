@@ -4,26 +4,19 @@
 import {NextRequest, NextResponse} from 'next/server';
 
 const N8N_WEBHOOK_BASE_URL =
-  'https://facturacion-plus.com/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
+  'https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392';
 
 export async function POST(request: NextRequest) {
   try {
     const requestData = await request.json();
 
-    // The details array needs to be stringified to be sent as a single query parameter.
-    const detailsString = JSON.stringify(requestData.details);
-    const modifiedData = { ...requestData, details: detailsString };
-
-    // Build the query string from the request data
-    const queryParams = new URLSearchParams(modifiedData).toString();
-    const finalUrl = `${N8N_WEBHOOK_BASE_URL}?${queryParams}`;
-
-    // The server makes the GET request to the n8n webhook with the data in the URL
-    const n8nResponse = await fetch(finalUrl, {
-      method: 'GET',
+    // The server makes the POST request to the n8n webhook with the data in the body
+    const n8nResponse = await fetch(N8N_WEBHOOK_BASE_URL, {
+      method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
+      body: JSON.stringify(requestData),
     });
 
     const responseData = await n8nResponse.json().catch(() => ({}));
