@@ -11,6 +11,9 @@ export async function POST(request: NextRequest) {
     // 1. Recibe los datos del formulario en formato JSON.
     const requestData = await request.json();
 
+    // DEBUG: Imprime los datos recibidos para verificar su estructura.
+    console.log('Datos recibidos en el webhook:', JSON.stringify(requestData, null, 2));
+
     // 2. Hace una nueva petición POST a n8n, reenviando los datos.
     const n8nResponse = await fetch(N8N_WEBHOOK_URL, {
       method: 'POST',
