@@ -203,31 +203,36 @@ export default function NewCreditNotePage() {
       serie: creditNoteSerie,
       correlativo: String(correlative).padStart(6, '0'),
       fechaEmision: format(date || new Date(), "yyyy-MM-dd'T'HH:mm:ss'-05:00'"),
-      
       tipDocAfectado: affectedDocType,
       numDocAfectado: `${affectedDocSerie}-${affectedDocCorrelative}`,
-      codMotivo: '07', // Devolucion por item
+      codMotivo: '07',
       desMotivo: 'DEVOLUCION POR ITEM',
-      
       numDoc: clientDoc,
       rznSocial: clientName,
-      
       importeLetras: numberToWords(total),
-
-      details: items.map(item => ({
+      details: JSON.stringify(items.map(item => ({
         descripcion: item.description,
         cantidad: item.quantity,
         precio: item.unitPrice,
         tipAfeIgv: 10,
-      })),
+      }))),
     };
     
-    try {
-      const response = await fetch('/api/webhook', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(creditNoteData),
+    const webhookUrl = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
+    if (!webhookUrl) {
+      toast({
+        variant: "destructive",
+        title: "Error de configuración",
+        description: "La URL del webhook no está configurada.",
       });
+      return;
+    }
+
+    const queryParams = new URLSearchParams(creditNoteData as any).toString();
+    const url = `${webhookUrl}?${queryParams}`;
+
+    try {
+      const response = await fetch(url, { method: 'GET' });
 
       if (response.ok) {
         toast({
