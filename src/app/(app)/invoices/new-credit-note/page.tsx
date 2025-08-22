@@ -18,6 +18,7 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { sendToWebhook } from "@/app/actions";
 
 const mockInvoices = [
   {
@@ -209,54 +210,32 @@ export default function NewCreditNotePage() {
       codMotivo: '07', // Devolucion por item
       desMotivo: 'DEVOLUCION POR ITEM',
       
-      // Datos del cliente (formato plano)
       numDoc: clientDoc,
       rznSocial: clientName,
       
       importeLetras: numberToWords(total),
 
-      // Array de items
       details: items.map(item => ({
         descripcion: item.description,
         cantidad: item.quantity,
         precio: item.unitPrice,
-        tipAfeIgv: 10, // Gravado
+        tipAfeIgv: 10,
       })),
     };
     
-    const webhookUrl = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
-    if (!webhookUrl) {
+    const result = await sendToWebhook(creditNoteData);
+
+    if (result.success) {
       toast({
-        variant: "destructive",
-        title: "Error de Configuración",
-        description: "La URL del webhook de n8n no está configurada.",
+        title: "Éxito",
+        description: result.message,
       });
-      return;
-    }
-
-    try {
-      const response = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(creditNoteData),
-      });
-
-      if (response.ok) {
-        toast({
-          title: "Éxito",
-          description: `La nota de crédito ${creditNoteData.serie}-${creditNoteData.correlativo} ha sido emitida.`,
-        });
-        resetForm();
-      } else {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Error desconocido desde el servidor');
-      }
-    } catch (error: any) {
-      console.error("Error al enviar a la API:", error);
+      resetForm();
+    } else {
       toast({
         variant: "destructive",
         title: "Error al emitir",
-        description: `No se pudo emitir la nota de crédito: ${error.message}`,
+        description: result.message,
       });
     }
   };

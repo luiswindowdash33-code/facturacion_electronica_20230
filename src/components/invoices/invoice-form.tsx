@@ -18,6 +18,7 @@ import { ProductSelect } from "@/components/invoices/product-select";
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
+import { sendToWebhook } from "@/app/actions";
 
 const clients = [
   { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc' },
@@ -159,39 +160,19 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       }))
     };
     
-    const webhookUrl = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
-    if (!webhookUrl) {
+    const result = await sendToWebhook(invoiceData);
+
+    if (result.success) {
       toast({
-        variant: "destructive",
-        title: "Error de Configuración",
-        description: "La URL del webhook de n8n no está configurada.",
+        title: "Éxito",
+        description: result.message,
       });
-      return;
-    }
-
-    try {
-      const response = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(invoiceData),
-      });
-
-      if (response.ok) {
-        toast({
-          title: "Éxito",
-          description: `El comprobante ${invoiceData.serie}-${invoiceData.correlativo} ha sido emitido.`,
-        });
-        resetForm();
-      } else {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Error desconocido desde el servidor');
-      }
-    } catch (error: any) {
-      console.error("Error al enviar a la API:", error);
+      resetForm();
+    } else {
       toast({
         variant: "destructive",
         title: "Error al emitir",
-        description: `No se pudo emitir el comprobante: ${error.message}`,
+        description: result.message,
       });
     }
   };
