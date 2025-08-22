@@ -1,23 +1,35 @@
 
 'use server';
 
-import {NextRequest, NextResponse} from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 
-// This is the production webhook URL, designed to receive complex POST requests.
-const N8N_WEBHOOK_URL =
-  'https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392';
+const N8N_WEBHOOK_URL = 'https://facturacion-plus.com/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
 
 export async function POST(request: NextRequest) {
   try {
     const requestData = await request.json();
 
-    // The server makes the POST request to the n8n webhook with the data in the body
-    const n8nResponse = await fetch(N8N_WEBHOOK_URL, {
-      method: 'POST',
+    // Build the query string from the request data
+    const queryParams = new URLSearchParams();
+
+    for (const key in requestData) {
+      if (key === 'details') {
+        // n8n might not handle nested JSON well in GET requests.
+        // We'll stringify it, but this might need adjustment on the n8n side.
+        queryParams.append(key, JSON.stringify(requestData[key]));
+      } else if (requestData[key] !== undefined && requestData[key] !== null) {
+        queryParams.append(key, requestData[key].toString());
+      }
+    }
+
+    const urlWithParams = `${N8N_WEBHOOK_URL}?${queryParams.toString()}`;
+
+    // The server makes the GET request to the n8n webhook
+    const n8nResponse = await fetch(urlWithParams, {
+      method: 'GET',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(requestData),
     });
 
     const responseData = await n8nResponse.json().catch(() => ({}));
