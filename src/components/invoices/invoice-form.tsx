@@ -146,29 +146,22 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       mtoIGV: igv.toFixed(2),
       mtoImpVenta: total.toFixed(2),
       importeLetras: numberToWords(total),
-      details: JSON.stringify(items.map(item => ({
+      details: items.map(item => ({
         descripcion: item.description,
         cantidad: item.quantity,
         precio: item.unitPrice,
         tipAfeIgv: 10,
-      })))
+      }))
     };
     
-    const webhookUrl = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
-    if (!webhookUrl) {
-      toast({
-        variant: "destructive",
-        title: "Error de configuración",
-        description: "La URL del webhook no está configurada.",
-      });
-      return;
-    }
-
-    const queryParams = new URLSearchParams(invoiceData as any).toString();
-    const url = `${webhookUrl}?${queryParams}`;
-
     try {
-      const response = await fetch(url, { method: 'GET' });
+      const response = await fetch('/api/webhook', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(invoiceData)
+      });
 
       if (response.ok) {
         toast({
@@ -395,3 +388,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
