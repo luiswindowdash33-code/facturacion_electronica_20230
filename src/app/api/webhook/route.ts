@@ -3,7 +3,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
-// Apunta a la URL de prueba de n8n, que ha demostrado estar activa.
+// Apunta a la URL de prueba de n8n, que el usuario ha demostrado que está activa.
 const N8N_WEBHOOK_URL = 'https://facturacion-plus.com/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
 
 export async function POST(request: NextRequest) {
@@ -39,8 +39,18 @@ export async function POST(request: NextRequest) {
         }
     } else {
       // Si n8n responde con un error (4xx o 5xx).
-      const errorData = await n8nResponse.json().catch(() => ({}));
-      const errorMessage = errorData.message || `Error desde n8n con status: ${n8nResponse.status}`;
+      const errorText = await n8nResponse.text();
+      let errorMessage = `Error desde n8n con status: ${n8nResponse.status}`;
+      try {
+        // Intenta parsear el texto como JSON para obtener un mensaje más detallado.
+        const errorData = JSON.parse(errorText);
+        errorMessage = errorData.message || errorMessage;
+      } catch (e) {
+        // Si no es un JSON, usa el texto del error si no está vacío.
+        if (errorText) {
+          errorMessage = errorText;
+        }
+      }
       // Devuelve el mensaje de error a la aplicación.
       return NextResponse.json({ message: errorMessage }, { status: n8nResponse.status || 500 });
     }
