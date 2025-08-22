@@ -26,7 +26,6 @@ export async function POST(request: NextRequest) {
         const responseData = await n8nResponse.json().catch(() => {
             // Si falla (porque n8n no devolvió un JSON válido, sino texto), 
             // creamos un objeto de éxito nosotros mismos.
-            // Esto soluciona el error "La respuesta de n8n no es un JSON válido".
             return { success: true, message: 'Workflow ejecutado exitosamente.' };
         });
         
