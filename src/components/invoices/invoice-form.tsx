@@ -161,11 +161,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         totalEnPalabras: totalInWords,
       }
     };
-
-    const webhookUrl = 'https://webhook.site/dd77704d-bcb1-4e23-84d1-11fd702b8392';
-
+    
     try {
-      const response = await fetch(webhookUrl, {
+      const response = await fetch('/api/webhook', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -173,7 +171,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         body: JSON.stringify(documentData),
       });
 
-      console.log('Webhook Response Status:', response.status);
       const responseBody = await response.text();
       console.log('Webhook Response Body:', responseBody);
 
@@ -186,16 +183,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       } else {
          toast({
             variant: "destructive",
-            title: "Error del Webhook",
-            description: `El webhook respondió con el estado: ${response.status}. Revisa la consola para más detalles.`,
+            title: `Error del Webhook (${response.status})`,
+            description: responseBody,
         });
       }
-    } catch (error) {
+    } catch (error: any) {
        console.error("Error al intentar enviar la petición fetch:", error);
        toast({
             variant: "destructive",
             title: "Error de Conexión",
-            description: "No se pudo enviar la petición. Revisa la consola para ver el error.",
+            description: error.message || "No se pudo enviar la petición. Revisa la consola para ver el error.",
         });
     }
   };
@@ -394,5 +391,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
