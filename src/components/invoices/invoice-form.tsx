@@ -83,6 +83,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
 
   useEffect(() => {
+    // This effect should run only on the client to avoid hydration mismatch
     setIsClient(true);
     setTotalInWords(numberToWords(total));
   }, [total]);
@@ -140,58 +141,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleSubmit = async () => {
     setIsConfirming(false);
     
-    const documentData = {
-      tipoDoc: type === 'factura' ? '01' : '03',
-      serie,
-      correlativo: String(correlative).padStart(8, '0'),
-      cliente: {
-        rznSocial: clientName,
-        numDoc: clientDoc,
-        tipoDoc: clientDocType,
-      },
-      items: items.map(item => ({
-        descripcion: item.description,
-        cantidad: item.quantity,
-        precio: item.unitPrice,
-        total: item.total
-      })),
-      total,
-      subTotal,
-      igv
-    };
-
-    try {
-      const webhookUrl = 'https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392';
-      const response = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(documentData),
-      });
-
-      if (response.ok) {
-        const correlativoStr = String(correlative).padStart(6, '0');
-        toast({
-            title: "Éxito",
-            description: `El comprobante ${serie}-${correlativoStr} ha sido enviado.`,
-        });
-        resetForm();
-      } else {
-        const errorData = await response.text();
-        toast({
-            variant: 'destructive',
-            title: "Error al enviar",
-            description: `El webhook devolvió un error: ${response.status} ${response.statusText}. ${errorData}`,
-        });
-      }
-    } catch (error: any) {
-        toast({
-            variant: 'destructive',
-            title: "Error de Conexión",
-            description: `No se pudo conectar con el servidor del webhook. Error: ${error.message}`,
-        });
-    }
+    // SIMULATION LOGIC
+    const correlativoStr = String(correlative).padStart(6, '0');
+    toast({
+        title: "Éxito (Simulación)",
+        description: `El comprobante ${serie}-${correlativoStr} ha sido enviado.`,
+    });
+    resetForm();
   };
 
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
