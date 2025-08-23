@@ -197,14 +197,66 @@ export default function NewCreditNotePage() {
     setIsConfirming(true);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setIsConfirming(false);
-    const correlativoStr = String(correlative).padStart(6, '0');
-    toast({
-      title: "Éxito (Simulación)",
-      description: `El comprobante ${creditNoteSerie}-${correlativoStr} ha sido emitido.`,
-    });
-    resetForm();
+
+    const documentData = {
+      tipoDoc: '07', // Nota de crédito
+      serie: creditNoteSerie,
+      correlativo: String(correlative).padStart(8, '0'),
+      docAfectado: {
+        tipo: affectedDocType,
+        serie: affectedDocSerie,
+        correlativo: affectedDocCorrelative,
+      },
+      cliente: {
+        rznSocial: clientName,
+        numDoc: clientDoc,
+        tipoDoc: clientDocType,
+      },
+      items: items.map(item => ({
+        descripcion: item.description,
+        cantidad: item.quantity,
+        precio: item.unitPrice,
+        total: item.total
+      })),
+      total,
+      subTotal,
+      igv
+    };
+
+    try {
+      const webhookUrl = 'https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392';
+      const response = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(documentData),
+      });
+
+      if (response.ok) {
+        const correlativoStr = String(correlative).padStart(6, '0');
+        toast({
+          title: "Éxito",
+          description: `La nota de crédito ${creditNoteSerie}-${correlativoStr} ha sido enviada.`,
+        });
+        resetForm();
+      } else {
+        const errorData = await response.text();
+        toast({
+            variant: 'destructive',
+            title: "Error al enviar",
+            description: `El webhook devolvió un error: ${response.status} ${response.statusText}. ${errorData}`,
+        });
+      }
+    } catch (error: any) {
+      toast({
+            variant: 'destructive',
+            title: "Error de Conexión",
+            description: `No se pudo conectar con el servidor del webhook. Error: ${error.message}`,
+      });
+    }
   };
 
 
@@ -414,7 +466,7 @@ export default function NewCreditNotePage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Confirmar Emisión</AlertDialogTitle>
             <AlertDialogDescription>
-              Se emitirá la siguiente nota de crédito:
+              Se enviará la siguiente nota de crédito:
               <br />
               <strong>Cliente:</strong> {clientName} ({clientDoc})
               <br />
