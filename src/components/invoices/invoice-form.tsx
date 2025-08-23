@@ -41,7 +41,7 @@ interface InvoiceFormProps {
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
   const { toast } = useToast();
-  const [date, setDate] = useState<Date | undefined>(new Date());
+  const [date, setDate] = useState<Date | undefined>(undefined);
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [clientName, setClientName] = useState('');
@@ -51,6 +51,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [correlative, setCorrelative] = useState(1);
   const [isConfirming, setIsConfirming] = useState(false);
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
+
+  useEffect(() => {
+    setDate(new Date());
+  }, []);
 
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
   const igv = subTotal * 0.18;
