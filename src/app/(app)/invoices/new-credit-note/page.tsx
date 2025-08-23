@@ -18,7 +18,6 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { sendDocumentToWebhook } from "@/app/actions";
 
 const mockInvoices = [
   {
@@ -95,7 +94,6 @@ export default function NewCreditNotePage() {
   const [creditNoteSerie, setCreditNoteSerie] = useState('FC01');
 
   useEffect(() => {
-    // Set date only on the client
     setDate(new Date());
   }, []);
 
@@ -141,7 +139,6 @@ export default function NewCreditNotePage() {
   };
 
   useEffect(() => {
-    // This effect should run only on the client to avoid hydration mismatch
     setIsClient(true);
     setTotalInWords(numberToWords(total));
   }, [total]);
@@ -233,26 +230,40 @@ export default function NewCreditNotePage() {
       }
     };
     
+    const webhookUrl = 'https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392';
+
     try {
-      const result = await sendDocumentToWebhook(documentData);
-       if (result.success) {
+      const response = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(documentData),
+      });
+
+       if (response.ok) {
+        const responseData = await response.json();
+        console.log('Webhook success response:', responseData);
         toast({
             title: "Éxito",
             description: `La nota de crédito ${creditNoteSerie}-${correlativoStr} ha sido enviada.`,
         });
         resetForm();
       } else {
+         const errorText = await response.text();
+         console.error('Webhook response error:', response.status, errorText);
          toast({
             variant: "destructive",
-            title: "Error al enviar",
-            description: result.message || 'Ocurrió un error desconocido.',
+            title: "Error del Webhook",
+            description: `Error: ${response.status} - ${errorText}`,
         });
       }
     } catch (error) {
+       console.error("Fetch Error:", error);
        toast({
             variant: "destructive",
-            title: "Error de red",
-            description: "No se pudo conectar con el servidor. Intente de nuevo.",
+            title: "Error de Conexión",
+            description: "No se pudo conectar con el webhook. Revisa la consola para más detalles.",
         });
     }
   };
