@@ -18,6 +18,7 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { sendDocumentToWebhook } from "@/app/actions";
 
 const mockInvoices = [
   {
@@ -205,13 +206,55 @@ export default function NewCreditNotePage() {
   const handleSubmit = async () => {
     setIsConfirming(false);
 
-    // SIMULATION LOGIC
     const correlativoStr = String(correlative).padStart(6, '0');
-    toast({
-      title: "Éxito (Simulación)",
-      description: `La nota de crédito ${creditNoteSerie}-${correlativoStr} ha sido enviada.`,
-    });
-    resetForm();
+    const documentData = {
+      tipoComprobante: 'nota-credito',
+      serie: creditNoteSerie,
+      correlativo: correlativoStr,
+      fechaEmision: date ? format(date, 'yyyy-MM-dd') : '',
+      moneda: 'PEN',
+      motivo: 'Devolución por item',
+      documentoAfectado: {
+        tipo: affectedDocType,
+        serie: affectedDocSerie,
+        correlativo: affectedDocCorrelative,
+      },
+      cliente: {
+        nombre: clientName,
+        tipoDoc: clientDocType,
+        numDoc: clientDoc,
+      },
+      items,
+      totales: {
+        subTotal: subTotal.toFixed(2),
+        igv: igv.toFixed(2),
+        total: total.toFixed(2),
+        totalEnPalabras: totalInWords,
+      }
+    };
+    
+    try {
+      const result = await sendDocumentToWebhook(documentData);
+       if (result.success) {
+        toast({
+            title: "Éxito",
+            description: `La nota de crédito ${creditNoteSerie}-${correlativoStr} ha sido enviada.`,
+        });
+        resetForm();
+      } else {
+         toast({
+            variant: "destructive",
+            title: "Error al enviar",
+            description: result.message || 'Ocurrió un error desconocido.',
+        });
+      }
+    } catch (error) {
+       toast({
+            variant: "destructive",
+            title: "Error de red",
+            description: "No se pudo conectar con el servidor. Intente de nuevo.",
+        });
+    }
   };
 
 

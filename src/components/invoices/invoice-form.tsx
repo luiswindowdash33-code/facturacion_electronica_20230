@@ -18,6 +18,7 @@ import { ProductSelect } from "@/components/invoices/product-select";
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
+import { sendDocumentToWebhook } from "@/app/actions";
 
 const clients = [
   { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc' },
@@ -53,6 +54,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
 
   useEffect(() => {
+    // Set date only on the client to avoid hydration mismatch
     setDate(new Date());
   }, []);
 
@@ -141,13 +143,49 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleSubmit = async () => {
     setIsConfirming(false);
     
-    // SIMULATION LOGIC
-    const correlativoStr = String(correlative).padStart(6, '0');
-    toast({
-        title: "Éxito (Simulación)",
-        description: `El comprobante ${serie}-${correlativoStr} ha sido enviado.`,
-    });
-    resetForm();
+    const documentData = {
+      tipoComprobante: type,
+      serie,
+      correlativo: String(correlative).padStart(6, '0'),
+      fechaEmision: date ? format(date, 'yyyy-MM-dd') : '',
+      moneda: 'PEN',
+      formaPago: 'Contado',
+      cliente: {
+        nombre: clientName,
+        tipoDoc: clientDocType,
+        numDoc: clientDoc,
+      },
+      items,
+      totales: {
+        subTotal: subTotal.toFixed(2),
+        igv: igv.toFixed(2),
+        total: total.toFixed(2),
+        totalEnPalabras: totalInWords,
+      }
+    };
+
+    try {
+      const result = await sendDocumentToWebhook(documentData);
+      if (result.success) {
+        toast({
+            title: "Éxito",
+            description: `El comprobante ${serie}-${documentData.correlativo} ha sido enviado.`,
+        });
+        resetForm();
+      } else {
+         toast({
+            variant: "destructive",
+            title: "Error al enviar",
+            description: result.message || 'Ocurrió un error desconocido.',
+        });
+      }
+    } catch (error) {
+       toast({
+            variant: "destructive",
+            title: "Error de red",
+            description: "No se pudo conectar con el servidor. Intente de nuevo.",
+        });
+    }
   };
 
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
