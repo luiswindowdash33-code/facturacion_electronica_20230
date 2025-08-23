@@ -163,7 +163,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
     
     try {
-      // Llamamos a nuestro propio backend (el proxy)
       const response = await fetch('/api/webhook', {
         method: 'POST',
         headers: {
@@ -172,7 +171,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         body: JSON.stringify(documentData),
       });
 
-      const responseBody = await response.text();
+      const responseBody = await response.json();
       
       if (response.ok) {
         toast({
@@ -185,7 +184,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
          toast({
             variant: "destructive",
             title: `Error al enviar (${response.status})`,
-            description: `Respuesta del servidor: ${responseBody}`,
+            description: responseBody.message || 'Ocurrió un error en el servidor.',
         });
       }
     } catch (error: any) {

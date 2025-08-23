@@ -19,16 +19,23 @@ export async function POST(request: Request) {
     const responseData = await response.text();
 
     if (!response.ok) {
-      // Si n8n devuelve un error, lo reenviamos al cliente
-      console.error('Error desde n8n:', responseData);
-      return new NextResponse(responseData, { status: response.status, statusText: response.statusText });
+      // Si n8n devuelve un error, lo registramos y lo reenviamos al cliente en un formato JSON
+      console.error(`Error desde n8n (${response.status}):`, responseData);
+      return NextResponse.json(
+        { message: 'Error desde el servicio de webhook.', details: responseData },
+        { status: response.status }
+      );
     }
 
-    // Si todo va bien, devolvemos la respuesta de n8n
-    return NextResponse.json({ message: 'Datos enviados correctamente a n8n', n8nResponse: responseData });
+    // Si todo va bien, devolvemos un mensaje de éxito
+    return NextResponse.json({ message: 'Datos enviados correctamente a n8n' });
 
   } catch (error: any) {
+    // Si hay un error en nuestro propio servidor (ej. de red)
     console.error('Error en el proxy del webhook:', error);
-    return new NextResponse(error.message || 'Ocurrió un error desconocido en el servidor proxy.', { status: 500 });
+    return NextResponse.json(
+      { message: 'Error interno del servidor al contactar el webhook.', details: error.message }, 
+      { status: 500 }
+    );
   }
 }

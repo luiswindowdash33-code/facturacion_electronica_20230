@@ -240,7 +240,7 @@ export default function NewCreditNotePage() {
         body: JSON.stringify(documentData),
       });
 
-      const responseBody = await response.text();
+      const responseBody = await response.json();
       
        if (response.ok) {
         toast({
@@ -253,7 +253,7 @@ export default function NewCreditNotePage() {
          toast({
             variant: "destructive",
             title: `Error al enviar (${response.status})`,
-            description: `Respuesta del servidor: ${responseBody}`,
+            description: responseBody.message || 'Ocurrió un error en el servidor.',
         });
       }
     } catch (error: any) {
