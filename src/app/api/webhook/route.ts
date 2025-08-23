@@ -5,7 +5,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     
-    // La URL de producción de tu webhook de n8n
+    // Esta es la URL de producción de tu webhook de n8n.
     const webhookUrl = 'https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392';
 
     const response = await fetch(webhookUrl, {
