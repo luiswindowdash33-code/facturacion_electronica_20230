@@ -94,6 +94,7 @@ export default function NewCreditNotePage() {
   const [creditNoteSerie, setCreditNoteSerie] = useState('FC01');
 
   useEffect(() => {
+    // This now runs only on the client
     setDate(new Date());
   }, []);
 
@@ -230,7 +231,7 @@ export default function NewCreditNotePage() {
       }
     };
     
-    const webhookUrl = 'https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392';
+    const webhookUrl = 'https://webhook.site/dd77704d-bcb1-4e23-84d1-11fd702b8392';
 
     try {
       const response = await fetch(webhookUrl, {
@@ -241,29 +242,29 @@ export default function NewCreditNotePage() {
         body: JSON.stringify(documentData),
       });
 
+      console.log('Webhook Response Status:', response.status);
+      const responseBody = await response.text();
+      console.log('Webhook Response Body:', responseBody);
+
        if (response.ok) {
-        const responseData = await response.json();
-        console.log('Webhook success response:', responseData);
         toast({
             title: "Éxito",
             description: `La nota de crédito ${creditNoteSerie}-${correlativoStr} ha sido enviada.`,
         });
         resetForm();
       } else {
-         const errorText = await response.text();
-         console.error('Webhook response error:', response.status, errorText);
          toast({
             variant: "destructive",
             title: "Error del Webhook",
-            description: `Error: ${response.status} - ${errorText}`,
+            description: `El webhook respondió con el estado: ${response.status}. Revisa la consola para más detalles.`,
         });
       }
     } catch (error) {
-       console.error("Fetch Error:", error);
+       console.error("Error al intentar enviar la petición fetch:", error);
        toast({
             variant: "destructive",
             title: "Error de Conexión",
-            description: "No se pudo conectar con el webhook. Revisa la consola para más detalles.",
+            description: "No se pudo enviar la petición. Revisa la consola para ver el error.",
         });
     }
   };
@@ -493,3 +494,5 @@ export default function NewCreditNotePage() {
     </>
   );
 }
+
+    
