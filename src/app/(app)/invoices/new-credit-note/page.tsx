@@ -241,8 +241,7 @@ export default function NewCreditNotePage() {
       });
 
       const responseBody = await response.text();
-      console.log('Webhook Response Body:', responseBody);
-
+      
        if (response.ok) {
         toast({
             title: "Éxito",
@@ -250,18 +249,19 @@ export default function NewCreditNotePage() {
         });
         resetForm();
       } else {
+         console.error("Error al enviar la petición:", response.status, responseBody);
          toast({
             variant: "destructive",
-            title: `Error del Webhook (${response.status})`,
-            description: responseBody,
+            title: `Error al enviar (${response.status})`,
+            description: `Respuesta del servidor: ${responseBody}`,
         });
       }
     } catch (error: any) {
-       console.error("Error al intentar enviar la petición fetch:", error);
+       console.error("Error de red o de fetch:", error);
        toast({
             variant: "destructive",
             title: "Error de Conexión",
-            description: error.message || "No se pudo enviar la petición. Revisa la consola para ver el error.",
+            description: "No se pudo conectar con el servidor. Revisa la consola para más detalles.",
         });
     }
   };
