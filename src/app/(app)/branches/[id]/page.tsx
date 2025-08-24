@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useParams, useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Building, Mail, MapPin, Phone } from "lucide-react";
+import { Building, Mail, MapPin, Phone, FilePenLine } from "lucide-react";
 import {
   Pagination,
   PaginationContent,
@@ -13,6 +13,9 @@ import {
   PaginationPrevious,
   PaginationNext,
 } from "@/components/ui/pagination"
+import { useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { BranchForm } from "@/components/branches/branch-form";
 
 const branchData: { [key: string]: any } = {
   principal: {
@@ -49,6 +52,7 @@ const branchData: { [key: string]: any } = {
 export default function BranchDetailPage() {
     const params = useParams();
     const router = useRouter();
+    const [isModalOpen, setIsModalOpen] = useState(false);
     const id = Array.isArray(params.id) ? params.id[0] : params.id;
     const branch = branchData[id] || branchData.principal;
 
@@ -59,6 +63,7 @@ export default function BranchDetailPage() {
     }
 
     return (
+      <>
         <div className="flex flex-col gap-8 p-4 md:p-8">
             <header>
                 <h1 className="text-3xl font-bold tracking-tight">Detalle de Sucursal</h1>
@@ -73,6 +78,10 @@ export default function BranchDetailPage() {
                         </CardTitle>
                         <CardDescription>{branch.razonSocial} | RUC: {branch.ruc}</CardDescription>
                     </div>
+                    <Button variant="outline" onClick={() => setIsModalOpen(true)}>
+                        <FilePenLine className="h-4 w-4 mr-2" />
+                        Editar
+                    </Button>
                 </CardHeader>
                 <CardContent>
                     <Separator className="my-4" />
@@ -109,6 +118,19 @@ export default function BranchDetailPage() {
               </PaginationContent>
             </Pagination>
         </div>
+        <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+            <DialogContent className="sm:max-w-[650px]">
+                <DialogHeader>
+                    <DialogTitle>Editar Sucursal</DialogTitle>
+                </DialogHeader>
+                <BranchForm
+                    branch={branch}
+                    onSave={() => setIsModalOpen(false)}
+                    onCancel={() => setIsModalOpen(false)}
+                />
+            </DialogContent>
+        </Dialog>
+      </>
     );
 }
 
