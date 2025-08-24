@@ -144,6 +144,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleSubmit = async () => {
     setIsConfirming(false);
     
+    const webhookUrl = 'https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392';
+    
     const documentData = {
       tipoComprobante: type,
       serie,
@@ -166,7 +168,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
     
     try {
-      const response = await fetch('/api/webhook', {
+      const response = await fetch(webhookUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -174,20 +176,19 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         body: JSON.stringify(documentData),
       });
 
-      const responseBody = await response.json();
-
-      if (response.ok && responseBody.success) {
+      if (response.ok) {
         toast({
             title: "Éxito",
             description: `El comprobante ${serie}-${documentData.correlativo} ha sido enviado.`,
         });
         resetForm();
       } else {
+         const responseBody = await response.json().catch(() => ({}));
          console.error("Error desde el servidor:", response.status, responseBody);
          toast({
             variant: "destructive",
             title: `Error al enviar (${response.status})`,
-            description: responseBody.message || 'Ocurrió un error en el servidor. Revisa la consola.',
+            description: 'Ocurrió un error en el servidor. Revisa la consola.',
         });
       }
     } catch (error: any) {
@@ -394,3 +395,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
