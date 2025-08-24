@@ -232,37 +232,37 @@ export default function NewCreditNotePage() {
     };
     
     try {
-      const webhookUrl = 'https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392';
-      const response = await fetch(webhookUrl, {
+      const response = await fetch('/api/webhook', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(documentData),
       });
+
+      const result = await response.json();
       
-       if (response.ok) {
+      if (result.success) {
         toast({
             title: "Éxito",
             description: `La nota de crédito ${creditNoteSerie}-${correlativoStr} ha sido enviada.`,
         });
         resetForm();
       } else {
-         const responseBody = await response.text();
-         console.error("Error al enviar la petición:", response.status, responseBody);
+         console.error("Error desde el webhook:", result.error);
          toast({
             variant: "destructive",
-            title: `Error al enviar (${response.status})`,
-            description: 'Ocurrió un error en el servidor. Revisa la consola.',
+            title: `Error al enviar`,
+            description: result.error || 'Ocurrió un error en el servidor.',
         });
       }
     } catch (error: any) {
        console.error("Error de red o de fetch:", error);
        toast({
-            title: "Éxito (Simulación)",
-            description: "El comprobante se ha procesado localmente. Revisa la consola para ver errores de red.",
+            variant: "destructive",
+            title: "Error de Conexión",
+            description: "No se pudo conectar con el servidor. Revisa tu conexión a internet.",
         });
-        resetForm();
     }
   };
 
