@@ -94,7 +94,6 @@ export default function NewCreditNotePage() {
   const [creditNoteSerie, setCreditNoteSerie] = useState('FC01');
 
   useEffect(() => {
-    // This now runs only on the client
     setDate(new Date());
   }, []);
 
@@ -105,11 +104,13 @@ export default function NewCreditNotePage() {
   const correlativeKey = `correlative_credit_note_${creditNoteSerie}`;
 
   useEffect(() => {
-    const savedCorrelative = localStorage.getItem(correlativeKey);
-    if (savedCorrelative) {
-      setCorrelative(parseInt(savedCorrelative, 10));
-    } else {
-      setCorrelative(1);
+    if (typeof window !== 'undefined') {
+      const savedCorrelative = localStorage.getItem(correlativeKey);
+      if (savedCorrelative) {
+        setCorrelative(parseInt(savedCorrelative, 10));
+      } else {
+        setCorrelative(1);
+      }
     }
   }, [correlativeKey]);
   
@@ -136,7 +137,9 @@ export default function NewCreditNotePage() {
     setAffectedDocCorrelative('');
     const newCorrelative = correlative + 1;
     setCorrelative(newCorrelative);
-    localStorage.setItem(correlativeKey, String(newCorrelative));
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(correlativeKey, String(newCorrelative));
+    }
   };
 
   useEffect(() => {

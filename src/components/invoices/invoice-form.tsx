@@ -53,7 +53,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
 
    useEffect(() => {
-    // This now runs only on the client
     setDate(new Date());
   }, []);
 
@@ -65,11 +64,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const serie = type === 'factura' ? 'F001' : 'B001';
 
   useEffect(() => {
-    const savedCorrelative = localStorage.getItem(correlativeKey);
-    if (savedCorrelative) {
-      setCorrelative(parseInt(savedCorrelative, 10));
-    } else {
-      setCorrelative(1);
+    if (typeof window !== 'undefined') {
+      const savedCorrelative = localStorage.getItem(correlativeKey);
+      if (savedCorrelative) {
+        setCorrelative(parseInt(savedCorrelative, 10));
+      } else {
+        setCorrelative(1);
+      }
     }
   }, [type, correlativeKey]);
 
@@ -80,7 +81,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setDate(new Date());
     const newCorrelative = correlative + 1;
     setCorrelative(newCorrelative);
-    localStorage.setItem(correlativeKey, String(newCorrelative));
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(correlativeKey, String(newCorrelative));
+    }
   };
 
   useEffect(() => {
