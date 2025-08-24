@@ -201,46 +201,12 @@ export default function NewCreditNotePage() {
 
   const handleOpenConfirmDialog = (event: React.FormEvent) => {
     event.preventDefault();
-    setIsConfirming(true);
+    // setIsConfirming(true); // Logic removed
   };
 
   const handleSubmit = async () => {
     setIsConfirming(false);
-    const correlativoStr = String(correlative).padStart(6, '0');
-    
-    // Logic to send data to webhook is removed as requested.
-    console.log("Formulario de nota de crédito enviado (simulación). Datos:");
-    console.log({
-      tipoComprobante: 'nota-credito',
-      serie: creditNoteSerie,
-      correlativo: correlativoStr,
-      fechaEmision: date ? format(date, 'yyyy-MM-dd') : '',
-      moneda: 'PEN',
-      motivo: 'Devolución por item',
-      documentoAfectado: {
-        tipo: affectedDocType,
-        serie: affectedDocSerie,
-        correlativo: affectedDocCorrelative,
-      },
-      cliente: {
-        nombre: clientName,
-        tipoDoc: clientDocType,
-        numDoc: clientDoc,
-      },
-      items,
-      totales: {
-        subTotal: subTotal.toFixed(2),
-        igv: igv.toFixed(2),
-        total: total.toFixed(2),
-        totalEnPalabras: totalInWords,
-      }
-    });
-
-    toast({
-        title: "Éxito (Simulación)",
-        description: `La nota de crédito ${creditNoteSerie}-${correlativoStr} ha sido procesada localmente.`,
-    });
-    resetForm();
+    // All logic removed as requested.
   };
 
 
@@ -445,26 +411,6 @@ export default function NewCreditNotePage() {
           <ClientForm onSave={() => setIsClientModalOpen(false)} onCancel={() => setIsClientModalOpen(false)}/>
         </DialogContent>
       </Dialog>
-      <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Confirmar Emisión</AlertDialogTitle>
-            <AlertDialogDescription>
-              Se enviará la siguiente nota de crédito:
-              <br />
-              <strong>Cliente:</strong> {clientName} ({clientDoc})
-              <br />
-              <strong>Total:</strong> S/ {total.toFixed(2)}
-              <br />
-              ¿Está seguro de que desea continuar?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleSubmit}>Confirmar Emisión</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }

@@ -138,41 +138,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleOpenConfirmDialog = (event: React.FormEvent) => {
     event.preventDefault();
-    setIsConfirming(true);
+    // setIsConfirming(true); // Logic removed
   };
   
   const handleSubmit = async () => {
     setIsConfirming(false);
-    const correlativoStr = String(correlative).padStart(6, '0');
-    
-    // Logic to send data to webhook is removed as requested.
-    console.log("Formulario enviado (simulación). Datos:");
-    console.log({
-      tipoComprobante: type,
-      serie,
-      correlativo: correlativoStr,
-      fechaEmision: date ? format(date, 'yyyy-MM-dd') : '',
-      moneda: 'PEN',
-      formaPago: 'Contado',
-      cliente: {
-        nombre: clientName,
-        tipoDoc: clientDocType,
-        numDoc: clientDoc,
-      },
-      items,
-      totales: {
-        subTotal: subTotal.toFixed(2),
-        igv: igv.toFixed(2),
-        total: total.toFixed(2),
-        totalEnPalabras: totalInWords,
-      }
-    });
-
-    toast({
-        title: "Éxito (Simulación)",
-        description: `El comprobante ${serie}-${correlativoStr} ha sido procesado localmente.`,
-    });
-    resetForm();
+    // All logic removed as requested.
   };
 
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
@@ -346,26 +317,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           <ClientForm onSave={() => setIsClientModalOpen(false)} onCancel={() => setIsClientModalOpen(false)}/>
         </DialogContent>
       </Dialog>
-       <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Confirmar Emisión</AlertDialogTitle>
-            <AlertDialogDescription>
-              Se enviará el siguiente comprobante:
-              <br />
-              <strong>Cliente:</strong> {clientName} ({clientDoc})
-              <br />
-              <strong>Total:</strong> S/ {total.toFixed(2)}
-              <br />
-              ¿Está seguro de que desea continuar?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleSubmit}>Confirmar Emisión</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }
