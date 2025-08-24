@@ -17,7 +17,6 @@ import { ClientForm } from "@/components/clients/client-form";
 import { ProductSelect } from "@/components/invoices/product-select";
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 
 const clients = [
   { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc' },
@@ -125,7 +124,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    // Lógica de envío eliminada
+    // Lógica de envío eliminada por instrucción del usuario.
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';

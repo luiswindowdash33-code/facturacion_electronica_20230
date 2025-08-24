@@ -17,7 +17,6 @@ import { ClientForm } from "@/components/clients/client-form";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 const mockInvoices = [
   {
@@ -187,7 +186,7 @@ export default function NewCreditNotePage() {
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    // Lógica de envío eliminada
+    // Lógica de envío eliminada por instrucción del usuario.
   };
 
 
