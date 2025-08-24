@@ -57,9 +57,8 @@ export default function BranchDetailPage() {
     const id = Array.isArray(params.id) ? params.id[0] : params.id;
 
     useEffect(() => {
-        if (id) {
-            setBranch(branchData[id] || branchData.principal);
-        }
+        const currentBranch = branchData[id] || branchData.principal;
+        setBranch(currentBranch);
     }, [id]);
 
     const navigateTo = (targetId: string | null) => {
