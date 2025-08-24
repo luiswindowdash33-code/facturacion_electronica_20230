@@ -206,9 +206,11 @@ export default function NewCreditNotePage() {
 
   const handleSubmit = async () => {
     setIsConfirming(false);
-    
     const correlativoStr = String(correlative).padStart(6, '0');
-    const documentData = {
+    
+    // Logic to send data to webhook is removed as requested.
+    console.log("Formulario de nota de crédito enviado (simulación). Datos:");
+    console.log({
       tipoComprobante: 'nota-credito',
       serie: creditNoteSerie,
       correlativo: correlativoStr,
@@ -232,42 +234,13 @@ export default function NewCreditNotePage() {
         total: total.toFixed(2),
         totalEnPalabras: totalInWords,
       }
-    };
-    
-    try {
-      const response = await fetch('/api/webhook', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(documentData),
-      });
+    });
 
-      const responseBody = await response.json();
-
-      if (response.ok && responseBody.success) {
-        toast({
-            title: "Éxito",
-            description: `La nota de crédito ${creditNoteSerie}-${correlativoStr} ha sido enviada.`,
-        });
-        resetForm();
-      } else {
-         const responseBody = await response.json().catch(() => ({}));
-         console.error("Error desde el servidor:", response.status, responseBody);
-         toast({
-            variant: "destructive",
-            title: `Error al enviar (${response.status})`,
-            description: responseBody.message || 'Ocurrió un error en el servidor. Revisa la consola.',
-        });
-      }
-    } catch (error: any) {
-       console.error("Error al enviar la petición:", error);
-       toast({
-            variant: "destructive",
-            title: "Error de Conexión",
-            description: "No se pudo conectar con el servidor. Revisa la consola para más detalles.",
-        });
-    }
+    toast({
+        title: "Éxito (Simulación)",
+        description: `La nota de crédito ${creditNoteSerie}-${correlativoStr} ha sido procesada localmente.`,
+    });
+    resetForm();
   };
 
 

@@ -143,9 +143,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleSubmit = async () => {
     setIsConfirming(false);
-    
     const correlativoStr = String(correlative).padStart(6, '0');
-    const documentData = {
+    
+    // Logic to send data to webhook is removed as requested.
+    console.log("Formulario enviado (simulación). Datos:");
+    console.log({
       tipoComprobante: type,
       serie,
       correlativo: correlativoStr,
@@ -164,41 +166,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         total: total.toFixed(2),
         totalEnPalabras: totalInWords,
       }
-    };
-    
-    try {
-      const response = await fetch('/api/webhook', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(documentData),
-      });
+    });
 
-      const responseBody = await response.json();
-
-      if (response.ok && responseBody.success) {
-        toast({
-            title: "Éxito",
-            description: `El comprobante ${serie}-${correlativoStr} ha sido enviado.`,
-        });
-        resetForm();
-      } else {
-         console.error("Error desde el servidor:", response.status, responseBody);
-         toast({
-            variant: "destructive",
-            title: `Error al enviar (${response.status})`,
-            description: responseBody.message || 'Ocurrió un error en el servidor. Revisa la consola.',
-        });
-      }
-    } catch (error: any) {
-       console.error("Error al enviar la petición:", error);
-       toast({
-            variant: "destructive",
-            title: "Error de Conexión",
-            description: "No se pudo conectar con el servidor. Revisa la consola para más detalles.",
-        });
-    }
+    toast({
+        title: "Éxito (Simulación)",
+        description: `El comprobante ${serie}-${correlativoStr} ha sido procesado localmente.`,
+    });
+    resetForm();
   };
 
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
