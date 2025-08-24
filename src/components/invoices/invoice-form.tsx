@@ -49,6 +49,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [isClient, setIsClient] = useState(false);
   const [correlative, setCorrelative] = useState(1);
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
+  const [isLoading, setIsLoading] = useState(false);
 
    useEffect(() => {
     setDate(new Date());
@@ -60,6 +61,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const correlativeKey = `correlative_${type}`;
   const serie = type === 'factura' ? 'F001' : 'B001';
+
+  const resetForm = () => {
+    setClientName('');
+    setClientDoc('');
+    setItems([]);
+    setDate(new Date());
+    const newCorrelative = correlative + 1;
+    setCorrelative(newCorrelative);
+    localStorage.setItem(correlativeKey, String(newCorrelative));
+  };
+
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -122,9 +134,66 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
   };
   
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    // Lógica de envío eliminada por instrucción del usuario.
+    setIsLoading(true);
+
+    const invoiceData = {
+      tipo: type,
+      serie,
+      numero: String(correlative).padStart(6, '0'),
+      fechaEmision: date ? format(date, "yyyy-MM-dd") : '',
+      cliente: {
+        tipoDoc: clientDocType,
+        numDoc: clientDoc,
+        rznSocial: clientName,
+      },
+      items: items.map(item => ({
+        cantidad: item.quantity,
+        descripcion: item.description,
+        mtoValorUnitario: item.unitPrice,
+        mtoPrecioUnitario: item.unitPrice * 1.18,
+        mtoValorVenta: item.total,
+      })),
+      mtoOperGravadas: subTotal,
+      mtoIGV: igv,
+      totalImpuestos: igv,
+      mtoImpVenta: total,
+      legends: [{ code: '1000', value: totalInWords }],
+    };
+
+    try {
+      const response = await fetch("http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(invoiceData),
+      });
+
+      if (response.ok) {
+        toast({
+          title: "Éxito",
+          description: "El comprobante ha sido enviado correctamente.",
+        });
+        resetForm();
+      } else {
+         const responseBody = await response.json();
+         console.error("Error desde el servidor:", response.status, responseBody);
+         toast({
+            variant: "destructive",
+            title: `Error al enviar (${response.status})`,
+            description: `Respuesta: ${JSON.stringify(responseBody.message) || 'Sin detalles.'}`,
+        });
+      }
+    } catch (error) {
+       console.error("Error de red o fetch:", error);
+       toast({
+        variant: "destructive",
+        title: "Error de conexión",
+        description: "No se pudo conectar con el servidor. Revisa la conexión o la URL del webhook.",
+      });
+    } finally {
+        setIsLoading(false);
+    }
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
@@ -285,8 +354,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               </div>
             </CardContent>
           </Card>
-           <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc}>
-            {buttonText}
+           <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading}>
+             {isLoading ? 'Enviando...' : buttonText}
            </Button>
         </div>
       </form>
@@ -301,3 +370,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    

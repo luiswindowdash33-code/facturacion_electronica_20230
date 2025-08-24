@@ -85,6 +85,8 @@ export default function NewCreditNotePage() {
   const [totalInWords, setTotalInWords] = useState('');
   const [isClient, setIsClient] = useState(false);
   const [correlative, setCorrelative] = useState(1);
+  const [isLoading, setIsLoading] = useState(false);
+  const [reason, setReason] = useState('01'); // 01: Anulación de la operación
 
   const [affectedDocType, setAffectedDocType] = useState('01'); // '01' for Factura, '03' for Boleta
   const [affectedDocSerie, setAffectedDocSerie] = useState('F001');
@@ -100,6 +102,18 @@ export default function NewCreditNotePage() {
   const total = subTotal + igv;
 
   const correlativeKey = `correlative_credit_note_${creditNoteSerie}`;
+
+  const resetForm = () => {
+    setAffectedDocCorrelative('');
+    setClientName('');
+    setClientDoc('');
+    setItems([]);
+    setDate(new Date());
+    const newCorrelative = correlative + 1;
+    setCorrelative(newCorrelative);
+    localStorage.setItem(correlativeKey, String(newCorrelative));
+  };
+
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -184,9 +198,72 @@ export default function NewCreditNotePage() {
     }
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    // Lógica de envío eliminada por instrucción del usuario.
+    setIsLoading(true);
+
+    const creditNoteData = {
+      tipo: 'notaCredito',
+      serie: creditNoteSerie,
+      numero: String(correlative).padStart(6, '0'),
+      fechaEmision: date ? format(date, "yyyy-MM-dd") : '',
+      cliente: {
+        tipoDoc: clientDocType,
+        numDoc: clientDoc,
+        rznSocial: clientName,
+      },
+      comprobanteAfectado: {
+        tipoDoc: affectedDocType,
+        serie: affectedDocSerie,
+        numero: affectedDocCorrelative,
+      },
+      motivo: reason,
+      items: items.map(item => ({
+        cantidad: item.quantity,
+        descripcion: item.description,
+        mtoValorUnitario: item.unitPrice,
+        mtoPrecioUnitario: item.unitPrice * 1.18,
+        mtoValorVenta: item.total,
+      })),
+      mtoOperGravadas: subTotal,
+      mtoIGV: igv,
+      totalImpuestos: igv,
+      mtoImpVenta: total,
+      legends: [{ code: '1000', value: totalInWords }],
+    };
+
+    try {
+      const response = await fetch("http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(creditNoteData),
+      });
+
+      if (response.ok) {
+        toast({
+          title: "Éxito",
+          description: "La nota de crédito ha sido enviada correctamente.",
+        });
+        resetForm();
+      } else {
+        const responseBody = await response.json();
+        console.error("Error desde el servidor:", response.status, responseBody);
+        toast({
+            variant: "destructive",
+            title: `Error al enviar (${response.status})`,
+            description: `Respuesta: ${JSON.stringify(responseBody.message) || 'Sin detalles.'}`,
+        });
+      }
+    } catch (error) {
+      console.error("Error de red o fetch:", error);
+      toast({
+        variant: "destructive",
+        title: "Error de conexión",
+        description: "No se pudo conectar con el servidor. Revisa la conexión o la URL del webhook.",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
 
@@ -271,7 +348,7 @@ export default function NewCreditNotePage() {
                     </div>
                      <div className="space-y-2">
                         <Label>Motivo</Label>
-                        <Select defaultValue="07">
+                        <Select value={reason} onValueChange={setReason}>
                             <SelectTrigger>
                                 <SelectValue />
                             </SelectTrigger>
@@ -376,8 +453,8 @@ export default function NewCreditNotePage() {
                 </div>
               </CardContent>
             </Card>
-             <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc}>
-               Emitir Nota de Crédito
+             <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading}>
+               {isLoading ? 'Enviando...' : 'Emitir Nota de Crédito'}
              </Button>
           </div>
         </form>
@@ -395,3 +472,5 @@ export default function NewCreditNotePage() {
     </>
   );
 }
+
+    
