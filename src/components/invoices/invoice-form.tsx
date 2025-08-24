@@ -49,7 +49,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [totalInWords, setTotalInWords] = useState('');
   const [isClient, setIsClient] = useState(false);
   const [correlative, setCorrelative] = useState(1);
-  const [isConfirming, setIsConfirming] = useState(false);
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
 
    useEffect(() => {
@@ -73,18 +72,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       }
     }
   }, [type, correlativeKey]);
-
-  const resetForm = () => {
-    setClientName('');
-    setClientDoc('');
-    setItems([]);
-    setDate(new Date());
-    const newCorrelative = correlative + 1;
-    setCorrelative(newCorrelative);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(correlativeKey, String(newCorrelative));
-    }
-  };
 
   useEffect(() => {
     setIsClient(true);
@@ -136,80 +123,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
   };
   
-  const handleOpenConfirmDialog = (event: React.FormEvent) => {
+  const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    setIsConfirming(true);
+    // Lógica de envío eliminada
   };
   
-  const handleSubmit = async () => {
-    setIsConfirming(false);
-    
-    const invoiceData = {
-      tipo: type,
-      serie: serie,
-      numero: String(correlative).padStart(6, '0'),
-      fechaEmision: date ? format(date, "yyyy-MM-dd") : '',
-      moneda: 'PEN',
-      formaPago: 'Contado',
-      cliente: {
-        tipoDoc: clientDocType,
-        numDoc: clientDoc,
-        razonSocial: clientName,
-      },
-      items: items.map(item => ({
-        codigo: item.code,
-        descripcion: item.description,
-        cantidad: item.quantity,
-        valorUnitario: item.unitPrice,
-        precioUnitario: item.unitPrice * 1.18,
-        total: item.total
-      })),
-      totalGravada: subTotal,
-      totalIgv: igv,
-      totalVenta: total,
-      totalEnLetras: totalInWords,
-    };
-
-    try {
-      const response = await fetch("https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(invoiceData)
-      });
-      
-      if (response.ok) {
-        toast({
-          title: "Éxito",
-          description: `El comprobante ${serie}-${String(correlative).padStart(6, '0')} ha sido enviado correctamente.`,
-        });
-        resetForm();
-      } else {
-         const errorData = await response.text();
-         toast({
-            variant: "destructive",
-            title: `Error al enviar (${response.status})`,
-            description: `Hubo un problema con el servidor. ${errorData}`,
-        });
-      }
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        title: "Error de Red",
-        description: "No se pudo conectar con el servidor. Revisa tu conexión a internet.",
-      });
-      console.error("Error en fetch:", error);
-    }
-  };
-
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
-  const dialogTitle = `Confirmar Emisión de ${type === 'factura' ? 'Factura' : 'Boleta'}`;
-  const dialogDescription = `¿Está seguro de que desea emitir la ${type === 'factura' ? 'factura' : 'boleta'} ${serie}-${String(correlative).padStart(6, '0')}? Esta acción no se puede deshacer.`;
 
   return (
     <>
-      <form onSubmit={handleOpenConfirmDialog} className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="md:col-span-2 space-y-6">
           <Card>
             <CardContent className="p-6">
@@ -376,21 +299,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           <ClientForm onSave={() => setIsClientModalOpen(false)} onCancel={() => setIsClientModalOpen(false)}/>
         </DialogContent>
       </Dialog>
-      
-      <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{dialogTitle}</AlertDialogTitle>
-            <AlertDialogDescription>
-             {dialogDescription}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleSubmit}>Confirmar Emisión</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }
