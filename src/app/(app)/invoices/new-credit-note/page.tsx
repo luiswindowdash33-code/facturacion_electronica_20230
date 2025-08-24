@@ -201,12 +201,73 @@ export default function NewCreditNotePage() {
 
   const handleOpenConfirmDialog = (event: React.FormEvent) => {
     event.preventDefault();
-    // setIsConfirming(true); // Logic removed
+    setIsConfirming(true);
   };
 
   const handleSubmit = async () => {
     setIsConfirming(false);
-    // All logic removed as requested.
+    
+    const invoiceData = {
+      tipo: 'nota_credito',
+      serie: creditNoteSerie,
+      numero: String(correlative).padStart(6, '0'),
+      fechaEmision: date ? format(date, "yyyy-MM-dd") : '',
+      moneda: 'PEN',
+      cliente: {
+        tipoDoc: clientDocType,
+        numDoc: clientDoc,
+        razonSocial: clientName,
+      },
+      afectado: {
+        tipo: affectedDocType,
+        serie: affectedDocSerie,
+        numero: affectedDocCorrelative,
+      },
+      items: items.map(item => ({
+        codigo: item.code,
+        descripcion: item.description,
+        cantidad: item.quantity,
+        valorUnitario: item.unitPrice,
+        precioUnitario: item.unitPrice * 1.18,
+        total: item.total
+      })),
+      totalGravada: subTotal,
+      totalIgv: igv,
+      totalVenta: total,
+      totalEnLetras: totalInWords,
+    };
+
+    try {
+      const response = await fetch("https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(invoiceData)
+      });
+      
+      if (response.ok) {
+        toast({
+          title: "Éxito",
+          description: "La nota de crédito ha sido enviada correctamente.",
+        });
+        resetForm();
+      } else {
+         const errorData = await response.text();
+         toast({
+            variant: "destructive",
+            title: `Error al enviar (${response.status})`,
+            description: `Hubo un problema con el servidor. ${errorData}`,
+        });
+      }
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Error de Red",
+        description: "No se pudo conectar con el servidor. Revisa tu conexión a internet.",
+      });
+      console.error("Error en fetch:", error);
+    }
   };
 
 
@@ -411,6 +472,21 @@ export default function NewCreditNotePage() {
           <ClientForm onSave={() => setIsClientModalOpen(false)} onCancel={() => setIsClientModalOpen(false)}/>
         </DialogContent>
       </Dialog>
+      
+      <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar Emisión</AlertDialogTitle>
+            <AlertDialogDescription>
+              ¿Está seguro de que desea emitir esta nota de crédito? Esta acción no se puede deshacer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleSubmit}>Confirmar Emisión</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
