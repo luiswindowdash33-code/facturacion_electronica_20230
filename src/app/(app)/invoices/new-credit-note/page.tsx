@@ -234,10 +234,8 @@ export default function NewCreditNotePage() {
       }
     };
     
-    const webhookUrl = 'https://facturacion-plus.com/webhook/dd77704d-bcb1-4e23-84d1-11fd702b8392';
-
     try {
-      const response = await fetch(webhookUrl, {
+      const response = await fetch('/api/webhook', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -245,19 +243,20 @@ export default function NewCreditNotePage() {
         body: JSON.stringify(documentData),
       });
       
-      if (response.ok) {
+      const responseBody = await response.json();
+
+      if (response.ok && responseBody.success) {
         toast({
             title: "Éxito",
             description: `La nota de crédito ${creditNoteSerie}-${correlativoStr} ha sido enviada.`,
         });
         resetForm();
       } else {
-         const errorBody = await response.text();
-         console.error("Error desde el webhook:", response.status, errorBody);
+         console.error("Error desde el servidor:", response.status, responseBody);
          toast({
             variant: "destructive",
             title: `Error al enviar (${response.status})`,
-            description: 'El servidor del webhook respondió con un error. Revisa la consola.',
+            description: responseBody.message || 'Ocurrió un error en el servidor. Revisa la consola.',
         });
       }
     } catch (error: any) {
@@ -495,5 +494,3 @@ export default function NewCreditNotePage() {
     </>
   );
 }
-
-    
