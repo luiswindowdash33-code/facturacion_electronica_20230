@@ -13,6 +13,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, Archive, PlusCircle, Search } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
+import { es } from "date-fns/locale";
 import { ClientForm } from "@/components/clients/client-form";
 import { ProductSelect } from "@/components/invoices/product-select";
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
@@ -22,7 +23,7 @@ const clients = [
   { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc' },
   { id: '9', type: 'RUC', doc: '20857778491', name: 'Goodwin Group' },
   { id: '8', type: 'RUC', doc: '10621413901', name: 'Lindgren-Huel' },
-  { id: '7', type: 'RUC', doc: '10283198931', name: 'Rohan Group' },
+  { id: '7', type: 'DNI', doc: '10283198931', name: 'Rohan Group' },
   { id: '6', type: 'RUC', doc: '10236095114', name: 'Witting LLC' },
 ];
 
@@ -97,8 +98,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         code: product.code,
         description: product.description,
         quantity: 1,
-        unitPrice: parseFloat(String(product.price)),
-        total: parseFloat(String(product.price)),
+        unitPrice: parseFloat(String(product.price)), // valor unitario sin igv
+        total: parseFloat(String(product.price)), // valor total sin igv
       }
     ]);
   };
@@ -138,28 +139,74 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     event.preventDefault();
     setIsLoading(true);
 
+    const formattedDate = date ? `${format(date, "yyyy-MM-dd")}T00:00:00-05:00` : "";
+
     const invoiceData = {
-      tipo: type,
+      ublVersion: "2.1",
+      fecVencimiento: formattedDate,
+      tipoOperacion: "0101",
+      tipoDoc: type === 'factura' ? "01" : "03",
       serie,
-      numero: String(correlative).padStart(6, '0'),
-      fechaEmision: date ? format(date, "yyyy-MM-dd") : '',
-      cliente: {
-        tipoDoc: clientDocType,
-        numDoc: clientDoc,
-        rznSocial: clientName,
+      correlativo: String(correlative),
+      fechaEmision: formattedDate,
+      formaPago: {
+        moneda: "PEN",
+        tipo: "Contado",
       },
-      items: items.map(item => ({
-        cantidad: item.quantity,
-        descripcion: item.description,
-        mtoValorUnitario: item.unitPrice,
-        mtoPrecioUnitario: item.unitPrice * 1.18,
-        mtoValorVenta: item.total,
-      })),
+      tipoMoneda: "PEN",
+      client: {
+        tipoDoc: clientDocType,
+        numDoc: Number(clientDoc),
+        rznSocial: clientName,
+        address: {
+          direccion: "Direccion cliente", // Placeholder
+          provincia: "LIMA",
+          departamento: "LIMA",
+          distrito: "LIMA",
+          ubigueo: "150101",
+        },
+      },
+      company: {
+        ruc: 20000000001,
+        razonSocial: "Mi empresa",
+        nombreComercial: "Mi empresa",
+        address: {
+          direccion: "Direccion empresa",
+          provincia: "LIMA",
+          departamento: "LIMA",
+          distrito: "LIMA",
+          ubigueo: "150101",
+        },
+      },
       mtoOperGravadas: subTotal,
       mtoIGV: igv,
       totalImpuestos: igv,
+      valorVenta: subTotal,
+      subTotal: total,
       mtoImpVenta: total,
-      legends: [{ code: '1000', value: totalInWords }],
+      details: items.map(item => {
+        const itemIgv = item.total * 0.18;
+        return {
+          codProducto: item.code,
+          unidad: "NIU", // Placeholder
+          descripcion: item.description,
+          cantidad: item.quantity,
+          mtoValorUnitario: item.unitPrice,
+          mtoValorVenta: item.total,
+          mtoBaseIgv: item.total,
+          porcentajeIgv: 18,
+          igv: itemIgv,
+          tipAfeIgv: 10, // Gravado - Operación Onerosa
+          totalImpuestos: itemIgv,
+          mtoPrecioUnitario: item.unitPrice * 1.18,
+        };
+      }),
+      legends: [
+        {
+          code: "1000",
+          value: totalInWords,
+        },
+      ],
     };
 
     try {
@@ -176,12 +223,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         });
         resetForm();
       } else {
-         const responseBody = await response.json();
+         const responseBody = await response.text();
          console.error("Error desde el servidor:", response.status, responseBody);
          toast({
             variant: "destructive",
             title: `Error al enviar (${response.status})`,
-            description: `Respuesta: ${JSON.stringify(responseBody.message) || 'Sin detalles.'}`,
+            description: `Respuesta: ${responseBody || 'Sin detalles.'}`,
         });
       }
     } catch (error) {
@@ -282,7 +329,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                       )}
                     >
                       <CalendarIcon className="mr-2 h-4 w-4" />
-                      {date ? format(date, "PPP") : <span>Seleccionar fecha</span>}
+                      {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0">

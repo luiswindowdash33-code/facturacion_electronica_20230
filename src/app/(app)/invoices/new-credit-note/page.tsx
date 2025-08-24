@@ -13,6 +13,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, Archive, Search } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
+import { es } from "date-fns/locale";
 import { ClientForm } from "@/components/clients/client-form";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
@@ -28,9 +29,9 @@ const mockInvoices = [
       name: 'Schamberger Inc',
     },
     items: [
-      { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', quantity: 2, unitPrice: 90.00, total: 180.00, tipAfeIgv: 10, precio: 90.00 },
-      { id: 'P002', code: '28175', description: 'Doloribus enim similique quia autem necessitatibus consectetur.', quantity: 1, unitPrice: 60.00, total: 60.00, tipAfeIgv: 10, precio: 60.00 },
-      { id: 'P003', code: '42632', description: 'Debitis sit numquam voluptas omnis doloribus aut.', quantity: 3, unitPrice: 60.00, total: 180.00, tipAfeIgv: 10, precio: 60.00 },
+      { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', quantity: 2, unitPrice: 90.00, total: 180.00 },
+      { id: 'P002', code: '28175', description: 'Doloribus enim similique quia autem necessitatibus consectetur.', quantity: 1, unitPrice: 60.00, total: 60.00 },
+      { id: 'P003', code: '42632', description: 'Debitis sit numquam voluptas omnis doloribus aut.', quantity: 3, unitPrice: 60.00, total: 180.00 },
     ],
   },
   {
@@ -42,8 +43,8 @@ const mockInvoices = [
       name: 'Goodwin Group',
     },
     items: [
-      { id: 'P004', code: '93783', description: 'Voluptatibus ullam dolorem qui cum impedit voluptatem.', quantity: 1, unitPrice: 90.00, total: 90.00, tipAfeIgv: 10, precio: 90.00 },
-      { id: 'P005', code: '41747', description: 'Quis non saepe dolor a ut veniam.', quantity: 1, unitPrice: 80.00, total: 80.00, tipAfeIgv: 10, precio: 80.00 },
+      { id: 'P004', code: '93783', description: 'Voluptatibus ullam dolorem qui cum impedit voluptatem.', quantity: 1, unitPrice: 90.00, total: 90.00 },
+      { id: 'P005', code: '41747', description: 'Quis non saepe dolor a ut veniam.', quantity: 1, unitPrice: 80.00, total: 80.00 },
     ],
   },
     {
@@ -55,7 +56,7 @@ const mockInvoices = [
       name: 'Lindgren-Huel',
     },
     items: [
-      { id: 'P002', code: '28175', description: 'Doloribus enim similique quia autem necessitatibus consectetur.', quantity: 5, unitPrice: 60.00, total: 300.00, tipAfeIgv: 10, precio: 60.00 },
+      { id: 'P002', code: '28175', description: 'Doloribus enim similique quia autem necessitatibus consectetur.', quantity: 5, unitPrice: 60.00, total: 300.00 },
     ],
   },
   {
@@ -67,8 +68,8 @@ const mockInvoices = [
       name: 'Rohan Group',
     },
     items: [
-      { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', quantity: 1, unitPrice: 90.00, total: 90.00, tipAfeIgv: 10, precio: 90.00 },
-      { id: 'P003', code: '42632', description: 'Debitis sit numquam voluptas omnis doloribus aut.', quantity: 1, unitPrice: 60.00, total: 60.00, tipAfeIgv: 10, precio: 60.00 },
+      { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', quantity: 1, unitPrice: 90.00, total: 90.00 },
+      { id: 'P003', code: '42632', description: 'Debitis sit numquam voluptas omnis doloribus aut.', quantity: 1, unitPrice: 60.00, total: 60.00 },
     ],
   },
 ];
@@ -177,8 +178,7 @@ export default function NewCreditNotePage() {
       
       const itemsWithPrice = foundInvoice.items.map(item => ({
         ...item,
-        precio: item.unitPrice, 
-        tipAfeIgv: 10
+        unitPrice: item.unitPrice, 
       }));
       setItems(itemsWithPrice);
 
@@ -202,7 +202,10 @@ export default function NewCreditNotePage() {
     event.preventDefault();
     setIsLoading(true);
 
+    // Placeholder for credit note data structure
     const creditNoteData = {
+      // This structure needs to be defined according to SUNAT requirements for credit notes.
+      // The current invoice structure is used as a placeholder.
       tipo: 'notaCredito',
       serie: creditNoteSerie,
       numero: String(correlative).padStart(6, '0'),
@@ -246,12 +249,12 @@ export default function NewCreditNotePage() {
         });
         resetForm();
       } else {
-        const responseBody = await response.json();
+        const responseBody = await response.text();
         console.error("Error desde el servidor:", response.status, responseBody);
         toast({
             variant: "destructive",
             title: `Error al enviar (${response.status})`,
-            description: `Respuesta: ${JSON.stringify(responseBody.message) || 'Sin detalles.'}`,
+            description: `Respuesta: ${responseBody || 'Sin detalles.'}`,
         });
       }
     } catch (error) {
@@ -398,7 +401,7 @@ export default function NewCreditNotePage() {
                         variant={"outline"}
                         className={cn("w-full justify-start text-left font-normal",!date && "text-muted-foreground")}>
                         <CalendarIcon className="mr-2 h-4 w-4" />
-                        {date ? format(date, "PPP") : <span>Seleccionar fecha</span>}
+                        {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0">

@@ -8,7 +8,7 @@ import {
   Briefcase,
   type LucideIcon,
   PlusCircle,
-  FilePlus,
+  FileMinus,
 } from 'lucide-react';
 
 export type SubNavLink = {
@@ -33,7 +33,7 @@ export const NAV_LINKS: NavLink[] = [
     subLinks: [
       { href: '/invoices/new-invoice', label: 'Crear Factura', icon: PlusCircle },
       { href: '/invoices/new-receipt', label: 'Crear Boleta', icon: PlusCircle },
-      { href: '/invoices/new-credit-note', label: 'Crear Nota de Crédito', icon: FilePlus },
+      { href: '/invoices/new-credit-note', label: 'Crear Nota de Crédito', icon: FileMinus },
     ]
   },
   { href: '/clients', label: 'Clientes', icon: Users },
@@ -42,3 +42,5 @@ export const NAV_LINKS: NavLink[] = [
   { href: '/branches', label: 'Sucursales', icon: Building2 },
   { href: '/company', label: 'Empresa', icon: Briefcase },
 ];
+
+    
