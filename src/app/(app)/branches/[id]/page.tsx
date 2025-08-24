@@ -13,7 +13,7 @@ import {
   PaginationPrevious,
   PaginationNext,
 } from "@/components/ui/pagination"
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BranchForm } from "@/components/branches/branch-form";
 
@@ -53,13 +53,23 @@ export default function BranchDetailPage() {
     const params = useParams();
     const router = useRouter();
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [branch, setBranch] = useState<any>(null);
     const id = Array.isArray(params.id) ? params.id[0] : params.id;
-    const branch = branchData[id] || branchData.principal;
+
+    useEffect(() => {
+        if (id) {
+            setBranch(branchData[id] || branchData.principal);
+        }
+    }, [id]);
 
     const navigateTo = (targetId: string | null) => {
         if(targetId) {
             router.push(`/branches/${targetId}`);
         }
+    }
+
+    if (!branch) {
+      return <div className="p-8">Cargando...</div>;
     }
 
     return (
