@@ -19,8 +19,6 @@ const initialUsers = [
 ];
 
 const USERS_STORAGE_KEY = 'facturapro_users';
-const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
-
 
 export default function UsersPage() {
   const { toast } = useToast();
@@ -28,10 +26,7 @@ export default function UsersPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [userToDelete, setUserToDelete] = useState<any>(null);
-  const [activeUserRole, setActiveUserRole] = useState<string | null>(null);
 
-  const isAdministrator = activeUserRole === 'Administrador';
-  
   useEffect(() => {
     try {
       const storedUsers = localStorage.getItem(USERS_STORAGE_KEY);
@@ -40,11 +35,6 @@ export default function UsersPage() {
       } else {
         setUsers(initialUsers);
         localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(initialUsers));
-      }
-
-      const activeUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
-      if (activeUser) {
-        setActiveUserRole(JSON.parse(activeUser).role);
       }
     } catch (error) {
       console.error("Failed to process user data from localStorage", error);
@@ -85,7 +75,7 @@ export default function UsersPage() {
     updateUsersAndStorage(newUsers);
     handleCloseModal();
   };
-
+  
   const handleDeleteUser = () => {
     if (!userToDelete) return;
     const newUsers = users.filter((u) => u.id !== userToDelete.id);
@@ -119,7 +109,7 @@ export default function UsersPage() {
                 <h1 className="text-3xl font-bold tracking-tight">Usuarios</h1>
                 <p className="text-muted-foreground">Gestión de usuarios y roles del sistema.</p>
             </div>
-            <Button onClick={() => handleOpenModal()} disabled={!isAdministrator}>Nuevo Usuario</Button>
+            <Button onClick={() => handleOpenModal()}>Nuevo Usuario</Button>
           </div>
         </header>
         
@@ -146,10 +136,10 @@ export default function UsersPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex gap-2">
-                        <Button size="icon" variant="outline" onClick={() => handleOpenModal(user)} disabled={!isAdministrator}>
+                        <Button size="icon" variant="outline" onClick={() => handleOpenModal(user)}>
                           <FilePenLine className="h-4 w-4" />
                         </Button>
-                         <Button size="icon" variant="destructive" onClick={() => setUserToDelete(user)} disabled={!isAdministrator}>
+                         <Button size="icon" variant="destructive" onClick={() => setUserToDelete(user)}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
