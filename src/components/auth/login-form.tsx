@@ -34,7 +34,6 @@ export function LoginForm() {
       const storedUsers = localStorage.getItem(USERS_STORAGE_KEY);
       const users = storedUsers ? JSON.parse(storedUsers) : initialUsers;
       
-      // Ensure initial users are in storage if it's empty
       if (!storedUsers) {
           localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(initialUsers));
       }

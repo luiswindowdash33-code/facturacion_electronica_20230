@@ -86,17 +86,16 @@ export default function UsersPage() {
     handleCloseModal();
   };
 
- const confirmDeleteUser = () => {
-    if (userToDelete) {
-      const newUsers = users.filter((u) => u.id !== userToDelete.id);
-      updateUsersAndStorage(newUsers);
-      toast({
-        variant: "destructive",
-        title: "Usuario eliminado",
-        description: `El usuario ${userToDelete.name} ha sido eliminado.`,
-      });
-      setUserToDelete(null); 
-    }
+  const handleDeleteUser = () => {
+    if (!userToDelete) return;
+    const newUsers = users.filter((u) => u.id !== userToDelete.id);
+    updateUsersAndStorage(newUsers);
+    toast({
+      variant: "destructive",
+      title: "Usuario eliminado",
+      description: `El usuario ${userToDelete.name} ha sido eliminado.`,
+    });
+    setUserToDelete(null);
   };
 
 
@@ -177,14 +176,14 @@ export default function UsersPage() {
       <AlertDialog open={!!userToDelete} onOpenChange={() => setUserToDelete(null)}>
         <AlertDialogContent>
             <AlertDialogHeader>
-            <AlertDialogTitle>¿Estás absolutely seguro?</AlertDialogTitle>
+            <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
             <AlertDialogDescription>
-                Esta acción no se puede deshacer. Esto eliminará permanentemente al usuario <span className='font-bold'>{userToDelete?.name}</span> y borrará sus datos de nuestros servidores.
+                Esta acción no se puede deshacer. Esto eliminará permanentemente al usuario <span className='font-bold'>{userToDelete?.name}</span>.
             </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setUserToDelete(null)}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDeleteUser}>
+            <AlertDialogAction onClick={handleDeleteUser}>
                 Confirmar
             </AlertDialogAction>
             </AlertDialogFooter>
