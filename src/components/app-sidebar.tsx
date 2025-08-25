@@ -20,13 +20,17 @@ import { Separator } from './ui/separator';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
 
+const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
+
 export function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [openMenu, setOpenMenu] = useState<string | null>(null);
 
   const handleLogout = () => {
-    // In a real app, you would clear the session here
+    if (typeof window !== 'undefined') {
+        localStorage.removeItem(ACTIVE_USER_STORAGE_KEY);
+    }
     router.push('/login');
   };
 

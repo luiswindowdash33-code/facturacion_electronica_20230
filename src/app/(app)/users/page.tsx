@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { FilePenLine, Trash2 } from "lucide-react";
 import { UserForm } from "@/components/users/user-form";
@@ -16,21 +16,23 @@ import { useToast } from "@/hooks/use-toast";
 const initialUsers = [
   { id: '1', name: 'Admin Principal', username: 'admin', role: 'Administrador', password: 'admin' },
   { id: '2', name: 'Laura Ventas', username: 'lventas', role: 'Colaborador', password: '123' },
-  { id: '3', name: 'Carlos Soporte', username: 'csoporte', role: 'Colaborador', password: '456' },
 ];
 
 const USERS_STORAGE_KEY = 'facturapro_users';
+const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
+
 
 export default function UsersPage() {
   const { toast } = useToast();
   const [users, setUsers] = useState<any[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any>(null);
-  const [isClient, setIsClient] = useState(false);
   const [userToDelete, setUserToDelete] = useState<any>(null);
+  const [activeUserRole, setActiveUserRole] = useState<string | null>(null);
+
+  const isAdministrator = activeUserRole === 'Administrador';
   
   useEffect(() => {
-    setIsClient(true);
     try {
       const storedUsers = localStorage.getItem(USERS_STORAGE_KEY);
       if (storedUsers) {
@@ -39,8 +41,13 @@ export default function UsersPage() {
         setUsers(initialUsers);
         localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(initialUsers));
       }
+
+      const activeUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+      if (activeUser) {
+        setActiveUserRole(JSON.parse(activeUser).role);
+      }
     } catch (error) {
-      console.error("Failed to parse users from localStorage", error);
+      console.error("Failed to process user data from localStorage", error);
       setUsers(initialUsers);
     }
   }, []);
@@ -88,7 +95,7 @@ export default function UsersPage() {
         title: "Usuario eliminado",
         description: `El usuario ${userToDelete.name} ha sido eliminado.`,
       });
-      setUserToDelete(null); // Close the dialog
+      setUserToDelete(null); 
     }
   };
 
@@ -113,7 +120,7 @@ export default function UsersPage() {
                 <h1 className="text-3xl font-bold tracking-tight">Usuarios</h1>
                 <p className="text-muted-foreground">Gestión de usuarios y roles del sistema.</p>
             </div>
-            <Button onClick={() => handleOpenModal()}>Nuevo Usuario</Button>
+            <Button onClick={() => handleOpenModal()} disabled={!isAdministrator}>Nuevo Usuario</Button>
           </div>
         </header>
         
@@ -140,10 +147,10 @@ export default function UsersPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex gap-2">
-                        <Button size="icon" variant="outline" onClick={() => handleOpenModal(user)}>
+                        <Button size="icon" variant="outline" onClick={() => handleOpenModal(user)} disabled={!isAdministrator}>
                           <FilePenLine className="h-4 w-4" />
                         </Button>
-                         <Button size="icon" variant="destructive" onClick={() => setUserToDelete(user)}>
+                         <Button size="icon" variant="destructive" onClick={() => setUserToDelete(user)} disabled={!isAdministrator}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
