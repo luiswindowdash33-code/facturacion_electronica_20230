@@ -9,7 +9,7 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from "@/components/ui/input";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, FilePenLine, Trash2 } from "lucide-react";
 
 const products = [
   { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', igv: 'Gravado - Operación Onerosa', price: 'S/ 90.00' },
@@ -85,6 +85,7 @@ export default function ProductsPage() {
                   <TableHead>CATEGORÍA</TableHead>
                   <TableHead>AFECTACIÓN IGV</TableHead>
                   <TableHead>PRECIO</TableHead>
+                  <TableHead>ACCIONES</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -95,6 +96,16 @@ export default function ProductsPage() {
                     <TableCell>{product.category}</TableCell>
                     <TableCell>{product.igv}</TableCell>
                     <TableCell>{product.price}</TableCell>
+                    <TableCell>
+                      <div className="flex gap-2">
+                        <Button size="icon" variant="outline">
+                          <FilePenLine className="h-4 w-4" />
+                        </Button>
+                         <Button size="icon" variant="destructive">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
