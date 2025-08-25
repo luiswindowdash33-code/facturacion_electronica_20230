@@ -148,8 +148,10 @@ export default function NewCreditNotePage() {
     event.preventDefault();
     setIsLoading(true);
 
+    const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
+    const companyData = branchData[activeBranchId];
+
     const formattedDate = date ? `${format(date, "yyyy-MM-dd")}T00:00:00-05:00` : "";
-    const principalBranch = branchData.principal;
 
     const creditNoteData = {
       ublVersion: "2.1",
@@ -166,7 +168,7 @@ export default function NewCreditNotePage() {
         tipoDoc: clientDocType,
         numDoc: Number(clientDoc),
         rznSocial: clientName,
-        address: { // Placeholder data
+        address: {
           direccion: "Direccion cliente",
           provincia: "LIMA",
           departamento: "LIMA",
@@ -175,15 +177,15 @@ export default function NewCreditNotePage() {
         }
       },
       company: {
-        ruc: Number(principalBranch.ruc),
-        razonSocial: principalBranch.razonSocial,
-        nombreComercial: principalBranch.razonSocial,
+        ruc: Number(companyData.ruc),
+        razonSocial: companyData.razonSocial,
+        nombreComercial: companyData.razonSocial,
         address: {
-          direccion: principalBranch.address,
-          provincia: principalBranch.province,
-          departamento: principalBranch.department,
-          distrito: principalBranch.district,
-          ubigueo: "150101", // Placeholder
+          direccion: companyData.address,
+          provincia: companyData.province,
+          departamento: companyData.department,
+          distrito: companyData.district,
+          ubigueo: "150101",
         },
       },
       mtoOperGravadas: subTotal,
@@ -192,6 +194,7 @@ export default function NewCreditNotePage() {
       mtoImpVenta: total,
       details: items.map(item => {
         const itemIgv = item.total * 0.18;
+        const precioUnitarioConIgv = item.unitPrice * 1.18;
         return {
           codProducto: item.code,
           unidad: "NIU",
@@ -200,11 +203,11 @@ export default function NewCreditNotePage() {
           mtoBaseIgv: item.total,
           porcentajeIgv: 18,
           igv: itemIgv,
-          tipAfeIgv: 10, // Gravado - Operación Onerosa
+          tipAfeIgv: 10,
           totalImpuestos: itemIgv,
           mtoValorVenta: item.total,
           mtoValorUnitario: item.unitPrice,
-          mtoPrecioUnitario: item.unitPrice * 1.18,
+          mtoPrecioUnitario: precioUnitarioConIgv,
         };
       }),
       legends: [{ code: '1000', value: totalInWords }],
@@ -458,5 +461,3 @@ export default function NewCreditNotePage() {
     </>
   );
 }
-
-    

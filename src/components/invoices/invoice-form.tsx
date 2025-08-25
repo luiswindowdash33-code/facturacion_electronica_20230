@@ -132,8 +132,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     event.preventDefault();
     setIsLoading(true);
 
+    const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
+    const companyData = branchData[activeBranchId];
+
     const formattedDate = date ? `${format(date, "yyyy-MM-dd")}T00:00:00-05:00` : "";
-    const principalBranch = branchData.principal;
 
     const invoiceData = {
       ublVersion: "2.1",
@@ -153,7 +155,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         numDoc: Number(clientDoc),
         rznSocial: clientName,
         address: {
-          direccion: "Direccion cliente", // Placeholder
+          direccion: "Direccion cliente", 
           provincia: "LIMA",
           departamento: "LIMA",
           distrito: "LIMA",
@@ -161,15 +163,15 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         },
       },
       company: {
-        ruc: Number(principalBranch.ruc),
-        razonSocial: principalBranch.razonSocial,
-        nombreComercial: principalBranch.razonSocial,
+        ruc: Number(companyData.ruc),
+        razonSocial: companyData.razonSocial,
+        nombreComercial: companyData.razonSocial,
         address: {
-          direccion: principalBranch.address,
-          provincia: principalBranch.province,
-          departamento: principalBranch.department,
-          distrito: principalBranch.district,
-          ubigueo: "150101", // Placeholder, needs dynamic ubigueo
+          direccion: companyData.address,
+          provincia: companyData.province,
+          departamento: companyData.department,
+          distrito: companyData.district,
+          ubigueo: "150101", 
         },
       },
       mtoOperGravadas: subTotal,
@@ -180,9 +182,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       mtoImpVenta: total,
       details: items.map(item => {
         const itemIgv = item.total * 0.18;
+        const precioUnitarioConIgv = item.unitPrice * 1.18
         return {
           codProducto: item.code,
-          unidad: "NIU", // Placeholder
+          unidad: "NIU", 
           descripcion: item.description,
           cantidad: item.quantity,
           mtoValorUnitario: item.unitPrice,
@@ -190,9 +193,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           mtoBaseIgv: item.total,
           porcentajeIgv: 18,
           igv: itemIgv,
-          tipAfeIgv: 10, // Gravado - Operación Onerosa
+          tipAfeIgv: 10,
           totalImpuestos: itemIgv,
-          mtoPrecioUnitario: item.unitPrice * 1.18,
+          mtoPrecioUnitario: precioUnitarioConIgv,
         };
       }),
       legends: [

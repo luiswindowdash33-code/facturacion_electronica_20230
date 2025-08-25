@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useParams, useRouter } from "next/navigation";
-import { Building, Mail, MapPin, Phone, FilePenLine } from "lucide-react";
+import { Building, Mail, MapPin, Phone, FilePenLine, CheckCircle } from "lucide-react";
 import {
   Pagination,
   PaginationContent,
@@ -17,19 +17,33 @@ import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BranchForm } from "@/components/branches/branch-form";
 import { branchData } from "@/lib/data";
+import { Badge } from "@/components/ui/badge";
 
+const DEFAULT_BRANCH_ID = 'principal';
 
 export default function BranchDetailPage() {
     const params = useParams();
     const router = useRouter();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [branch, setBranch] = useState<any>(null);
+    const [activeBranchId, setActiveBranchId] = useState<string>(DEFAULT_BRANCH_ID);
+    
     const id = Array.isArray(params.id) ? params.id[0] : params.id;
 
     useEffect(() => {
+        const storedActiveBranch = localStorage.getItem('activeBranchId');
+        if (storedActiveBranch && branchData[storedActiveBranch]) {
+            setActiveBranchId(storedActiveBranch);
+        }
+
         const currentBranch = branchData[id] || branchData.principal;
         setBranch(currentBranch);
     }, [id]);
+
+    const handleSetActiveBranch = () => {
+        localStorage.setItem('activeBranchId', branch.id);
+        setActiveBranchId(branch.id);
+    };
 
     const navigateTo = (targetId: string | null) => {
         if(targetId) {
@@ -40,6 +54,8 @@ export default function BranchDetailPage() {
     if (!branch) {
       return <div className="p-8">Cargando...</div>;
     }
+    
+    const isCurrentBranchActive = activeBranchId === branch.id;
 
     return (
       <>
@@ -54,13 +70,26 @@ export default function BranchDetailPage() {
                     <div>
                         <CardTitle className="flex items-center gap-2 text-2xl">
                            <Building className="h-6 w-6 text-primary" /> {branch.name}
+                           {isCurrentBranchActive && (
+                                <Badge className="bg-green-500/20 text-green-700 border-green-500/20">
+                                    <CheckCircle className="h-4 w-4 mr-1"/>
+                                    Activa
+                                </Badge>
+                           )}
                         </CardTitle>
                         <CardDescription>{branch.razonSocial} | RUC: {branch.ruc}</CardDescription>
                     </div>
-                    <Button variant="outline" onClick={() => setIsModalOpen(true)}>
-                        <FilePenLine className="h-4 w-4 mr-2" />
-                        Editar
-                    </Button>
+                     <div className="flex items-center gap-2">
+                         {!isCurrentBranchActive && (
+                            <Button onClick={handleSetActiveBranch}>
+                                Activar Sucursal
+                            </Button>
+                         )}
+                        <Button variant="outline" onClick={() => setIsModalOpen(true)}>
+                            <FilePenLine className="h-4 w-4 mr-2" />
+                            Editar
+                        </Button>
+                    </div>
                 </CardHeader>
                 <CardContent>
                     <Separator className="my-4" />
