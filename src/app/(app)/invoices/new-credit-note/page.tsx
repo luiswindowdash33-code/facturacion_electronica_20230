@@ -18,7 +18,7 @@ import { ClientForm } from "@/components/clients/client-form";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
-import { mockInvoices } from "@/lib/data";
+import { mockInvoices, branchData } from "@/lib/data";
 
 
 export default function NewCreditNotePage() {
@@ -33,7 +33,7 @@ export default function NewCreditNotePage() {
   const [isClient, setIsClient] = useState(false);
   const [correlative, setCorrelative] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
-  const [reason, setReason] = useState('01'); // 01: Anulación de la operación
+  const [reason, setReason] = useState({ code: '01', description: 'Anulación de la operación' }); // 01: Anulación de la operación
 
   const [affectedDocType, setAffectedDocType] = useState('01'); // '01' for Factura, '03' for Boleta
   const [affectedDocSerie, setAffectedDocSerie] = useState('F001');
@@ -148,36 +148,65 @@ export default function NewCreditNotePage() {
     event.preventDefault();
     setIsLoading(true);
 
-    // Placeholder for credit note data structure
+    const formattedDate = date ? `${format(date, "yyyy-MM-dd")}T00:00:00-05:00` : "";
+    const principalBranch = branchData.principal;
+
     const creditNoteData = {
-      // This structure needs to be defined according to SUNAT requirements for credit notes.
-      // The current invoice structure is used as a placeholder.
-      tipo: 'notaCredito',
+      ublVersion: "2.1",
+      tipoDoc: "07",
       serie: creditNoteSerie,
-      numero: String(correlative).padStart(6, '0'),
-      fechaEmision: date ? format(date, "yyyy-MM-dd") : '',
-      cliente: {
+      correlativo: String(correlative).padStart(6, '0'),
+      fechaEmision: formattedDate,
+      tipDocAfectado: affectedDocType,
+      numDocfectado: `${affectedDocSerie}-${affectedDocCorrelative}`,
+      codMotivo: reason.code,
+      desMotivo: reason.description,
+      tipoMoneda: "PEN",
+      client: {
         tipoDoc: clientDocType,
-        numDoc: clientDoc,
+        numDoc: Number(clientDoc),
         rznSocial: clientName,
+        address: { // Placeholder data
+          direccion: "Direccion cliente",
+          provincia: "LIMA",
+          departamento: "LIMA",
+          distrito: "LIMA",
+          ubigueo: "150101"
+        }
       },
-      comprobanteAfectado: {
-        tipoDoc: affectedDocType,
-        serie: affectedDocSerie,
-        numero: affectedDocCorrelative,
+      company: {
+        ruc: Number(principalBranch.ruc),
+        razonSocial: principalBranch.razonSocial,
+        nombreComercial: principalBranch.razonSocial,
+        address: {
+          direccion: principalBranch.address,
+          provincia: principalBranch.province,
+          departamento: principalBranch.department,
+          distrito: principalBranch.district,
+          ubigueo: "150101", // Placeholder
+        },
       },
-      motivo: reason,
-      items: items.map(item => ({
-        cantidad: item.quantity,
-        descripcion: item.description,
-        mtoValorUnitario: item.unitPrice,
-        mtoPrecioUnitario: item.unitPrice * 1.18,
-        mtoValorVenta: item.total,
-      })),
       mtoOperGravadas: subTotal,
       mtoIGV: igv,
       totalImpuestos: igv,
       mtoImpVenta: total,
+      details: items.map(item => {
+        const itemIgv = item.total * 0.18;
+        return {
+          codProducto: item.code,
+          unidad: "NIU",
+          cantidad: item.quantity,
+          descripcion: item.description,
+          mtoBaseIgv: item.total,
+          porcentajeIgv: 18,
+          igv: itemIgv,
+          tipAfeIgv: 10, // Gravado - Operación Onerosa
+          totalImpuestos: itemIgv,
+          mtoValorVenta: item.total,
+          mtoValorUnitario: item.unitPrice,
+          mtoPrecioUnitario: item.unitPrice * 1.18,
+        };
+      }),
       legends: [{ code: '1000', value: totalInWords }],
     };
 
@@ -297,7 +326,15 @@ export default function NewCreditNotePage() {
                     </div>
                      <div className="space-y-2">
                         <Label>Motivo</Label>
-                        <Select value={reason} onValueChange={setReason}>
+                        <Select 
+                            value={reason.code} 
+                            onValueChange={(value) => {
+                                const newReason = value === '01' 
+                                    ? { code: '01', description: 'Anulación de la operación' }
+                                    : { code: '07', description: 'Devolución por item' };
+                                setReason(newReason);
+                            }}
+                        >
                             <SelectTrigger>
                                 <SelectValue />
                             </SelectTrigger>
@@ -421,3 +458,5 @@ export default function NewCreditNotePage() {
     </>
   );
 }
+
+    
