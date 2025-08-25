@@ -3,21 +3,24 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from "@/components/ui/badge";
 import { FilePenLine, Trash2 } from "lucide-react";
 import { UserForm } from "@/components/users/user-form";
+import { useToast } from "@/hooks/use-toast";
 
-const users = [
-  { id: '1', name: 'Admin Principal', username: 'admin', role: 'Administrador' },
-  { id: '2', name: 'Laura Ventas', username: 'lventas', role: 'Colaborador' },
-  { id: '3', name: 'Carlos Soporte', username: 'csoporte', role: 'Colaborador' },
+const initialUsers = [
+  { id: '1', name: 'Admin Principal', username: 'admin', role: 'Administrador', password: 'admin' },
+  { id: '2', name: 'Laura Ventas', username: 'lventas', role: 'Colaborador', password: '123' },
+  { id: '3', name: 'Carlos Soporte', username: 'csoporte', role: 'Colaborador', password: '456' },
 ];
 
 export default function UsersPage() {
+  const { toast } = useToast();
+  const [users, setUsers] = useState(initialUsers);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any>(null);
 
@@ -30,6 +33,29 @@ export default function UsersPage() {
     setSelectedUser(null);
     setIsModalOpen(false);
   }
+
+  const handleSaveUser = (userData: any) => {
+    if (userData.id) {
+      // Edit existing user
+      setUsers(users.map(u => u.id === userData.id ? { ...u, ...userData } : u));
+      toast({ title: "Usuario actualizado", description: `Se ha actualizado la información de ${userData.name}.` });
+    } else {
+      // Create new user
+      const newUser = { ...userData, id: String(Date.now()) };
+      setUsers([...users, newUser]);
+      toast({ title: "Usuario creado", description: `Se ha creado el usuario ${userData.name}.` });
+    }
+    handleCloseModal();
+  };
+
+  const handleDeleteUser = (userId: string) => {
+    // Basic confirmation, in a real app this would be more robust
+    if (window.confirm("¿Estás seguro de que quieres eliminar este usuario?")) {
+        setUsers(users.filter(u => u.id !== userId));
+        toast({ variant: "destructive", title: "Usuario eliminado", description: "El usuario ha sido eliminado correctamente." });
+    }
+  };
+
 
   return (
     <>
@@ -81,7 +107,7 @@ export default function UsersPage() {
                         <Button size="icon" variant="outline" onClick={() => handleOpenModal(user)}>
                           <FilePenLine className="h-4 w-4" />
                         </Button>
-                         <Button size="icon" variant="destructive">
+                         <Button size="icon" variant="destructive" onClick={() => handleDeleteUser(user.id)}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
@@ -100,7 +126,7 @@ export default function UsersPage() {
           </DialogHeader>
           <UserForm 
             user={selectedUser} 
-            onSave={handleCloseModal} 
+            onSave={handleSaveUser} 
             onCancel={handleCloseModal}
           />
         </DialogContent>
