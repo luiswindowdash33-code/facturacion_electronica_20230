@@ -43,7 +43,7 @@ export default function UsersPage() {
     }
   }, []);
 
-  const updateUsers = (newUsers: any[]) => {
+  const updateUsersAndStorage = (newUsers: any[]) => {
     setUsers(newUsers);
     if (typeof window !== 'undefined') {
         localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(newUsers));
@@ -73,14 +73,14 @@ export default function UsersPage() {
       newUsers = [...users, newUser];
       toast({ title: "Usuario creado", description: `Se ha creado el usuario ${userData.name}.` });
     }
-    updateUsers(newUsers);
+    updateUsersAndStorage(newUsers);
     handleCloseModal();
   };
 
   const handleDeleteUser = (userId: string) => {
     if (window.confirm("¿Estás seguro de que quieres eliminar este usuario?")) {
         const newUsers = users.filter(u => u.id !== userId);
-        updateUsers(newUsers);
+        updateUsersAndStorage(newUsers);
         toast({ variant: "destructive", title: "Usuario eliminado", description: "El usuario ha sido eliminado correctamente." });
     }
   };
