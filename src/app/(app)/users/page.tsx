@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -18,11 +18,36 @@ const initialUsers = [
   { id: '3', name: 'Carlos Soporte', username: 'csoporte', role: 'Colaborador', password: '456' },
 ];
 
+const USERS_STORAGE_KEY = 'facturapro_users';
+
 export default function UsersPage() {
   const { toast } = useToast();
-  const [users, setUsers] = useState(initialUsers);
+  const [users, setUsers] = useState<any[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any>(null);
+  const [isClient, setIsClient] = useState(false);
+  
+  useEffect(() => {
+    setIsClient(true);
+    try {
+      const storedUsers = localStorage.getItem(USERS_STORAGE_KEY);
+      if (storedUsers) {
+        setUsers(JSON.parse(storedUsers));
+      } else {
+        setUsers(initialUsers);
+      }
+    } catch (error) {
+      console.error("Failed to parse users from localStorage", error);
+      setUsers(initialUsers);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isClient) {
+        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+    }
+  }, [users, isClient]);
+
 
   const handleOpenModal = (user: any = null) => {
     setSelectedUser(user);
@@ -49,7 +74,6 @@ export default function UsersPage() {
   };
 
   const handleDeleteUser = (userId: string) => {
-    // Basic confirmation, in a real app this would be more robust
     if (window.confirm("¿Estás seguro de que quieres eliminar este usuario?")) {
         setUsers(users.filter(u => u.id !== userId));
         toast({ variant: "destructive", title: "Usuario eliminado", description: "El usuario ha sido eliminado correctamente." });
