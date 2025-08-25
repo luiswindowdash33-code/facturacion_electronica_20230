@@ -18,61 +18,7 @@ import { ClientForm } from "@/components/clients/client-form";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
-
-const mockInvoices = [
-  {
-    serie: 'F001',
-    correlativo: '1',
-    client: {
-      tipoDoc: '6',
-      doc: '20678834778',
-      name: 'Schamberger Inc',
-    },
-    items: [
-      { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', quantity: 2, unitPrice: 90.00, total: 180.00 },
-      { id: 'P002', code: '28175', description: 'Doloribus enim similique quia autem necessitatibus consectetur.', quantity: 1, unitPrice: 60.00, total: 60.00 },
-      { id: 'P003', code: '42632', description: 'Debitis sit numquam voluptas omnis doloribus aut.', quantity: 3, unitPrice: 60.00, total: 180.00 },
-    ],
-  },
-  {
-    serie: 'F001',
-    correlativo: '2',
-    client: {
-      tipoDoc: '6',
-      doc: '20857778491',
-      name: 'Goodwin Group',
-    },
-    items: [
-      { id: 'P004', code: '93783', description: 'Voluptatibus ullam dolorem qui cum impedit voluptatem.', quantity: 1, unitPrice: 90.00, total: 90.00 },
-      { id: 'P005', code: '41747', description: 'Quis non saepe dolor a ut veniam.', quantity: 1, unitPrice: 80.00, total: 80.00 },
-    ],
-  },
-    {
-    serie: 'F001',
-    correlativo: '3',
-    client: {
-      tipoDoc: '6',
-      doc: '10621413901',
-      name: 'Lindgren-Huel',
-    },
-    items: [
-      { id: 'P002', code: '28175', description: 'Doloribus enim similique quia autem necessitatibus consectetur.', quantity: 5, unitPrice: 60.00, total: 300.00 },
-    ],
-  },
-  {
-    serie: 'B001',
-    correlativo: '1',
-    client: {
-      tipoDoc: '1',
-      doc: '10283198931',
-      name: 'Rohan Group',
-    },
-    items: [
-      { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', quantity: 1, unitPrice: 90.00, total: 90.00 },
-      { id: 'P003', code: '42632', description: 'Debitis sit numquam voluptas omnis doloribus aut.', quantity: 1, unitPrice: 60.00, total: 60.00 },
-    ],
-  },
-];
+import { mockInvoices } from "@/lib/data";
 
 
 export default function NewCreditNotePage() {
@@ -475,5 +421,3 @@ export default function NewCreditNotePage() {
     </>
   );
 }
-
-    

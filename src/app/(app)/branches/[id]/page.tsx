@@ -16,37 +16,7 @@ import {
 import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BranchForm } from "@/components/branches/branch-form";
-
-const branchData: { [key: string]: any } = {
-  principal: {
-    id: 'principal',
-    name: 'Sucursal Principal',
-    ruc: '20415800369',
-    razonSocial: 'Luis Lopez SAC',
-    address: 'Av. El Sol 123, Piso 4',
-    district: 'Cusco',
-    province: 'Cusco',
-    department: 'Cusco',
-    phone: '(084) 223344',
-    email: 'principal@luislopezsac.com',
-    next: 'secundaria',
-    prev: null
-  },
-  secundaria: {
-    id: 'secundaria',
-    name: 'Sucursal Secundaria',
-    ruc: '20415800369',
-    razonSocial: 'Luis Lopez SAC',
-    address: 'Calle Las Begonias 456',
-    district: 'San Isidro',
-    province: 'Lima',
-    department: 'Lima',
-    phone: '(01) 4455667',
-    email: 'secundaria@luislopezsac.com',
-    next: null,
-    prev: 'principal'
-  }
-};
+import { branchData } from "@/lib/data";
 
 
 export default function BranchDetailPage() {

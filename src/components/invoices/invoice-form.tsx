@@ -18,14 +18,7 @@ import { ClientForm } from "@/components/clients/client-form";
 import { ProductSelect } from "@/components/invoices/product-select";
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
-
-const clients = [
-  { id: '10', type: 'RUC', doc: '20678834778', name: 'Schamberger Inc' },
-  { id: '9', type: 'RUC', doc: '20857778491', name: 'Goodwin Group' },
-  { id: '8', type: 'RUC', doc: '10621413901', name: 'Lindgren-Huel' },
-  { id: '7', type: 'DNI', doc: '10283198931', name: 'Rohan Group' },
-  { id: '6', type: 'RUC', doc: '10236095114', name: 'Witting LLC' },
-];
+import { clients, branchData } from "@/lib/data";
 
 const products = [
     { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', price: 90.00 },
@@ -140,6 +133,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setIsLoading(true);
 
     const formattedDate = date ? `${format(date, "yyyy-MM-dd")}T00:00:00-05:00` : "";
+    const principalBranch = branchData.principal;
 
     const invoiceData = {
       ublVersion: "2.1",
@@ -167,15 +161,15 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         },
       },
       company: {
-        ruc: 20000000001,
-        razonSocial: "Mi empresa",
-        nombreComercial: "Mi empresa",
+        ruc: Number(principalBranch.ruc),
+        razonSocial: principalBranch.razonSocial,
+        nombreComercial: principalBranch.razonSocial,
         address: {
-          direccion: "Direccion empresa",
-          provincia: "LIMA",
-          departamento: "LIMA",
-          distrito: "LIMA",
-          ubigueo: "150101",
+          direccion: principalBranch.address,
+          provincia: principalBranch.province,
+          departamento: principalBranch.department,
+          distrito: principalBranch.district,
+          ubigueo: "150101", // Placeholder, needs dynamic ubigueo
         },
       },
       mtoOperGravadas: subTotal,
@@ -417,5 +411,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
