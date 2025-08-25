@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { FilePenLine, Trash2 } from "lucide-react";
 import { UserForm } from "@/components/users/user-form";
@@ -26,6 +27,7 @@ export default function UsersPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [isClient, setIsClient] = useState(false);
+  const [userToDelete, setUserToDelete] = useState<any>(null);
   
   useEffect(() => {
     setIsClient(true);
@@ -77,11 +79,16 @@ export default function UsersPage() {
     handleCloseModal();
   };
 
-  const handleDeleteUser = (userId: string) => {
-    if (window.confirm("¿Estás seguro de que quieres eliminar este usuario?")) {
-        const newUsers = users.filter(u => u.id !== userId);
-        updateUsersAndStorage(newUsers);
-        toast({ variant: "destructive", title: "Usuario eliminado", description: "El usuario ha sido eliminado correctamente." });
+ const confirmDeleteUser = () => {
+    if (userToDelete) {
+      const newUsers = users.filter((u) => u.id !== userToDelete.id);
+      updateUsersAndStorage(newUsers);
+      toast({
+        variant: "destructive",
+        title: "Usuario eliminado",
+        description: `El usuario ${userToDelete.name} ha sido eliminado.`,
+      });
+      setUserToDelete(null); // Close the dialog
     }
   };
 
@@ -136,7 +143,7 @@ export default function UsersPage() {
                         <Button size="icon" variant="outline" onClick={() => handleOpenModal(user)}>
                           <FilePenLine className="h-4 w-4" />
                         </Button>
-                         <Button size="icon" variant="destructive" onClick={() => handleDeleteUser(user.id)}>
+                         <Button size="icon" variant="destructive" onClick={() => setUserToDelete(user)}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
@@ -160,6 +167,22 @@ export default function UsersPage() {
           />
         </DialogContent>
       </Dialog>
+      <AlertDialog open={!!userToDelete} onOpenChange={() => setUserToDelete(null)}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+            <AlertDialogTitle>¿Estás absolutamente seguro?</AlertDialogTitle>
+            <AlertDialogDescription>
+                Esta acción no se puede deshacer. Esto eliminará permanentemente al usuario <span className='font-bold'>{userToDelete?.name}</span> y borrará sus datos de nuestros servidores.
+            </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setUserToDelete(null)}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDeleteUser}>
+                Confirmar
+            </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
