@@ -14,8 +14,8 @@ import { UserForm } from "@/components/users/user-form";
 import { useToast } from "@/hooks/use-toast";
 
 const initialUsers = [
-  { id: '1', name: 'Admin Principal', username: 'admin', role: 'Administrador', password: 'admin' },
-  { id: '2', name: 'Laura Ventas', username: 'lventas', role: 'Colaborador', password: '123' },
+  { id: '1', name: 'luis lopez', username: 'admin', role: 'Administrador', password: 'admin' },
+  { id: '2', name: 'elvis lopez', username: 'demo', role: 'Colaborador', password: '123' },
 ];
 
 const USERS_STORAGE_KEY = 'facturapro_users';
@@ -177,7 +177,7 @@ export default function UsersPage() {
       <AlertDialog open={!!userToDelete} onOpenChange={() => setUserToDelete(null)}>
         <AlertDialogContent>
             <AlertDialogHeader>
-            <AlertDialogTitle>¿Estás absolutamente seguro?</AlertDialogTitle>
+            <AlertDialogTitle>¿Estás absolutely seguro?</AlertDialogTitle>
             <AlertDialogDescription>
                 Esta acción no se puede deshacer. Esto eliminará permanentemente al usuario <span className='font-bold'>{userToDelete?.name}</span> y borrará sus datos de nuestros servidores.
             </AlertDialogDescription>

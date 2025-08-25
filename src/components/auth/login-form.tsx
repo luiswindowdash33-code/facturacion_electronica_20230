@@ -15,8 +15,8 @@ const USERS_STORAGE_KEY = 'facturapro_users';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 const initialUsers = [
-  { id: '1', name: 'Admin Principal', username: 'admin', role: 'Administrador', password: 'admin' },
-  { id: '2', name: 'Laura Ventas', username: 'lventas', role: 'Colaborador', password: '123' },
+  { id: '1', name: 'luis lopez', username: 'admin', role: 'Administrador', password: 'admin' },
+  { id: '2', name: 'elvis lopez', username: 'demo', role: 'Colaborador', password: '123' },
 ];
 
 export function LoginForm() {
@@ -85,7 +85,7 @@ export function LoginForm() {
           )}
           <div className="space-y-2">
             <Label htmlFor="username">Usuario</Label>
-            <Input id="username" type="text" placeholder="tu_usuario" required value={username} onChange={(e) => setUsername(e.target.value)} />
+            <Input id="username" type="text" placeholder="admin" required value={username} onChange={(e) => setUsername(e.target.value)} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">Contraseña</Label>
@@ -96,7 +96,7 @@ export function LoginForm() {
           </Button>
            <div className="pt-4 text-center text-xs text-muted-foreground">
              <p>Admin: admin / admin</p>
-             <p>Colaborador: lventas / 123</p>
+             <p>Colaborador: demo / 123</p>
            </div>
         </form>
       </CardContent>
