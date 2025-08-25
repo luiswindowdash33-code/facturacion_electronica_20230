@@ -35,6 +35,7 @@ export default function UsersPage() {
         setUsers(JSON.parse(storedUsers));
       } else {
         setUsers(initialUsers);
+        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(initialUsers));
       }
     } catch (error) {
       console.error("Failed to parse users from localStorage", error);
@@ -42,11 +43,12 @@ export default function UsersPage() {
     }
   }, []);
 
-  useEffect(() => {
-    if (isClient) {
-        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+  const updateUsers = (newUsers: any[]) => {
+    setUsers(newUsers);
+    if (typeof window !== 'undefined') {
+        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(newUsers));
     }
-  }, [users, isClient]);
+  };
 
 
   const handleOpenModal = (user: any = null) => {
@@ -60,22 +62,25 @@ export default function UsersPage() {
   }
 
   const handleSaveUser = (userData: any) => {
+    let newUsers;
     if (userData.id) {
       // Edit existing user
-      setUsers(users.map(u => u.id === userData.id ? { ...u, ...userData } : u));
+      newUsers = users.map(u => u.id === userData.id ? { ...u, ...userData } : u);
       toast({ title: "Usuario actualizado", description: `Se ha actualizado la información de ${userData.name}.` });
     } else {
       // Create new user
       const newUser = { ...userData, id: String(Date.now()) };
-      setUsers([...users, newUser]);
+      newUsers = [...users, newUser];
       toast({ title: "Usuario creado", description: `Se ha creado el usuario ${userData.name}.` });
     }
+    updateUsers(newUsers);
     handleCloseModal();
   };
 
   const handleDeleteUser = (userId: string) => {
     if (window.confirm("¿Estás seguro de que quieres eliminar este usuario?")) {
-        setUsers(users.filter(u => u.id !== userId));
+        const newUsers = users.filter(u => u.id !== userId);
+        updateUsers(newUsers);
         toast({ variant: "destructive", title: "Usuario eliminado", description: "El usuario ha sido eliminado correctamente." });
     }
   };
