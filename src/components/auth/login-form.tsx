@@ -11,12 +11,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Gem, Terminal } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
-const USERS_STORAGE_KEY = 'facturapro_users';
-const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
-
 const initialUsers = [
-  { id: '1', name: 'luis lopez', username: 'admin', role: 'Administrador', password: 'admin' },
-  { id: '2', name: 'elvis lopez', username: 'demo', role: 'Colaborador', password: '123' },
+  { id: '1', name: 'Luis Lopez', username: 'admin', role: 'Administrador', password: 'admin' },
+  { id: '2', name: 'Elvis Lopez', username: 'demo', role: 'Colaborador', password: '123' },
 ];
 
 export function LoginForm() {
@@ -30,31 +27,18 @@ export function LoginForm() {
     e.preventDefault();
     setError('');
 
-    try {
-      const storedUsers = localStorage.getItem(USERS_STORAGE_KEY);
-      const users = storedUsers ? JSON.parse(storedUsers) : initialUsers;
-      
-      if (!storedUsers) {
-          localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(initialUsers));
-      }
+    const foundUser = initialUsers.find(
+      (user) => user.username === username && user.password === password
+    );
 
-      const foundUser = users.find(
-        (user: any) => user.username === username && user.password === password
-      );
-
-      if (foundUser) {
-        localStorage.setItem(ACTIVE_USER_STORAGE_KEY, JSON.stringify(foundUser));
-        toast({
-          title: `Bienvenido, ${foundUser.name}!`,
-          description: `Has iniciado sesión como ${foundUser.role}.`,
-        });
-        router.push('/dashboard');
-      } else {
-        setError('El nombre de usuario o la contraseña son incorrectos.');
-      }
-    } catch (e) {
-        console.error("Login error:", e);
-        setError('Ha ocurrido un error al intentar iniciar sesión.');
+    if (foundUser) {
+      toast({
+        title: `Bienvenido, ${foundUser.name}!`,
+        description: `Has iniciado sesión como ${foundUser.role}.`,
+      });
+      router.push('/dashboard');
+    } else {
+      setError('El nombre de usuario o la contraseña son incorrectos.');
     }
   };
 

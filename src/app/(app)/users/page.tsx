@@ -1,54 +1,24 @@
 
 'use client';
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { FilePenLine, Trash2 } from "lucide-react";
 import { UserForm } from "@/components/users/user-form";
-import { useToast } from "@/hooks/use-toast";
 
 const initialUsers = [
-  { id: '1', name: 'luis lopez', username: 'admin', role: 'Administrador', password: 'admin' },
-  { id: '2', name: 'elvis lopez', username: 'demo', role: 'Colaborador', password: '123' },
+  { id: '1', name: 'Usuario Administrador', username: 'admin', role: 'Administrador' },
+  { id: '2', name: 'Usuario Colaborador', username: 'demo', role: 'Colaborador' },
 ];
 
-const USERS_STORAGE_KEY = 'facturapro_users';
-
 export default function UsersPage() {
-  const { toast } = useToast();
-  const [users, setUsers] = useState<any[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any>(null);
-  const [userToDelete, setUserToDelete] = useState<any>(null);
-
-  useEffect(() => {
-    try {
-      const storedUsers = localStorage.getItem(USERS_STORAGE_KEY);
-      if (storedUsers) {
-        setUsers(JSON.parse(storedUsers));
-      } else {
-        setUsers(initialUsers);
-        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(initialUsers));
-      }
-    } catch (error) {
-      console.error("Failed to process user data from localStorage", error);
-      setUsers(initialUsers);
-    }
-  }, []);
-
-  const updateUsersAndStorage = (newUsers: any[]) => {
-    setUsers(newUsers);
-    if (typeof window !== 'undefined') {
-        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(newUsers));
-    }
-  };
-
 
   const handleOpenModal = (user: any = null) => {
     setSelectedUser(user);
@@ -61,33 +31,10 @@ export default function UsersPage() {
   }
 
   const handleSaveUser = (userData: any) => {
-    let newUsers;
-    if (userData.id) {
-      // Edit existing user
-      newUsers = users.map(u => u.id === userData.id ? { ...u, ...userData } : u);
-      toast({ title: "Usuario actualizado", description: `Se ha actualizado la información de ${userData.name}.` });
-    } else {
-      // Create new user
-      const newUser = { ...userData, id: String(Date.now()) };
-      newUsers = [...users, newUser];
-      toast({ title: "Usuario creado", description: `Se ha creado el usuario ${userData.name}.` });
-    }
-    updateUsersAndStorage(newUsers);
+    // Lógica de guardado deshabilitada temporalmente
+    console.log("Guardando usuario:", userData);
     handleCloseModal();
   };
-  
-  const handleDeleteUser = () => {
-    if (!userToDelete) return;
-    const newUsers = users.filter((u) => u.id !== userToDelete.id);
-    updateUsersAndStorage(newUsers);
-    toast({
-      variant: "destructive",
-      title: "Usuario eliminado",
-      description: `El usuario ${userToDelete.name} ha sido eliminado.`,
-    });
-    setUserToDelete(null);
-  };
-
 
   return (
     <>
@@ -125,7 +72,7 @@ export default function UsersPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {users.map((user) => (
+                {initialUsers.map((user) => (
                   <TableRow key={user.id}>
                     <TableCell className="font-medium">{user.name}</TableCell>
                     <TableCell>{user.username}</TableCell>
@@ -139,7 +86,7 @@ export default function UsersPage() {
                         <Button size="icon" variant="outline" onClick={() => handleOpenModal(user)}>
                           <FilePenLine className="h-4 w-4" />
                         </Button>
-                         <Button size="icon" variant="destructive" onClick={() => setUserToDelete(user)}>
+                         <Button size="icon" variant="destructive">
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
@@ -163,22 +110,6 @@ export default function UsersPage() {
           />
         </DialogContent>
       </Dialog>
-      <AlertDialog open={!!userToDelete} onOpenChange={() => setUserToDelete(null)}>
-        <AlertDialogContent>
-            <AlertDialogHeader>
-            <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
-            <AlertDialogDescription>
-                Esta acción no se puede deshacer. Esto eliminará permanentemente al usuario <span className='font-bold'>{userToDelete?.name}</span>.
-            </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setUserToDelete(null)}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteUser}>
-                Confirmar
-            </AlertDialogAction>
-            </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }
