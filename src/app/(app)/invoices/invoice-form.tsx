@@ -19,6 +19,7 @@ import { ProductSelect } from "@/components/invoices/product-select";
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
 import { clients, branchData } from "@/lib/data";
+import { submitInvoice } from "@/app/(app)/invoices/actions";
 
 const products = [
     { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', price: 90.00 },
@@ -207,25 +208,20 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
 
     try {
-      const response = await fetch("http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(invoiceData),
-      });
+      const result = await submitInvoice(invoiceData);
 
-      if (response.ok) {
+      if (result.success) {
         toast({
           title: "Éxito",
           description: "El comprobante ha sido enviado correctamente.",
         });
         resetForm();
       } else {
-         const responseBody = await response.text();
-         console.error("Error desde el servidor:", response.status, responseBody);
+         console.error("Error desde el servidor:", result.error);
          toast({
             variant: "destructive",
-            title: `Error al enviar (${response.status})`,
-            description: `Respuesta: ${responseBody || 'Sin detalles.'}`,
+            title: `Error al enviar`,
+            description: result.error || 'Ocurrió un error desconocido.',
         });
       }
     } catch (error) {
@@ -414,3 +410,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    

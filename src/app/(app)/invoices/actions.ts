@@ -4,7 +4,7 @@
 export async function submitInvoice(invoiceData: any) {
     // Esto es una simulación. Reemplaza la URL con tu endpoint real.
     // La URL de webhook.site es útil para depurar lo que se envía.
-    const API_URL = "http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392";
+    const API_URL = "https://webhook.site/dd77704d-bcb1-4e23-84d1-11fd702b8392";
 
     try {
         const response = await fetch(API_URL, {
@@ -39,3 +39,5 @@ export async function submitInvoice(invoiceData: any) {
         return { success: false, error: "Ocurrió un error desconocido." };
     }
 }
+
+    
