@@ -48,7 +48,7 @@ export function RecentInvoices() {
           <TableHeader>
             <TableRow>
               <TableHead>Fecha de Emisión</TableHead>
-              <TableHead>Cliente</TableHead>
+              <TableHead className="w-[250px]">Cliente</TableHead>
               <TableHead>Número</TableHead>
               <TableHead>Total</TableHead>
               <TableHead>Estado</TableHead>
@@ -61,7 +61,7 @@ export function RecentInvoices() {
             {recentInvoices.map((invoice, index) => (
               <TableRow key={index}>
                 <TableCell className="py-2">{invoice.date}</TableCell>
-                <TableCell className="py-2">{invoice.client}</TableCell>
+                <TableCell className="py-2 font-medium">{invoice.client}</TableCell>
                 <TableCell className="py-2">{invoice.documentNumber}</TableCell>
                 <TableCell className="py-2">{invoice.amount}</TableCell>
                 <TableCell className="py-2">
