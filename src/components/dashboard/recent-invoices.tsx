@@ -48,7 +48,7 @@ export function RecentInvoices() {
           <TableHeader>
             <TableRow>
               <TableHead>Fecha de Emisión</TableHead>
-              <TableHead className="w-[250px]">Cliente</TableHead>
+              <TableHead className="w-[350px]">Cliente</TableHead>
               <TableHead>Número</TableHead>
               <TableHead>Total</TableHead>
               <TableHead>Estado</TableHead>
