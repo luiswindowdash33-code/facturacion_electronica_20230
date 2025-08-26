@@ -205,10 +205,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         },
       ],
     };
-
-    // Esto es una simulación. Reemplaza la URL con tu endpoint real.
-    // La URL de webhook.site es útil para depurar lo que se envía.
-    const API_URL = "https://webhook.site/dd77704d-bcb1-4e23-84d1-11fd702b8392";
+    
+    const API_URL = "http://localhost:5678/webhook-test/5c4e78a6-73d7-4d7a-b739-1a357f0f6230";
 
     try {
         const response = await fetch(API_URL, {
@@ -365,7 +363,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   <Select defaultValue="Contado">
                       <SelectTrigger>
                           <SelectValue />
-                      </Trigger>
+                      </SelectTrigger>
                       <SelectContent>
                           <SelectItem value="Contado">Contado</SelectItem>
                           <SelectItem value="Credito">Crédito</SelectItem>
@@ -418,6 +416,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
-    
