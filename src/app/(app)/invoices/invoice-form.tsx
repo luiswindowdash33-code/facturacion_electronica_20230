@@ -365,7 +365,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   <Select defaultValue="Contado">
                       <SelectTrigger>
                           <SelectValue />
-                      </SelectTrigger>
+                      </Trigger>
                       <SelectContent>
                           <SelectItem value="Contado">Contado</SelectItem>
                           <SelectItem value="Credito">Crédito</SelectItem>
@@ -419,4 +419,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   );
 }
 
+    
     
