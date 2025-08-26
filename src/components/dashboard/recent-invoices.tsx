@@ -2,6 +2,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Download, CheckCircle } from 'lucide-react';
 
 const recentInvoices = [
   {
@@ -11,6 +12,7 @@ const recentInvoices = [
     documentNumber: 'F001-005',
     amount: 'S/ 250.00',
     status: 'Pagado',
+    sunatStatus: 'Aceptado'
   },
   {
     date: '2023-11-04',
@@ -19,6 +21,7 @@ const recentInvoices = [
     documentNumber: 'B001-008',
     amount: 'S/ 150.00',
     status: 'Pendiente',
+    sunatStatus: 'Aceptado'
   },
   {
     date: '2023-11-02',
@@ -27,6 +30,7 @@ const recentInvoices = [
     documentNumber: 'F001-004',
     amount: 'S/ 350.00',
     status: 'Pagado',
+    sunatStatus: 'Aceptado'
   },
 ];
 
@@ -43,20 +47,20 @@ export function RecentInvoices() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Fecha</TableHead>
-              <TableHead>Tipo Doc.</TableHead>
+              <TableHead>Fecha de Emisión</TableHead>
               <TableHead>Cliente</TableHead>
-              <TableHead>N° de documento</TableHead>
-              <TableHead>Monto</TableHead>
+              <TableHead>Número</TableHead>
+              <TableHead>Total</TableHead>
               <TableHead>Estado</TableHead>
-              <TableHead>Situación</TableHead>
+              <TableHead>PDF</TableHead>
+              <TableHead>XML</TableHead>
+              <TableHead>SUNAT</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {recentInvoices.map((invoice, index) => (
               <TableRow key={index}>
                 <TableCell className="py-2">{invoice.date}</TableCell>
-                <TableCell className="py-2">{invoice.type}</TableCell>
                 <TableCell className="py-2">{invoice.client}</TableCell>
                 <TableCell className="py-2">{invoice.documentNumber}</TableCell>
                 <TableCell className="py-2">{invoice.amount}</TableCell>
@@ -69,7 +73,20 @@ export function RecentInvoices() {
                   </Badge>
                 </TableCell>
                 <TableCell className="py-2">
-                  <Button size="sm">Aceptado</Button>
+                  <Button size="icon" variant="outline" className="border-red-500/50 text-red-500 hover:bg-red-500/10 hover:text-red-600">
+                    <Download className="h-4 w-4" />
+                  </Button>
+                </TableCell>
+                 <TableCell className="py-2">
+                   <Button size="icon" variant="outline" className="border-blue-500/50 text-blue-500 hover:bg-blue-500/10 hover:text-blue-600">
+                    <Download className="h-4 w-4" />
+                  </Button>
+                </TableCell>
+                <TableCell className="py-2">
+                  <Button size="sm" variant="ghost" className="text-green-600 hover:text-green-700 hover:bg-green-500/10 px-2">
+                    <CheckCircle className="h-4 w-4 mr-1"/>
+                    {invoice.sunatStatus}
+                  </Button>
                 </TableCell>
               </TableRow>
             ))}
