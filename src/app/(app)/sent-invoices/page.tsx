@@ -56,10 +56,12 @@ export default function SentInvoicesPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const WEBHOOK_URL = 'http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
-      const response = await fetch(`${WEBHOOK_URL}/executions`);
+      // Usamos el webhook de n8n para obtener las ejecuciones
+      const N8N_EXECUTIONS_URL = 'http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392/executions';
+      const response = await fetch(N8N_EXECUTIONS_URL);
+      
       if (!response.ok) {
-        throw new Error('No se pudo conectar con el webhook de n8n. Asegúrate de que esté activo.');
+        throw new Error('No se pudo conectar con el webhook de n8n. Asegúrate de que esté activo y accesible.');
       }
       const data = await response.json();
       setExecutions(data);
@@ -74,22 +76,16 @@ export default function SentInvoicesPage() {
     fetchExecutions();
   }, []);
   
-  const downloadFile = (base64: string, fileName: string, contentType: string) => {
-    const byteCharacters = atob(base64);
-    const byteNumbers = new Array(byteCharacters.length);
-    for (let i = 0; i < byteCharacters.length; i++) {
-      byteNumbers[i] = byteCharacters.charCodeAt(i);
+  const downloadCdr = (base64Cdr: string, fileName: string) => {
+    if (!base64Cdr) {
+      alert('No hay CDR disponible para descargar.');
+      return;
     }
-    const byteArray = new Uint8Array(byteNumbers);
-    const blob = new Blob([byteArray], { type: contentType });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    const linkSource = `data:application/zip;base64,${base64Cdr}`;
+    const downloadLink = document.createElement("a");
+    downloadLink.href = linkSource;
+    downloadLink.download = fileName;
+    downloadLink.click();
   };
 
 
@@ -143,27 +139,34 @@ export default function SentInvoicesPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {executions.map((exec) => (
-                  <TableRow key={exec.id}>
-                    <TableCell>{format(new Date(exec.startedAt), 'dd/MM/yyyy HH:mm:ss', { locale: es })}</TableCell>
-                    <TableCell className="font-medium">{getDocumentType(exec.data.body.tipoDoc)}</TableCell>
-                    <TableCell>{exec.data.body.serie && exec.data.body.correlativo ? `${exec.data.body.serie}-${exec.data.body.correlativo}` : 'N/A'}</TableCell>
-                    <TableCell>{getStatusBadge(exec.data.body.sunatResponse)}</TableCell>
-                    <TableCell className="max-w-xs truncate">{exec.data.body.sunatResponse?.cdrResponse.description || 'Sin respuesta'}</TableCell>
-                    <TableCell className="text-center">
-                        {exec.data.body.sunatResponse?.cdrZip && (
-                            <Button 
-                                size="icon" 
-                                variant="outline"
-                                onClick={() => downloadFile(exec.data.body.sunatResponse!.cdrZip, `CDR-${exec.data.body.serie}-${exec.data.body.correlativo}.zip`, 'application/zip')}
-                            >
-                                <FileCode className="h-4 w-4"/>
-                                <span className="sr-only">Descargar CDR ZIP</span>
-                            </Button>
-                        )}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {executions.map((exec) => {
+                  const sunatResponse = exec.data.body.sunatResponse;
+                  const serie = exec.data.body.serie || 'N/A';
+                  const correlativo = exec.data.body.correlativo || 'N/A';
+                  const fileName = `CDR-${serie}-${correlativo}.zip`;
+
+                  return (
+                    <TableRow key={exec.id}>
+                      <TableCell>{format(new Date(exec.startedAt), 'dd/MM/yyyy HH:mm:ss', { locale: es })}</TableCell>
+                      <TableCell className="font-medium">{getDocumentType(exec.data.body.tipoDoc)}</TableCell>
+                      <TableCell>{`${serie}-${correlativo}`}</TableCell>
+                      <TableCell>{getStatusBadge(sunatResponse)}</TableCell>
+                      <TableCell className="max-w-xs truncate">{sunatResponse?.cdrResponse.description || 'Sin respuesta'}</TableCell>
+                      <TableCell className="text-center">
+                          {sunatResponse?.cdrZip && (
+                              <Button 
+                                  size="icon" 
+                                  variant="outline"
+                                  onClick={() => downloadCdr(sunatResponse.cdrZip, fileName)}
+                              >
+                                  <FileCode className="h-4 w-4"/>
+                                  <span className="sr-only">Descargar CDR ZIP</span>
+                              </Button>
+                          )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           )}
