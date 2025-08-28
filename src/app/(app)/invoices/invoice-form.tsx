@@ -44,6 +44,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [correlative, setCorrelative] = useState(1);
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
   const [isLoading, setIsLoading] = useState(false);
+  const [formaPago, setFormaPago] = useState('Contado');
 
    useEffect(() => {
     setDate(new Date());
@@ -61,6 +62,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setClientDoc('');
     setItems([]);
     setDate(new Date());
+    setFormaPago('Contado');
     const newCorrelative = correlative + 1;
     setCorrelative(newCorrelative);
     localStorage.setItem(correlativeKey, String(newCorrelative));
@@ -136,6 +138,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const companyData = branchData[activeBranchId];
 
     const formattedDate = date ? `${format(date, "yyyy-MM-dd")}T00:00:00-05:00` : "";
+    const estadoPago = formaPago === 'Contado' ? 'Pagado' : 'Pendiente';
 
     const invoiceData = {
       ublVersion: "2.1",
@@ -147,8 +150,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       fechaEmision: formattedDate,
       formaPago: {
         moneda: "PEN",
-        tipo: "Contado",
+        tipo: formaPago,
       },
+      estado_pago: estadoPago,
       tipoMoneda: "PEN",
       client: {
         tipoDoc: clientDocType,
@@ -360,7 +364,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             <CardContent className="p-6 space-y-4">
                 <div className="space-y-2">
                   <Label>Forma de Pago</Label>
-                  <Select defaultValue="Contado">
+                  <Select value={formaPago} onValueChange={setFormaPago}>
                       <SelectTrigger>
                           <SelectValue />
                       </SelectTrigger>
