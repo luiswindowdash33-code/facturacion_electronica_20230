@@ -7,19 +7,23 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Download, MoreVertical, FileText, FileZip, CheckCircle, AlertCircle } from 'lucide-react';
+import { Download, MoreVertical, FileText, FileArchive, CheckCircle, AlertCircle } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from '@/components/ui/skeleton';
+import { format } from 'date-fns';
 
 interface Invoice {
   id: string;
-  client: { rznSocial: string };
+  fechaEmision: string;
+  client: { rznSocial: string, numDoc: string };
   serie: string;
   correlativo: string;
   tipoDoc: string;
+  mtoOperGravadas: number;
+  mtoIGV: number;
+  mtoImpVenta: number;
   estado_pago: string;
   sunat_success: boolean;
-  mtoImpVenta: number;
   pdf_url?: string;
   xml_base64?: string;
   cdr_zip_base64?: string;
@@ -44,13 +48,16 @@ export function RecentInvoices() {
         .from('FACTURACION_SUNAT')
         .select(`
           id,
+          fechaEmision,
           client,
           serie,
           correlativo,
           tipoDoc,
+          mtoOperGravadas,
+          mtoIGV,
+          mtoImpVenta,
           estado_pago,
           sunat_success,
-          mtoImpVenta,
           pdf_url,
           xml_base64,
           cdr_zip_base64
@@ -81,6 +88,20 @@ export function RecentInvoices() {
       downloadBase64File(invoice.cdr_zip_base64, `CDR-${invoice.serie}-${invoice.correlativo}.zip`, 'application/zip');
     }
   };
+  
+  const formatCurrency = (amount: number | null | undefined) => {
+    if (amount === null || amount === undefined) return 'S/ 0.00';
+    return `S/ ${amount.toFixed(2)}`;
+  };
+  
+  const formatDate = (dateString: string | null | undefined) => {
+    if (!dateString) return '-';
+    try {
+        return format(new Date(dateString), 'dd/MM/yyyy');
+    } catch(e) {
+        return dateString.split('T')[0];
+    }
+  }
 
   return (
     <Card>
@@ -94,11 +115,14 @@ export function RecentInvoices() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[250px]">Cliente</TableHead>
-              <TableHead>Número</TableHead>
+              <TableHead>F. Emisión</TableHead>
+              <TableHead>Cliente</TableHead>
+              <TableHead>Documento</TableHead>
+              <TableHead>Subtotal</TableHead>
+              <TableHead>IGV</TableHead>
+              <TableHead>Total</TableHead>
               <TableHead>Estado Pago</TableHead>
               <TableHead>Estado SUNAT</TableHead>
-              <TableHead>Total</TableHead>
               <TableHead className="text-right">Acciones</TableHead>
             </TableRow>
           </TableHeader>
@@ -106,29 +130,36 @@ export function RecentInvoices() {
             {loading ? (
               Array.from({ length: 5 }).map((_, i) => (
                 <TableRow key={i}>
-                  <TableCell><Skeleton className="h-5 w-48" /></TableCell>
-                  <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-                  <TableCell><Skeleton className="h-5 w-20" /></TableCell>
-                  <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-                  <TableCell><Skeleton className="h-5 w-20" /></TableCell>
-                  <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-28" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                    <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
                 </TableRow>
               ))
             ) : invoices.length === 0 ? (
                 <TableRow>
-                    <TableCell colSpan={6} className="text-center h-24">
+                    <TableCell colSpan={9} className="text-center h-24">
                         No se encontraron comprobantes.
                     </TableCell>
                 </TableRow>
             ) : (
               invoices.map((invoice) => (
                 <TableRow key={invoice.id}>
+                  <TableCell>{formatDate(invoice.fechaEmision)}</TableCell>
                   <TableCell className="font-medium">{invoice.client?.rznSocial || 'N/A'}</TableCell>
                   <TableCell>{`${invoice.serie}-${invoice.correlativo}`}</TableCell>
+                  <TableCell>{formatCurrency(invoice.mtoOperGravadas)}</TableCell>
+                  <TableCell>{formatCurrency(invoice.mtoIGV)}</TableCell>
+                  <TableCell>{formatCurrency(invoice.mtoImpVenta)}</TableCell>
                   <TableCell>
                     {invoice.tipoDoc !== '07' && (
                        <Badge variant={invoice.estado_pago === 'Pagado' ? 'default' : 'secondary'} className={invoice.estado_pago === 'Pagado' ? 'bg-green-500/20 text-green-700 border-green-500/20' : 'bg-yellow-500/20 text-yellow-700 border-yellow-500/20'}>
-                        {invoice.estado_pago}
+                        {invoice.estado_pago || 'Pendiente'}
                       </Badge>
                     )}
                   </TableCell>
@@ -138,7 +169,6 @@ export function RecentInvoices() {
                        {invoice.sunat_success ? 'Aceptado' : 'Rechazado'}
                     </Badge>
                   </TableCell>
-                  <TableCell>S/ {invoice.mtoImpVenta?.toFixed(2) || '0.00'}</TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -152,7 +182,7 @@ export function RecentInvoices() {
                                 Ver PDF
                             </DropdownMenuItem>
                             <DropdownMenuItem disabled={!invoice.xml_base64} onSelect={() => handleDownloadXML(invoice)}>
-                                <FileZip className="mr-2 h-4 w-4" />
+                                <FileArchive className="mr-2 h-4 w-4" />
                                 Descargar XML
                             </DropdownMenuItem>
                             <DropdownMenuItem disabled={!invoice.cdr_zip_base64} onSelect={() => handleDownloadCDR(invoice)}>
