@@ -19,7 +19,6 @@ import { ProductSelect } from "@/components/invoices/product-select";
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
 import { clients, branchData } from "@/lib/data";
-import { supabase } from "@/lib/supabaseClient";
 
 const products = [
     { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', price: 90.00 },
@@ -229,40 +228,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 description: `Respuesta: ${responseBody || 'Sin detalles.'}`,
             });
         } else {
-            const apiResponseData = await response.json();
-
-            // Guardar en Supabase
-            const { error: supabaseError } = await supabase
-              .from('FACTURACION_SUNAT')
-              .insert([
-                {
-                  fecha_emision: formattedDate,
-                  tipo_comprobante: type === 'factura' ? 'Factura' : 'Boleta',
-                  serie_correlativo: `${serie}-${String(correlative).padStart(6, '0')}`,
-                  cliente_nombre: clientName,
-                  cliente_documento: clientDoc,
-                  total: total,
-                  estado_pago: estadoPago,
-                  sunat_success: apiResponseData.sunat_success ?? false,
-                  pdf_url: apiResponseData.pdf_url ?? '',
-                  xml_base64: apiResponseData.xml_base64 ?? '',
-                  cdr_zip_base64: apiResponseData.cdr_zip_base64 ?? ''
-                }
-              ]);
-
-            if (supabaseError) {
-              toast({
-                variant: "destructive",
-                title: "Error al guardar en la base de datos",
-                description: supabaseError.message,
-              });
-            } else {
-               toast({
+            toast({
                 title: "Éxito",
-                description: "El comprobante ha sido enviado y guardado correctamente.",
-              });
-              resetForm();
-            }
+                description: "El comprobante ha sido enviado correctamente.",
+            });
+            resetForm();
         }
     } catch (error) {
        console.error("Error de red o fetch:", error);
