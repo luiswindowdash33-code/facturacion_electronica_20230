@@ -316,7 +316,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={serie} readOnly />
-                  <Input value={String(correlative).padStart(6, '0')} readOnly />
+                  <Input value={String(correlativo).padStart(6, '0')} readOnly />
                 </div>
               </div>
               <div className="space-y-2">
