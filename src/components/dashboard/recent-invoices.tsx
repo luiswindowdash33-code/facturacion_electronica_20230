@@ -99,7 +99,7 @@ export function RecentInvoices() {
                   <TableCell className="py-2">{invoice.serie_correlativo}</TableCell>
                   <TableCell className="py-2">S/ {invoice.total.toFixed(2)}</TableCell>
                   <TableCell className="py-2">
-                    {invoice.estado_pago && (
+                    {invoice.estado_pago && invoice.tipo_comprobante !== 'Nota de Crédito' && (
                        <Badge
                         variant={invoice.estado_pago === 'Pagado' ? 'default' : 'secondary'}
                         className={
