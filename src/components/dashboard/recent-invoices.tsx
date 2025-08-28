@@ -33,7 +33,7 @@ export function RecentInvoices() {
     const fetchInvoices = async () => {
       setLoading(true);
       const { data, error } = await supabase
-        .from('comprobantes')
+        .from('FACTURACION_SUNAT')
         .select('*')
         .order('fecha_emision', { ascending: false })
         .limit(10);

@@ -233,7 +233,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
             // Guardar en Supabase
             const { error: supabaseError } = await supabase
-              .from('comprobantes')
+              .from('FACTURACION_SUNAT')
               .insert([
                 {
                   fecha_emision: formattedDate,
