@@ -54,6 +54,7 @@ export function RecentInvoices() {
               <TableHead>Estado</TableHead>
               <TableHead>PDF</TableHead>
               <TableHead>XML</TableHead>
+              <TableHead>CDR</TableHead>
               <TableHead>SUNAT</TableHead>
             </TableRow>
           </TableHeader>
@@ -79,6 +80,11 @@ export function RecentInvoices() {
                 </TableCell>
                  <TableCell className="py-2">
                    <Button size="icon" variant="outline" className="border-blue-500/50 text-blue-500 hover:bg-blue-500/10 hover:text-blue-600">
+                    <Download className="h-4 w-4" />
+                  </Button>
+                </TableCell>
+                <TableCell className="py-2">
+                   <Button size="icon" variant="outline" className="border-green-500/50 text-green-500 hover:bg-green-500/10 hover:text-green-600">
                     <Download className="h-4 w-4" />
                   </Button>
                 </TableCell>
