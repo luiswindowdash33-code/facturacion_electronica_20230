@@ -32,6 +32,7 @@ export function RecentInvoices() {
   useEffect(() => {
     const fetchInvoices = async () => {
       setLoading(true);
+      // Simplificando la consulta para depuración
       const { data, error } = await supabase
         .from('FACTURACION_SUNAT')
         .select('*')
@@ -40,7 +41,7 @@ export function RecentInvoices() {
 
       if (error) {
         console.error('Error fetching invoices:', error);
-      } else {
+      } else if (data) {
         setInvoices(data as Invoice[]);
       }
       setLoading(false);
