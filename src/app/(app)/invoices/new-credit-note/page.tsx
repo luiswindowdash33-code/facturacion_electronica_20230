@@ -213,8 +213,7 @@ export default function NewCreditNotePage() {
       legends: [{ code: '1000', value: totalInWords }],
     };
     
-    // IMPORTANTE: Reemplaza esta URL con tu URL de producción de n8n
-    const API_URL = "YOUR_N8N_PRODUCTION_WEBHOOK_URL/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392";
+    const API_URL = "http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392";
 
     try {
       const response = await fetch(API_URL, {
