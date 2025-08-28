@@ -210,7 +210,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       ],
     };
     
-    const API_URL = "http://localhost:5678/webhook-test/5c4e78a6-73d7-4d7a-b739-1a357f0f6230";
+    // IMPORTANTE: Reemplaza esta URL con tu URL de producción de n8n
+    const API_URL = "YOUR_N8N_PRODUCTION_WEBHOOK_URL/webhook-test/5c4e78a6-73d7-4d7a-b739-1a357f0f6230";
 
     try {
         const response = await fetch(API_URL, {
