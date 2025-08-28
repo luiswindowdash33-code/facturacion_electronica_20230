@@ -138,7 +138,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
     const companyData = branchData[activeBranchId];
 
-    const formattedDate = date ? `${format(date, "yyyy-MM-dd")}T00:00:00-05:00` : "";
+    const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
     const estadoPago = formaPago === 'Contado' ? 'Pagado' : 'Pendiente';
 
     const invoiceData = {
