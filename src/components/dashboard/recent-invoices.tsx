@@ -1,86 +1,88 @@
 
 'use client';
 
+import { useState, useEffect } from 'react';
+import { supabase } from '@/lib/supabaseClient';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { FileText, FileArchive, Download, CheckCircle, AlertCircle } from 'lucide-react';
-import { format } from 'date-fns';
-
-const mockInvoices = [
-  {
-    id: '1',
-    fechaEmision: new Date(),
-    client: { rznSocial: 'Schamberger Inc', numDoc: '20678834778' },
-    serie: 'F001',
-    correlativo: '123',
-    tipoDoc: '01',
-    mtoOperGravadas: 250.00,
-    mtoIGV: 45.00,
-    mtoImpVenta: 295.00,
-    estado_pago: 'Pagado',
-    sunat_success: true,
-  },
-  {
-    id: '2',
-    fechaEmision: new Date(),
-    client: { rznSocial: 'Goodwin Group', numDoc: '20857778491' },
-    serie: 'B001',
-    correlativo: '45',
-    tipoDoc: '03',
-    mtoOperGravadas: 100.00,
-    mtoIGV: 18.00,
-    mtoImpVenta: 118.00,
-    estado_pago: 'Pendiente',
-    sunat_success: true,
-  },
-  {
-    id: '3',
-    fechaEmision: new Date(),
-    client: { rznSocial: 'Lindgren-Huel', numDoc: '10621413901' },
-    serie: 'F001',
-    correlativo: '124',
-    tipoDoc: '01',
-    mtoOperGravadas: 500.00,
-    mtoIGV: 90.00,
-    mtoImpVenta: 590.00,
-    estado_pago: 'Pagado',
-    sunat_success: false,
-  },
-  {
-    id: '4',
-    fechaEmision: new Date(),
-    client: { rznSocial: 'Rohan Group', numDoc: '10283198931' },
-    serie: 'FC01',
-    correlativo: '22',
-    tipoDoc: '07', // Nota de Crédito
-    mtoOperGravadas: -100.00,
-    mtoIGV: -18.00,
-    mtoImpVenta: -118.00,
-    estado_pago: 'Anulado',
-    sunat_success: true,
-  },
-];
-
+import { Download, FileArchive, FileText, CheckCircle, AlertCircle } from 'lucide-react';
+import { format, parseISO } from 'date-fns';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export function RecentInvoices() {
+  const [invoices, setInvoices] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchInvoices() {
+      const { data, error } = await supabase
+        .from('FACTURACION SUNAT')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(5);
+
+      if (error) {
+        console.error('Error fetching invoices:', error);
+      } else {
+        setInvoices(data);
+      }
+      setLoading(false);
+    }
+    fetchInvoices();
+  }, []);
 
   const formatCurrency = (amount: number | null | undefined) => {
     if (amount === null || amount === undefined) return 'S/ 0.00';
     return `S/ ${amount.toFixed(2)}`;
   };
   
-  const formatDate = (date: Date) => {
-    return format(date, 'dd/MM/yyyy');
+  const formatDate = (dateString: string | null) => {
+    if (!dateString) return 'N/A';
+    try {
+      // Assuming date is in ISO format, if not, adjustments might be needed
+      const date = parseISO(dateString);
+      return format(date, 'dd/MM/yyyy');
+    } catch (error) {
+      // Fallback for different date formats if needed
+      return dateString.split('T')[0];
+    }
   }
+
+  const handleDownload = (base64: string, filename: string) => {
+    const link = document.createElement('a');
+    link.href = `data:application/zip;base64,${base64}`;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const renderSkeleton = () => (
+    Array.from({ length: 5 }).map((_, index) => (
+      <TableRow key={index}>
+        <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
+        <TableCell><Skeleton className="h-4 w-[150px]" /></TableCell>
+        <TableCell><Skeleton className="h-4 w-[100px]" /></TableCell>
+        <TableCell><Skeleton className="h-4 w-[70px]" /></TableCell>
+        <TableCell><Skeleton className="h-4 w-[70px]" /></TableCell>
+        <TableCell><Skeleton className="h-4 w-[70px]" /></TableCell>
+        <TableCell><Skeleton className="h-4 w-[90px]" /></TableCell>
+        <TableCell><Skeleton className="h-4 w-[90px]" /></TableCell>
+        <TableCell><Skeleton className="h-8 w-8 rounded-full" /></TableCell>
+        <TableCell><Skeleton className="h-8 w-8 rounded-full" /></TableCell>
+        <TableCell><Skeleton className="h-8 w-8 rounded-full" /></TableCell>
+      </TableRow>
+    ))
+  );
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Comprobantes Recientes</CardTitle>
         <CardDescription>
-          Un resumen de tus facturas y boletas más recientes.
+          Un resumen de tus facturas y boletas más recientes desde Supabase.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -101,42 +103,54 @@ export function RecentInvoices() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {mockInvoices.map((invoice) => (
+            {loading ? renderSkeleton() : (
+              invoices.length > 0 ? invoices.map((invoice) => (
                 <TableRow key={invoice.id}>
-                  <TableCell>{formatDate(invoice.fechaEmision)}</TableCell>
-                  <TableCell className="font-medium">{invoice.client?.rznSocial || 'N/A'}</TableCell>
-                  <TableCell>{`${invoice.serie}-${invoice.correlativo}`}</TableCell>
-                  <TableCell>{formatCurrency(invoice.mtoOperGravadas)}</TableCell>
-                  <TableCell>{formatCurrency(invoice.mtoIGV)}</TableCell>
-                  <TableCell>{formatCurrency(invoice.mtoImpVenta)}</TableCell>
+                  <TableCell>{formatDate(invoice.fecha_emision || invoice.created_at)}</TableCell>
+                  <TableCell className="font-medium">{invoice.cliente_nombre || 'N/A'}</TableCell>
+                  <TableCell>{invoice.serie_correlativo}</TableCell>
+                  <TableCell>{formatCurrency(invoice.subtotal)}</TableCell>
+                  <TableCell>{formatCurrency(invoice.igv)}</TableCell>
+                  <TableCell>{formatCurrency(invoice.total)}</TableCell>
                   <TableCell>
-                     <Badge variant={invoice.estado_pago === 'Pagado' ? 'default' : 'secondary'} className={invoice.estado_pago === 'Pagado' ? 'bg-green-500/20 text-green-700 border-green-500/20' : 'bg-yellow-500/20 text-yellow-700 border-yellow-500/20'}>
-                      {invoice.estado_pago}
-                    </Badge>
+                    { invoice.tipo_comprobante !== '07' &&
+                      <Badge variant={invoice.forma_pago === 'Contado' ? 'default' : 'secondary'} className={invoice.forma_pago === 'Contado' ? 'bg-green-500/20 text-green-700 border-green-500/20' : 'bg-yellow-500/20 text-yellow-700 border-yellow-500/20'}>
+                        {invoice.forma_pago === 'Contado' ? 'Pagado' : 'Pendiente'}
+                      </Badge>
+                    }
                   </TableCell>
                   <TableCell>
                     <Badge variant={invoice.sunat_success ? 'default' : 'destructive'} className={invoice.sunat_success ? 'bg-green-500/20 text-green-700 border-green-500/20' : 'bg-red-500/20 text-red-700 border-red-500/20'}>
                        {invoice.sunat_success ? <CheckCircle className="h-3 w-3 mr-1"/> : <AlertCircle className="h-3 w-3 mr-1"/>}
-                       {invoice.sunat_success ? 'Aceptado' : 'Rechazado'}
+                       {invoice.sunat_success ? 'Aceptado' : 'Error'}
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <Button size="icon" variant="ghost" onClick={() => alert(`Descargar PDF de ${invoice.serie}-${invoice.correlativo}`)}>
-                      <FileText className="h-4 w-4 text-red-600" />
+                    <Button asChild size="icon" variant="ghost" disabled={!invoice.pdf_url}>
+                      <a href={invoice.pdf_url} target="_blank" rel="noopener noreferrer">
+                        <FileText className="h-4 w-4 text-red-600" />
+                      </a>
                     </Button>
                   </TableCell>
                   <TableCell>
-                    <Button size="icon" variant="ghost" onClick={() => alert(`Descargar XML de ${invoice.serie}-${invoice.correlativo}`)}>
+                    <Button size="icon" variant="ghost" disabled={!invoice.xml_request_base64} onClick={() => handleDownload(invoice.xml_request_base64, `XML-${invoice.serie_correlativo}.zip`)}>
                       <FileArchive className="h-4 w-4 text-blue-600" />
                     </Button>
                   </TableCell>
                   <TableCell>
-                    <Button size="icon" variant="ghost" onClick={() => alert(`Descargar CDR de ${invoice.serie}-${invoice.correlativo}`)}>
+                    <Button size="icon" variant="ghost" disabled={!invoice.sunat_cdr_zip_base64} onClick={() => handleDownload(invoice.sunat_cdr_zip_base64, `CDR-${invoice.serie_correlativo}.zip`)}>
                       <Download className="h-4 w-4 text-green-600" />
                     </Button>
                   </TableCell>
                 </TableRow>
-            ))}
+              )) : (
+                <TableRow>
+                  <TableCell colSpan={11} className="h-24 text-center">
+                    No se encontraron comprobantes.
+                  </TableCell>
+                </TableRow>
+              )
+            )}
           </TableBody>
         </Table>
       </CardContent>
