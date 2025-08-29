@@ -2,62 +2,46 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { supabase } from '@/lib/supabaseClient';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Download, FileArchive, FileText, CheckCircle, AlertCircle } from 'lucide-react';
-import { format, parseISO } from 'date-fns';
+import { format } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 
 interface Invoice {
   id: string;
-  fecha_emision: string | null;
-  created_at: string;
-  cliente_nombre: string | null;
+  fecha_emision: string;
+  cliente_nombre: string;
   serie_correlativo: string;
-  subtotal: number | null;
-  igv: number | null;
-  total: number | null;
-  tipo_comprobante: string;
+  total: number;
   forma_pago: string;
   sunat_success: boolean;
-  pdf_base64: string | null;
-  xml_request_base64: string | null;
-  sunat_cdr_zip_base64: string | null;
+  tipo_comprobante: string;
 }
+
+const mockData: Invoice[] = [
+    { id: '1', fecha_emision: '2023-10-26T10:00:00Z', cliente_nombre: 'Empresa Ejemplo S.A.C.', serie_correlativo: 'F001-123', total: 450.50, forma_pago: 'Contado', sunat_success: true, tipo_comprobante: '01' },
+    { id: '2', fecha_emision: '2023-10-25T11:30:00Z', cliente_nombre: 'Cliente de Prueba', serie_correlativo: 'B001-45', total: 120.00, forma_pago: 'Credito', sunat_success: true, tipo_comprobante: '03' },
+    { id: '3', fecha_emision: '2023-10-24T15:00:00Z', cliente_nombre: 'Negocios y Servicios SRL', serie_correlativo: 'F001-122', total: 890.00, forma_pago: 'Contado', sunat_success: false, tipo_comprobante: '01' },
+    { id: '4', fecha_emision: '2023-10-23T09:00:00Z', cliente_nombre: 'Juan Pérez', serie_correlativo: 'B001-44', total: 75.50, forma_pago: 'Contado', sunat_success: true, tipo_comprobante: '03' },
+    { id: '5', fecha_emision: '2023-10-22T18:00:00Z', cliente_nombre: 'Comercializadora Andina', serie_correlativo: 'F001-121', total: 1250.00, forma_pago: 'Credito', sunat_success: true, tipo_comprobante: '01' },
+];
+
 
 export function RecentInvoices() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function fetchInvoices() {
-      setLoading(true);
-      try {
-        const { data, error } = await supabase
-          .from('FACTURACION SUNAT')
-          .select('id, fecha_emision, created_at, cliente_nombre, serie_correlativo, subtotal, igv, total, tipo_comprobante, forma_pago, sunat_success, pdf_base64, xml_request_base64, sunat_cdr_zip_base64')
-          .order('created_at', { ascending: false })
-          .limit(5);
+    // Simulate fetching data
+    const timer = setTimeout(() => {
+      setInvoices(mockData);
+      setLoading(false);
+    }, 1000);
 
-        if (error) {
-          throw error;
-        }
-        
-        if (data) {
-          setInvoices(data as Invoice[]);
-        }
-
-      } catch (error) {
-        console.error('Error fetching invoices:', error);
-        setInvoices([]);
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchInvoices();
+    return () => clearTimeout(timer);
   }, []);
 
 
@@ -69,22 +53,12 @@ export function RecentInvoices() {
   const formatDate = (dateString: string | null) => {
     if (!dateString) return 'N/A';
     try {
-      const date = parseISO(dateString);
+      const date = new Date(dateString);
       return format(date, 'dd/MM/yyyy');
     } catch (error) {
       return dateString.split('T')[0];
     }
   }
-
-  const handleDownload = (base64: string | null, filename: string, contentType: string) => {
-    if (!base64) return;
-    const link = document.createElement('a');
-    link.href = `data:${contentType};base64,${base64}`;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
 
   const renderSkeleton = () => (
     Array.from({ length: 5 }).map((_, index) => (
@@ -92,8 +66,6 @@ export function RecentInvoices() {
         <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
         <TableCell><Skeleton className="h-4 w-[150px]" /></TableCell>
         <TableCell><Skeleton className="h-4 w-[100px]" /></TableCell>
-        <TableCell><Skeleton className="h-4 w-[70px]" /></TableCell>
-        <TableCell><Skeleton className="h-4 w-[70px]" /></TableCell>
         <TableCell><Skeleton className="h-4 w-[70px]" /></TableCell>
         <TableCell><Skeleton className="h-4 w-[90px]" /></TableCell>
         <TableCell><Skeleton className="h-4 w-[90px]" /></TableCell>
@@ -109,7 +81,7 @@ export function RecentInvoices() {
       <CardHeader>
         <CardTitle>Comprobantes Recientes</CardTitle>
         <CardDescription>
-          Un resumen de tus facturas y boletas más recientes desde Supabase.
+          Un resumen de tus facturas y boletas más recientes (datos de ejemplo).
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -119,8 +91,6 @@ export function RecentInvoices() {
               <TableHead>F. Emisión</TableHead>
               <TableHead>Cliente</TableHead>
               <TableHead>Documento</TableHead>
-              <TableHead>Subtotal</TableHead>
-              <TableHead>IGV</TableHead>
               <TableHead>Total</TableHead>
               <TableHead>PAGO</TableHead>
               <TableHead>SUNAT</TableHead>
@@ -133,11 +103,9 @@ export function RecentInvoices() {
             {loading ? renderSkeleton() : (
               invoices.length > 0 ? invoices.map((invoice) => (
                 <TableRow key={invoice.id}>
-                  <TableCell>{formatDate(invoice.fecha_emision || invoice.created_at)}</TableCell>
+                  <TableCell>{formatDate(invoice.fecha_emision)}</TableCell>
                   <TableCell className="font-medium">{invoice.cliente_nombre || 'N/A'}</TableCell>
                   <TableCell>{invoice.serie_correlativo}</TableCell>
-                  <TableCell>{formatCurrency(invoice.subtotal)}</TableCell>
-                  <TableCell>{formatCurrency(invoice.igv)}</TableCell>
                   <TableCell>{formatCurrency(invoice.total)}</TableCell>
                   <TableCell>
                     { invoice.tipo_comprobante !== '07' &&
@@ -156,8 +124,7 @@ export function RecentInvoices() {
                     <Button 
                       size="icon" 
                       variant="ghost" 
-                      disabled={!invoice.pdf_base64}
-                      onClick={() => handleDownload(invoice.pdf_base64, `PDF-${invoice.serie_correlativo}.pdf`, 'application/pdf')}
+                      disabled={true}
                     >
                       <FileText className="h-4 w-4 text-red-600" />
                     </Button>
@@ -166,8 +133,7 @@ export function RecentInvoices() {
                     <Button 
                       size="icon" 
                       variant="ghost" 
-                      disabled={!invoice.xml_request_base64} 
-                      onClick={() => handleDownload(invoice.xml_request_base64, `XML-${invoice.serie_correlativo}.zip`, 'application/zip')}
+                      disabled={true} 
                     >
                       <FileArchive className="h-4 w-4 text-blue-600" />
                     </Button>
@@ -176,8 +142,7 @@ export function RecentInvoices() {
                     <Button 
                       size="icon" 
                       variant="ghost" 
-                      disabled={!invoice.sunat_cdr_zip_base64} 
-                      onClick={() => handleDownload(invoice.sunat_cdr_zip_base64, `CDR-${invoice.serie_correlativo}.zip`, 'application/zip')}
+                      disabled={true} 
                     >
                       <Download className="h-4 w-4 text-green-600" />
                     </Button>
@@ -185,7 +150,7 @@ export function RecentInvoices() {
                 </TableRow>
               )) : (
                 <TableRow>
-                  <TableCell colSpan={11} className="h-24 text-center">
+                  <TableCell colSpan={9} className="h-24 text-center">
                     No se encontraron comprobantes.
                   </TableCell>
                 </TableRow>
