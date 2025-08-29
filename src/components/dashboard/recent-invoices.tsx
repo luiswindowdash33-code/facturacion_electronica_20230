@@ -32,7 +32,7 @@ export function RecentInvoices() {
   useEffect(() => {
     const fetchInvoices = async () => {
       setLoading(true);
-      const { data, error } = await supabase
+      const { data: invoicesData, error } = await supabase
         .from('FACTURACION SUNAT')
         .select(`
           id,
@@ -53,9 +53,37 @@ export function RecentInvoices() {
       if (error) {
         console.error('Error fetching invoices:', error);
         setInvoices([]);
-      } else {
-        setInvoices(data as Invoice[]);
+        setLoading(false);
+        return;
       }
+      
+      const invoicesWithSignedUrls = await Promise.all(
+        invoicesData.map(async (invoice) => {
+          if (!invoice.pdf_url) {
+            return { ...invoice, signed_pdf_url: '' };
+          }
+          
+          const filePath = new URL(invoice.pdf_url).pathname.split('/public/facturacion-sunat/')[1];
+
+          if (!filePath) {
+             return { ...invoice, signed_pdf_url: '' };
+          }
+
+          const { data, error: urlError } = await supabase
+            .storage
+            .from('facturacion-sunat')
+            .createSignedUrl(filePath, 60); // 60 segundos de validez
+
+          if (urlError) {
+            console.error('Error creating signed URL:', urlError);
+            return { ...invoice, signed_pdf_url: '' };
+          }
+          
+          return { ...invoice, signed_pdf_url: data.signedUrl };
+        })
+      );
+      
+      setInvoices(invoicesWithSignedUrls as any);
       setLoading(false);
     };
 
@@ -63,13 +91,13 @@ export function RecentInvoices() {
   }, []);
 
   const handleDownload = (base64: string, fileName: string, contentType: string) => {
+    if(!base64) return;
     const linkSource = `data:${contentType};base64,${base64}`;
     const downloadLink = document.createElement("a");
     downloadLink.href = linkSource;
     downloadLink.download = fileName;
     downloadLink.click();
   };
-
 
   const formatCurrency = (amount: number | null | undefined) => {
     if (amount === null || amount === undefined) return 'S/ 0.00';
@@ -127,7 +155,7 @@ export function RecentInvoices() {
           </TableHeader>
           <TableBody>
             {loading ? renderSkeleton() : (
-              invoices.length > 0 ? invoices.map((invoice) => (
+              invoices.length > 0 ? invoices.map((invoice: any) => (
                 <TableRow key={invoice.id}>
                   <TableCell>{formatDate(invoice.fecha_emision)}</TableCell>
                   <TableCell className="font-medium">{invoice.cliente_nombre || 'N/A'}</TableCell>
@@ -148,16 +176,16 @@ export function RecentInvoices() {
                   </TableCell>
                   <TableCell>
                     <a 
-                      href={`https://docs.google.com/gview?url=${invoice.pdf_url}&embedded=true`} 
+                      href={`https://docs.google.com/gview?url=${encodeURIComponent(invoice.signed_pdf_url)}&embedded=true`}
                       target="_blank" 
                       rel="noopener noreferrer"
-                      className={!invoice.pdf_url ? 'pointer-events-none opacity-50' : ''}
+                      className={!invoice.signed_pdf_url ? 'pointer-events-none opacity-50' : ''}
                     >
                       <Button 
                         size="icon" 
                         variant="ghost" 
-                        disabled={!invoice.pdf_url}
-                        asChild={!!invoice.pdf_url}
+                        disabled={!invoice.signed_pdf_url}
+                        asChild={!!invoice.signed_pdf_url}
                       >
                         <span className="cursor-pointer">
                           <FileText className="h-4 w-4 text-red-600" />
@@ -200,3 +228,5 @@ export function RecentInvoices() {
     </Card>
   );
 }
+
+    
