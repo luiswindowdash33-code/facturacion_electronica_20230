@@ -51,7 +51,6 @@ export function RecentInvoices() {
           const invoicesWithUrls = data.map((invoice) => {
             let publicUrl = '';
             if (invoice.pdf_path) {
-              // This is the correct way to get the public URL synchronously
               const urlData = supabase.storage
                 .from('facturacion-sunat')
                 .getPublicUrl(invoice.pdf_path);
@@ -170,7 +169,7 @@ export function RecentInvoices() {
                       variant="ghost" 
                       disabled={!invoice.pdf_public_url}
                     >
-                      <a href={invoice.pdf_public_url} target="_blank" rel="noopener noreferrer">
+                      <a href={invoice.pdf_public_url}>
                         <FileText className="h-4 w-4 text-red-600" />
                       </a>
                     </Button>
