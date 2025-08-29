@@ -23,7 +23,6 @@ interface Invoice {
   tipo_comprobante: string;
   forma_pago: string;
   sunat_success: boolean;
-  pdf_path: string | null;
   pdf_base64: string | null;
   xml_request_base64: string | null;
   sunat_cdr_zip_base64: string | null;
