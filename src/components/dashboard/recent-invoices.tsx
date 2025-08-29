@@ -51,10 +51,11 @@ export function RecentInvoices() {
           const invoicesWithUrls = data.map((invoice) => {
             let publicUrl = '';
             if (invoice.pdf_path) {
-              const { data: urlData } = supabase.storage
+              // This is the correct way to get the public URL synchronously
+              const urlData = supabase.storage
                 .from('facturacion-sunat')
                 .getPublicUrl(invoice.pdf_path);
-              publicUrl = urlData.publicUrl;
+              publicUrl = urlData.data.publicUrl;
             }
             return { ...invoice, pdf_public_url: publicUrl };
           });
