@@ -1,75 +1,59 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Download, FileArchive, FileText, CheckCircle, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
-import { Skeleton } from '@/components/ui/skeleton';
-import { supabase } from '@/lib/supabaseClient';
 
-interface Invoice {
-  id: string;
-  fecha_emision: string;
-  cliente_nombre: string;
-  serie_correlativo: string;
-  total: number;
-  forma_pago: string;
-  sunat_success: boolean;
-  tipo_comprobante: string;
-  pdf_base64: string;
-  xml_request_base64: string;
-  sunat_cdr_zip_base64: string;
-}
+// Datos de ejemplo para reemplazar la conexión a Supabase
+const mockInvoices = [
+  {
+    id: '1',
+    fecha_emision: new Date().toISOString(),
+    cliente_nombre: 'Cliente de Ejemplo S.A.C.',
+    serie_correlativo: 'F001-001',
+    total: 295.00,
+    forma_pago: 'Contado',
+    sunat_success: true,
+    tipo_comprobante: '01',
+  },
+  {
+    id: '2',
+    fecha_emision: new Date(new Date().setDate(new Date().getDate() - 1)).toISOString(),
+    cliente_nombre: 'Otro Cliente EIRL',
+    serie_correlativo: 'B001-002',
+    total: 88.50,
+    forma_pago: 'Contado',
+    sunat_success: true,
+    tipo_comprobante: '03',
+  },
+  {
+    id: '3',
+    fecha_emision: new Date(new Date().setDate(new Date().getDate() - 2)).toISOString(),
+    cliente_nombre: 'Comercial ABC',
+    serie_correlativo: 'F001-003',
+    total: 1200.00,
+    forma_pago: 'Crédito',
+    sunat_success: false,
+    tipo_comprobante: '01',
+  },
+   {
+    id: '4',
+    fecha_emision: new Date(new Date().setDate(new Date().getDate() - 3)).toISOString(),
+    cliente_nombre: 'Servicios Generales XYZ',
+    serie_correlativo: 'FC01-001',
+    total: 295.00,
+    forma_pago: 'Contado',
+    sunat_success: true,
+    tipo_comprobante: '07',
+  },
+];
+
 
 export function RecentInvoices() {
-  const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchInvoices = async () => {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('FACTURACION SUNAT')
-        .select(`
-          id,
-          fecha_emision,
-          cliente_nombre,
-          serie_correlativo,
-          total,
-          forma_pago,
-          sunat_success,
-          tipo_comprobante,
-          pdf_base64,
-          xml_request_base64,
-          sunat_cdr_zip_base64
-        `)
-        .order('fecha_emision', { ascending: false })
-        .limit(5);
-
-      if (error) {
-        console.error('Error fetching invoices:', error);
-        setInvoices([]);
-      } else {
-        setInvoices(data as Invoice[]);
-      }
-      setLoading(false);
-    };
-
-    fetchInvoices();
-  }, []);
-
-  const handleDownload = (base64: string, fileName: string, contentType: string) => {
-    if(!base64) return;
-    const linkSource = `data:${contentType};base64,${base64}`;
-    const downloadLink = document.createElement("a");
-    downloadLink.href = linkSource;
-    downloadLink.download = fileName;
-    downloadLink.click();
-  };
 
   const formatCurrency = (amount: number | null | undefined) => {
     if (amount === null || amount === undefined) return 'S/ 0.00';
@@ -86,28 +70,12 @@ export function RecentInvoices() {
     }
   }
 
-  const renderSkeleton = () => (
-    Array.from({ length: 5 }).map((_, index) => (
-      <TableRow key={index}>
-        <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
-        <TableCell><Skeleton className="h-4 w-[150px]" /></TableCell>
-        <TableCell><Skeleton className="h-4 w-[100px]" /></TableCell>
-        <TableCell><Skeleton className="h-4 w-[70px]" /></TableCell>
-        <TableCell><Skeleton className="h-4 w-[90px]" /></TableCell>
-        <TableCell><Skeleton className="h-4 w-[90px]" /></TableCell>
-        <TableCell className="text-center"><Skeleton className="h-8 w-8 rounded-full mx-auto" /></TableCell>
-        <TableCell className="text-center"><Skeleton className="h-8 w-8 rounded-full mx-auto" /></TableCell>
-        <TableCell className="text-center"><Skeleton className="h-8 w-8 rounded-full mx-auto" /></TableCell>
-      </TableRow>
-    ))
-  );
-
   return (
     <Card>
       <CardHeader>
         <CardTitle>Comprobantes Recientes</CardTitle>
         <CardDescription>
-          Un resumen de tus facturas y boletas más recientes desde Supabase.
+          Un resumen de tus facturas y boletas más recientes (datos de ejemplo).
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -126,64 +94,59 @@ export function RecentInvoices() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {loading ? renderSkeleton() : (
-              invoices.length > 0 ? invoices.map((invoice: any) => (
-                <TableRow key={invoice.id}>
-                  <TableCell>{formatDate(invoice.fecha_emision)}</TableCell>
-                  <TableCell className="font-medium">{invoice.cliente_nombre || 'N/A'}</TableCell>
-                  <TableCell>{invoice.serie_correlativo}</TableCell>
-                  <TableCell>{formatCurrency(invoice.total)}</TableCell>
-                  <TableCell>
-                    { invoice.tipo_comprobante !== '07' &&
-                      <Badge variant={invoice.forma_pago === 'Contado' ? 'default' : 'secondary'} className={invoice.forma_pago === 'Contado' ? 'bg-green-500/20 text-green-700 border-green-500/20' : 'bg-yellow-500/20 text-yellow-700 border-yellow-500/20'}>
-                        {invoice.forma_pago === 'Contado' ? 'Pagado' : 'Pendiente'}
-                      </Badge>
-                    }
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={invoice.sunat_success ? 'default' : 'destructive'} className={invoice.sunat_success ? 'bg-green-500/20 text-green-700 border-green-500/20' : 'bg-red-500/20 text-red-700 border-red-500/20'}>
-                       {invoice.sunat_success ? <CheckCircle className="h-3 w-3 mr-1"/> : <AlertCircle className="h-3 w-3 mr-1"/>}
-                       {invoice.sunat_success ? 'Aceptado' : 'Error'}
+            {mockInvoices.length > 0 ? mockInvoices.map((invoice: any) => (
+              <TableRow key={invoice.id}>
+                <TableCell>{formatDate(invoice.fecha_emision)}</TableCell>
+                <TableCell className="font-medium">{invoice.cliente_nombre || 'N/A'}</TableCell>
+                <TableCell>{invoice.serie_correlativo}</TableCell>
+                <TableCell>{formatCurrency(invoice.total)}</TableCell>
+                <TableCell>
+                  { invoice.tipo_comprobante !== '07' &&
+                    <Badge variant={invoice.forma_pago === 'Contado' ? 'default' : 'secondary'} className={invoice.forma_pago === 'Contado' ? 'bg-green-500/20 text-green-700 border-green-500/20' : 'bg-yellow-500/20 text-yellow-700 border-yellow-500/20'}>
+                      {invoice.forma_pago === 'Contado' ? 'Pagado' : 'Pendiente'}
                     </Badge>
-                  </TableCell>
-                  <TableCell className="text-center">
-                    <Button 
-                      size="icon" 
-                      variant="ghost" 
-                      disabled={!invoice.pdf_base64}
-                      onClick={() => handleDownload(invoice.pdf_base64, `${invoice.serie_correlativo}.pdf`, 'application/pdf')}
-                    >
-                      <FileText className="h-4 w-4 text-red-600" />
-                    </Button>
-                  </TableCell>
-                  <TableCell className="text-center">
-                    <Button 
-                      size="icon" 
-                      variant="ghost" 
-                      disabled={!invoice.xml_request_base64}
-                      onClick={() => handleDownload(invoice.xml_request_base64, `${invoice.serie_correlativo}.xml`, 'application/xml')}
-                    >
-                      <FileArchive className="h-4 w-4 text-blue-600" />
-                    </Button>
-                  </TableCell>
-                  <TableCell className="text-center">
-                    <Button 
-                      size="icon" 
-                      variant="ghost" 
-                      disabled={!invoice.sunat_cdr_zip_base64}
-                      onClick={() => handleDownload(invoice.sunat_cdr_zip_base64, `R-${invoice.serie_correlativo}.zip`, 'application/zip')}
-                    >
-                      <Download className="h-4 w-4 text-green-600" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              )) : (
-                <TableRow>
-                  <TableCell colSpan={9} className="h-24 text-center">
-                    No se encontraron comprobantes en Supabase.
-                  </TableCell>
-                </TableRow>
-              )
+                  }
+                </TableCell>
+                <TableCell>
+                  <Badge variant={invoice.sunat_success ? 'default' : 'destructive'} className={invoice.sunat_success ? 'bg-green-500/20 text-green-700 border-green-500/20' : 'bg-red-500/20 text-red-700 border-red-500/20'}>
+                      {invoice.sunat_success ? <CheckCircle className="h-3 w-3 mr-1"/> : <AlertCircle className="h-3 w-3 mr-1"/>}
+                      {invoice.sunat_success ? 'Aceptado' : 'Error'}
+                  </Badge>
+                </TableCell>
+                <TableCell className="text-center">
+                  <Button 
+                    size="icon" 
+                    variant="ghost" 
+                    disabled={true}
+                  >
+                    <FileText className="h-4 w-4 text-red-600" />
+                  </Button>
+                </TableCell>
+                <TableCell className="text-center">
+                  <Button 
+                    size="icon" 
+                    variant="ghost" 
+                    disabled={true}
+                  >
+                    <FileArchive className="h-4 w-4 text-blue-600" />
+                  </Button>
+                </TableCell>
+                <TableCell className="text-center">
+                  <Button 
+                    size="icon" 
+                    variant="ghost" 
+                    disabled={true}
+                  >
+                    <Download className="h-4 w-4 text-green-600" />
+                  </Button>
+                </TableCell>
+              </TableRow>
+            )) : (
+              <TableRow>
+                <TableCell colSpan={9} className="h-24 text-center">
+                  No se encontraron comprobantes.
+                </TableCell>
+              </TableRow>
             )}
           </TableBody>
         </Table>
