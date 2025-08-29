@@ -95,9 +95,9 @@ export function RecentInvoices() {
         <TableCell><Skeleton className="h-4 w-[70px]" /></TableCell>
         <TableCell><Skeleton className="h-4 w-[90px]" /></TableCell>
         <TableCell><Skeleton className="h-4 w-[90px]" /></TableCell>
-        <TableCell><Skeleton className="h-8 w-8 rounded-full" /></TableCell>
-        <TableCell><Skeleton className="h-8 w-8 rounded-full" /></TableCell>
-        <TableCell><Skeleton className="h-8 w-8 rounded-full" /></TableCell>
+        <TableCell className="text-center"><Skeleton className="h-8 w-8 rounded-full mx-auto" /></TableCell>
+        <TableCell className="text-center"><Skeleton className="h-8 w-8 rounded-full mx-auto" /></TableCell>
+        <TableCell className="text-center"><Skeleton className="h-8 w-8 rounded-full mx-auto" /></TableCell>
       </TableRow>
     ))
   );
@@ -120,9 +120,9 @@ export function RecentInvoices() {
               <TableHead>Total</TableHead>
               <TableHead>PAGO</TableHead>
               <TableHead>SUNAT</TableHead>
-              <TableHead>PDF</TableHead>
-              <TableHead>XML</TableHead>
-              <TableHead>CDR</TableHead>
+              <TableHead className="text-center">PDF</TableHead>
+              <TableHead className="text-center">XML</TableHead>
+              <TableHead className="text-center">CDR</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -146,7 +146,7 @@ export function RecentInvoices() {
                        {invoice.sunat_success ? 'Aceptado' : 'Error'}
                     </Badge>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="text-center">
                     <Button 
                       size="icon" 
                       variant="ghost" 
@@ -156,7 +156,7 @@ export function RecentInvoices() {
                       <FileText className="h-4 w-4 text-red-600" />
                     </Button>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="text-center">
                     <Button 
                       size="icon" 
                       variant="ghost" 
@@ -166,7 +166,7 @@ export function RecentInvoices() {
                       <FileArchive className="h-4 w-4 text-blue-600" />
                     </Button>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="text-center">
                     <Button 
                       size="icon" 
                       variant="ghost" 
