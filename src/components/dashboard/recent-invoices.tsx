@@ -11,12 +11,17 @@ import { Download, FileArchive, FileText, CheckCircle, AlertCircle } from 'lucid
 import { format, parseISO } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 
+interface Invoice extends Record<string, any> {
+  signedPdfUrl?: string;
+}
+
 export function RecentInvoices() {
-  const [invoices, setInvoices] = useState<any[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function fetchInvoices() {
+      setLoading(true);
       const { data, error } = await supabase
         .from('FACTURACION SUNAT')
         .select('*')
@@ -25,13 +30,35 @@ export function RecentInvoices() {
 
       if (error) {
         console.error('Error fetching invoices:', error);
-      } else {
-        setInvoices(data);
+        setInvoices([]);
+      } else if (data) {
+        const invoicesWithSignedUrls = await Promise.all(
+          data.map(async (invoice) => {
+            let signedPdfUrl = null;
+            if (invoice.pdf_path) {
+              const { data: signedUrlData, error: signedUrlError } = await supabase
+                .storage
+                .from('facturacion-sunat')
+                .createSignedUrl(invoice.pdf_path, 60, { // 60 seconds validity
+                  download: false // false = inline, true = attachment
+                });
+
+              if (signedUrlError) {
+                console.error('Error creating signed URL:', signedUrlError);
+              } else {
+                signedPdfUrl = signedUrlData.signedUrl;
+              }
+            }
+            return { ...invoice, signedPdfUrl };
+          })
+        );
+        setInvoices(invoicesWithSignedUrls);
       }
       setLoading(false);
     }
     fetchInvoices();
   }, []);
+
 
   const formatCurrency = (amount: number | null | undefined) => {
     if (amount === null || amount === undefined) return 'S/ 0.00';
@@ -41,16 +68,15 @@ export function RecentInvoices() {
   const formatDate = (dateString: string | null) => {
     if (!dateString) return 'N/A';
     try {
-      // Assuming date is in ISO format, if not, adjustments might be needed
       const date = parseISO(dateString);
       return format(date, 'dd/MM/yyyy');
     } catch (error) {
-      // Fallback for different date formats if needed
       return dateString.split('T')[0];
     }
   }
 
   const handleDownload = (base64: string, filename: string) => {
+    if (!base64) return;
     const link = document.createElement('a');
     link.href = `data:application/zip;base64,${base64}`;
     link.download = filename;
@@ -126,8 +152,8 @@ export function RecentInvoices() {
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <Button asChild size="icon" variant="ghost" disabled={!invoice.pdf_url}>
-                      <a href={invoice.pdf_url} target="_blank" rel="noopener noreferrer">
+                    <Button asChild size="icon" variant="ghost" disabled={!invoice.signedPdfUrl}>
+                      <a href={invoice.signedPdfUrl} target="_blank" rel="noopener noreferrer">
                         <FileText className="h-4 w-4 text-red-600" />
                       </a>
                     </Button>
