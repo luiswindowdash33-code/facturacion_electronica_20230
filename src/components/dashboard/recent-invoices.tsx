@@ -24,6 +24,7 @@ interface Invoice {
   forma_pago: string;
   sunat_success: boolean;
   pdf_path: string | null;
+  pdf_base64: string | null; // Added for download
   pdf_public_url?: string;
   xml_request_base64: string;
   sunat_cdr_zip_base64: string;
@@ -46,20 +47,11 @@ export function RecentInvoices() {
         if (error) {
           throw error;
         }
-
+        
         if (data) {
-          const invoicesWithUrls = data.map((invoice) => {
-            let publicUrl = '';
-            if (invoice.pdf_path) {
-              const urlData = supabase.storage
-                .from('facturacion-sunat')
-                .getPublicUrl(invoice.pdf_path);
-              publicUrl = urlData.data.publicUrl;
-            }
-            return { ...invoice, pdf_public_url: publicUrl };
-          });
-          setInvoices(invoicesWithUrls);
+          setInvoices(data);
         }
+
       } catch (error) {
         console.error('Error fetching invoices:', error);
         setInvoices([]);
@@ -86,10 +78,10 @@ export function RecentInvoices() {
     }
   }
 
-  const handleDownload = (base64: string, filename: string) => {
+  const handleDownload = (base64: string | null, filename: string, contentType: string) => {
     if (!base64) return;
     const link = document.createElement('a');
-    link.href = `data:application/zip;base64,${base64}`;
+    link.href = `data:${contentType};base64,${base64}`;
     link.download = filename;
     document.body.appendChild(link);
     link.click();
@@ -164,23 +156,31 @@ export function RecentInvoices() {
                   </TableCell>
                   <TableCell>
                     <Button 
-                      asChild
                       size="icon" 
                       variant="ghost" 
-                      disabled={!invoice.pdf_public_url}
+                      disabled={!invoice.pdf_base64}
+                      onClick={() => handleDownload(invoice.pdf_base64, `PDF-${invoice.serie_correlativo}.pdf`, 'application/pdf')}
                     >
-                      <a href={invoice.pdf_public_url}>
-                        <FileText className="h-4 w-4 text-red-600" />
-                      </a>
+                      <FileText className="h-4 w-4 text-red-600" />
                     </Button>
                   </TableCell>
                   <TableCell>
-                    <Button size="icon" variant="ghost" disabled={!invoice.xml_request_base64} onClick={() => handleDownload(invoice.xml_request_base64, `XML-${invoice.serie_correlativo}.zip`)}>
+                    <Button 
+                      size="icon" 
+                      variant="ghost" 
+                      disabled={!invoice.xml_request_base64} 
+                      onClick={() => handleDownload(invoice.xml_request_base64, `XML-${invoice.serie_correlativo}.zip`, 'application/zip')}
+                    >
                       <FileArchive className="h-4 w-4 text-blue-600" />
                     </Button>
                   </TableCell>
                   <TableCell>
-                    <Button size="icon" variant="ghost" disabled={!invoice.sunat_cdr_zip_base64} onClick={() => handleDownload(invoice.sunat_cdr_zip_base64, `CDR-${invoice.serie_correlativo}.zip`)}>
+                    <Button 
+                      size="icon" 
+                      variant="ghost" 
+                      disabled={!invoice.sunat_cdr_zip_base64} 
+                      onClick={() => handleDownload(invoice.sunat_cdr_zip_base64, `CDR-${invoice.serie_correlativo}.zip`, 'application/zip')}
+                    >
                       <Download className="h-4 w-4 text-green-600" />
                     </Button>
                   </TableCell>
