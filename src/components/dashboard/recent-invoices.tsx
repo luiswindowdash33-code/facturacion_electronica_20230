@@ -48,18 +48,16 @@ export function RecentInvoices() {
         }
 
         if (data) {
-          const invoicesWithUrls = await Promise.all(
-            data.map(async (invoice) => {
-              let publicUrl = '';
-              if (invoice.pdf_path) {
-                const { data: urlData } = supabase.storage
-                  .from('facturacion-sunat')
-                  .getPublicUrl(invoice.pdf_path);
-                publicUrl = urlData.publicUrl;
-              }
-              return { ...invoice, pdf_public_url: publicUrl };
-            })
-          );
+          const invoicesWithUrls = data.map((invoice) => {
+            let publicUrl = '';
+            if (invoice.pdf_path) {
+              const { data: urlData } = supabase.storage
+                .from('facturacion-sunat')
+                .getPublicUrl(invoice.pdf_path);
+              publicUrl = urlData.publicUrl;
+            }
+            return { ...invoice, pdf_public_url: publicUrl };
+          });
           setInvoices(invoicesWithUrls);
         }
       } catch (error) {
@@ -201,5 +199,3 @@ export function RecentInvoices() {
     </Card>
   );
 }
-
-
