@@ -24,10 +24,9 @@ interface Invoice {
   forma_pago: string;
   sunat_success: boolean;
   pdf_path: string | null;
-  pdf_base64: string | null; // Added for download
-  pdf_public_url?: string;
-  xml_request_base64: string;
-  sunat_cdr_zip_base64: string;
+  pdf_base64: string | null;
+  xml_request_base64: string | null;
+  sunat_cdr_zip_base64: string | null;
 }
 
 export function RecentInvoices() {
@@ -40,7 +39,7 @@ export function RecentInvoices() {
       try {
         const { data, error } = await supabase
           .from('FACTURACION SUNAT')
-          .select('*')
+          .select('id, fecha_emision, created_at, cliente_nombre, serie_correlativo, subtotal, igv, total, tipo_comprobante, forma_pago, sunat_success, pdf_base64, xml_request_base64, sunat_cdr_zip_base64')
           .order('created_at', { ascending: false })
           .limit(5);
 
@@ -49,7 +48,7 @@ export function RecentInvoices() {
         }
         
         if (data) {
-          setInvoices(data);
+          setInvoices(data as Invoice[]);
         }
 
       } catch (error) {
