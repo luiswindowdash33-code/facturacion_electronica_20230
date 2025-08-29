@@ -20,7 +20,7 @@ interface Invoice {
   forma_pago: string;
   sunat_success: boolean;
   tipo_comprobante: string;
-  pdf_url: string;
+  pdf_base64: string;
   xml_request_base64: string;
   sunat_cdr_zip_base64: string;
 }
@@ -32,7 +32,7 @@ export function RecentInvoices() {
   useEffect(() => {
     const fetchInvoices = async () => {
       setLoading(true);
-      const { data: invoicesData, error } = await supabase
+      const { data, error } = await supabase
         .from('FACTURACION SUNAT')
         .select(`
           id,
@@ -43,7 +43,7 @@ export function RecentInvoices() {
           forma_pago,
           sunat_success,
           tipo_comprobante,
-          pdf_url,
+          pdf_base64,
           xml_request_base64,
           sunat_cdr_zip_base64
         `)
@@ -53,37 +53,9 @@ export function RecentInvoices() {
       if (error) {
         console.error('Error fetching invoices:', error);
         setInvoices([]);
-        setLoading(false);
-        return;
+      } else {
+        setInvoices(data as Invoice[]);
       }
-      
-      const invoicesWithSignedUrls = await Promise.all(
-        invoicesData.map(async (invoice) => {
-          if (!invoice.pdf_url) {
-            return { ...invoice, signed_pdf_url: '' };
-          }
-          
-          const filePath = new URL(invoice.pdf_url).pathname.split('/public/facturacion-sunat/')[1];
-
-          if (!filePath) {
-             return { ...invoice, signed_pdf_url: '' };
-          }
-
-          const { data, error: urlError } = await supabase
-            .storage
-            .from('facturacion-sunat')
-            .createSignedUrl(filePath, 60); // 60 segundos de validez
-
-          if (urlError) {
-            console.error('Error creating signed URL:', urlError);
-            return { ...invoice, signed_pdf_url: '' };
-          }
-          
-          return { ...invoice, signed_pdf_url: data.signedUrl };
-        })
-      );
-      
-      setInvoices(invoicesWithSignedUrls as any);
       setLoading(false);
     };
 
@@ -175,23 +147,14 @@ export function RecentInvoices() {
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <a 
-                      href={`https://docs.google.com/gview?url=${encodeURIComponent(invoice.signed_pdf_url)}&embedded=true`}
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className={!invoice.signed_pdf_url ? 'pointer-events-none opacity-50' : ''}
+                    <Button 
+                      size="icon" 
+                      variant="ghost" 
+                      disabled={!invoice.pdf_base64}
+                      onClick={() => handleDownload(invoice.pdf_base64, `${invoice.serie_correlativo}.pdf`, 'application/pdf')}
                     >
-                      <Button 
-                        size="icon" 
-                        variant="ghost" 
-                        disabled={!invoice.signed_pdf_url}
-                        asChild={!!invoice.signed_pdf_url}
-                      >
-                        <span className="cursor-pointer">
-                          <FileText className="h-4 w-4 text-red-600" />
-                        </span>
-                      </Button>
-                    </a>
+                      <FileText className="h-4 w-4 text-red-600" />
+                    </Button>
                   </TableCell>
                   <TableCell>
                     <Button 
@@ -228,5 +191,3 @@ export function RecentInvoices() {
     </Card>
   );
 }
-
-    
