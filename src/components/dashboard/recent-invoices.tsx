@@ -147,13 +147,21 @@ export function RecentInvoices() {
                     </Badge>
                   </TableCell>
                   <TableCell>
-                     <a href={invoice.pdf_url} target="_blank" rel="noopener noreferrer">
+                    <a 
+                      href={`https://docs.google.com/gview?url=${invoice.pdf_url}&embedded=true`} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className={!invoice.pdf_url ? 'pointer-events-none opacity-50' : ''}
+                    >
                       <Button 
                         size="icon" 
                         variant="ghost" 
                         disabled={!invoice.pdf_url}
+                        asChild={!!invoice.pdf_url}
                       >
-                        <FileText className="h-4 w-4 text-red-600" />
+                        <span className="cursor-pointer">
+                          <FileText className="h-4 w-4 text-red-600" />
+                        </span>
                       </Button>
                     </a>
                   </TableCell>
