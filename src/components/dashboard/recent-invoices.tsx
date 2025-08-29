@@ -11,8 +11,26 @@ import { Download, FileArchive, FileText, CheckCircle, AlertCircle } from 'lucid
 import { format, parseISO } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 
+interface Invoice {
+  id: string;
+  fecha_emision: string | null;
+  created_at: string;
+  cliente_nombre: string | null;
+  serie_correlativo: string;
+  subtotal: number | null;
+  igv: number | null;
+  total: number | null;
+  tipo_comprobante: string;
+  forma_pago: string;
+  sunat_success: boolean;
+  pdf_path: string | null;
+  pdf_public_url?: string;
+  xml_request_base64: string;
+  sunat_cdr_zip_base64: string;
+}
+
 export function RecentInvoices() {
-  const [invoices, setInvoices] = useState<any[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -28,7 +46,17 @@ export function RecentInvoices() {
         console.error('Error fetching invoices:', error);
         setInvoices([]);
       } else if (data) {
-        setInvoices(data);
+        const invoicesWithUrls = data.map(invoice => {
+          let publicUrl = '';
+          if (invoice.pdf_path) {
+            const { data: urlData } = supabase.storage
+              .from('facturacion-sunat')
+              .getPublicUrl(invoice.pdf_path);
+            publicUrl = urlData.publicUrl;
+          }
+          return { ...invoice, pdf_public_url: publicUrl };
+        });
+        setInvoices(invoicesWithUrls);
       }
       setLoading(false);
     }
@@ -50,19 +78,6 @@ export function RecentInvoices() {
       return dateString.split('T')[0];
     }
   }
-  
-  const handleOpenPdf = (pdfPath: string | null) => {
-    if (!pdfPath) return;
-
-    const { data } = supabase
-      .storage
-      .from('facturacion-sunat')
-      .getPublicUrl(pdfPath);
-    
-    if (data.publicUrl) {
-      window.open(data.publicUrl, '_blank', 'noopener,noreferrer');
-    }
-  };
 
   const handleDownload = (base64: string, filename: string) => {
     if (!base64) return;
@@ -141,8 +156,15 @@ export function RecentInvoices() {
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <Button size="icon" variant="ghost" disabled={!invoice.pdf_path} onClick={() => handleOpenPdf(invoice.pdf_path)}>
-                      <FileText className="h-4 w-4 text-red-600" />
+                    <Button 
+                      asChild
+                      size="icon" 
+                      variant="ghost" 
+                      disabled={!invoice.pdf_public_url}
+                    >
+                      <a href={invoice.pdf_public_url} target="_blank" rel="noopener noreferrer">
+                        <FileText className="h-4 w-4 text-red-600" />
+                      </a>
                     </Button>
                   </TableCell>
                   <TableCell>
