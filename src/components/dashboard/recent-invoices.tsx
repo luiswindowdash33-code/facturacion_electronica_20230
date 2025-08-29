@@ -36,29 +36,38 @@ export function RecentInvoices() {
   useEffect(() => {
     async function fetchInvoices() {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('FACTURACION SUNAT')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(5);
+      try {
+        const { data, error } = await supabase
+          .from('FACTURACION SUNAT')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(5);
 
-      if (error) {
+        if (error) {
+          throw error;
+        }
+
+        if (data) {
+          const invoicesWithUrls = await Promise.all(
+            data.map(async (invoice) => {
+              let publicUrl = '';
+              if (invoice.pdf_path) {
+                const { data: urlData } = supabase.storage
+                  .from('facturacion-sunat')
+                  .getPublicUrl(invoice.pdf_path);
+                publicUrl = urlData.publicUrl;
+              }
+              return { ...invoice, pdf_public_url: publicUrl };
+            })
+          );
+          setInvoices(invoicesWithUrls);
+        }
+      } catch (error) {
         console.error('Error fetching invoices:', error);
         setInvoices([]);
-      } else if (data) {
-        const invoicesWithUrls = data.map(invoice => {
-          let publicUrl = '';
-          if (invoice.pdf_path) {
-            const { data: urlData } = supabase.storage
-              .from('facturacion-sunat')
-              .getPublicUrl(invoice.pdf_path);
-            publicUrl = urlData.publicUrl;
-          }
-          return { ...invoice, pdf_public_url: publicUrl };
-        });
-        setInvoices(invoicesWithUrls);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     }
     fetchInvoices();
   }, []);
@@ -192,3 +201,5 @@ export function RecentInvoices() {
     </Card>
   );
 }
+
+
