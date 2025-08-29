@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Download, FileArchive, FileText, CheckCircle, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
+import { supabase } from '@/lib/supabaseClient';
 
 interface Invoice {
   id: string;
@@ -19,30 +20,55 @@ interface Invoice {
   forma_pago: string;
   sunat_success: boolean;
   tipo_comprobante: string;
+  pdf_url: string;
+  xml_request_base64: string;
+  sunat_cdr_zip_base64: string;
 }
-
-const mockData: Invoice[] = [
-    { id: '1', fecha_emision: '2023-10-26T10:00:00Z', cliente_nombre: 'Empresa Ejemplo S.A.C.', serie_correlativo: 'F001-123', total: 450.50, forma_pago: 'Contado', sunat_success: true, tipo_comprobante: '01' },
-    { id: '2', fecha_emision: '2023-10-25T11:30:00Z', cliente_nombre: 'Cliente de Prueba', serie_correlativo: 'B001-45', total: 120.00, forma_pago: 'Credito', sunat_success: true, tipo_comprobante: '03' },
-    { id: '3', fecha_emision: '2023-10-24T15:00:00Z', cliente_nombre: 'Negocios y Servicios SRL', serie_correlativo: 'F001-122', total: 890.00, forma_pago: 'Contado', sunat_success: false, tipo_comprobante: '01' },
-    { id: '4', fecha_emision: '2023-10-23T09:00:00Z', cliente_nombre: 'Juan Pérez', serie_correlativo: 'B001-44', total: 75.50, forma_pago: 'Contado', sunat_success: true, tipo_comprobante: '03' },
-    { id: '5', fecha_emision: '2023-10-22T18:00:00Z', cliente_nombre: 'Comercializadora Andina', serie_correlativo: 'F001-121', total: 1250.00, forma_pago: 'Credito', sunat_success: true, tipo_comprobante: '01' },
-];
-
 
 export function RecentInvoices() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Simulate fetching data
-    const timer = setTimeout(() => {
-      setInvoices(mockData);
-      setLoading(false);
-    }, 1000);
+    const fetchInvoices = async () => {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from('FACTURACION SUNAT')
+        .select(`
+          id,
+          fecha_emision,
+          cliente_nombre,
+          serie_correlativo,
+          total,
+          forma_pago,
+          sunat_success,
+          tipo_comprobante,
+          pdf_url,
+          xml_request_base64,
+          sunat_cdr_zip_base64
+        `)
+        .order('fecha_emision', { ascending: false })
+        .limit(5);
 
-    return () => clearTimeout(timer);
+      if (error) {
+        console.error('Error fetching invoices:', error);
+        setInvoices([]);
+      } else {
+        setInvoices(data as Invoice[]);
+      }
+      setLoading(false);
+    };
+
+    fetchInvoices();
   }, []);
+
+  const handleDownload = (base64: string, fileName: string, contentType: string) => {
+    const linkSource = `data:${contentType};base64,${base64}`;
+    const downloadLink = document.createElement("a");
+    downloadLink.href = linkSource;
+    downloadLink.download = fileName;
+    downloadLink.click();
+  };
 
 
   const formatCurrency = (amount: number | null | undefined) => {
@@ -81,7 +107,7 @@ export function RecentInvoices() {
       <CardHeader>
         <CardTitle>Comprobantes Recientes</CardTitle>
         <CardDescription>
-          Un resumen de tus facturas y boletas más recientes (datos de ejemplo).
+          Un resumen de tus facturas y boletas más recientes desde Supabase.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -121,19 +147,22 @@ export function RecentInvoices() {
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <Button 
-                      size="icon" 
-                      variant="ghost" 
-                      disabled={true}
-                    >
-                      <FileText className="h-4 w-4 text-red-600" />
-                    </Button>
+                     <a href={invoice.pdf_url} target="_blank" rel="noopener noreferrer">
+                      <Button 
+                        size="icon" 
+                        variant="ghost" 
+                        disabled={!invoice.pdf_url}
+                      >
+                        <FileText className="h-4 w-4 text-red-600" />
+                      </Button>
+                    </a>
                   </TableCell>
                   <TableCell>
                     <Button 
                       size="icon" 
                       variant="ghost" 
-                      disabled={true} 
+                      disabled={!invoice.xml_request_base64}
+                      onClick={() => handleDownload(invoice.xml_request_base64, `${invoice.serie_correlativo}.xml`, 'application/xml')}
                     >
                       <FileArchive className="h-4 w-4 text-blue-600" />
                     </Button>
@@ -142,7 +171,8 @@ export function RecentInvoices() {
                     <Button 
                       size="icon" 
                       variant="ghost" 
-                      disabled={true} 
+                      disabled={!invoice.sunat_cdr_zip_base64}
+                      onClick={() => handleDownload(invoice.sunat_cdr_zip_base64, `R-${invoice.serie_correlativo}.zip`, 'application/zip')}
                     >
                       <Download className="h-4 w-4 text-green-600" />
                     </Button>
@@ -151,7 +181,7 @@ export function RecentInvoices() {
               )) : (
                 <TableRow>
                   <TableCell colSpan={9} className="h-24 text-center">
-                    No se encontraron comprobantes.
+                    No se encontraron comprobantes en Supabase.
                   </TableCell>
                 </TableRow>
               )
