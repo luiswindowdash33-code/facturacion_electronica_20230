@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Download, FileText, CheckCircle, AlertCircle, AlertTriangle, FileCheck } from 'lucide-react';
+import { Download, FileText, CheckCircle, AlertCircle, AlertTriangle } from 'lucide-react';
 import { format } from 'date-fns';
 import { supabase } from '@/lib/supabaseClient';
 import JSZip from 'jszip';
@@ -145,26 +145,18 @@ export function RecentInvoices() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-center">
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <a
-                            href={invoice.pdf_url ? `https://docs.google.com/viewer?url=${encodeURIComponent(invoice.pdf_url)}&embedded=true` : '#'}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={cn(
-                              buttonVariants({ variant: 'ghost', size: 'icon' }),
-                              !invoice.pdf_url && 'pointer-events-none opacity-50'
-                            )}
-                            aria-disabled={!invoice.pdf_url}
-                            tabIndex={!invoice.pdf_url ? -1 : undefined}
-                          >
-                            <FileCheck className="h-4 w-4 text-red-600" />
-                          </a>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          <p>{invoice.pdf_url ? 'Ver PDF en una nueva pestaña' : 'PDF no disponible'}</p>
-                        </TooltipContent>
-                      </Tooltip>
+                      <a
+                          href={invoice.pdf_url || '#'}
+                          download
+                          className={cn(
+                            buttonVariants({ variant: 'ghost', size: 'icon' }),
+                            !invoice.pdf_url && 'pointer-events-none opacity-50'
+                          )}
+                           aria-disabled={!invoice.pdf_url}
+                           tabIndex={!invoice.pdf_url ? -1 : undefined}
+                        >
+                          <FileText className="h-4 w-4 text-red-600" />
+                        </a>
                     </TableCell>
                     <TableCell className="text-center">
                        <Tooltip>
