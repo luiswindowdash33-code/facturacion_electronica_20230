@@ -6,30 +6,39 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Download, FileArchive, FileText, CheckCircle, AlertCircle } from 'lucide-react';
+import { Download, FileArchive, FileText, CheckCircle, AlertCircle, AlertTriangle } from 'lucide-react';
 import { format } from 'date-fns';
 import { supabase } from '@/lib/supabaseClient';
 
 export function RecentInvoices() {
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     async function fetchInvoices() {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('FACTURACION SUNAT')
-        .select('id, fecha_emision, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante, pdf_url, xml_request_base64, sunat_cdr_zip_base64')
-        .order('fecha_emision', { ascending: false })
-        .limit(10);
+      setError(null);
+      try {
+        const { data, error: supabaseError } = await supabase
+          .from('FACTURACION SUNAT')
+          .select('id, fecha_emision, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante, pdf_url, xml_request_base64, sunat_cdr_zip_base64')
+          .order('fecha_emision', { ascending: false })
+          .limit(10);
 
-      if (error) {
-        console.error('Error fetching invoices:', error);
-        setInvoices([]);
-      } else {
+        if (supabaseError) {
+          throw supabaseError;
+        }
+        
         setInvoices(data || []);
+
+      } catch (e: any) {
+        console.error('Error fetching invoices:', e);
+        setError('No se pudieron cargar los comprobantes. Por favor, verifica que la tabla "FACTURACION SUNAT" en Supabase tenga habilitada una Política de Seguridad (RLS) para la operación SELECT en el rol "anon".');
+        setInvoices([]);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     }
     fetchInvoices();
   }, []);
@@ -97,6 +106,16 @@ export function RecentInvoices() {
               <TableRow>
                 <TableCell colSpan={9} className="h-24 text-center">
                   Cargando comprobantes...
+                </TableCell>
+              </TableRow>
+            ) : error ? (
+              <TableRow>
+                <TableCell colSpan={9} className="h-24 text-center text-red-600">
+                  <div className="flex flex-col items-center gap-2">
+                    <AlertTriangle className="h-6 w-6" />
+                    <p className="font-semibold">Error al Cargar Datos</p>
+                    <p className="text-sm text-muted-foreground">{error}</p>
+                  </div>
                 </TableCell>
               </TableRow>
             ) : invoices.length > 0 ? invoices.map((invoice: any) => (
