@@ -144,8 +144,9 @@ export function RecentInvoices() {
                   </TableCell>
                   <TableCell className="text-center">
                     <a
-                      href={invoice.pdf_url || '#'}
-                      download
+                      href={invoice.pdf_url ? `https://docs.google.com/viewer?url=${invoice.pdf_url}&embedded=true` : '#'}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className={cn(
                         buttonVariants({ variant: 'ghost', size: 'icon' }),
                         !invoice.pdf_url && 'pointer-events-none opacity-50'
