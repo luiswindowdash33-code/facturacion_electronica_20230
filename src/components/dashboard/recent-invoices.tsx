@@ -7,7 +7,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Download, FileText, CheckCircle, AlertCircle, AlertTriangle } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { format } from 'date-fns';
 import { supabase } from '@/lib/supabaseClient';
 import JSZip from 'jszip';
@@ -18,8 +17,6 @@ export function RecentInvoices() {
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
-  const [selectedPdfUrl, setSelectedPdfUrl] = useState<string | null>(null);
 
   useEffect(() => {
     async function fetchInvoices() {
@@ -34,7 +31,7 @@ export function RecentInvoices() {
 
         if (supabaseError) {
           console.error('Supabase error:', supabaseError);
-          setError(`Error de Supabase: ${supabaseError.message}. Revisa la consola para más detalles, y verifica los permisos RLS de la tabla.`);
+          setError(`Error: ${supabaseError.message}. Revisa los permisos (RLS) de la tabla.`);
           setInvoices([]);
         } else {
           setInvoices(data || []);
@@ -51,9 +48,10 @@ export function RecentInvoices() {
     fetchInvoices();
   }, []);
 
-  const handleOpenPdfModal = (pdfUrl: string) => {
-    setSelectedPdfUrl(pdfUrl);
-    setIsPdfModalOpen(true);
+  const handleOpenPdf = (pdfUrl: string) => {
+    if (pdfUrl) {
+      window.open(pdfUrl, '_blank');
+    }
   };
 
   const formatCurrency = (amount: number | null | undefined) => {
@@ -65,7 +63,9 @@ export function RecentInvoices() {
     if (!dateString) return 'N/A';
     try {
       const date = new Date(dateString);
-      return format(date, 'dd/MM/yyyy');
+      // Adding timeZone offset to prevent date from changing
+      const userTimezoneOffset = date.getTimezoneOffset() * 60000;
+      return format(new Date(date.getTime() + userTimezoneOffset), 'dd/MM/yyyy');
     } catch (error) {
       return dateString.split('T')[0];
     }
@@ -152,7 +152,7 @@ export function RecentInvoices() {
                       size="icon" 
                       variant="ghost" 
                       disabled={!invoice.pdf_url}
-                      onClick={() => invoice.pdf_url && handleOpenPdfModal(invoice.pdf_url)}
+                      onClick={() => invoice.pdf_url && handleOpenPdf(invoice.pdf_url)}
                     >
                       <FileText className="h-4 w-4 text-red-600" />
                     </Button>
@@ -189,20 +189,6 @@ export function RecentInvoices() {
           </Table>
         </CardContent>
       </Card>
-      <Dialog open={isPdfModalOpen} onOpenChange={setIsPdfModalOpen}>
-        <DialogContent className="max-w-4xl h-[90vh]">
-          <DialogHeader>
-            <DialogTitle>Visor de PDF</DialogTitle>
-          </DialogHeader>
-          {selectedPdfUrl && (
-            <iframe
-              src={selectedPdfUrl}
-              className="w-full h-full border-0"
-              title="Visor de PDF"
-            ></iframe>
-          )}
-        </DialogContent>
-      </Dialog>
     </>
   );
 }
