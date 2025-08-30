@@ -9,9 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, Archive, PlusCircle, Search, Printer } from "lucide-react";
+import { CalendarIcon, Archive, PlusCircle, Search } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -37,8 +36,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const { toast } = useToast();
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
-  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
-  const [lastInvoicePdfUrl, setLastInvoicePdfUrl] = useState<string | null>(null);
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [clientName, setClientName] = useState('');
   const [clientDoc, setClientDoc] = useState('');
@@ -231,13 +228,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 description: `Respuesta: ${responseBody || 'Sin detalles.'}`,
             });
         } else {
-            const responseData = await response.json();
-            if (responseData && responseData.pdf_url) {
-                setLastInvoicePdfUrl(responseData.pdf_url);
-            } else {
-                 setLastInvoicePdfUrl("https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf");
-            }
-            setIsSuccessModalOpen(true);
+            toast({
+                title: '¡Comprobante Emitido!',
+                description: 'El comprobante ha sido generado y enviado correctamente.',
+            });
             resetForm();
         }
     } catch (error) {
@@ -252,12 +246,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
   };
   
-  const handlePrint = () => {
-    if (lastInvoicePdfUrl) {
-      window.open(lastInvoicePdfUrl, '_blank');
-    }
-  };
-
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
 
   return (
@@ -429,30 +417,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           <ClientForm onSave={() => setIsClientModalOpen(false)} onCancel={() => setIsClientModalOpen(false)}/>
         </DialogContent>
       </Dialog>
-      
-      <AlertDialog open={isSuccessModalOpen} onOpenChange={setIsSuccessModalOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>¡Comprobante Emitido con Éxito!</AlertDialogTitle>
-            <AlertDialogDescription>
-              El comprobante ha sido generado y enviado correctamente. Puede visualizar o imprimir el PDF ahora.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel asChild>
-              <Button variant="outline" onClick={() => setIsSuccessModalOpen(false)}>
-                Cerrar
-              </Button>
-            </AlertDialogCancel>
-            <AlertDialogAction asChild>
-              <Button onClick={handlePrint}>
-                <Printer className="mr-2 h-4 w-4" />
-                Ver e Imprimir PDF
-              </Button>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }
