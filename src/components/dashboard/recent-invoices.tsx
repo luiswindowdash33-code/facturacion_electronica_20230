@@ -27,16 +27,14 @@ export function RecentInvoices() {
           .limit(10);
 
         if (supabaseError) {
-          // No lanzamos el error, lo manejamos directamente para ver el mensaje real.
           console.error('Supabase error:', supabaseError);
-          setError(`Error de Supabase: ${supabaseError.message}. Revisa la consola para más detalles.`);
+          setError(`Error de Supabase: ${supabaseError.message}. Revisa la consola para más detalles, y verifica los permisos RLS de la tabla.`);
           setInvoices([]);
         } else {
           setInvoices(data || []);
         }
 
       } catch (e: any) {
-        // Catch para errores de red u otros problemas inesperados.
         console.error('Error fetching invoices:', e);
         setError(`Error de Conexión: ${e.message}`);
         setInvoices([]);
@@ -63,6 +61,10 @@ export function RecentInvoices() {
   };
 
   const handleDownload = (base64: string, fileName: string, contentType: string) => {
+    if (!base64) {
+      console.error("No hay contenido para descargar.");
+      return;
+    }
     try {
         const byteCharacters = atob(base64);
         const byteNumbers = new Array(byteCharacters.length);
