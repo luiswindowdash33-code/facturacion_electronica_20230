@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Download, FileText, CheckCircle, AlertCircle, AlertTriangle } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { format } from 'date-fns';
 import { supabase } from '@/lib/supabaseClient';
 import JSZip from 'jszip';
@@ -17,6 +18,8 @@ export function RecentInvoices() {
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
+  const [selectedPdfUrl, setSelectedPdfUrl] = useState<string | null>(null);
 
   useEffect(() => {
     async function fetchInvoices() {
@@ -48,6 +51,11 @@ export function RecentInvoices() {
     fetchInvoices();
   }, []);
 
+  const handleOpenPdfModal = (pdfUrl: string) => {
+    setSelectedPdfUrl(pdfUrl);
+    setIsPdfModalOpen(true);
+  };
+
   const formatCurrency = (amount: number | null | undefined) => {
     if (amount === null || amount === undefined) return 'S/ 0.00';
     return `S/ ${amount.toFixed(2)}`;
@@ -63,7 +71,7 @@ export function RecentInvoices() {
     }
   };
 
-  const handleDownloadAsZip = async (content: string, baseFileName: string, fileExtension: string, zipFileName: string) => {
+  const handleDownloadAsZip = async (content: string | null, baseFileName: string, fileExtension: string, zipFileName: string) => {
     if (!content) {
       console.error("No hay contenido para descargar.");
       return;
@@ -80,107 +88,121 @@ export function RecentInvoices() {
 
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Comprobantes Recientes</CardTitle>
-        <CardDescription>
-          Un resumen de tus facturas y boletas más recientes desde Supabase.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>F. Emisión</TableHead>
-              <TableHead>Cliente</TableHead>
-              <TableHead>Documento</TableHead>
-              <TableHead>Total</TableHead>
-              <TableHead>PAGO</TableHead>
-              <TableHead>SUNAT</TableHead>
-              <TableHead className="text-center">PDF</TableHead>
-              <TableHead className="text-center">XML</TableHead>
-              <TableHead className="text-center">CDR</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading ? (
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>Comprobantes Recientes</CardTitle>
+          <CardDescription>
+            Un resumen de tus facturas y boletas más recientes desde Supabase.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableCell colSpan={9} className="h-24 text-center">
-                  Cargando comprobantes...
-                </TableCell>
+                <TableHead>F. Emisión</TableHead>
+                <TableHead>Cliente</TableHead>
+                <TableHead>Documento</TableHead>
+                <TableHead>Total</TableHead>
+                <TableHead>PAGO</TableHead>
+                <TableHead>SUNAT</TableHead>
+                <TableHead className="text-center">PDF</TableHead>
+                <TableHead className="text-center">XML</TableHead>
+                <TableHead className="text-center">CDR</TableHead>
               </TableRow>
-            ) : error ? (
-              <TableRow>
-                <TableCell colSpan={9} className="h-24 text-center text-red-600">
-                  <div className="flex flex-col items-center gap-2">
-                    <AlertTriangle className="h-6 w-6" />
-                    <p className="font-semibold">Error al Cargar Datos</p>
-                    <p className="text-sm text-muted-foreground">{error}</p>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : invoices.length > 0 ? invoices.map((invoice: any) => (
-              <TableRow key={invoice.id}>
-                <TableCell>{formatDate(invoice.fecha_emision)}</TableCell>
-                <TableCell className="font-medium">{invoice.cliente_nombre || 'N/A'}</TableCell>
-                <TableCell>{invoice.serie_correlativo}</TableCell>
-                <TableCell>{formatCurrency(invoice.total)}</TableCell>
-                <TableCell>
-                  { invoice.tipo_comprobante !== '07' &&
-                    <Badge variant={invoice.forma_pago === 'Contado' ? 'default' : 'secondary'} className={invoice.forma_pago === 'Contado' ? 'bg-green-500/20 text-green-700 border-green-500/20' : 'bg-yellow-500/20 text-yellow-700 border-yellow-500/20'}>
-                      {invoice.forma_pago === 'Contado' ? 'Pagado' : 'Pendiente'}
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="h-24 text-center">
+                    Cargando comprobantes...
+                  </TableCell>
+                </TableRow>
+              ) : error ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="h-24 text-center text-red-600">
+                    <div className="flex flex-col items-center gap-2">
+                      <AlertTriangle className="h-6 w-6" />
+                      <p className="font-semibold">Error al Cargar Datos</p>
+                      <p className="text-sm text-muted-foreground">{error}</p>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : invoices.length > 0 ? invoices.map((invoice: any) => (
+                <TableRow key={invoice.id}>
+                  <TableCell>{formatDate(invoice.fecha_emision)}</TableCell>
+                  <TableCell className="font-medium">{invoice.cliente_nombre || 'N/A'}</TableCell>
+                  <TableCell>{invoice.serie_correlativo}</TableCell>
+                  <TableCell>{formatCurrency(invoice.total)}</TableCell>
+                  <TableCell>
+                    { invoice.tipo_comprobante !== '07' &&
+                      <Badge variant={invoice.forma_pago === 'Contado' ? 'default' : 'secondary'} className={invoice.forma_pago === 'Contado' ? 'bg-green-500/20 text-green-700 border-green-500/20' : 'bg-yellow-500/20 text-yellow-700 border-yellow-500/20'}>
+                        {invoice.forma_pago === 'Contado' ? 'Pagado' : 'Pendiente'}
+                      </Badge>
+                    }
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={invoice.sunat_success ? 'default' : 'destructive'} className={invoice.sunat_success ? 'bg-green-500/20 text-green-700 border-green-500/20' : 'bg-red-500/20 text-red-700 border-red-500/20'}>
+                        {invoice.sunat_success ? <CheckCircle className="h-3 w-3 mr-1"/> : <AlertCircle className="h-3 w-3 mr-1"/>}
+                        {invoice.sunat_success ? 'Aceptado' : 'Error'}
                     </Badge>
-                  }
-                </TableCell>
-                <TableCell>
-                  <Badge variant={invoice.sunat_success ? 'default' : 'destructive'} className={invoice.sunat_success ? 'bg-green-500/20 text-green-700 border-green-500/20' : 'bg-red-500/20 text-red-700 border-red-500/20'}>
-                      {invoice.sunat_success ? <CheckCircle className="h-3 w-3 mr-1"/> : <AlertCircle className="h-3 w-3 mr-1"/>}
-                      {invoice.sunat_success ? 'Aceptado' : 'Error'}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-center">
-                  <Button 
-                    asChild
-                    size="icon" 
-                    variant="ghost" 
-                    disabled={!invoice.pdf_url}
-                  >
-                    <a href={invoice.pdf_url} target="_blank" rel="noopener noreferrer">
+                  </TableCell>
+                  <TableCell className="text-center">
+                    <Button 
+                      size="icon" 
+                      variant="ghost" 
+                      disabled={!invoice.pdf_url}
+                      onClick={() => invoice.pdf_url && handleOpenPdfModal(invoice.pdf_url)}
+                    >
                       <FileText className="h-4 w-4 text-red-600" />
-                    </a>
-                  </Button>
-                </TableCell>
-                <TableCell className="text-center">
-                  <Button 
-                    size="icon" 
-                    variant="ghost" 
-                    disabled={!invoice.xml_request_base64}
-                    onClick={() => handleDownloadAsZip(invoice.xml_request_base64, invoice.serie_correlativo, 'xml', invoice.serie_correlativo)}
-                  >
-                    <FileText className="h-4 w-4 text-blue-600" />
-                  </Button>
-                </TableCell>
-                <TableCell className="text-center">
-                  <Button 
-                    size="icon" 
-                    variant="ghost" 
-                    disabled={!invoice.sunat_cdr_zip_base64}
-                     onClick={() => handleDownloadAsZip(invoice.sunat_cdr_zip_base64, `R-${invoice.serie_correlativo}`, 'xml', `R-${invoice.serie_correlativo}`)}
-                  >
-                    <Download className="h-4 w-4 text-green-600" />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            )) : (
-              <TableRow>
-                <TableCell colSpan={9} className="h-24 text-center">
-                  No se encontraron comprobantes.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+                    </Button>
+                  </TableCell>
+                  <TableCell className="text-center">
+                    <Button 
+                      size="icon" 
+                      variant="ghost" 
+                      disabled={!invoice.xml_request_base64}
+                      onClick={() => handleDownloadAsZip(invoice.xml_request_base64, invoice.serie_correlativo, 'xml', invoice.serie_correlativo)}
+                    >
+                      <FileText className="h-4 w-4 text-blue-600" />
+                    </Button>
+                  </TableCell>
+                  <TableCell className="text-center">
+                    <Button 
+                      size="icon" 
+                      variant="ghost" 
+                      disabled={!invoice.sunat_cdr_zip_base64}
+                       onClick={() => handleDownloadAsZip(invoice.sunat_cdr_zip_base64, `R-${invoice.serie_correlativo}`, 'xml', `R-${invoice.serie_correlativo}`)}
+                    >
+                      <Download className="h-4 w-4 text-green-600" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              )) : (
+                <TableRow>
+                  <TableCell colSpan={9} className="h-24 text-center">
+                    No se encontraron comprobantes.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+      <Dialog open={isPdfModalOpen} onOpenChange={setIsPdfModalOpen}>
+        <DialogContent className="max-w-4xl h-[90vh]">
+          <DialogHeader>
+            <DialogTitle>Visor de PDF</DialogTitle>
+          </DialogHeader>
+          {selectedPdfUrl && (
+            <iframe
+              src={selectedPdfUrl}
+              className="w-full h-full border-0"
+              title="Visor de PDF"
+            ></iframe>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
