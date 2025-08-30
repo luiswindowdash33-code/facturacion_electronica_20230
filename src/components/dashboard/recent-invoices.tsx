@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Download, FileArchive, FileText, CheckCircle, AlertCircle, AlertTriangle } from 'lucide-react';
+import { Download, FileText, CheckCircle, AlertCircle, AlertTriangle } from 'lucide-react';
 import { format } from 'date-fns';
 import { supabase } from '@/lib/supabaseClient';
 
@@ -27,14 +27,18 @@ export function RecentInvoices() {
           .limit(10);
 
         if (supabaseError) {
-          throw supabaseError;
+          // No lanzamos el error, lo manejamos directamente para ver el mensaje real.
+          console.error('Supabase error:', supabaseError);
+          setError(`Error de Supabase: ${supabaseError.message}. Revisa la consola para más detalles.`);
+          setInvoices([]);
+        } else {
+          setInvoices(data || []);
         }
-        
-        setInvoices(data || []);
 
       } catch (e: any) {
+        // Catch para errores de red u otros problemas inesperados.
         console.error('Error fetching invoices:', e);
-        setError('No se pudieron cargar los comprobantes. Por favor, verifica que la tabla "FACTURACION SUNAT" en Supabase tenga habilitada una Política de Seguridad (RLS) para la operación SELECT en el rol "anon".');
+        setError(`Error de Conexión: ${e.message}`);
         setInvoices([]);
       } finally {
         setLoading(false);
@@ -156,7 +160,7 @@ export function RecentInvoices() {
                     disabled={!invoice.xml_request_base64}
                     onClick={() => handleDownload(invoice.xml_request_base64, `${invoice.serie_correlativo}.xml`, 'application/xml')}
                   >
-                    <FileArchive className="h-4 w-4 text-blue-600" />
+                    <FileText className="h-4 w-4 text-blue-600" />
                   </Button>
                 </TableCell>
                 <TableCell className="text-center">
