@@ -60,19 +60,13 @@ export function RecentInvoices() {
     }
   };
 
-  const handleDownload = (base64: string, fileName: string, contentType: string) => {
-    if (!base64) {
+  const handleDownload = (content: string, fileName: string, contentType: string) => {
+    if (!content) {
       console.error("No hay contenido para descargar.");
       return;
     }
     try {
-        const byteCharacters = atob(base64);
-        const byteNumbers = new Array(byteCharacters.length);
-        for (let i = 0; i < byteCharacters.length; i++) {
-            byteNumbers[i] = byteCharacters.charCodeAt(i);
-        }
-        const byteArray = new Uint8Array(byteNumbers);
-        const blob = new Blob([byteArray], { type: contentType });
+        const blob = new Blob([content], { type: contentType });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
         link.download = fileName;
@@ -80,7 +74,7 @@ export function RecentInvoices() {
         link.click();
         document.body.removeChild(link);
     } catch (error) {
-        console.error("Error al decodificar o descargar el archivo:", error);
+        console.error("Error al crear o descargar el archivo:", error);
     }
   };
 
