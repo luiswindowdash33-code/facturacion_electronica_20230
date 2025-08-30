@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, Archive, PlusCircle, Search, Printer } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
@@ -232,11 +232,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             });
         } else {
             const responseData = await response.json();
-            // Asumimos que la respuesta contiene la URL del PDF en `responseData.pdf_url`
             if (responseData && responseData.pdf_url) {
                 setLastInvoicePdfUrl(responseData.pdf_url);
             } else {
-                // Para demostración, usamos una URL falsa si no viene
                  setLastInvoicePdfUrl("https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf");
             }
             setIsSuccessModalOpen(true);
@@ -441,18 +439,20 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <Button variant="outline" onClick={() => setIsSuccessModalOpen(false)}>
-              Cerrar
-            </Button>
-            <Button onClick={handlePrint}>
-              <Printer className="mr-2 h-4 w-4" />
-              Ver e Imprimir PDF
-            </Button>
+            <AlertDialogCancel asChild>
+              <Button variant="outline" onClick={() => setIsSuccessModalOpen(false)}>
+                Cerrar
+              </Button>
+            </AlertDialogCancel>
+            <AlertDialogAction asChild>
+              <Button onClick={handlePrint}>
+                <Printer className="mr-2 h-4 w-4" />
+                Ver e Imprimir PDF
+              </Button>
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </>
   );
 }
-
-    

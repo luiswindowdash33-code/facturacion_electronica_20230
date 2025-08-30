@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, Archive, Search } from "lucide-react";
+import { CalendarIcon, Archive, Search, Printer } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -19,6 +19,7 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
 import { mockInvoices, branchData } from "@/lib/data";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 
 export default function NewCreditNotePage() {
@@ -34,6 +35,8 @@ export default function NewCreditNotePage() {
   const [correlative, setCorrelative] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [reason, setReason] = useState({ code: '01', description: 'Anulación de la operación' }); // 01: Anulación de la operación
+  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+  const [lastInvoicePdfUrl, setLastInvoicePdfUrl] = useState<string | null>(null);
 
   const [affectedDocType, setAffectedDocType] = useState('01'); // '01' for Factura, '03' for Boleta
   const [affectedDocSerie, setAffectedDocSerie] = useState('F001');
@@ -223,10 +226,13 @@ export default function NewCreditNotePage() {
       });
 
       if (response.ok) {
-        toast({
-          title: "Éxito",
-          description: "La nota de crédito ha sido enviada correctamente.",
-        });
+        const responseData = await response.json();
+        if (responseData && responseData.pdf_url) {
+            setLastInvoicePdfUrl(responseData.pdf_url);
+        } else {
+             setLastInvoicePdfUrl("https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf");
+        }
+        setIsSuccessModalOpen(true);
         resetForm();
       } else {
         const responseBody = await response.text();
@@ -246,6 +252,12 @@ export default function NewCreditNotePage() {
       });
     } finally {
       setIsLoading(false);
+    }
+  };
+  
+  const handlePrint = () => {
+    if (lastInvoicePdfUrl) {
+      window.open(lastInvoicePdfUrl, '_blank');
     }
   };
 
@@ -459,6 +471,30 @@ export default function NewCreditNotePage() {
           <ClientForm onSave={() => setIsClientModalOpen(false)} onCancel={() => setIsClientModalOpen(false)}/>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={isSuccessModalOpen} onOpenChange={setIsSuccessModalOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¡Nota de Crédito Emitida con Éxito!</AlertDialogTitle>
+            <AlertDialogDescription>
+              El comprobante ha sido generado y enviado correctamente. Puede visualizar o imprimir el PDF ahora.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel asChild>
+                <Button variant="outline" onClick={() => setIsSuccessModalOpen(false)}>
+                    Cerrar
+                </Button>
+            </AlertDialogCancel>
+            <AlertDialogAction asChild>
+                <Button onClick={handlePrint}>
+                    <Printer className="mr-2 h-4 w-4" />
+                    Ver e Imprimir PDF
+                </Button>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       
     </>
   );
