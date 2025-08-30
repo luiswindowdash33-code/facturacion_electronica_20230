@@ -9,6 +9,9 @@ import { Button } from '@/components/ui/button';
 import { Download, FileText, CheckCircle, AlertCircle, AlertTriangle } from 'lucide-react';
 import { format } from 'date-fns';
 import { supabase } from '@/lib/supabaseClient';
+import JSZip from 'jszip';
+import { saveAs } from 'file-saver';
+
 
 export function RecentInvoices() {
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -60,23 +63,21 @@ export function RecentInvoices() {
     }
   };
 
-  const handleDownload = (content: string, fileName: string, contentType: string) => {
+  const handleDownloadAsZip = async (content: string, baseFileName: string, fileExtension: string, zipFileName: string) => {
     if (!content) {
       console.error("No hay contenido para descargar.");
       return;
     }
     try {
-        const blob = new Blob([content], { type: contentType });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = fileName;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        const zip = new JSZip();
+        zip.file(`${baseFileName}.${fileExtension}`, content);
+        const zipBlob = await zip.generateAsync({ type: 'blob' });
+        saveAs(zipBlob, `${zipFileName}.zip`);
     } catch (error) {
-        console.error("Error al crear o descargar el archivo:", error);
+        console.error("Error al crear el archivo zip:", error);
     }
   };
+
 
   return (
     <Card>
@@ -154,7 +155,7 @@ export function RecentInvoices() {
                     size="icon" 
                     variant="ghost" 
                     disabled={!invoice.xml_request_base64}
-                    onClick={() => handleDownload(invoice.xml_request_base64, `${invoice.serie_correlativo}.xml`, 'application/xml')}
+                    onClick={() => handleDownloadAsZip(invoice.xml_request_base64, invoice.serie_correlativo, 'xml', invoice.serie_correlativo)}
                   >
                     <FileText className="h-4 w-4 text-blue-600" />
                   </Button>
@@ -164,7 +165,7 @@ export function RecentInvoices() {
                     size="icon" 
                     variant="ghost" 
                     disabled={!invoice.sunat_cdr_zip_base64}
-                     onClick={() => handleDownload(invoice.sunat_cdr_zip_base64, `R-${invoice.serie_correlativo}.zip`, 'application/zip')}
+                     onClick={() => handleDownloadAsZip(invoice.sunat_cdr_zip_base64, `R-${invoice.serie_correlativo}`, 'xml', `R-${invoice.serie_correlativo}`)}
                   >
                     <Download className="h-4 w-4 text-green-600" />
                   </Button>
