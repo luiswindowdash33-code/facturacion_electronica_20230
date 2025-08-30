@@ -5,12 +5,13 @@ import { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Download, FileText, CheckCircle, AlertCircle, AlertTriangle } from 'lucide-react';
 import { format } from 'date-fns';
 import { supabase } from '@/lib/supabaseClient';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
+import { cn } from '@/lib/utils';
 
 
 export function RecentInvoices() {
@@ -47,12 +48,6 @@ export function RecentInvoices() {
     }
     fetchInvoices();
   }, []);
-
-  const handleOpenPdf = (pdfUrl: string) => {
-    if (pdfUrl) {
-      window.open(pdfUrl, '_blank');
-    }
-  };
 
   const formatCurrency = (amount: number | null | undefined) => {
     if (amount === null || amount === undefined) return 'S/ 0.00';
@@ -148,14 +143,18 @@ export function RecentInvoices() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-center">
-                    <Button 
-                      size="icon" 
-                      variant="ghost" 
-                      disabled={!invoice.pdf_url}
-                      onClick={() => invoice.pdf_url && handleOpenPdf(invoice.pdf_url)}
+                    <a
+                      href={invoice.pdf_url || '#'}
+                      download
+                      className={cn(
+                        buttonVariants({ variant: 'ghost', size: 'icon' }),
+                        !invoice.pdf_url && 'pointer-events-none opacity-50'
+                      )}
+                      aria-disabled={!invoice.pdf_url}
+                      tabIndex={!invoice.pdf_url ? -1 : undefined}
                     >
                       <FileText className="h-4 w-4 text-red-600" />
-                    </Button>
+                    </a>
                   </TableCell>
                   <TableCell className="text-center">
                     <Button 
