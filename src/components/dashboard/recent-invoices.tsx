@@ -6,14 +6,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Download, FileText, CheckCircle, AlertCircle, AlertTriangle } from 'lucide-react';
+import { Download, FileText, CheckCircle, AlertCircle, AlertTriangle, Eye } from 'lucide-react';
 import { format } from 'date-fns';
 import { supabase } from '@/lib/supabaseClient';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import { cn } from '@/lib/utils';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
-
 
 export function RecentInvoices() {
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -82,6 +80,10 @@ export function RecentInvoices() {
     }
   };
 
+  const handleViewPdf = (pdfUrl: string) => {
+    const viewerUrl = `https://docs.google.com/viewer?url=${encodeURIComponent(pdfUrl)}&embedded=true`;
+    window.open(viewerUrl, '_blank');
+  };
 
   return (
     <>
@@ -93,7 +95,6 @@ export function RecentInvoices() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <TooltipProvider>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -145,52 +146,37 @@ export function RecentInvoices() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-center">
-                      <a
-                          href={invoice.pdf_url || '#'}
-                          download
-                          className={cn(
-                            buttonVariants({ variant: 'ghost', size: 'icon' }),
-                            !invoice.pdf_url && 'pointer-events-none opacity-50'
-                          )}
-                           aria-disabled={!invoice.pdf_url}
-                           tabIndex={!invoice.pdf_url ? -1 : undefined}
+                        <Button 
+                          size="icon" 
+                          variant="ghost" 
+                          disabled={!invoice.pdf_url}
+                          onClick={() => invoice.pdf_url && handleViewPdf(invoice.pdf_url)}
+                          title="Ver PDF"
                         >
-                          <FileText className="h-4 w-4 text-red-600" />
-                        </a>
+                          <Eye className="h-4 w-4 text-red-600" />
+                        </Button>
                     </TableCell>
                     <TableCell className="text-center">
-                       <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button 
-                              size="icon" 
-                              variant="ghost" 
-                              disabled={!invoice.xml_request_base64}
-                              onClick={() => handleDownloadAsZip(invoice.xml_request_base64, invoice.serie_correlativo, 'xml', invoice.serie_correlativo)}
-                            >
-                              <FileText className="h-4 w-4 text-blue-600" />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <p>Descargar XML</p>
-                          </TooltipContent>
-                        </Tooltip>
+                        <Button 
+                          size="icon" 
+                          variant="ghost" 
+                          disabled={!invoice.xml_request_base64}
+                          onClick={() => handleDownloadAsZip(invoice.xml_request_base64, invoice.serie_correlativo, 'xml', invoice.serie_correlativo)}
+                          title="Descargar XML"
+                        >
+                          <FileText className="h-4 w-4 text-blue-600" />
+                        </Button>
                     </TableCell>
                     <TableCell className="text-center">
-                      <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button 
-                              size="icon" 
-                              variant="ghost" 
-                              disabled={!invoice.sunat_cdr_zip_base64}
-                              onClick={() => handleDownloadAsZip(invoice.sunat_cdr_zip_base64, `R-${invoice.serie_correlativo}`, 'xml', `R-${invoice.serie_correlativo}`)}
-                            >
-                              <Download className="h-4 w-4 text-green-600" />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <p>Descargar CDR (ZIP)</p>
-                          </TooltipContent>
-                        </Tooltip>
+                        <Button 
+                          size="icon" 
+                          variant="ghost" 
+                          disabled={!invoice.sunat_cdr_zip_base64}
+                          onClick={() => handleDownloadAsZip(invoice.sunat_cdr_zip_base64, `R-${invoice.serie_correlativo}`, 'xml', `R-${invoice.serie_correlativo}`)}
+                          title="Descargar CDR"
+                        >
+                          <Download className="h-4 w-4 text-green-600" />
+                        </Button>
                     </TableCell>
                   </TableRow>
                 )) : (
@@ -202,7 +188,6 @@ export function RecentInvoices() {
                 )}
               </TableBody>
             </Table>
-          </TooltipProvider>
         </CardContent>
       </Card>
     </>
