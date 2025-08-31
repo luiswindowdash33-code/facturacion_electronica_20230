@@ -5,13 +5,12 @@ import { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Download, FileText, CheckCircle, AlertCircle, AlertTriangle, Eye } from 'lucide-react';
 import { format } from 'date-fns';
 import { supabase } from '@/lib/supabaseClient';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
-import { cn } from '@/lib/utils';
 
 export function RecentInvoices() {
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -72,7 +71,7 @@ export function RecentInvoices() {
     }
     try {
         const zip = new JSZip();
-        zip.file(`${baseFileName}.${fileExtension}`, content);
+        zip.file(`${baseFileName}.${fileExtension}`, content, { base64: true });
         const zipBlob = await zip.generateAsync({ type: 'blob' });
         saveAs(zipBlob, `${zipFileName}.zip`);
     } catch (error) {
@@ -81,6 +80,7 @@ export function RecentInvoices() {
   };
 
   const handleViewPdf = (pdfUrl: string) => {
+    // Usamos el visor de Google Docs para una mejor experiencia de usuario.
     const viewerUrl = `https://docs.google.com/viewer?url=${encodeURIComponent(pdfUrl)}&embedded=true`;
     window.open(viewerUrl, '_blank');
   };
@@ -161,7 +161,7 @@ export function RecentInvoices() {
                           size="icon" 
                           variant="ghost" 
                           disabled={!invoice.xml_request_base64}
-                          onClick={() => handleDownloadAsZip(invoice.xml_request_base64, invoice.serie_correlativo, 'xml', invoice.serie_correlativo)}
+                          onClick={() => handleDownloadAsZip(invoice.xml_request_base64, invoice.serie_correlativo, 'xml', `XML-${invoice.serie_correlativo}`)}
                           title="Descargar XML"
                         >
                           <FileText className="h-4 w-4 text-blue-600" />
@@ -172,7 +172,7 @@ export function RecentInvoices() {
                           size="icon" 
                           variant="ghost" 
                           disabled={!invoice.sunat_cdr_zip_base64}
-                          onClick={() => handleDownloadAsZip(invoice.sunat_cdr_zip_base64, `R-${invoice.serie_correlativo}`, 'xml', `R-${invoice.serie_correlativo}`)}
+                          onClick={() => handleDownloadAsZip(invoice.sunat_cdr_zip_base64, `R-${invoice.serie_correlativo}`, 'xml', `CDR-${invoice.serie_correlativo}`)}
                           title="Descargar CDR"
                         >
                           <Download className="h-4 w-4 text-green-600" />
