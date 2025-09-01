@@ -310,7 +310,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
-    handleFullReset();
+    softReset();
+    // Logic to increment correlative locally.
+    // In a real scenario, you'd fetch the next one from the backend.
+    setCorrelative(correlative ? correlative + 1 : 1);
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
@@ -466,7 +469,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 </div>
               </div>
                <div className="text-xs text-muted-foreground pt-2">
-                  {pollingStatus === 'idle' ? (
+                  {isClient && pollingStatus === 'idle' ? (
                     <>
                       SON: {totalInWords}
                     </>
@@ -499,7 +502,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </CardContent>
           </Card>
            <div className="space-y-2">
-            <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading || !correlative}>
+            <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading || !correlative || pollingStatus !== 'idle'}>
               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Enviando...</> : buttonText}
             </Button>
              {lastSubmittedInvoice && (
