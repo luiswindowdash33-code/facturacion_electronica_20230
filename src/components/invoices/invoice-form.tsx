@@ -21,7 +21,6 @@ import { useToast } from "@/hooks/use-toast";
 import { clients, branchData } from "@/lib/data";
 import { Badge } from "../ui/badge";
 import { supabaseClient } from "@/lib/supabaseClient";
-import { updateCorrelative } from "@/lib/actions";
 
 const products = [
     { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', price: 90.00 },
@@ -48,7 +47,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [clientDoc, setClientDoc] = useState('');
   const [totalInWords, setTotalInWords] = useState('');
   const [isClient, setIsClient] = useState(false);
-  const [correlative, setCorrelative] = useState<number | null>(null);
+  const [correlative, setCorrelative] = useState<number | null>(1); // Hardcoded for now
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
   const [isLoading, setIsLoading] = useState(false);
   const [formaPago, setFormaPago] = useState('Contado');
@@ -62,34 +61,19 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
+  
+  useEffect(() => {
+    setIsClient(true);
+    setTotalInWords(numberToWords(total));
+  }, [total]);
 
+  // This function is kept for the future, but we are not fetching the correlative for now.
   async function fetchCorrelative() {
-    setCorrelative(null);
-    try {
-      const { data, error } = await supabaseClient
-        .from('series_correlativos')
-        .select('correlativo_actual')
-        .eq('serie', serie)
-        .single();
-
-      if (error) throw error;
-
-      if (data) {
-        setCorrelative(data.correlativo_actual + 1);
-      } else {
-        throw new Error("No se encontró la serie en la base de datos.");
-      }
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Error al obtener correlativo',
-        description: error.message || 'No se pudo cargar el número de comprobante. Verifique la configuración.',
-      });
-    }
+    setCorrelative(1); // Hardcoded
   }
 
   useEffect(() => {
-    fetchCorrelative();
+    // fetchCorrelative(); // We don't call this for now to keep it simple.
   }, [serie]);
 
   const softReset = () => {
@@ -98,21 +82,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setItems([]);
     setDate(new Date());
     setFormaPago('Contado');
-    // We don't call fetchCorrelative here anymore, it's called on full reset.
   };
 
   const handleFullReset = () => {
     softReset();
-    fetchCorrelative(); // fetch the next correlative
+    // fetchCorrelative(); // No need to call this now
     setLastSubmittedInvoice(null);
     setPollingStatus('idle');
     setPrintablePdfUrl(null);
+    setCorrelative(prev => prev ? prev + 1 : 1); // Simple local increment for demonstration
   }
-
-  useEffect(() => {
-    setIsClient(true);
-    setTotalInWords(numberToWords(total));
-  }, [total]);
 
   useEffect(() => {
     if (!lastSubmittedInvoice) return;
@@ -303,16 +282,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         // const response = await fetch(API_URL, { ... });
         // if (!response.ok) throw new Error('API Error');
 
-        // Step 2: If API call is successful, update correlative in Supabase
-        const { success, error } = await updateCorrelative(serie);
-        
-        if (!success) {
-            // This is a critical error, the invoice might be sent but the number not updated.
-            // A more robust system would handle this case (e.g., retry queue).
-            throw new Error(error || 'No se pudo actualizar el correlativo en la base de datos.');
-        }
-
-        // Step 3: Set up UI for polling and confirmation
+        // Step 2: Set up UI for polling and confirmation
         setLastSubmittedInvoice({ serie, correlativo: currentCorrelative });
         setConfirmationData({
             documentNumber,
@@ -335,7 +305,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
-    handleFullReset();
+    softReset();
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
