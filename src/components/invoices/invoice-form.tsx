@@ -34,13 +34,18 @@ interface InvoiceFormProps {
 }
 
 interface ApiResponse {
-    sunatResponse: {
+    sunatResponse?: {
         success: boolean;
         cdrResponse?: {
             code: string;
             description: string;
         }
-    }
+    };
+    success?: boolean;
+    cdrResponse?: {
+      code: string;
+      description: string;
+    };
 }
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
@@ -235,12 +240,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         if (response.ok) {
             const result: ApiResponse = await response.json();
             const documentNumber = `${serie}-${String(correlative).padStart(6, '0')}`;
+            
+            const isAccepted = result.sunatResponse?.success ?? result.success ?? false;
+            const cdrResponse = result.sunatResponse?.cdrResponse ?? result.cdrResponse;
+
             setConfirmationData({
                 documentNumber,
                 documentType: type === 'factura' ? 'Factura' : 'Boleta',
-                isAccepted: result.sunatResponse.success,
-                statusCode: result.sunatResponse.cdrResponse?.code,
-                description: result.sunatResponse.cdrResponse?.description,
+                isAccepted: isAccepted,
+                statusCode: cdrResponse?.code,
+                description: cdrResponse?.description,
             });
             setIsConfirmationModalOpen(true);
         } else {
@@ -444,7 +453,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       </Dialog>
       
       {confirmationData && (
-        <Dialog open={isConfirmationModalOpen} onOpenChange={setIsConfirmationModalOpen}>
+        <Dialog open={isConfirmationModalOpen} onOpenChange={handleCloseConfirmationModal}>
             <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
                 <DialogHeader className="items-center text-center">
                     <div className="rounded-full bg-blue-100 p-3">
@@ -488,3 +497,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
