@@ -53,7 +53,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [formaPago, setFormaPago] = useState('Contado');
 
-  // State for polling SUNAT status
   const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie: string; correlativo: string } | null>(null);
   const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
@@ -79,7 +78,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setCorrelative(newCorrelative);
     localStorage.setItem(correlativeKey, String(newCorrelative));
 
-    // Reset polling state
     setLastSubmittedInvoice(null);
     setPollingStatus('idle');
     setPrintablePdfUrl(null);
@@ -102,7 +100,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     setPollingStatus('polling');
     let attempts = 0;
-    const maxAttempts = 10; // Poll for a maximum of 30 seconds (10 attempts * 3s)
+    const maxAttempts = 10; 
 
     const intervalId = setInterval(async () => {
       attempts++;
@@ -115,7 +113,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
         if (error) {
           console.error("Error polling Supabase:", error.message);
-          // Don't stop polling on error, maybe the record is not there yet
         }
 
         if (data && data.sunat_success === true) {
@@ -135,7 +132,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         setPollingStatus('timeout');
         clearInterval(intervalId);
       }
-    }, 3000); // Poll every 3 seconds
+    }, 3000); 
 
     return () => clearInterval(intervalId);
   }, [lastSubmittedInvoice]);
@@ -147,7 +144,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   }, [total]);
 
   const handleProductSelect = (product: typeof products[0]) => {
-    // Reset polling state when starting a new invoice
     if (pollingStatus !== 'idle') {
       setPollingStatus('idle');
       setLastSubmittedInvoice(null);
@@ -160,8 +156,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         code: product.code,
         description: product.description,
         quantity: 1,
-        unitPrice: parseFloat(String(product.price)), // valor unitario sin igv
-        total: parseFloat(String(product.price)), // valor total sin igv
+        unitPrice: parseFloat(String(product.price)), 
+        total: parseFloat(String(product.price)), 
       }
     ]);
   };
@@ -208,7 +204,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const estadoPago = formaPago === 'Contado' ? 'Pagado' : 'Pendiente';
     const currentCorrelative = String(correlative);
     const documentNumber = `${serie}-${currentCorrelative}`;
-
 
     const invoiceData = {
       ublVersion: "2.1",
@@ -280,7 +275,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       ],
     };
     
-    // Set confirmation data and open modal immediately
     setConfirmationData({
         documentNumber,
         documentType: type === 'factura' ? 'Factura' : 'Boleta',
@@ -297,19 +291,20 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         });
 
         if (response.ok) {
-            // Start polling for the status
             setLastSubmittedInvoice({ serie, correlativo: currentCorrelative });
         } else {
             const responseBody = await response.text();
             console.error("Error desde la API:", response.status, responseBody);
+            setPollingStatus('error');
             toast({
                 variant: "destructive",
                 title: `Error en la comunicación (${response.status})`,
-                description: `El comprobante se marcó como emitido, pero hubo un problema al enviarlo.`,
+                description: `Hubo un problema al enviar el comprobante.`,
             });
         }
     } catch (error) {
        console.error("Error de red o fetch:", error);
+       setPollingStatus('error');
        toast({
         variant: "destructive",
         title: "Error de conexión",
@@ -545,7 +540,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         <span className="font-medium">{confirmationData.documentType}</span>
                         <Badge variant="secondary">{confirmationData.documentNumber}</Badge>
                     </div>
-
                     <p className="text-center text-muted-foreground pt-2">
                       El comprobante ha sido enviado para su procesamiento.
                     </p>
