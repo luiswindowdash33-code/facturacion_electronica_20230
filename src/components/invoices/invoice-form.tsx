@@ -145,9 +145,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const handleProductSelect = (product: typeof products[0]) => {
     if (pollingStatus !== 'idle') {
-      setPollingStatus('idle');
-      setLastSubmittedInvoice(null);
-      setPrintablePdfUrl(null);
+      resetForm();
     }
     setItems(prevItems => [
       ...prevItems,
@@ -317,8 +315,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
-    resetForm();
-    setConfirmationData(null);
+    // Don't reset the form here, reset it when starting a new invoice.
+    // The polling logic needs the state to remain.
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
@@ -498,7 +496,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </CardContent>
           </Card>
            <div className="space-y-2">
-            <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading}>
+            <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading || pollingStatus !== 'idle'}>
               {isLoading ? 'Enviando...' : buttonText}
             </Button>
              {lastSubmittedInvoice && (
