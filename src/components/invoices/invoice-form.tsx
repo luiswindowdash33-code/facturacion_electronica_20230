@@ -202,7 +202,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
     const estadoPago = formaPago === 'Contado' ? 'Pagado' : 'Pendiente';
-    const currentCorrelative = String(correlative);
+    const currentCorrelative = String(correlative).padStart(6, '0');
     const documentNumber = `${serie}-${currentCorrelative}`;
 
     const invoiceData = {
@@ -553,5 +553,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
