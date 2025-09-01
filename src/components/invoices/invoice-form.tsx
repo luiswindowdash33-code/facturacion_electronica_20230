@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { Archive, PlusCircle, Search, Info, CalendarIcon, CheckCircle, Loader2 } from "lucide-react";
+import { Archive, PlusCircle, Search, Info, CalendarIcon, CheckCircle, Loader2, AlertTriangle } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -49,7 +49,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [clientDoc, setClientDoc] = useState('');
   const [totalInWords, setTotalInWords] = useState('');
   const [isClient, setIsClient] = useState(false);
-  const [correlative, setCorrelative] = useState<number | null>(null);
+  const [correlative, setCorrelative] = useState<number>(1);
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
   const [isLoading, setIsLoading] = useState(false);
   const [formaPago, setFormaPago] = useState('Contado');
@@ -68,7 +68,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const serie = type === 'factura' ? 'F001' : 'B001';
 
-  const resetForm = () => {
+  const fullReset = () => {
     setClientName('');
     setClientDoc('');
     setItems([]);
@@ -77,32 +77,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setLastSubmittedInvoice(null);
     setPollingStatus('idle');
     setPrintablePdfUrl(null);
-    fetchCorrelative();
+    // Para simplificar, reseteamos el correlativo a 1, como pidió el usuario.
+    setCorrelative(correlative + 1); 
   };
-
-  async function fetchCorrelative() {
-    setCorrelative(null); // Show loading state
-    const { data, error } = await supabaseClient
-      .from('series_correlativos')
-      .select('correlativo_actual')
-      .eq('serie', serie)
-      .single();
-
-    if (error) {
-      toast({
-        variant: 'destructive',
-        title: 'Error al obtener correlativo',
-        description: 'No se pudo cargar el número de comprobante. Intente de nuevo.',
-      });
-      console.error('Error fetching correlative:', error);
-    } else if (data) {
-      setCorrelative(data.correlativo_actual + 1);
-    }
+  
+  const softReset = () => {
+      setClientName('');
+      setClientDoc('');
+      setItems([]);
+      setDate(new Date());
+      setFormaPago('Contado');
   }
-
-  useEffect(() => {
-    fetchCorrelative();
-  }, [type]);
 
   useEffect(() => {
     if (!lastSubmittedInvoice) return;
@@ -121,6 +106,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           
         if (error) {
           console.error("Error polling Supabase:", error.message);
+          if (error.message.includes("multiple (or no) rows returned")) {
+            // Ignorar este error específico, es normal al inicio del sondeo
+          } else {
+            setPollingStatus('error');
+            clearInterval(intervalId);
+          }
         }
 
         const invoice = data?.[0];
@@ -155,9 +146,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const handleProductSelect = (product: typeof products[0]) => {
     if (pollingStatus !== 'idle') {
-       // Si hay un sondeo activo, es porque se emitió un comprobante
-       // y ahora el usuario quiere hacer uno nuevo. Reseteamos.
-      resetForm();
+      fullReset();
     }
     setItems(prevItems => [
       ...prevItems,
@@ -192,6 +181,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
 
   const handleSearchClient = () => {
+    if (pollingStatus !== 'idle') {
+      fullReset();
+    }
     const foundClient = clients.find(c => c.doc === clientDoc);
     if (foundClient) {
       setClientName(foundClient.name);
@@ -305,7 +297,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
         if (response.ok) {
             setLastSubmittedInvoice({ serie, correlativo: currentCorrelative });
-            await updateCorrelative(serie);
             setIsConfirmationModalOpen(true);
         } else {
             const responseBody = await response.text();
@@ -332,7 +323,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
-    resetForm();
+    softReset();
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
@@ -351,7 +342,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                           id="client-name" 
                           placeholder="Nombre o Razón Social" 
                           value={clientName}
-                          onChange={(e) => setClientName(e.target.value)}
+                          onChange={(e) => {
+                            if (pollingStatus !== 'idle') fullReset();
+                            setClientName(e.target.value)
+                          }}
                         />
                         <Button type="button" variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)}>
                             <PlusCircle className="h-4 w-4" />
@@ -365,7 +359,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         id="client-doc"
                         placeholder="Número de documento"
                         value={clientDoc}
-                        onChange={(e) => setClientDoc(e.target.value)} 
+                        onChange={(e) => {
+                           if (pollingStatus !== 'idle') fullReset();
+                           setClientDoc(e.target.value)
+                        }}
                       />
                       <Button type="button" variant="outline" size="icon" onClick={handleSearchClient}>
                         <Search className="h-4 w-4" />
@@ -405,7 +402,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={serie} readOnly />
-                  <Input value={correlative !== null ? correlative : 'Cargando...'} readOnly />
+                  <Input value={correlative !== null ? correlative : '...'} readOnly />
                 </div>
               </div>
               <div className="space-y-2">
@@ -478,14 +475,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 </div>
               </div>
                <div className="text-xs text-muted-foreground pt-2">
-                  {isClient && pollingStatus === 'idle' ? (
+                  {pollingStatus === 'idle' ? (
                     <>
                       SON: {totalInWords}
                     </>
                   ) : (
-                    <span className="animate-pulse bg-muted-foreground/20 rounded-md">
-                      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                    </span>
+                    <div className="text-xs text-muted-foreground">&nbsp;</div>
                   )}
               </div>
               {pollingStatus !== 'idle' && (
@@ -504,7 +499,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                     )}
                     {(pollingStatus === 'error' || pollingStatus === 'timeout') && (
                          <div className="flex items-center justify-center text-red-600 font-semibold">
-                            <span>Error al consultar estado.</span>
+                            <AlertTriangle className="mr-2 h-4 w-4" />
+                            <span>Error en la consulta.</span>
                         </div>
                     )}
                 </div>
@@ -512,8 +508,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </CardContent>
           </Card>
            <div className="space-y-2">
-            <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading || !correlative}>
-              {isLoading ? 'Enviando...' : buttonText}
+            <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading}>
+              {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Enviando...</> : buttonText}
             </Button>
              {lastSubmittedInvoice && (
                 <Button 
