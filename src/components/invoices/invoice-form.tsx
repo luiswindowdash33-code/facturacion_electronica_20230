@@ -8,9 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { Archive, PlusCircle, Search, Info, CalendarIcon } from "lucide-react";
+import { Archive, PlusCircle, Search, Info, CalendarIcon, CheckCircle, Loader2 } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -20,6 +20,8 @@ import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoi
 import { useToast } from "@/hooks/use-toast";
 import { clients, branchData } from "@/lib/data";
 import { Badge } from "../ui/badge";
+import { supabaseClient } from "@/lib/supabaseClient";
+
 
 const products = [
     { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', price: 90.00 },
@@ -32,6 +34,8 @@ const products = [
 interface InvoiceFormProps {
   type: 'factura' | 'boleta';
 }
+
+type PollingStatus = 'idle' | 'polling' | 'success' | 'error' | 'timeout';
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
   const { toast } = useToast();
@@ -48,6 +52,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
   const [isLoading, setIsLoading] = useState(false);
   const [formaPago, setFormaPago] = useState('Contado');
+
+  // State for polling SUNAT status
+  const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie: string; correlativo: string } | null>(null);
+  const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
+  const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
 
    useEffect(() => {
     setDate(new Date());
@@ -69,6 +78,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const newCorrelative = correlative + 1;
     setCorrelative(newCorrelative);
     localStorage.setItem(correlativeKey, String(newCorrelative));
+
+    // Reset polling state
+    setLastSubmittedInvoice(null);
+    setPollingStatus('idle');
+    setPrintablePdfUrl(null);
   };
 
 
@@ -84,11 +98,61 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   }, [type, correlativeKey]);
 
   useEffect(() => {
+    if (!lastSubmittedInvoice) return;
+
+    setPollingStatus('polling');
+    let attempts = 0;
+    const maxAttempts = 10; // Poll for a maximum of 30 seconds (10 attempts * 3s)
+
+    const intervalId = setInterval(async () => {
+      attempts++;
+      try {
+        const { data, error } = await supabaseClient
+          .from('FACTURACION SUNAT')
+          .select('sunat_success, pdf_url')
+          .eq('serie_correlativo', `${lastSubmittedInvoice.serie}-${lastSubmittedInvoice.correlativo}`)
+          .single();
+
+        if (error) {
+          console.error("Error polling Supabase:", error.message);
+          // Don't stop polling on error, maybe the record is not there yet
+        }
+
+        if (data && data.sunat_success === true) {
+          setPollingStatus('success');
+          setPrintablePdfUrl(data.pdf_url);
+          clearInterval(intervalId);
+        } else if (data && data.sunat_success === false) {
+           setPollingStatus('error');
+           clearInterval(intervalId);
+        }
+
+      } catch (e) {
+        console.error("Exception during polling:", e);
+      }
+
+      if (attempts >= maxAttempts) {
+        setPollingStatus('timeout');
+        clearInterval(intervalId);
+      }
+    }, 3000); // Poll every 3 seconds
+
+    return () => clearInterval(intervalId);
+  }, [lastSubmittedInvoice]);
+
+
+  useEffect(() => {
     setIsClient(true);
     setTotalInWords(numberToWords(total));
   }, [total]);
 
   const handleProductSelect = (product: typeof products[0]) => {
+    // Reset polling state when starting a new invoice
+    if (pollingStatus !== 'idle') {
+      setPollingStatus('idle');
+      setLastSubmittedInvoice(null);
+      setPrintablePdfUrl(null);
+    }
     setItems(prevItems => [
       ...prevItems,
       {
@@ -142,6 +206,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
     const estadoPago = formaPago === 'Contado' ? 'Pagado' : 'Pendiente';
+    const currentCorrelative = String(correlative);
+    const documentNumber = `${serie}-${currentCorrelative}`;
+
 
     const invoiceData = {
       ublVersion: "2.1",
@@ -149,7 +216,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       tipoOperacion: "0101",
       tipoDoc: type === 'factura' ? "01" : "03",
       serie,
-      correlativo: String(correlative),
+      correlativo: currentCorrelative,
       fechaEmision: formattedDate,
       formaPago: {
         moneda: "PEN",
@@ -192,9 +259,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const precioUnitarioConIgv = item.unitPrice * 1.18
         return {
           codProducto: item.code,
-          unidad: "NIU", 
           descripcion: item.description,
           cantidad: item.quantity,
+          unidad: "NIU", 
           mtoValorUnitario: item.unitPrice,
           mtoValorVenta: item.total,
           mtoBaseIgv: item.total,
@@ -214,7 +281,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
     
     // Set confirmation data and open modal immediately
-    const documentNumber = `${serie}-${String(correlative).padStart(6, '0')}`;
     setConfirmationData({
         documentNumber,
         documentType: type === 'factura' ? 'Factura' : 'Boleta',
@@ -230,9 +296,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             body: JSON.stringify(invoiceData),
         });
 
-        if (!response.ok) {
-            // If the API fails, we can show a toast, but the modal is already open.
-            // The user will see the confirmation of sending, but we can log the error.
+        if (response.ok) {
+            // Start polling for the status
+            setLastSubmittedInvoice({ serie, correlativo: currentCorrelative });
+        } else {
             const responseBody = await response.text();
             console.error("Error desde la API:", response.status, responseBody);
             toast({
@@ -402,24 +469,56 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 </div>
               </div>
                <div className="text-xs text-muted-foreground pt-2">
-                  {isClient ? (
+                  {isClient && pollingStatus === 'idle' ? (
                     <>
                       SON: {totalInWords}
                     </>
                   ) : (
-                    <>
-                      SON:
-                      <span className="animate-pulse bg-muted-foreground/20 rounded-md">
-                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                      </span>
-                    </>
+                    <span className="animate-pulse bg-muted-foreground/20 rounded-md">
+                      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                    </span>
                   )}
               </div>
+              {pollingStatus !== 'idle' && (
+                <div className="pt-2 text-sm text-center">
+                    {pollingStatus === 'polling' && (
+                        <div className="flex items-center justify-center text-muted-foreground">
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            <span>Consultando estado SUNAT...</span>
+                        </div>
+                    )}
+                    {pollingStatus === 'success' && (
+                         <div className="flex items-center justify-center text-green-600 font-semibold">
+                            <CheckCircle className="mr-2 h-4 w-4" />
+                            <span>Estado: Aceptado</span>
+                        </div>
+                    )}
+                    {(pollingStatus === 'error' || pollingStatus === 'timeout') && (
+                         <div className="flex items-center justify-center text-red-600 font-semibold">
+                            <span>Error al consultar estado.</span>
+                        </div>
+                    )}
+                </div>
+              )}
             </CardContent>
           </Card>
-           <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading}>
-             {isLoading ? 'Enviando...' : buttonText}
-           </Button>
+           <div className="space-y-2">
+            <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading}>
+              {isLoading ? 'Enviando...' : buttonText}
+            </Button>
+             {lastSubmittedInvoice && (
+                <Button 
+                    type="button" 
+                    variant="outline" 
+                    className="w-full" 
+                    size="lg"
+                    disabled={pollingStatus !== 'success'}
+                    onClick={() => printablePdfUrl && window.open(printablePdfUrl, '_blank')}
+                >
+                  Imprimir
+                </Button>
+              )}
+           </div>
         </div>
       </form>
       
@@ -460,3 +559,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
