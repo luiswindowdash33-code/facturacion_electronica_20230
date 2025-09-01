@@ -322,7 +322,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
        toast({
         variant: "destructive",
         title: "Error de conexión",
-        description: "No se pudo conectar con el servidor para enviar el comprobante.",
+        description: "No se pudo conectar con el servidor para enviar el comprobante. Revisa tu conexión y que el servidor del webhook esté activo.",
       });
     } finally {
         setIsLoading(false);
@@ -566,3 +566,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
