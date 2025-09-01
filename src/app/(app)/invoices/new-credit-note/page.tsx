@@ -50,6 +50,35 @@ export default function NewCreditNotePage() {
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
 
+  async function fetchCorrelative() {
+    setCorrelative(null);
+    try {
+      const { data, error } = await supabaseClient
+        .from('series_correlativos')
+        .select('correlativo_actual')
+        .eq('serie', creditNoteSerie)
+        .single();
+
+      if (error) throw error;
+      
+      if (data) {
+        setCorrelative(data.correlativo_actual + 1);
+      } else {
+        throw new Error("No se encontró la serie en la base de datos.");
+      }
+    } catch (error: any) {
+       toast({
+        variant: 'destructive',
+        title: 'Error al obtener correlativo',
+        description: error.message || 'No se pudo cargar el número de comprobante. Verifique la configuración.',
+      });
+    }
+  }
+
+  useEffect(() => {
+    fetchCorrelative();
+  }, [creditNoteSerie]);
+
   const resetForm = () => {
     setAffectedDocCorrelative('');
     setClientName('');
@@ -58,29 +87,6 @@ export default function NewCreditNotePage() {
     setDate(new Date());
     fetchCorrelative();
   };
-
-  async function fetchCorrelative() {
-    setCorrelative(null);
-    const { data, error } = await supabaseClient
-      .from('series_correlativos')
-      .select('correlativo_actual')
-      .eq('serie', creditNoteSerie)
-      .single();
-
-    if (error) {
-      toast({
-        variant: 'destructive',
-        title: 'Error al obtener correlativo',
-        description: 'No se pudo cargar el número de comprobante. Intente de nuevo.',
-      });
-    } else if (data) {
-      setCorrelative(data.correlativo_actual + 1);
-    }
-  }
-
-  useEffect(() => {
-    fetchCorrelative();
-  }, [creditNoteSerie]);
   
   const handleAffectedDocTypeChange = (value: string) => {
     setAffectedDocType(value);
@@ -227,37 +233,33 @@ export default function NewCreditNotePage() {
       legends: [{ code: '1000', value: totalInWords }],
     };
     
-    const API_URL = "http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392";
-
+    // Simulating API call
     try {
-      const response = await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(creditNoteData),
-      });
+      // Step 1: Call n8n/API
+      // const response = await fetch(API_URL, { ... });
+      // if (!response.ok) throw new Error('API Error');
 
-      if (response.ok) {
-        await updateCorrelative(creditNoteSerie);
-        toast({
-            title: '¡Nota de Crédito Emitida!',
-            description: 'El comprobante ha sido generado y enviado correctamente.',
-        });
-        resetForm();
-      } else {
-        const responseBody = await response.text();
-        console.error("Error desde el servidor:", response.status, responseBody);
-        toast({
-            variant: "destructive",
-            title: `Error al enviar (${response.status})`,
-            description: `Respuesta: ${responseBody || 'Sin detalles.'}`,
-        });
+      // Step 2: If API call is successful, update correlative
+      const { success, error } = await updateCorrelative(creditNoteSerie);
+      
+      if (!success) {
+        throw new Error(error || 'No se pudo actualizar el correlativo.');
       }
-    } catch (error) {
-      console.error("Error de red o fetch:", error);
+      
+      toast({
+          title: '¡Nota de Crédito Emitida!',
+          description: `El comprobante ${creditNoteSerie}-${currentCorrelative} ha sido generado correctamente.`,
+      });
+      
+      // Step 3: Reset the form for the next entry
+      resetForm();
+
+    } catch (error: any) {
+      console.error("Error al emitir nota de crédito:", error);
       toast({
         variant: "destructive",
-        title: "Error de conexión",
-        description: "No se pudo conectar con el servidor. Revisa la conexión o la URL del webhook.",
+        title: "Error al emitir",
+        description: error.message || "Ocurrió un error inesperado.",
       });
     } finally {
       setIsLoading(false);

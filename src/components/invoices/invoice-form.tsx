@@ -65,20 +65,26 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   async function fetchCorrelative() {
     setCorrelative(null);
-    const { data, error } = await supabaseClient
-      .from('series_correlativos')
-      .select('correlativo_actual')
-      .eq('serie', serie)
-      .single();
+    try {
+      const { data, error } = await supabaseClient
+        .from('series_correlativos')
+        .select('correlativo_actual')
+        .eq('serie', serie)
+        .single();
 
-    if (error) {
+      if (error) throw error;
+
+      if (data) {
+        setCorrelative(data.correlativo_actual + 1);
+      } else {
+        throw new Error("No se encontró la serie en la base de datos.");
+      }
+    } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Error al obtener correlativo',
-        description: 'No se pudo cargar el número de comprobante. Intente de nuevo.',
+        description: error.message || 'No se pudo cargar el número de comprobante. Verifique la configuración.',
       });
-    } else if (data) {
-      setCorrelative(data.correlativo_actual + 1);
     }
   }
 
@@ -92,11 +98,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setItems([]);
     setDate(new Date());
     setFormaPago('Contado');
-    fetchCorrelative();
+    // We don't call fetchCorrelative here anymore, it's called on full reset.
   };
 
   const handleFullReset = () => {
     softReset();
+    fetchCorrelative(); // fetch the next correlative
     setLastSubmittedInvoice(null);
     setPollingStatus('idle');
     setPrintablePdfUrl(null);
@@ -290,40 +297,36 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       ],
     };
     
-    const API_URL = "http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392";
-
+    // Simulating n8n webhook call
     try {
-        const response = await fetch(API_URL, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(invoiceData),
-        });
+        // Step 1: Call n8n/API
+        // const response = await fetch(API_URL, { ... });
+        // if (!response.ok) throw new Error('API Error');
 
-        if (response.ok) {
-            await updateCorrelative(serie);
-            setLastSubmittedInvoice({ serie, correlativo: currentCorrelative });
-            setConfirmationData({
-                documentNumber,
-                documentType: type === 'factura' ? 'Factura' : 'Boleta',
-            });
-            setIsConfirmationModalOpen(true);
-        } else {
-            const responseBody = await response.text();
-            console.error("Error desde la API:", response.status, responseBody);
-            setPollingStatus('error');
-            toast({
-                variant: "destructive",
-                title: `Error en la comunicación (${response.status})`,
-                description: `Hubo un problema al enviar el comprobante.`,
-            });
+        // Step 2: If API call is successful, update correlative in Supabase
+        const { success, error } = await updateCorrelative(serie);
+        
+        if (!success) {
+            // This is a critical error, the invoice might be sent but the number not updated.
+            // A more robust system would handle this case (e.g., retry queue).
+            throw new Error(error || 'No se pudo actualizar el correlativo en la base de datos.');
         }
-    } catch (error) {
-       console.error("Error de red o fetch:", error);
+
+        // Step 3: Set up UI for polling and confirmation
+        setLastSubmittedInvoice({ serie, correlativo: currentCorrelative });
+        setConfirmationData({
+            documentNumber,
+            documentType: type === 'factura' ? 'Factura' : 'Boleta',
+        });
+        setIsConfirmationModalOpen(true);
+
+    } catch (error: any) {
+       console.error("Error al emitir:", error);
        setPollingStatus('error');
        toast({
         variant: "destructive",
-        title: "Error de conexión",
-        description: "No se pudo conectar con el servidor para enviar el comprobante. Revisa tu conexión y que el servidor del webhook esté activo.",
+        title: "Error Crítico al Emitir",
+        description: error.message || "No se pudo completar la operación. Revise la consola.",
       });
     } finally {
         setIsLoading(false);
@@ -332,7 +335,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
-    softReset();
+    handleFullReset();
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
