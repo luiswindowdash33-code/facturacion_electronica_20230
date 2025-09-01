@@ -81,13 +81,12 @@ export function RecentInvoices() {
     }
   };
 
-  const handleViewPdf = async (filePath: string | null) => {
-    if (!filePath) {
-      toast({ variant: 'destructive', title: 'Error', description: 'No hay una ruta de archivo para el PDF.' });
+  const handleViewPdf = (pdfUrl: string | null) => {
+    if (!pdfUrl) {
+      toast({ variant: 'destructive', title: 'Error', description: 'No hay una URL de PDF para mostrar.' });
       return;
     }
-    
-    window.open(filePath, '_blank');
+    window.open(pdfUrl, '_blank');
   };
 
   return (
