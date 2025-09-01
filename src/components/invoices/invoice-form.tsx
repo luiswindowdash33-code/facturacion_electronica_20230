@@ -59,6 +59,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const serie = type === 'factura' ? 'F001' : 'B001';
 
+  const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
+  const igv = subTotal * 0.18;
+  const total = subTotal + igv;
+
   async function fetchCorrelative() {
     setCorrelative(null);
     const { data, error } = await supabaseClient
@@ -83,16 +87,25 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   }, [serie]);
 
   const softReset = () => {
-      setClientName('');
-      setClientDoc('');
-      setItems([]);
-      setDate(new Date());
-      setFormaPago('Contado');
-      setLastSubmittedInvoice(null);
-      setPollingStatus('idle');
-      setPrintablePdfUrl(null);
-      fetchCorrelative();
+    setClientName('');
+    setClientDoc('');
+    setItems([]);
+    setDate(new Date());
+    setFormaPago('Contado');
+    fetchCorrelative();
+  };
+
+  const handleFullReset = () => {
+    softReset();
+    setLastSubmittedInvoice(null);
+    setPollingStatus('idle');
+    setPrintablePdfUrl(null);
   }
+
+  useEffect(() => {
+    setIsClient(true);
+    setTotalInWords(numberToWords(total));
+  }, [total]);
 
   useEffect(() => {
     if (!lastSubmittedInvoice) return;
@@ -140,18 +153,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     return () => clearInterval(intervalId);
   }, [lastSubmittedInvoice]);
   
-  const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
-  const igv = subTotal * 0.18;
-  const total = subTotal + igv;
-
-  useEffect(() => {
-    setIsClient(true);
-    setTotalInWords(numberToWords(total));
-  }, [total]);
-
   const handleProductSelect = (product: typeof products[0]) => {
     if (pollingStatus !== 'idle') {
-      softReset();
+      handleFullReset();
     }
     setItems(prevItems => [
       ...prevItems,
@@ -187,7 +191,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const handleSearchClient = () => {
     if (pollingStatus !== 'idle') {
-      softReset();
+      handleFullReset();
     }
     const foundClient = clients.find(c => c.doc === clientDoc);
     if (foundClient) {
@@ -328,9 +332,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
-    const justSubmitted = lastSubmittedInvoice;
     softReset();
-    setLastSubmittedInvoice(justSubmitted);
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
@@ -350,7 +352,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                           placeholder="Nombre o Razón Social" 
                           value={clientName}
                           onChange={(e) => {
-                            if (pollingStatus !== 'idle') softReset();
+                            if (pollingStatus !== 'idle') handleFullReset();
                             setClientName(e.target.value)
                           }}
                         />
@@ -367,7 +369,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         placeholder="Número de documento"
                         value={clientDoc}
                         onChange={(e) => {
-                           if (pollingStatus !== 'idle') softReset();
+                           if (pollingStatus !== 'idle') handleFullReset();
                            setClientDoc(e.target.value)
                         }}
                       />
@@ -409,7 +411,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={serie} readOnly />
-                  <Input value={correlative !== null ? correlativo : 'Cargando...'} readOnly />
+                  <Input value={correlative !== null ? correlative : 'Cargando...'} readOnly />
                 </div>
               </div>
               <div className="space-y-2">
@@ -423,7 +425,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         "w-full justify-start text-left font-normal",
                         !date && "text-muted-foreground"
                       )}
-                      onClick={() => { if (pollingStatus !== 'idle') softReset(); }}
+                      onClick={() => { if (pollingStatus !== 'idle') handleFullReset(); }}
                     >
                       <CalendarIcon className="mr-2 h-4 w-4" />
                       {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
@@ -441,7 +443,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               </div>
                <div className="space-y-2">
                   <Label>Moneda</Label>
-                  <Select defaultValue="PEN" onValueChange={() => { if (pollingStatus !== 'idle') softReset(); }}>
+                  <Select defaultValue="PEN" onValueChange={() => { if (pollingStatus !== 'idle') handleFullReset(); }}>
                       <SelectTrigger>
                           <SelectValue />
                       </SelectTrigger>
@@ -459,7 +461,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <div className="space-y-2">
                   <Label>Forma de Pago</Label>
                   <Select value={formaPago} onValueChange={(value) => {
-                    if (pollingStatus !== 'idle') softReset();
+                    if (pollingStatus !== 'idle') handleFullReset();
                     setFormaPago(value);
                   }}>
                       <SelectTrigger>
