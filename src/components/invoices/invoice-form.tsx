@@ -108,18 +108,19 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const { data, error } = await supabaseClient
           .from('FACTURACION SUNAT')
           .select('sunat_success, pdf_url')
-          .eq('serie_correlativo', `${lastSubmittedInvoice.serie}-${lastSubmittedInvoice.correlativo}`)
-          .single();
-
+          .eq('serie_correlativo', `${lastSubmittedInvoice.serie}-${lastSubmittedInvoice.correlativo}`);
+          
         if (error) {
           console.error("Error polling Supabase:", error.message);
         }
 
-        if (data && data.sunat_success === true) {
+        const invoice = data?.[0];
+
+        if (invoice && invoice.sunat_success === true) {
           setPollingStatus('success');
-          setPrintablePdfUrl(data.pdf_url);
+          setPrintablePdfUrl(invoice.pdf_url);
           clearInterval(intervalId);
-        } else if (data && data.sunat_success === false) {
+        } else if (invoice && invoice.sunat_success === false) {
            setPollingStatus('error');
            clearInterval(intervalId);
         }
