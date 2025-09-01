@@ -52,11 +52,14 @@ export default function NewCreditNotePage() {
 
   async function fetchCorrelative() {
     setCorrelative(null);
+    const serieToFetch = creditNoteSerie;
+    if (!serieToFetch) return;
+
     try {
       const { data, error } = await supabaseClient
         .from('series_correlativos')
         .select('correlativo_actual')
-        .eq('serie', creditNoteSerie)
+        .eq('serie', serieToFetch)
         .single();
 
       if (error) throw error;
@@ -64,7 +67,12 @@ export default function NewCreditNotePage() {
       if (data) {
         setCorrelative(data.correlativo_actual + 1);
       } else {
-        throw new Error("No se encontró la serie en la base de datos.");
+        setCorrelative(1); // Fallback to 1 if serie not found
+        toast({
+            variant: 'destructive',
+            title: 'Serie no encontrada',
+            description: `La serie ${serieToFetch} no se encontró. Se usará el correlativo 1.`,
+        });
       }
     } catch (error: any) {
        toast({
@@ -233,13 +241,25 @@ export default function NewCreditNotePage() {
       legends: [{ code: '1000', value: totalInWords }],
     };
     
-    // Simulating API call
     try {
-      // Step 1: Call n8n/API
-      // const response = await fetch(API_URL, { ... });
-      // if (!response.ok) throw new Error('API Error');
+        const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
+        if (!API_URL) {
+            throw new Error('La URL del webhook de n8n no está configurada. Por favor, revisa tus variables de entorno.');
+        }
 
-      // Step 2: If API call is successful, update correlative
+        const response = await fetch(API_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(creditNoteData),
+        });
+
+        if (!response.ok) {
+            const errorBody = await response.text();
+            throw new Error(`Error en la API de n8n: ${response.status} ${response.statusText} - ${errorBody}`);
+        }
+      
       const { success, error } = await updateCorrelative(creditNoteSerie);
       
       if (!success) {
@@ -251,7 +271,6 @@ export default function NewCreditNotePage() {
           description: `El comprobante ${creditNoteSerie}-${currentCorrelative} ha sido generado correctamente.`,
       });
       
-      // Step 3: Reset the form for the next entry
       resetForm();
 
     } catch (error: any) {
@@ -479,3 +498,5 @@ export default function NewCreditNotePage() {
     </>
   );
 }
+
+    

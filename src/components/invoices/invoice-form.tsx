@@ -58,6 +58,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const serie = type === 'factura' ? 'F001' : 'B001';
 
+  // Moved calculations before useEffect
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
@@ -278,11 +279,25 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     
     // Simulating n8n webhook call
     try {
-        // Step 1: Call n8n/API
-        // const response = await fetch(API_URL, { ... });
-        // if (!response.ok) throw new Error('API Error');
+        const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
+        if (!API_URL) {
+          throw new Error('La URL del webhook de n8n no está configurada. Por favor, revisa tus variables de entorno.');
+        }
 
-        // Step 2: Set up UI for polling and confirmation
+        const response = await fetch(API_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(invoiceData),
+        });
+
+        if (!response.ok) {
+            const errorBody = await response.text();
+            throw new Error(`Error en la API de n8n: ${response.status} ${response.statusText} - ${errorBody}`);
+        }
+
+        // Set up UI for polling and confirmation
         setLastSubmittedInvoice({ serie, correlativo: currentCorrelative });
         setConfirmationData({
             documentNumber,
@@ -554,3 +569,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
