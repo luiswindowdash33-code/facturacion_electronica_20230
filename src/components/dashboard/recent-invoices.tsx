@@ -74,14 +74,8 @@ export function RecentInvoices() {
     }
 
     try {
-      // Basic check for base64 validity
-      // A more robust check could be used, but this catches most common issues.
-      const isBase64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(content.trim());
-      if (!isBase64) {
-        throw new Error("El contenido no es una cadena base64 válida.");
-      }
-
       const zip = new JSZip();
+      // The content from Supabase is expected to be base64.
       zip.file(`${baseFileName}.${fileExtension}`, content, { base64: true });
       const zipBlob = await zip.generateAsync({ type: 'blob' });
       saveAs(zipBlob, `${zipFileName}.zip`);
