@@ -8,9 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, Archive, PlusCircle, Search } from "lucide-react";
+import { Archive, PlusCircle, Search, CheckCircle, Info } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -19,6 +19,7 @@ import { ProductSelect } from "@/components/invoices/product-select";
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
 import { clients, branchData } from "@/lib/data";
+import { Badge } from "../ui/badge";
 
 const products = [
     { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', price: 90.00 },
@@ -32,10 +33,22 @@ interface InvoiceFormProps {
   type: 'factura' | 'boleta';
 }
 
+interface ApiResponse {
+    sunatResponse: {
+        success: boolean;
+        cdrResponse?: {
+            code: string;
+            description: string;
+        }
+    }
+}
+
 export function InvoiceForm({ type }: InvoiceFormProps) {
   const { toast } = useToast();
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
+  const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
+  const [confirmationData, setConfirmationData] = useState<any>(null);
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [clientName, setClientName] = useState('');
   const [clientDoc, setClientDoc] = useState('');
@@ -219,7 +232,18 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             body: JSON.stringify(invoiceData),
         });
 
-        if (!response.ok) {
+        if (response.ok) {
+            const result: ApiResponse = await response.json();
+            const documentNumber = `${serie}-${String(correlative).padStart(6, '0')}`;
+            setConfirmationData({
+                documentNumber,
+                documentType: type === 'factura' ? 'Factura' : 'Boleta',
+                isAccepted: result.sunatResponse.success,
+                statusCode: result.sunatResponse.cdrResponse?.code,
+                description: result.sunatResponse.cdrResponse?.description,
+            });
+            setIsConfirmationModalOpen(true);
+        } else {
             const responseBody = await response.text();
             console.error("Error desde la API:", response.status, responseBody);
             toast({
@@ -227,12 +251,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 title: `Error al enviar (${response.status})`,
                 description: `Respuesta: ${responseBody || 'Sin detalles.'}`,
             });
-        } else {
-            toast({
-                title: '¡Comprobante Emitido!',
-                description: 'El comprobante ha sido generado y enviado correctamente.',
-            });
-            resetForm();
         }
     } catch (error) {
        console.error("Error de red o fetch:", error);
@@ -244,6 +262,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     } finally {
         setIsLoading(false);
     }
+  };
+  
+  const handleCloseConfirmationModal = () => {
+    setIsConfirmationModalOpen(false);
+    resetForm();
+    setConfirmationData(null);
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
@@ -409,6 +433,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
            </Button>
         </div>
       </form>
+      
       <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}>
         <DialogContent className="sm:max-w-[650px]">
           <DialogHeader>
@@ -417,6 +442,51 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           <ClientForm onSave={() => setIsClientModalOpen(false)} onCancel={() => setIsClientModalOpen(false)}/>
         </DialogContent>
       </Dialog>
+      
+      {confirmationData && (
+        <Dialog open={isConfirmationModalOpen} onOpenChange={setIsConfirmationModalOpen}>
+            <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
+                <DialogHeader className="items-center text-center">
+                    <div className="rounded-full bg-blue-100 p-3">
+                       <Info className="h-8 w-8 text-blue-500" />
+                    </div>
+                    <DialogTitle className="text-xl">Detalle de la {confirmationData.documentType}</DialogTitle>
+                </DialogHeader>
+                <div className="p-4 space-y-4">
+                    <div className="flex justify-between items-center text-lg">
+                        <span className="font-medium">{confirmationData.documentType}</span>
+                        <Badge variant="secondary">{confirmationData.documentNumber}</Badge>
+                    </div>
+
+                    <div className="flex items-center gap-2 text-green-600">
+                        <CheckCircle className="h-5 w-5" />
+                        <span className="font-medium">Enviado a SUNAT</span>
+                    </div>
+
+                    <div className="flex justify-between items-center">
+                        <span className="text-muted-foreground">Estado:</span>
+                        <Badge variant={confirmationData.isAccepted ? 'default' : 'destructive'} className={confirmationData.isAccepted ? 'bg-blue-600' : ''}>
+                           {confirmationData.isAccepted ? 'ACEPTADO' : 'RECHAZADO'}
+                        </Badge>
+                    </div>
+
+                    <div className="flex justify-between items-center">
+                        <span className="text-muted-foreground">Código:</span>
+                        <span className="font-medium">{confirmationData.statusCode || 'N/A'}</span>
+                    </div>
+
+                    <p className="text-center text-muted-foreground pt-2">
+                        {confirmationData.description || `La ${confirmationData.documentType} número ${confirmationData.documentNumber} ha sido ${confirmationData.isAccepted ? 'aceptada' : 'rechazada'}.`}
+                    </p>
+                </div>
+                <DialogFooter>
+                    <Button onClick={handleCloseConfirmationModal} className="w-full">OK</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+      )}
     </>
   );
 }
+
+    
