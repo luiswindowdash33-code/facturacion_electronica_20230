@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { Archive, PlusCircle, Search, CheckCircle, Info, CalendarIcon } from "lucide-react";
+import { Archive, PlusCircle, Search, Info, CalendarIcon } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -33,27 +33,12 @@ interface InvoiceFormProps {
   type: 'factura' | 'boleta';
 }
 
-interface ApiResponse {
-    sunatResponse?: {
-        success: boolean;
-        cdrResponse?: {
-            code: string;
-            description: string;
-        }
-    };
-    success?: boolean;
-    cdrResponse?: {
-      code: string;
-      description: string;
-    };
-}
-
 export function InvoiceForm({ type }: InvoiceFormProps) {
   const { toast } = useToast();
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
-  const [confirmationData, setConfirmationData] = useState<any>(null);
+  const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string} | null>(null);
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [clientName, setClientName] = useState('');
   const [clientDoc, setClientDoc] = useState('');
@@ -228,6 +213,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       ],
     };
     
+    // Set confirmation data and open modal immediately
+    const documentNumber = `${serie}-${String(correlative).padStart(6, '0')}`;
+    setConfirmationData({
+        documentNumber,
+        documentType: type === 'factura' ? 'Factura' : 'Boleta',
+    });
+    setIsConfirmationModalOpen(true);
+
     const API_URL = "http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392";
 
     try {
@@ -237,28 +230,15 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             body: JSON.stringify(invoiceData),
         });
 
-        if (response.ok) {
-            const result: ApiResponse = await response.json();
-            const documentNumber = `${serie}-${String(correlative).padStart(6, '0')}`;
-            
-            const isAccepted = result.sunatResponse?.success ?? result.success ?? false;
-            const cdrResponse = result.sunatResponse?.cdrResponse ?? result.cdrResponse;
-
-            setConfirmationData({
-                documentNumber,
-                documentType: type === 'factura' ? 'Factura' : 'Boleta',
-                isAccepted: isAccepted,
-                statusCode: cdrResponse?.code,
-                description: cdrResponse?.description,
-            });
-            setIsConfirmationModalOpen(true);
-        } else {
+        if (!response.ok) {
+            // If the API fails, we can show a toast, but the modal is already open.
+            // The user will see the confirmation of sending, but we can log the error.
             const responseBody = await response.text();
             console.error("Error desde la API:", response.status, responseBody);
             toast({
                 variant: "destructive",
-                title: `Error al enviar (${response.status})`,
-                description: `Respuesta: ${responseBody || 'Sin detalles.'}`,
+                title: `Error en la comunicación (${response.status})`,
+                description: `El comprobante se marcó como emitido, pero hubo un problema al enviarlo.`,
             });
         }
     } catch (error) {
@@ -266,7 +246,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
        toast({
         variant: "destructive",
         title: "Error de conexión",
-        description: "No se pudo conectar con el servidor.",
+        description: "No se pudo conectar con el servidor para enviar el comprobante.",
       });
     } finally {
         setIsLoading(false);
@@ -459,7 +439,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                     <div className="rounded-full bg-blue-100 p-3">
                        <Info className="h-8 w-8 text-blue-500" />
                     </div>
-                    <DialogTitle className="text-xl">Detalle de la {confirmationData.documentType}</DialogTitle>
+                    <DialogTitle className="text-xl">{confirmationData.documentType} Emitida</DialogTitle>
                 </DialogHeader>
                 <div className="p-4 space-y-4">
                     <div className="flex justify-between items-center text-lg">
@@ -467,25 +447,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         <Badge variant="secondary">{confirmationData.documentNumber}</Badge>
                     </div>
 
-                    <div className="flex items-center gap-2 text-green-600">
-                        <CheckCircle className="h-5 w-5" />
-                        <span className="font-medium">Enviado a SUNAT</span>
-                    </div>
-
-                    <div className="flex justify-between items-center">
-                        <span className="text-muted-foreground">Estado:</span>
-                        <Badge variant={confirmationData.isAccepted ? 'default' : 'destructive'} className={confirmationData.isAccepted ? 'bg-blue-600' : ''}>
-                           {confirmationData.isAccepted ? 'ACEPTADO' : 'RECHAZADO'}
-                        </Badge>
-                    </div>
-
-                    <div className="flex justify-between items-center">
-                        <span className="text-muted-foreground">Código:</span>
-                        <span className="font-medium">{confirmationData.statusCode || 'N/A'}</span>
-                    </div>
-
                     <p className="text-center text-muted-foreground pt-2">
-                        {confirmationData.description || `La ${confirmationData.documentType} número ${confirmationData.documentNumber} ha sido ${confirmationData.isAccepted ? 'aceptada' : 'rechazada'}.`}
+                      El comprobante ha sido enviado para su procesamiento.
                     </p>
                 </div>
                 <DialogFooter>
@@ -497,5 +460,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
