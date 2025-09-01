@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Download, FileText, CheckCircle, AlertCircle, AlertTriangle, Eye } from 'lucide-react';
+import { Download, FileText, CheckCircle, AlertCircle, AlertTriangle } from 'lucide-react';
 import { format } from 'date-fns';
 import { supabaseClient } from '@/lib/supabaseClient';
 import JSZip from 'jszip';
@@ -67,16 +67,14 @@ export function RecentInvoices() {
   };
 
   const handleDownloadAsZip = async (content: string | null, baseFileName: string, fileExtension: string, zipFileName: string) => {
-    if (typeof content !== 'string' || !content) {
-      toast({ variant: 'destructive', title: 'Error de Descarga', description: 'El contenido del archivo no está disponible.' });
+     if (typeof content !== 'string' || !content) {
+      toast({ variant: 'destructive', title: 'Error de Descarga', description: 'El contenido del archivo no está disponible o es inválido.' });
       console.error("No hay contenido válido para descargar.");
       return;
     }
 
     try {
       const zip = new JSZip();
-      // The content from Supabase is plain text (XML), not base64.
-      // So we remove the { base64: true } option.
       zip.file(`${baseFileName}.${fileExtension}`, content);
       const zipBlob = await zip.generateAsync({ type: 'blob' });
       saveAs(zipBlob, `${zipFileName}.zip`);
@@ -93,6 +91,16 @@ export function RecentInvoices() {
     }
     window.open(pdfUrl, '_blank');
   };
+
+  const PdfIcon = () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M20 8.5V20.5C20 21.6046 19.1046 22.5 18 22.5H6C4.89543 22.5 4 21.6046 4 20.5V3.5C4 2.39543 4.89543 1.5 6 1.5H13.5L20 8.5Z" stroke="#D93025" strokeWidth="2" strokeLinejoin="round"/>
+      <path d="M8 14H10.5C11.6046 14 12.5 14.8954 12.5 16C12.5 17.1046 11.6046 18 10.5 18H8V14Z" stroke="#D93025" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d="M14 18V14H16V18" stroke="#D93025" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d="M16 16H14" stroke="#D93025" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+      <text x="6.5" y="21" fill="black" fontSize="5" fontWeight="bold">PDF</text>
+    </svg>
+  );
 
   return (
     <>
@@ -162,7 +170,7 @@ export function RecentInvoices() {
                           onClick={() => handleViewPdf(invoice.pdf_url)}
                           title="Ver PDF"
                         >
-                          <Eye className="h-4 w-4 text-red-600" />
+                          <PdfIcon />
                         </Button>
                     </TableCell>
                     <TableCell className="text-center">
