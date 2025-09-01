@@ -74,11 +74,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setItems([]);
     setDate(new Date());
     setFormaPago('Contado');
-    fetchCorrelative();
-
     setLastSubmittedInvoice(null);
     setPollingStatus('idle');
     setPrintablePdfUrl(null);
+    fetchCorrelative();
   };
 
   async function fetchCorrelative() {
@@ -156,6 +155,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const handleProductSelect = (product: typeof products[0]) => {
     if (pollingStatus !== 'idle') {
+       // Si hay un sondeo activo, es porque se emitió un comprobante
+       // y ahora el usuario quiere hacer uno nuevo. Reseteamos.
       resetForm();
     }
     setItems(prevItems => [
@@ -292,8 +293,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         documentNumber,
         documentType: type === 'factura' ? 'Factura' : 'Boleta',
     });
-    setIsConfirmationModalOpen(true);
-
+    
     const API_URL = "http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392";
 
     try {
@@ -306,6 +306,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         if (response.ok) {
             setLastSubmittedInvoice({ serie, correlativo: currentCorrelative });
             await updateCorrelative(serie);
+            setIsConfirmationModalOpen(true);
         } else {
             const responseBody = await response.text();
             console.error("Error desde la API:", response.status, responseBody);
@@ -331,7 +332,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
-    fetchCorrelative();
+    resetForm();
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
@@ -511,7 +512,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </CardContent>
           </Card>
            <div className="space-y-2">
-            <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading || pollingStatus !== 'idle' || !correlative}>
+            <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading || !correlative}>
               {isLoading ? 'Enviando...' : buttonText}
             </Button>
              {lastSubmittedInvoice && (
@@ -540,7 +541,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       </Dialog>
       
       {confirmationData && (
-        <Dialog open={isConfirmationModalOpen} onOpenChange={handleCloseConfirmationModal}>
+        <Dialog open={isConfirmationModalOpen} onOpenChange={setIsConfirmationModalOpen}>
             <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
                 <DialogHeader className="items-center text-center">
                     <div className="rounded-full bg-blue-100 p-3">
@@ -566,5 +567,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    

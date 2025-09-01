@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, Archive, Search } from "lucide-react";
+import { CalendarIcon, Archive, Search, Loader2 } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -19,6 +19,8 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
 import { mockInvoices, branchData } from "@/lib/data";
+import { supabaseClient } from "@/lib/supabaseClient";
+import { updateCorrelative } from "@/lib/actions";
 
 
 export default function NewCreditNotePage() {
@@ -31,7 +33,7 @@ export default function NewCreditNotePage() {
   const [clientDocType, setClientDocType] = useState('6');
   const [totalInWords, setTotalInWords] = useState('');
   const [isClient, setIsClient] = useState(false);
-  const [correlative, setCorrelative] = useState(1);
+  const [correlative, setCorrelative] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [reason, setReason] = useState({ code: '01', description: 'Anulación de la operación' }); // 01: Anulación de la operación
 
@@ -48,30 +50,37 @@ export default function NewCreditNotePage() {
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
 
-  const correlativeKey = `correlative_credit_note_${creditNoteSerie}`;
-
   const resetForm = () => {
     setAffectedDocCorrelative('');
     setClientName('');
     setClientDoc('');
     setItems([]);
     setDate(new Date());
-    const newCorrelative = correlative + 1;
-    setCorrelative(newCorrelative);
-    localStorage.setItem(correlativeKey, String(newCorrelative));
+    fetchCorrelative();
   };
 
+  async function fetchCorrelative() {
+    setCorrelative(null);
+    const { data, error } = await supabaseClient
+      .from('series_correlativos')
+      .select('correlativo_actual')
+      .eq('serie', creditNoteSerie)
+      .single();
+
+    if (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Error al obtener correlativo',
+        description: 'No se pudo cargar el número de comprobante. Intente de nuevo.',
+      });
+    } else if (data) {
+      setCorrelative(data.correlativo_actual + 1);
+    }
+  }
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedCorrelative = localStorage.getItem(correlativeKey);
-      if (savedCorrelative) {
-        setCorrelative(parseInt(savedCorrelative, 10));
-      } else {
-        setCorrelative(1);
-      }
-    }
-  }, [correlativeKey]);
+    fetchCorrelative();
+  }, [creditNoteSerie]);
   
   const handleAffectedDocTypeChange = (value: string) => {
     setAffectedDocType(value);
@@ -146,18 +155,23 @@ export default function NewCreditNotePage() {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!correlative) {
+        toast({ variant: "destructive", title: "Error", description: "El correlativo no se ha cargado. Por favor, espere." });
+        return;
+    }
     setIsLoading(true);
 
     const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
     const companyData = branchData[activeBranchId];
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
+    const currentCorrelative = String(correlative);
 
     const creditNoteData = {
       ublVersion: "2.1",
       tipoDoc: "07",
       serie: creditNoteSerie,
-      correlativo: String(correlative).padStart(6, '0'),
+      correlativo: currentCorrelative,
       fechaEmision: formattedDate,
       tipDocAfectado: affectedDocType,
       numDocfectado: `${affectedDocSerie}-${affectedDocCorrelative}`,
@@ -223,6 +237,7 @@ export default function NewCreditNotePage() {
       });
 
       if (response.ok) {
+        await updateCorrelative(creditNoteSerie);
         toast({
             title: '¡Nota de Crédito Emitida!',
             description: 'El comprobante ha sido generado y enviado correctamente.',
@@ -377,7 +392,7 @@ export default function NewCreditNotePage() {
                   <Label>Serie y Correlativo</Label>
                   <div className="flex gap-2">
                      <Input className="w-[120px]" value={creditNoteSerie} readOnly />
-                    <Input value={String(correlative).padStart(6, '0')} readOnly />
+                    <Input value={correlative !== null ? correlative : 'Cargando...'} readOnly />
                   </div>
                 </div>
                 <div className="space-y-2">
@@ -444,8 +459,8 @@ export default function NewCreditNotePage() {
                 </div>
               </CardContent>
             </Card>
-             <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading}>
-               {isLoading ? 'Enviando...' : 'Emitir Nota de Crédito'}
+             <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading || !correlative}>
+               {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Emitir Nota de Crédito'}
              </Button>
           </div>
         </form>
