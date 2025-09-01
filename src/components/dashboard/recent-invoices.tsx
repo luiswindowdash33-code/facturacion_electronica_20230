@@ -75,8 +75,9 @@ export function RecentInvoices() {
 
     try {
       const zip = new JSZip();
-      // The content from Supabase is expected to be base64.
-      zip.file(`${baseFileName}.${fileExtension}`, content, { base64: true });
+      // The content from Supabase is plain text (XML), not base64.
+      // So we remove the { base64: true } option.
+      zip.file(`${baseFileName}.${fileExtension}`, content);
       const zipBlob = await zip.generateAsync({ type: 'blob' });
       saveAs(zipBlob, `${zipFileName}.zip`);
     } catch (error: any) {
