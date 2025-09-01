@@ -21,6 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 import { clients, branchData } from "@/lib/data";
 import { Badge } from "../ui/badge";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { updateCorrelative } from "@/lib/actions";
 
 const products = [
     { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', price: 90.00 },
@@ -47,7 +48,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [clientDoc, setClientDoc] = useState('');
   const [totalInWords, setTotalInWords] = useState('');
   const [isClient, setIsClient] = useState(false);
-  const [correlative, setCorrelative] = useState<number | null>(1); // Hardcoded for now
+  const [correlative, setCorrelative] = useState<number | null>(null);
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
   const [isLoading, setIsLoading] = useState(false);
   const [formaPago, setFormaPago] = useState('Contado');
@@ -58,7 +59,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const serie = type === 'factura' ? 'F001' : 'B001';
 
-  // Moved calculations before useEffect
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
@@ -68,13 +68,42 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setTotalInWords(numberToWords(total));
   }, [total]);
 
-  // This function is kept for the future, but we are not fetching the correlative for now.
   async function fetchCorrelative() {
-    setCorrelative(1); // Hardcoded
+    setCorrelative(null);
+    const serieToFetch = serie;
+    if (!serieToFetch) return;
+
+    try {
+      const { data, error } = await supabaseClient
+        .from('series_correlativos')
+        .select('correlativo_actual')
+        .eq('serie', serieToFetch)
+        .single();
+
+      if (error) throw error;
+      
+      if (data) {
+        setCorrelative(data.correlativo_actual + 1);
+      } else {
+        setCorrelative(1); // Fallback to 1 if serie not found
+        toast({
+            variant: 'destructive',
+            title: 'Serie no encontrada',
+            description: `La serie ${serieToFetch} no se encontró. Se usará el correlativo 1.`,
+        });
+      }
+    } catch (error: any) {
+       toast({
+        variant: 'destructive',
+        title: 'Error al obtener correlativo',
+        description: error.message || 'No se pudo cargar el número de comprobante. Verifique la configuración.',
+      });
+    }
   }
 
+
   useEffect(() => {
-    // fetchCorrelative(); // We don't call this for now to keep it simple.
+    fetchCorrelative();
   }, [serie]);
 
   const softReset = () => {
@@ -87,11 +116,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const handleFullReset = () => {
     softReset();
-    // fetchCorrelative(); // No need to call this now
+    fetchCorrelative();
     setLastSubmittedInvoice(null);
     setPollingStatus('idle');
     setPrintablePdfUrl(null);
-    setCorrelative(prev => prev ? prev + 1 : 1); // Simple local increment for demonstration
   }
 
   useEffect(() => {
@@ -277,7 +305,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       ],
     };
     
-    // Simulating n8n webhook call
     try {
         const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL || 'http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
         
@@ -292,6 +319,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         if (!response.ok) {
             const errorBody = await response.text();
             throw new Error(`Error en la API de n8n: ${response.status} ${response.statusText} - ${errorBody}`);
+        }
+      
+        const { success, error } = await updateCorrelative(serie);
+      
+        if (!success) {
+          throw new Error(error || 'No se pudo actualizar el correlativo en la base de datos.');
         }
 
         // Set up UI for polling and confirmation
@@ -317,7 +350,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
-    softReset();
+    handleFullReset();
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
@@ -451,7 +484,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   }}>
                       <SelectTrigger>
                           <SelectValue />
-                      </SelectTrigger>
+                      </Trigger>
                       <SelectContent>
                           <SelectItem value="Contado">Contado</SelectItem>
                           <SelectItem value="Credito">Crédito</SelectItem>
@@ -566,7 +599,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
-
-    

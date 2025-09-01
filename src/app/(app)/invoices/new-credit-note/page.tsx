@@ -495,7 +495,3 @@ export default function NewCreditNotePage() {
     </>
   );
 }
-
-    
-
-    
