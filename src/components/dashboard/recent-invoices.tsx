@@ -8,21 +8,24 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Download, FileText, CheckCircle, AlertCircle, AlertTriangle, Eye } from 'lucide-react';
 import { format } from 'date-fns';
-import { supabase } from '@/lib/supabaseClient';
+import { supabaseClient } from '@/lib/supabaseClient';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
+import { useToast } from '@/hooks/use-toast';
+import { generateSignedUrl } from '@/lib/actions';
 
 export function RecentInvoices() {
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
     async function fetchInvoices() {
       setLoading(true);
       setError(null);
       try {
-        const { data, error: supabaseError } = await supabase
+        const { data, error: supabaseError } = await supabaseClient
           .from('FACTURACION SUNAT')
           .select('id, fecha_emision, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante, pdf_url, xml_request_base64, sunat_cdr_zip_base64')
           .order('fecha_emision', { ascending: false })
@@ -79,10 +82,20 @@ export function RecentInvoices() {
     }
   };
 
-  const handleViewPdf = (pdfUrl: string) => {
-    // Usamos el visor de Google Docs para una mejor experiencia de usuario.
-    const viewerUrl = `https://docs.google.com/viewer?url=${encodeURIComponent(pdfUrl)}&embedded=true`;
-    window.open(viewerUrl, '_blank');
+  const handleViewPdf = async (filePath: string | null) => {
+    if (!filePath) {
+      toast({ variant: 'destructive', title: 'Error', description: 'No hay una ruta de archivo para el PDF.' });
+      return;
+    }
+
+    const { url, error: urlError } = await generateSignedUrl(filePath);
+
+    if (urlError || !url) {
+      toast({ variant: 'destructive', title: 'Error', description: urlError || 'No se pudo obtener la URL del PDF.' });
+      return;
+    }
+    
+    window.open(url, '_blank');
   };
 
   return (
@@ -150,7 +163,7 @@ export function RecentInvoices() {
                           size="icon" 
                           variant="ghost" 
                           disabled={!invoice.pdf_url}
-                          onClick={() => invoice.pdf_url && handleViewPdf(invoice.pdf_url)}
+                          onClick={() => handleViewPdf(invoice.pdf_url)}
                           title="Ver PDF"
                         >
                           <Eye className="h-4 w-4 text-red-600" />
