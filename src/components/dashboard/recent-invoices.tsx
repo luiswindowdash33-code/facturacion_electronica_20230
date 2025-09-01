@@ -12,7 +12,6 @@ import { supabaseClient } from '@/lib/supabaseClient';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import { useToast } from '@/hooks/use-toast';
-import { generateSignedUrl } from '@/lib/actions';
 
 export function RecentInvoices() {
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -87,15 +86,8 @@ export function RecentInvoices() {
       toast({ variant: 'destructive', title: 'Error', description: 'No hay una ruta de archivo para el PDF.' });
       return;
     }
-
-    const { url, error: urlError } = await generateSignedUrl(filePath);
-
-    if (urlError || !url) {
-      toast({ variant: 'destructive', title: 'Error', description: urlError || 'No se pudo obtener la URL del PDF.' });
-      return;
-    }
     
-    window.open(url, '_blank');
+    window.open(filePath, '_blank');
   };
 
   return (
