@@ -67,17 +67,27 @@ export function RecentInvoices() {
   };
 
   const handleDownloadAsZip = async (content: string | null, baseFileName: string, fileExtension: string, zipFileName: string) => {
-    if (!content) {
-      console.error("No hay contenido para descargar.");
+    if (typeof content !== 'string' || !content) {
+      toast({ variant: 'destructive', title: 'Error de Descarga', description: 'El contenido del archivo no está disponible.' });
+      console.error("No hay contenido válido para descargar.");
       return;
     }
+
     try {
-        const zip = new JSZip();
-        zip.file(`${baseFileName}.${fileExtension}`, content, { base64: true });
-        const zipBlob = await zip.generateAsync({ type: 'blob' });
-        saveAs(zipBlob, `${zipFileName}.zip`);
-    } catch (error) {
-        console.error("Error al crear el archivo zip:", error);
+      // Basic check for base64 validity
+      // A more robust check could be used, but this catches most common issues.
+      const isBase64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(content.trim());
+      if (!isBase64) {
+        throw new Error("El contenido no es una cadena base64 válida.");
+      }
+
+      const zip = new JSZip();
+      zip.file(`${baseFileName}.${fileExtension}`, content, { base64: true });
+      const zipBlob = await zip.generateAsync({ type: 'blob' });
+      saveAs(zipBlob, `${zipFileName}.zip`);
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Error al Generar ZIP', description: error.message || 'No se pudo crear el archivo.' });
+      console.error("Error al crear el archivo zip:", error);
     }
   };
 
