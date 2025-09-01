@@ -23,7 +23,6 @@ import { Badge } from "../ui/badge";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { updateCorrelative } from "@/lib/actions";
 
-
 const products = [
     { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', price: 90.00 },
     { id: 'P002', code: '28175', description: 'Doloribus enim similique quia autem necessitatibus consectetur.', category: 'Bebidas', price: 60.00 },
@@ -40,7 +39,7 @@ type PollingStatus = 'idle' | 'polling' | 'success' | 'error' | 'timeout';
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
   const { toast } = useToast();
-  const [date, setDate] = useState<Date | undefined>(undefined);
+  const [date, setDate] = useState<Date | undefined>(new Date());
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
   const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string} | null>(null);
@@ -83,25 +82,15 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     fetchCorrelative();
   }, [serie]);
 
-
-  const fullReset = () => {
-    setClientName('');
-    setClientDoc('');
-    setItems([]);
-    setDate(new Date());
-    setFormaPago('Contado');
-    setLastSubmittedInvoice(null);
-    setPollingStatus('idle');
-    setPrintablePdfUrl(null);
-    fetchCorrelative();
-  };
-  
   const softReset = () => {
       setClientName('');
       setClientDoc('');
       setItems([]);
       setDate(new Date());
       setFormaPago('Contado');
+      setLastSubmittedInvoice(null);
+      setPollingStatus('idle');
+      setPrintablePdfUrl(null);
       fetchCorrelative();
   }
 
@@ -118,31 +107,28 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const { data, error } = await supabaseClient
           .from('FACTURACION SUNAT')
           .select('sunat_success, pdf_url')
-          .eq('serie_correlativo', `${lastSubmittedInvoice.serie}-${lastSubmittedInvoice.correlativo}`);
+          .eq('serie_correlativo', `${lastSubmittedInvoice.serie}-${lastSubmittedInvoice.correlativo}`)
+          .maybeSingle();
           
         if (error) {
           console.error("Error polling Supabase:", error.message);
-          if (error.message.includes("multiple (or no) rows returned")) {
-            // Ignorar este error específico, es normal al inicio del sondeo
-          } else {
-            setPollingStatus('error');
-            clearInterval(intervalId);
-          }
+          setPollingStatus('error');
+          clearInterval(intervalId);
         }
 
-        const invoice = data?.[0];
-
-        if (invoice && invoice.sunat_success === true) {
+        if (data && data.sunat_success === true) {
           setPollingStatus('success');
-          setPrintablePdfUrl(invoice.pdf_url);
+          setPrintablePdfUrl(data.pdf_url);
           clearInterval(intervalId);
-        } else if (invoice && invoice.sunat_success === false) {
+        } else if (data && data.sunat_success === false) {
            setPollingStatus('error');
            clearInterval(intervalId);
         }
 
       } catch (e) {
         console.error("Exception during polling:", e);
+        setPollingStatus('error');
+        clearInterval(intervalId);
       }
 
       if (attempts >= maxAttempts) {
@@ -153,20 +139,19 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     return () => clearInterval(intervalId);
   }, [lastSubmittedInvoice]);
-
+  
+  const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
+  const igv = subTotal * 0.18;
+  const total = subTotal + igv;
 
   useEffect(() => {
     setIsClient(true);
     setTotalInWords(numberToWords(total));
   }, [total]);
 
-  const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
-  const igv = subTotal * 0.18;
-  const total = subTotal + igv;
-
   const handleProductSelect = (product: typeof products[0]) => {
     if (pollingStatus !== 'idle') {
-      fullReset();
+      softReset();
     }
     setItems(prevItems => [
       ...prevItems,
@@ -202,7 +187,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const handleSearchClient = () => {
     if (pollingStatus !== 'idle') {
-      fullReset();
+      softReset();
     }
     const foundClient = clients.find(c => c.doc === clientDoc);
     if (foundClient) {
@@ -343,7 +328,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
+    const justSubmitted = lastSubmittedInvoice;
     softReset();
+    setLastSubmittedInvoice(justSubmitted);
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
@@ -363,7 +350,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                           placeholder="Nombre o Razón Social" 
                           value={clientName}
                           onChange={(e) => {
-                            if (pollingStatus !== 'idle') fullReset();
+                            if (pollingStatus !== 'idle') softReset();
                             setClientName(e.target.value)
                           }}
                         />
@@ -380,7 +367,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         placeholder="Número de documento"
                         value={clientDoc}
                         onChange={(e) => {
-                           if (pollingStatus !== 'idle') fullReset();
+                           if (pollingStatus !== 'idle') softReset();
                            setClientDoc(e.target.value)
                         }}
                       />
@@ -422,7 +409,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={serie} readOnly />
-                  <Input value={correlative !== null ? correlative : 'Cargando...'} readOnly />
+                  <Input value={correlative !== null ? correlativo : 'Cargando...'} readOnly />
                 </div>
               </div>
               <div className="space-y-2">
@@ -436,6 +423,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         "w-full justify-start text-left font-normal",
                         !date && "text-muted-foreground"
                       )}
+                      onClick={() => { if (pollingStatus !== 'idle') softReset(); }}
                     >
                       <CalendarIcon className="mr-2 h-4 w-4" />
                       {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
@@ -453,7 +441,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               </div>
                <div className="space-y-2">
                   <Label>Moneda</Label>
-                  <Select defaultValue="PEN">
+                  <Select defaultValue="PEN" onValueChange={() => { if (pollingStatus !== 'idle') softReset(); }}>
                       <SelectTrigger>
                           <SelectValue />
                       </SelectTrigger>
@@ -470,7 +458,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             <CardContent className="p-6 space-y-4">
                 <div className="space-y-2">
                   <Label>Forma de Pago</Label>
-                  <Select value={formaPago} onValueChange={setFormaPago}>
+                  <Select value={formaPago} onValueChange={(value) => {
+                    if (pollingStatus !== 'idle') softReset();
+                    setFormaPago(value);
+                  }}>
                       <SelectTrigger>
                           <SelectValue />
                       </SelectTrigger>
@@ -557,7 +548,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       </Dialog>
       
       {confirmationData && (
-        <Dialog open={isConfirmationModalOpen} onOpenChange={setIsConfirmationModalOpen}>
+        <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => {
+          if (!isOpen) {
+            handleCloseConfirmationModal();
+          }
+          setIsConfirmationModalOpen(isOpen);
+        }}>
             <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
                 <DialogHeader className="items-center text-center">
                     <div className="rounded-full bg-blue-100 p-3">
@@ -583,5 +579,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
