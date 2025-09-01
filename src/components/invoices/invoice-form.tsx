@@ -21,6 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 import { clients, branchData } from "@/lib/data";
 import { Badge } from "../ui/badge";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { updateCorrelative } from "@/lib/actions";
 
 
 const products = [
@@ -48,7 +49,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [clientDoc, setClientDoc] = useState('');
   const [totalInWords, setTotalInWords] = useState('');
   const [isClient, setIsClient] = useState(false);
-  const [correlative, setCorrelative] = useState(1);
+  const [correlative, setCorrelative] = useState<number | null>(null);
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
   const [isLoading, setIsLoading] = useState(false);
   const [formaPago, setFormaPago] = useState('Contado');
@@ -65,7 +66,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
   
-  const correlativeKey = `correlative_${type}`;
   const serie = type === 'factura' ? 'F001' : 'B001';
 
   const resetForm = () => {
@@ -74,26 +74,36 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setItems([]);
     setDate(new Date());
     setFormaPago('Contado');
-    const newCorrelative = correlative + 1;
-    setCorrelative(newCorrelative);
-    localStorage.setItem(correlativeKey, String(newCorrelative));
+    fetchCorrelative();
 
     setLastSubmittedInvoice(null);
     setPollingStatus('idle');
     setPrintablePdfUrl(null);
   };
 
+  async function fetchCorrelative() {
+    setCorrelative(null); // Show loading state
+    const { data, error } = await supabaseClient
+      .from('series_correlativos')
+      .select('correlativo_actual')
+      .eq('serie', serie)
+      .single();
+
+    if (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Error al obtener correlativo',
+        description: 'No se pudo cargar el número de comprobante. Intente de nuevo.',
+      });
+      console.error('Error fetching correlative:', error);
+    } else if (data) {
+      setCorrelative(data.correlativo_actual + 1);
+    }
+  }
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedCorrelative = localStorage.getItem(correlativeKey);
-      if (savedCorrelative) {
-        setCorrelative(parseInt(savedCorrelative, 10));
-      } else {
-        setCorrelative(1);
-      }
-    }
-  }, [type, correlativeKey]);
+    fetchCorrelative();
+  }, [type]);
 
   useEffect(() => {
     if (!lastSubmittedInvoice) return;
@@ -194,6 +204,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!correlative) {
+        toast({ variant: "destructive", title: "Error", description: "El correlativo no se ha cargado. Por favor, espere." });
+        return;
+    }
     setIsLoading(true);
 
     const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
@@ -201,7 +215,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
     const estadoPago = formaPago === 'Contado' ? 'Pagado' : 'Pendiente';
-    const currentCorrelative = String(correlative).padStart(6, '0');
+    const currentCorrelative = String(correlative);
     const documentNumber = `${serie}-${currentCorrelative}`;
 
     const invoiceData = {
@@ -291,6 +305,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
         if (response.ok) {
             setLastSubmittedInvoice({ serie, correlativo: currentCorrelative });
+            await updateCorrelative(serie);
         } else {
             const responseBody = await response.text();
             console.error("Error desde la API:", response.status, responseBody);
@@ -316,8 +331,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
-    // Don't reset the form here, reset it when starting a new invoice.
-    // The polling logic needs the state to remain.
+    fetchCorrelative();
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
@@ -390,7 +404,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={serie} readOnly />
-                  <Input value={String(correlative).padStart(6, '0')} readOnly />
+                  <Input value={correlative !== null ? correlative : 'Cargando...'} readOnly />
                 </div>
               </div>
               <div className="space-y-2">
@@ -497,7 +511,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </CardContent>
           </Card>
            <div className="space-y-2">
-            <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading || pollingStatus !== 'idle'}>
+            <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading || pollingStatus !== 'idle' || !correlative}>
               {isLoading ? 'Enviando...' : buttonText}
             </Button>
              {lastSubmittedInvoice && (
