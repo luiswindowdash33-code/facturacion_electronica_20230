@@ -20,7 +20,6 @@ import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoi
 import { useToast } from "@/hooks/use-toast";
 import { mockInvoices, branchData } from "@/lib/data";
 import { supabaseClient } from "@/lib/supabaseClient";
-import { updateCorrelative } from "@/lib/actions";
 
 
 export default function NewCreditNotePage() {
@@ -50,41 +49,9 @@ export default function NewCreditNotePage() {
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
 
-  async function fetchCorrelative() {
-    setCorrelative(null);
-    const serieToFetch = creditNoteSerie;
-    if (!serieToFetch) return;
-
-    try {
-      const { data, error } = await supabaseClient
-        .from('series_correlativos')
-        .select('correlativo_actual')
-        .eq('serie', serieToFetch)
-        .single();
-
-      if (error) throw error;
-      
-      if (data) {
-        setCorrelative(data.correlativo_actual + 1);
-      } else {
-        setCorrelative(1); // Fallback to 1 if serie not found
-        toast({
-            variant: 'destructive',
-            title: 'Serie no encontrada',
-            description: `La serie ${serieToFetch} no se encontró. Se usará el correlativo 1.`,
-        });
-      }
-    } catch (error: any) {
-       toast({
-        variant: 'destructive',
-        title: 'Error al obtener correlativo',
-        description: error.message || 'No se pudo cargar el número de comprobante. Verifique la configuración.',
-      });
-    }
-  }
-
+  // Placeholder for correlative logic. Does not affect Supabase.
   useEffect(() => {
-    fetchCorrelative();
+    setCorrelative(1);
   }, [creditNoteSerie]);
 
   const resetForm = () => {
@@ -93,7 +60,7 @@ export default function NewCreditNotePage() {
     setClientDoc('');
     setItems([]);
     setDate(new Date());
-    fetchCorrelative();
+    setCorrelative(correlative ? correlative + 1 : 1);
   };
   
   const handleAffectedDocTypeChange = (value: string) => {
@@ -256,12 +223,6 @@ export default function NewCreditNotePage() {
             const errorBody = await response.text();
             throw new Error(`Error en la API de n8n: ${response.status} ${response.statusText} - ${errorBody}`);
         }
-      
-      const { success, error } = await updateCorrelative(creditNoteSerie);
-      
-      if (!success) {
-        throw new Error(error || 'No se pudo actualizar el correlativo.');
-      }
       
       toast({
           title: '¡Nota de Crédito Emitida!',

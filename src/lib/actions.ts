@@ -9,14 +9,8 @@ import { supabaseClient } from "./supabaseClient";
 // is designed to only increment the value, and the table's RLS policies
 // will prevent unauthorized writes. The actual logic is safely on the server.
 export async function updateCorrelative(serie: string) {
-  const { error } = await supabaseClient.rpc('incrementar_correlativo', {
-    p_serie: serie 
-  });
-
-  if (error) {
-    console.error('Error al actualizar el correlativo via RPC:', error);
-    return { success: false, error: error.message };
-  }
-
+  // This is a placeholder function and does not update Supabase.
+  // The logic has been removed as requested.
+  console.log(`(Placeholder) Se intentó actualizar la serie: ${serie}`);
   return { success: true };
 }
