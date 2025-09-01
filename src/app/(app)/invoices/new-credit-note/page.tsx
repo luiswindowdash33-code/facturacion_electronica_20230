@@ -242,10 +242,7 @@ export default function NewCreditNotePage() {
     };
     
     try {
-        const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
-        if (!API_URL) {
-            throw new Error('La URL del webhook de n8n no está configurada. Por favor, revisa tus variables de entorno.');
-        }
+        const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL || 'http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
 
         const response = await fetch(API_URL, {
             method: 'POST',
@@ -498,5 +495,7 @@ export default function NewCreditNotePage() {
     </>
   );
 }
+
+    
 
     
