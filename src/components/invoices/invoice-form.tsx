@@ -49,7 +49,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [clientDoc, setClientDoc] = useState('');
   const [totalInWords, setTotalInWords] = useState('');
   const [isClient, setIsClient] = useState(false);
-  const [correlative, setCorrelative] = useState<number>(1);
+  const [correlative, setCorrelative] = useState<number | null>(null);
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
   const [isLoading, setIsLoading] = useState(false);
   const [formaPago, setFormaPago] = useState('Contado');
@@ -58,15 +58,31 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
 
-   useEffect(() => {
-    setDate(new Date());
-  }, []);
-
-  const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
-  const igv = subTotal * 0.18;
-  const total = subTotal + igv;
-  
   const serie = type === 'factura' ? 'F001' : 'B001';
+
+  async function fetchCorrelative() {
+    setCorrelative(null);
+    const { data, error } = await supabaseClient
+      .from('series_correlativos')
+      .select('correlativo_actual')
+      .eq('serie', serie)
+      .single();
+
+    if (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Error al obtener correlativo',
+        description: 'No se pudo cargar el número de comprobante. Intente de nuevo.',
+      });
+    } else if (data) {
+      setCorrelative(data.correlativo_actual + 1);
+    }
+  }
+
+  useEffect(() => {
+    fetchCorrelative();
+  }, [serie]);
+
 
   const fullReset = () => {
     setClientName('');
@@ -77,8 +93,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setLastSubmittedInvoice(null);
     setPollingStatus('idle');
     setPrintablePdfUrl(null);
-    // Para simplificar, reseteamos el correlativo a 1, como pidió el usuario.
-    setCorrelative(correlative + 1); 
+    fetchCorrelative();
   };
   
   const softReset = () => {
@@ -87,6 +102,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       setItems([]);
       setDate(new Date());
       setFormaPago('Contado');
+      fetchCorrelative();
   }
 
   useEffect(() => {
@@ -143,6 +159,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setIsClient(true);
     setTotalInWords(numberToWords(total));
   }, [total]);
+
+  const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
+  const igv = subTotal * 0.18;
+  const total = subTotal + igv;
 
   const handleProductSelect = (product: typeof products[0]) => {
     if (pollingStatus !== 'idle') {
@@ -281,11 +301,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       ],
     };
     
-    setConfirmationData({
-        documentNumber,
-        documentType: type === 'factura' ? 'Factura' : 'Boleta',
-    });
-    
     const API_URL = "http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392";
 
     try {
@@ -296,7 +311,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         });
 
         if (response.ok) {
+            await updateCorrelative(serie);
             setLastSubmittedInvoice({ serie, correlativo: currentCorrelative });
+            setConfirmationData({
+                documentNumber,
+                documentType: type === 'factura' ? 'Factura' : 'Boleta',
+            });
             setIsConfirmationModalOpen(true);
         } else {
             const responseBody = await response.text();
@@ -402,7 +422,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={serie} readOnly />
-                  <Input value={correlative !== null ? correlative : '...'} readOnly />
+                  <Input value={correlative !== null ? correlative : 'Cargando...'} readOnly />
                 </div>
               </div>
               <div className="space-y-2">
@@ -508,7 +528,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </CardContent>
           </Card>
            <div className="space-y-2">
-            <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading}>
+            <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading || !correlative}>
               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Enviando...</> : buttonText}
             </Button>
              {lastSubmittedInvoice && (
@@ -563,3 +583,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
