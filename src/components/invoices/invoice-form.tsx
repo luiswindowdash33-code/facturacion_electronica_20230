@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { Archive, PlusCircle, Search, Info, CalendarIcon, CheckCircle, Loader2, AlertTriangle } from "lucide-react";
+import { Archive, PlusCircle, Search, Info, CalendarIcon, CheckCircle, Loader2, AlertTriangle, CreditCard, Smartphone, Zap, DollarSign } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -35,6 +35,13 @@ interface InvoiceFormProps {
 }
 
 type PollingStatus = 'idle' | 'polling' | 'success' | 'error' | 'timeout';
+
+const paymentMethods = [
+  { id: 'Efectivo', label: 'Efectivo', icon: DollarSign },
+  { id: 'Yape', label: 'Yape', icon: Smartphone },
+  { id: 'Plin', label: 'Plin', icon: Zap },
+  { id: 'Tarjeta', label: 'Tarjeta', icon: CreditCard },
+];
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
   const { toast } = useToast();
@@ -196,12 +203,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const companyData = branchData[activeBranchId];
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const estadoPago = metodoPago === 'Credito' ? 'Pendiente' : 'Pagado';
+    const estadoPago = 'Pagado'; // All methods here are 'Contado'
     const currentCorrelative = String(correlative);
     const documentNumber = `${serie}-${currentCorrelative}`;
     
     // Para SUNAT, 'Contado' agrupa Yape, Plin, Efectivo, etc.
-    const formaPagoSunat = metodoPago === 'Credito' ? 'Credito' : 'Contado';
+    const formaPagoSunat = 'Contado';
 
     const invoiceData = {
       ublVersion: "2.1",
@@ -441,22 +448,23 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             <CardContent className="p-6 space-y-4">
                 <div className="space-y-2">
                   <Label>Método de Pago</Label>
-                  <Select value={metodoPago} onValueChange={(value) => {
-                    if (pollingStatus !== 'idle') handleFullReset();
-                    setMetodoPago(value);
-                  }}>
-                      <SelectTrigger>
-                          <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                          <SelectItem value="Efectivo">Efectivo</SelectItem>
-                          <SelectItem value="Yape">Yape</SelectItem>
-                          <SelectItem value="Plin">Plin</SelectItem>
-                          <SelectItem value="Tarjeta">Tarjeta</SelectItem>
-                          <SelectItem value="Transferencia">Transferencia</SelectItem>
-                          <SelectItem value="Credito">Crédito</SelectItem>
-                      </SelectContent>
-                  </Select>
+                    <div className="grid grid-cols-2 gap-2">
+                        {paymentMethods.map((method) => (
+                            <Button
+                                key={method.id}
+                                type="button"
+                                variant={metodoPago === method.id ? "default" : "outline"}
+                                onClick={() => {
+                                  if (pollingStatus !== 'idle') handleFullReset();
+                                  setMetodoPago(method.id);
+                                }}
+                                className="justify-start"
+                            >
+                                <method.icon className="mr-2 h-4 w-4" />
+                                {method.label}
+                            </Button>
+                        ))}
+                    </div>
               </div>
               <div className="space-y-1 text-sm">
                 <div className="flex justify-between">
@@ -566,3 +574,4 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
