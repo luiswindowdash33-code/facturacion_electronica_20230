@@ -57,7 +57,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [correlative, setCorrelative] = useState<number | null>(null);
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
   const [isLoading, setIsLoading] = useState(false);
-  const [metodoPago, setMetodoPago] = useState('Efectivo');
+  
+  const [selectedPayments, setSelectedPayments] = useState<string[]>(['Efectivo']);
+  const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: number | string }>({ Efectivo: 0 });
 
   const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie: string; correlativo: string } | null>(null);
   const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
@@ -68,11 +70,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
+
+  const totalPaid = Object.values(paymentAmounts).reduce((acc, amount) => acc + (Number(amount) || 0), 0);
+  const difference = total - totalPaid;
   
   useEffect(() => {
     setIsClient(true);
     setTotalInWords(numberToWords(total));
-  }, [total]);
+     if (selectedPayments.length === 1 && selectedPayments[0] === 'Efectivo') {
+      setPaymentAmounts({ Efectivo: total.toFixed(2) });
+    }
+  }, [total, selectedPayments]);
 
   useEffect(() => {
     setCorrelative(1); 
@@ -83,7 +91,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setClientDoc('');
     setItems([]);
     setDate(new Date());
-    setMetodoPago('Efectivo');
+    setSelectedPayments(['Efectivo']);
+    setPaymentAmounts({Efectivo: 0});
   };
 
   const handleFullReset = () => {
@@ -93,6 +102,39 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setPollingStatus('idle');
     setPrintablePdfUrl(null);
   }
+
+  const handlePaymentMethodSelect = (methodId: string) => {
+    if (pollingStatus !== 'idle') handleFullReset();
+
+    setSelectedPayments(prev => {
+        const newSelection = prev.includes(methodId)
+            ? prev.filter(m => m !== methodId)
+            : [...prev, methodId];
+        
+        // Ensure at least one payment method is selected
+        if (newSelection.length === 0) {
+            return ['Efectivo']; 
+        }
+        return newSelection;
+    });
+
+    setPaymentAmounts(prevAmounts => {
+        const newAmounts = { ...prevAmounts };
+        if (!prevAmounts.hasOwnProperty(methodId)) {
+            newAmounts[methodId] = '';
+        } else {
+            delete newAmounts[methodId];
+        }
+        return newAmounts;
+    });
+  };
+  
+  const handlePaymentAmountChange = (methodId: string, amount: string) => {
+      setPaymentAmounts(prev => ({
+          ...prev,
+          [methodId]: amount,
+      }));
+  };
 
   useEffect(() => {
     if (!lastSubmittedInvoice) return;
@@ -222,7 +264,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         moneda: "PEN",
         tipo: formaPagoSunat,
       },
-      metodo_pago_interno: metodoPago, // Dato para nuestro control
+      metodo_pago_interno: paymentAmounts, // Dato para nuestro control
       estado_pago: estadoPago,
       tipoMoneda: "PEN",
       client: {
@@ -320,7 +362,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
     softReset();
-    setCorrelative(correlative ? correlativo + 1 : 1);
+    setCorrelative(correlative ? correlative + 1 : 1);
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
@@ -445,19 +487,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           </Card>
 
           <Card>
-            <CardContent className="p-6 space-y-4">
+             <CardContent className="p-6 space-y-4">
                 <div className="space-y-2">
                   <Label>Método de Pago</Label>
                     <div className="grid grid-cols-2 gap-2">
                         {paymentMethods.map((method) => (
-                            <Button
+                           <Button
                                 key={method.id}
                                 type="button"
-                                variant={metodoPago === method.id ? "default" : "outline"}
-                                onClick={() => {
-                                  if (pollingStatus !== 'idle') handleFullReset();
-                                  setMetodoPago(method.id);
-                                }}
+                                variant={selectedPayments.includes(method.id) ? "default" : "outline"}
+                                onClick={() => handlePaymentMethodSelect(method.id)}
                                 className="justify-start"
                             >
                                 <method.icon className="mr-2 h-4 w-4" />
@@ -465,56 +504,84 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                             </Button>
                         ))}
                     </div>
-              </div>
-              <div className="space-y-1 text-sm">
-                <div className="flex justify-between">
-                  <span>Ope. Gravada:</span>
-                  <span>S/ {subTotal.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span>IGV (18%):</span>
-                  <span>S/ {igv.toFixed(2)}</span>
+
+                {selectedPayments.length > 0 && (
+                  <div className="space-y-2 pt-4">
+                    {selectedPayments.map((methodId) => (
+                      <div key={methodId} className="flex items-center gap-2">
+                          <Label htmlFor={`payment-${methodId}`} className="w-20">{methodId}</Label>
+                          <Input 
+                              id={`payment-${methodId}`}
+                              type="number"
+                              step="0.01"
+                              placeholder="0.00"
+                              value={paymentAmounts[methodId] || ''}
+                              onChange={(e) => handlePaymentAmountChange(methodId, e.target.value)}
+                          />
+                      </div>
+                    ))}
+                    <div className="flex justify-between items-center pt-2 text-sm">
+                      <span className="text-muted-foreground">Diferencia:</span>
+                      <span className={cn(
+                        "font-semibold",
+                        difference === 0 ? "text-green-600" : "text-red-600"
+                      )}>
+                        S/ {difference.toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              
+                <div className="space-y-1 text-sm pt-4">
+                  <div className="flex justify-between">
+                    <span>Ope. Gravada:</span>
+                    <span>S/ {subTotal.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>IGV (18%):</span>
+                    <span>S/ {igv.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between font-bold text-base">
+                    <span>Importe Total:</span>
+                    <span>S/ {total.toFixed(2)}</span>
+                  </div>
                 </div>
-                <div className="flex justify-between font-bold text-base">
-                  <span>Importe Total:</span>
-                  <span>S/ {total.toFixed(2)}</span>
-                </div>
-              </div>
-               <div className="text-xs text-muted-foreground pt-2">
-                  {isClient && pollingStatus === 'idle' ? (
-                    <>
-                      SON: {totalInWords}
-                    </>
-                  ) : (
-                    <div className="text-xs text-muted-foreground">&nbsp;</div>
-                  )}
-              </div>
-              {pollingStatus !== 'idle' && (
-                <div className="pt-2 text-sm text-center">
-                    {pollingStatus === 'polling' && (
-                        <div className="flex items-center justify-center text-muted-foreground">
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            <span>Consultando estado SUNAT...</span>
-                        </div>
+                 <div className="text-xs text-muted-foreground pt-2">
+                    {isClient && pollingStatus === 'idle' ? (
+                      <>
+                        SON: {totalInWords}
+                      </>
+                    ) : (
+                      <div className="text-xs text-muted-foreground">&nbsp;</div>
                     )}
-                    {pollingStatus === 'success' && (
-                         <div className="flex items-center justify-center text-green-600 font-semibold">
-                            <CheckCircle className="mr-2 h-4 w-4" />
-                            <span>Estado: Aceptado</span>
-                        </div>
-                    )}
-                    {(pollingStatus === 'error' || pollingStatus === 'timeout') && (
-                         <div className="flex items-center justify-center text-red-600 font-semibold">
-                            <AlertTriangle className="mr-2 h-4 w-4" />
-                            <span>Error en la consulta.</span>
-                        </div>
-                    )}
                 </div>
-              )}
+                {pollingStatus !== 'idle' && (
+                  <div className="pt-2 text-sm text-center">
+                      {pollingStatus === 'polling' && (
+                          <div className="flex items-center justify-center text-muted-foreground">
+                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                              <span>Consultando estado SUNAT...</span>
+                          </div>
+                      )}
+                      {pollingStatus === 'success' && (
+                           <div className="flex items-center justify-center text-green-600 font-semibold">
+                              <CheckCircle className="mr-2 h-4 w-4" />
+                              <span>Estado: Aceptado</span>
+                          </div>
+                      )}
+                      {(pollingStatus === 'error' || pollingStatus === 'timeout') && (
+                           <div className="flex items-center justify-center text-red-600 font-semibold">
+                              <AlertTriangle className="mr-2 h-4 w-4" />
+                              <span>Error en la consulta.</span>
+                          </div>
+                      )}
+                  </div>
+                )}
             </CardContent>
           </Card>
            <div className="space-y-2">
-            <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading || !correlative || pollingStatus !== 'idle'}>
+            <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading || !correlative || pollingStatus !== 'idle' || difference !== 0}>
               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Enviando...</> : buttonText}
             </Button>
              {lastSubmittedInvoice && (
@@ -574,4 +641,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
