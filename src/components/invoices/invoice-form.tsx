@@ -21,6 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 import { clients, branchData } from "@/lib/data";
 import { Badge } from "../ui/badge";
 import { supabaseClient } from "@/lib/supabaseClient";
+import Image from 'next/image';
 
 const products = [
     { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', price: 90.00 },
@@ -37,10 +38,10 @@ interface InvoiceFormProps {
 type PollingStatus = 'idle' | 'polling' | 'success' | 'error' | 'timeout';
 
 const paymentMethods = [
-  { id: 'Efectivo', label: 'Efectivo', icon: DollarSign },
-  { id: 'Yape', label: 'Yape', icon: Smartphone },
-  { id: 'Plin', label: 'Plin', icon: Zap },
-  { id: 'Tarjeta', label: 'Tarjeta', icon: CreditCard },
+  { id: 'Yape', label: 'Yape', type: 'image', source: 'https://cambiafx.pe/api/payment-methods/media/3c896ce1-8501-4db4-9e37-09b27d00762d.png' },
+  { id: 'Plin', label: 'Plin', type: 'image', source: 'https://cambiafx.pe/api/payment-methods/media/44b58013-3e3d-464b-9645-b45da6af3e19.png' },
+  { id: 'Efectivo', label: 'Efectivo', type: 'icon', source: DollarSign },
+  { id: 'Tarjeta', label: 'Tarjeta', type: 'icon', source: CreditCard },
 ];
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
@@ -77,8 +78,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   useEffect(() => {
     setIsClient(true);
     setTotalInWords(numberToWords(total));
-     if (selectedPayments.length === 1 && selectedPayments[0] === 'Efectivo') {
-      setPaymentAmounts({ Efectivo: total.toFixed(2) });
+     if (selectedPayments.length === 1) {
+      setPaymentAmounts({ [selectedPayments[0]]: total.toFixed(2) });
+    } else {
+      // Logic for multiple payments - amounts are managed by user input
     }
   }, [total, selectedPayments]);
 
@@ -106,25 +109,28 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handlePaymentMethodSelect = (methodId: string) => {
     if (pollingStatus !== 'idle') handleFullReset();
 
-    setSelectedPayments(prev => {
-        const newSelection = prev.includes(methodId)
-            ? prev.filter(m => m !== methodId)
-            : [...prev, methodId];
-        
-        // Ensure at least one payment method is selected
-        if (newSelection.length === 0) {
-            return ['Efectivo']; 
-        }
-        return newSelection;
-    });
+    const newSelection = selectedPayments.includes(methodId)
+        ? selectedPayments.filter(m => m !== methodId)
+        : [...selectedPayments, methodId];
+
+    if (newSelection.length === 0) {
+      // Don't allow deselection if it's the last one
+      toast({ variant: 'destructive', title: 'Atención', description: 'Debe seleccionar al menos un método de pago.' });
+      return;
+    }
+    
+    setSelectedPayments(newSelection);
 
     setPaymentAmounts(prevAmounts => {
-        const newAmounts = { ...prevAmounts };
-        if (!prevAmounts.hasOwnProperty(methodId)) {
-            newAmounts[methodId] = '';
-        } else {
-            delete newAmounts[methodId];
+        const newAmounts: { [key: string]: number | string } = {};
+        for(const method of newSelection) {
+            newAmounts[method] = prevAmounts[method] || '';
         }
+
+        if (newSelection.length === 1) {
+            newAmounts[newSelection[0]] = total.toFixed(2);
+        }
+        
         return newAmounts;
     });
   };
@@ -492,16 +498,24 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   <Label>Método de Pago</Label>
                     <div className="grid grid-cols-2 gap-2">
                         {paymentMethods.map((method) => (
-                           <Button
+                           <button
                                 key={method.id}
                                 type="button"
-                                variant={selectedPayments.includes(method.id) ? "default" : "outline"}
                                 onClick={() => handlePaymentMethodSelect(method.id)}
-                                className="justify-start"
+                                className={cn(
+                                    "flex items-center justify-center p-3 rounded-md border-2 transition-all",
+                                    selectedPayments.includes(method.id) ? "border-primary bg-primary/10" : "border-border bg-transparent hover:bg-muted"
+                                )}
                             >
-                                <method.icon className="mr-2 h-4 w-4" />
-                                {method.label}
-                            </Button>
+                                {method.type === 'image' ? (
+                                    <Image src={method.source as string} alt={method.label} width={60} height={25} style={{ objectFit: 'contain' }} />
+                                ) : (
+                                    <span className="flex items-center gap-2">
+                                        {React.createElement(method.source as React.ElementType, { className: "h-5 w-5" })}
+                                        <span className="font-medium">{method.label}</span>
+                                    </span>
+                                )}
+                            </button>
                         ))}
                     </div>
                 </div>
@@ -510,7 +524,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   <div className="space-y-2 pt-4">
                     {selectedPayments.map((methodId) => (
                       <div key={methodId} className="flex items-center gap-2">
-                          <Label htmlFor={`payment-${methodId}`} className="w-20">{methodId}</Label>
+                          <Label htmlFor={`payment-${methodId}`} className="w-20 text-muted-foreground">{methodId}</Label>
                           <Input 
                               id={`payment-${methodId}`}
                               type="number"
