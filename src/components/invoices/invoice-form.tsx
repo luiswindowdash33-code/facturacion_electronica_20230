@@ -50,7 +50,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [correlative, setCorrelative] = useState<number | null>(null);
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
   const [isLoading, setIsLoading] = useState(false);
-  const [formaPago, setFormaPago] = useState('Contado');
+  const [metodoPago, setMetodoPago] = useState('Efectivo');
 
   const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie: string; correlativo: string } | null>(null);
   const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
@@ -67,9 +67,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setTotalInWords(numberToWords(total));
   }, [total]);
 
-  // Placeholder for correlative logic. Does not affect Supabase.
   useEffect(() => {
-    setCorrelative(1); // Simulating a correlative
+    setCorrelative(1); 
   }, [serie]);
 
   const softReset = () => {
@@ -77,12 +76,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setClientDoc('');
     setItems([]);
     setDate(new Date());
-    setFormaPago('Contado');
+    setMetodoPago('Efectivo');
   };
 
   const handleFullReset = () => {
     softReset();
-    setCorrelative(correlative ? correlative + 1 : 1); // Simple local increment
+    setCorrelative(correlative ? correlative + 1 : 1);
     setLastSubmittedInvoice(null);
     setPollingStatus('idle');
     setPrintablePdfUrl(null);
@@ -197,9 +196,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const companyData = branchData[activeBranchId];
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const estadoPago = formaPago === 'Contado' ? 'Pagado' : 'Pendiente';
+    const estadoPago = metodoPago === 'Credito' ? 'Pendiente' : 'Pagado';
     const currentCorrelative = String(correlative);
     const documentNumber = `${serie}-${currentCorrelative}`;
+    
+    // Para SUNAT, 'Contado' agrupa Yape, Plin, Efectivo, etc.
+    const formaPagoSunat = metodoPago === 'Credito' ? 'Credito' : 'Contado';
 
     const invoiceData = {
       ublVersion: "2.1",
@@ -211,8 +213,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       fechaEmision: formattedDate,
       formaPago: {
         moneda: "PEN",
-        tipo: formaPago,
+        tipo: formaPagoSunat,
       },
+      metodo_pago_interno: metodoPago, // Dato para nuestro control
       estado_pago: estadoPago,
       tipoMoneda: "PEN",
       client: {
@@ -287,7 +290,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             throw new Error(`Error en la API de n8n: ${response.status} ${response.statusText} - ${errorBody}`);
         }
       
-        // Set up UI for polling and confirmation
         setLastSubmittedInvoice({ serie, correlativo: currentCorrelative });
         setConfirmationData({
             documentNumber,
@@ -311,9 +313,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
     softReset();
-    // Logic to increment correlative locally.
-    // In a real scenario, you'd fetch the next one from the backend.
-    setCorrelative(correlative ? correlative + 1 : 1);
+    setCorrelative(correlative ? correlativo + 1 : 1);
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
@@ -440,16 +440,20 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           <Card>
             <CardContent className="p-6 space-y-4">
                 <div className="space-y-2">
-                  <Label>Forma de Pago</Label>
-                  <Select value={formaPago} onValueChange={(value) => {
+                  <Label>Método de Pago</Label>
+                  <Select value={metodoPago} onValueChange={(value) => {
                     if (pollingStatus !== 'idle') handleFullReset();
-                    setFormaPago(value);
+                    setMetodoPago(value);
                   }}>
                       <SelectTrigger>
                           <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                          <SelectItem value="Contado">Contado</SelectItem>
+                          <SelectItem value="Efectivo">Efectivo</SelectItem>
+                          <SelectItem value="Yape">Yape</SelectItem>
+                          <SelectItem value="Plin">Plin</SelectItem>
+                          <SelectItem value="Tarjeta">Tarjeta</SelectItem>
+                          <SelectItem value="Transferencia">Transferencia</SelectItem>
                           <SelectItem value="Credito">Crédito</SelectItem>
                       </SelectContent>
                   </Select>
@@ -562,5 +566,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
