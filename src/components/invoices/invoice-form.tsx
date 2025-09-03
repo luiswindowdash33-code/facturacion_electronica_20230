@@ -517,8 +517,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                                         className={cn(
                                             "object-contain", 
                                             method.id === 'Yape' && 'p-0',
-                                            method.id === 'Plin' && 'p-2',
-                                            method.id === 'Efectivo' && 'p-2',
+                                            method.id === 'Plin' && 'p-0',
+                                            method.id === 'Efectivo' && 'p-0',
                                             method.id === 'Tarjeta' && 'p-2',
                                         )}
                                       />
