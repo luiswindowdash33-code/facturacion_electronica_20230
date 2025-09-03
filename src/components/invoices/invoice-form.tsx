@@ -518,7 +518,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                                             "object-contain", 
                                             method.id === 'Yape' && 'p-0',
                                             method.id === 'Plin' && 'p-0',
-                                            method.id === 'Efectivo' && 'p-0',
+                                            method.id === 'Efectivo' && 'px-2 py-0',
                                             method.id === 'Tarjeta' && 'p-2',
                                         )}
                                       />
