@@ -101,7 +101,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const handleFullReset = () => {
     softReset();
-    setCorrelative(correlative ? correlative + 1 : 1);
+    setCorrelative(correlative ? correlativo + 1 : 1);
     setLastSubmittedInvoice(null);
     setPollingStatus('idle');
     setPrintablePdfUrl(null);
@@ -253,7 +253,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
     const estadoPago = 'Pagado'; // All methods here are 'Contado'
-    const currentCorrelative = String(correlative);
+    const currentCorrelative = String(correlativo);
     const documentNumber = `${serie}-${currentCorrelative}`;
     
     // Para SUNAT, 'Contado' agrupa Yape, Plin, Efectivo, etc.
@@ -369,7 +369,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
     softReset();
-    setCorrelative(correlative ? correlative + 1 : 1);
+    setCorrelative(correlative ? correlativo + 1 : 1);
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
@@ -637,7 +637,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                        <Info className="h-8 w-8 text-blue-500" />
                     </div>
                     <DialogTitle className="text-xl">{confirmationData.documentType} Emitida</DialogTitle>
-                </Header>
+                </DialogHeader>
                 <div className="p-4 space-y-4">
                     <div className="flex justify-between items-center text-lg">
                         <span className="font-medium">{confirmationData.documentType}</span>
