@@ -79,12 +79,15 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   useEffect(() => {
     setIsClient(true);
     setTotalInWords(numberToWords(total));
-     if (selectedPayments.length === 1) {
+  }, [total]);
+
+  useEffect(() => {
+    if (selectedPayments.length === 1) {
       setPaymentAmounts({ [selectedPayments[0]]: total > 0 ? total.toFixed(2) : '' });
     } else {
       // Logic for multiple payments - amounts are managed by user input
     }
-  }, [total, selectedPayments]);
+  }, [selectedPayments]); // Removed `total` dependency
 
   useEffect(() => {
     setCorrelative(1); 
