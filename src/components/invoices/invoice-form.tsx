@@ -516,7 +516,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                                         layout="fill" 
                                         className={cn(
                                             "object-contain", 
-                                            method.id === 'Yape' ? 'p-1' : 'p-2'
+                                            method.id === 'Yape' && 'p-0',
+                                            method.id === 'Plin' && 'p-2',
+                                            method.id === 'Efectivo' && 'p-2',
+                                            method.id === 'Tarjeta' && 'p-2',
                                         )}
                                       />
                                     </div>
