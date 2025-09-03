@@ -34,6 +34,12 @@ const nextConfig: NextConfig = {
         hostname: 'cdn.aglty.io',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'www.bancolombia.com',
+        port: '',
+        pathname: '/**',
       }
     ],
   },
