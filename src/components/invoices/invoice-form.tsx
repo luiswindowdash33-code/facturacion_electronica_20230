@@ -42,7 +42,7 @@ const paymentMethods = [
   { id: 'Yape', label: 'Yape', type: 'image', source: 'https://cambiafx.pe/api/payment-methods/media/3c896ce1-8501-4db4-9e37-09b27d00762d.png' },
   { id: 'Plin', label: 'Plin', type: 'image', source: 'https://cambiafx.pe/api/payment-methods/media/44b58013-3e3d-464b-9645-b45da6af3e19.png' },
   { id: 'Efectivo', label: 'Efectivo', type: 'image', source: 'https://cdn.aglty.io/scotiabank-peru/imagenes/2023/marcas/logo-pagoefectivo-compress.png' },
-  { id: 'Tarjeta', label: 'Tarjeta', type: 'image', source: 'https://www.bancolombia.com/wcm/connect/www.bancolombia.com/26e9b46e-1d59-4d64-a69d-271d3c05128a/catalogo-visas-classic.png?MOD=AJPERES&CACHEID=ROOTWORKSPACE.Z18_K9A401S0P0S950Q3QO9E3608S6-Z18_P1A81140O0T3E0Q244T43F00O4-26e9b46e-1d59-4d64-a69d-271d3c05128a-nXmdE.s' },
+  { id: 'Tarjeta', label: 'Tarjeta', type: 'image', source: 'https://placehold.co/400x250/f0f0f0/333333?text=Tarjeta' },
 ];
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
@@ -253,7 +253,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
     const estadoPago = 'Pagado'; // All methods here are 'Contado'
-    const currentCorrelative = String(correlativo);
+    const currentCorrelative = String(correlative);
     const documentNumber = `${serie}-${currentCorrelative}`;
     
     // Para SUNAT, 'Contado' agrupa Yape, Plin, Efectivo, etc.
@@ -509,7 +509,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                                 )}
                             >
                                 {method.type === 'image' ? (
-                                    <Image src={method.source as string} alt={method.label} width={100} height={40} className="object-contain h-full w-auto" />
+                                    <div className="relative w-full h-full">
+                                      <Image src={method.source as string} alt={method.label} layout="fill" className="object-contain" />
+                                    </div>
                                 ) : (
                                     <span className="flex items-center gap-2">
                                         {React.createElement(method.source as React.ElementType, { className: "h-5 w-5" })}
@@ -656,3 +658,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
