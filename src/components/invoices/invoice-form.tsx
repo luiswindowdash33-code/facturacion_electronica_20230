@@ -82,11 +82,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   }, [total]);
 
   useEffect(() => {
-    // Only update amounts if there's a single payment method selected.
     if (selectedPayments.length === 1) {
-      setPaymentAmounts({ [selectedPayments[0]]: total > 0 ? total.toFixed(2) : '' });
+        const newAmounts: { [key: string]: number | string } = {};
+        newAmounts[selectedPayments[0]] = '';
+        setPaymentAmounts(newAmounts);
     }
-  }, [total]);
+  }, [total, items]);
 
   useEffect(() => {
     setCorrelative(1); 
@@ -117,7 +118,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         : [...selectedPayments, methodId];
 
     if (newSelection.length === 0) {
-      // Don't allow deselection if it's the last one
       toast({ variant: 'destructive', title: 'Atención', description: 'Debe seleccionar al menos un método de pago.' });
       return;
     }
@@ -132,6 +132,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
         if (newSelection.length === 1) {
             newAmounts[newSelection[0]] = total > 0 ? total.toFixed(2) : '';
+        } else {
+             Object.keys(newAmounts).forEach(key => newAmounts[key] = '');
         }
         
         return newAmounts;
@@ -139,11 +141,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
   
   const handlePaymentAmountChange = (methodId: string, amount: string) => {
-      // Allow only numbers and a single decimal point
       const sanitizedAmount = amount.replace(/[^0-9.]/g, '');
       const parts = sanitizedAmount.split('.');
-      if (parts.length > 2) {
-          return; // More than one decimal point
+      if (parts.length > 2 || (parts[1] && parts[1].length > 2)) {
+          return; 
       }
       setPaymentAmounts(prev => ({
           ...prev,
