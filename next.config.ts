@@ -46,6 +46,12 @@ const nextConfig: NextConfig = {
         hostname: 'www.rextie.com',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'www.footloose.pe',
+        port: '',
+        pathname: '/**',
       }
     ],
   },

@@ -41,7 +41,7 @@ type PollingStatus = 'idle' | 'polling' | 'success' | 'error' | 'timeout';
 const paymentMethods = [
   { id: 'Yape', label: 'Yape', type: 'image', source: 'https://cambiafx.pe/api/payment-methods/media/3c896ce1-8501-4db4-9e37-09b27d00762d.png' },
   { id: 'Plin', label: 'Plin', type: 'image', source: 'https://cambiafx.pe/api/payment-methods/media/44b58013-3e3d-464b-9645-b45da6af3e19.png' },
-  { id: 'Efectivo', label: 'Efectivo', type: 'image', source: 'https://cdn.aglty.io/scotiabank-peru/imagenes/2023/marcas/logo-pagoefectivo-compress.png' },
+  { id: 'Efectivo', label: 'Efectivo', type: 'image', source: 'https://www.footloose.pe/arquivos/ids/1369652/pago-efectivo.svg' },
   { id: 'Tarjeta', label: 'Tarjeta', type: 'image', source: 'https://www.rextie.com/assets/images/auth/new-register/visa.svg' },
 ];
 
@@ -510,7 +510,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                             >
                                 {method.type === 'image' ? (
                                     <div className="relative w-full h-full">
-                                      <Image src={method.source as string} alt={method.label} layout="fill" className="object-contain" />
+                                      <Image src={method.source as string} alt={method.label} layout="fill" className="object-contain p-2" />
                                     </div>
                                 ) : (
                                     <span className="flex items-center gap-2">
