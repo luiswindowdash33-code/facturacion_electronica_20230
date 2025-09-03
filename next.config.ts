@@ -22,6 +22,18 @@ const nextConfig: NextConfig = {
         hostname: 'cambiafx.pe',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'www.paysera.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'cdn.aglty.io',
+        port: '',
+        pathname: '/**',
       }
     ],
   },

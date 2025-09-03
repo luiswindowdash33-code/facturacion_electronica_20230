@@ -41,8 +41,8 @@ type PollingStatus = 'idle' | 'polling' | 'success' | 'error' | 'timeout';
 const paymentMethods = [
   { id: 'Yape', label: 'Yape', type: 'image', source: 'https://cambiafx.pe/api/payment-methods/media/3c896ce1-8501-4db4-9e37-09b27d00762d.png' },
   { id: 'Plin', label: 'Plin', type: 'image', source: 'https://cambiafx.pe/api/payment-methods/media/44b58013-3e3d-464b-9645-b45da6af3e19.png' },
-  { id: 'Efectivo', label: 'Efectivo', type: 'icon', source: DollarSign },
-  { id: 'Tarjeta', label: 'Tarjeta', type: 'icon', source: CreditCard },
+  { id: 'Efectivo', label: 'Efectivo', type: 'image', source: 'https://cdn.aglty.io/scotiabank-peru/imagenes/2023/marcas/logo-pagoefectivo-compress.png' },
+  { id: 'Tarjeta', label: 'Tarjeta', type: 'image', source: 'https://www.paysera.com/v2/images/render/2855/4970' },
 ];
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
@@ -504,12 +504,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                                 type="button"
                                 onClick={() => handlePaymentMethodSelect(method.id)}
                                 className={cn(
-                                    "flex items-center justify-center p-3 rounded-md border-2 transition-all",
+                                    "flex items-center justify-center p-3 rounded-md border-2 transition-all h-16",
                                     selectedPayments.includes(method.id) ? "border-primary bg-primary/10" : "border-border bg-transparent hover:bg-muted"
                                 )}
                             >
                                 {method.type === 'image' ? (
-                                    <Image src={method.source as string} alt={method.label} width={60} height={25} style={{ objectFit: 'contain' }} />
+                                    <Image src={method.source as string} alt={method.label} width={80} height={40} style={{ objectFit: 'contain' }} />
                                 ) : (
                                     <span className="flex items-center gap-2">
                                         {React.createElement(method.source as React.ElementType, { className: "h-5 w-5" })}
@@ -656,5 +656,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
