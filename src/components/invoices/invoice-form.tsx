@@ -510,7 +510,15 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                             >
                                 {method.type === 'image' ? (
                                     <div className="relative w-full h-full">
-                                      <Image src={method.source as string} alt={method.label} layout="fill" className={cn("object-contain", method.id !== 'Tarjeta' && 'p-2')} />
+                                      <Image 
+                                        src={method.source as string} 
+                                        alt={method.label} 
+                                        layout="fill" 
+                                        className={cn(
+                                            "object-contain", 
+                                            method.id === 'Yape' ? 'p-1' : 'p-2'
+                                        )}
+                                      />
                                     </div>
                                 ) : (
                                     <span className="flex items-center gap-2">
