@@ -80,7 +80,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setIsClient(true);
     setTotalInWords(numberToWords(total));
      if (selectedPayments.length === 1) {
-      setPaymentAmounts({ [selectedPayments[0]]: total.toFixed(2) });
+      setPaymentAmounts({ [selectedPayments[0]]: total > 0 ? total.toFixed(2) : '' });
     } else {
       // Logic for multiple payments - amounts are managed by user input
     }
@@ -129,7 +129,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         }
 
         if (newSelection.length === 1) {
-            newAmounts[newSelection[0]] = total.toFixed(2);
+            newAmounts[newSelection[0]] = total > 0 ? total.toFixed(2) : '';
         }
         
         return newAmounts;
@@ -137,9 +137,15 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
   
   const handlePaymentAmountChange = (methodId: string, amount: string) => {
+      // Allow only numbers and a single decimal point
+      const sanitizedAmount = amount.replace(/[^0-9.]/g, '');
+      const parts = sanitizedAmount.split('.');
+      if (parts.length > 2) {
+          return; // More than one decimal point
+      }
       setPaymentAmounts(prev => ({
           ...prev,
-          [methodId]: amount,
+          [methodId]: sanitizedAmount,
       }));
   };
 
@@ -541,8 +547,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                           <Label htmlFor={`payment-${methodId}`} className="w-20 text-muted-foreground">{methodId}</Label>
                           <Input 
                               id={`payment-${methodId}`}
-                              type="number"
-                              step="0.01"
+                              type="text"
+                              inputMode="decimal"
                               placeholder="0.00"
                               value={paymentAmounts[methodId] || ''}
                               onChange={(e) => handlePaymentAmountChange(methodId, e.target.value)}
