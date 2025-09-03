@@ -61,7 +61,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   
   const [selectedPayments, setSelectedPayments] = useState<string[]>(['Efectivo']);
-  const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: number | string }>({ Efectivo: 0 });
+  const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: number | string }>({ Efectivo: '' });
 
   const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie: string; correlativo: string } | null>(null);
   const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
@@ -82,12 +82,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   }, [total]);
 
   useEffect(() => {
+    // Only update amounts if there's a single payment method selected.
     if (selectedPayments.length === 1) {
       setPaymentAmounts({ [selectedPayments[0]]: total > 0 ? total.toFixed(2) : '' });
-    } else {
-      // Logic for multiple payments - amounts are managed by user input
     }
-  }, [selectedPayments]); // Removed `total` dependency
+  }, [total]);
 
   useEffect(() => {
     setCorrelative(1); 
@@ -99,7 +98,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setItems([]);
     setDate(new Date());
     setSelectedPayments(['Efectivo']);
-    setPaymentAmounts({Efectivo: 0});
+    setPaymentAmounts({Efectivo: ''});
   };
 
   const handleFullReset = () => {
