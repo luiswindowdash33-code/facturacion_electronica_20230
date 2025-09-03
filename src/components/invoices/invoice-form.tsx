@@ -637,7 +637,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                        <Info className="h-8 w-8 text-blue-500" />
                     </div>
                     <DialogTitle className="text-xl">{confirmationData.documentType} Emitida</DialogTitle>
-                </DialogHeader>
+                </Header>
                 <div className="p-4 space-y-4">
                     <div className="flex justify-between items-center text-lg">
                         <span className="font-medium">{confirmationData.documentType}</span>
