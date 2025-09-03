@@ -311,36 +311,30 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       valorVenta: subTotal,
       subTotal: total,
       mtoImpVenta: total,
-      // The full_request_data field will be used by a background process (n8n secondary workflow)
-      // to populate the detail tables (DETALLE_PRODUCTOS, DETALLE_PAGOS).
-      full_request_data: {
-        estado_pago: estadoPago,
-        metodos_pago_interno: paymentAmounts,
-        details: items.map(item => {
-            const itemIgv = item.total * 0.18;
-            const precioUnitarioConIgv = item.unitPrice * 1.18
-            return {
-              codProducto: item.code,
-              descripcion: item.description,
-              cantidad: item.quantity,
-              unidad: "NIU", 
-              mtoValorUnitario: item.unitPrice,
-              mtoValorVenta: item.total,
-              mtoBaseIgv: item.total,
-              porcentajeIgv: 18,
-              igv: itemIgv,
-              tipAfeIgv: 10,
-              totalImpuestos: itemIgv,
-              mtoPrecioUnitario: precioUnitarioConIgv,
-            };
-          }),
-        legends: [
-          {
-            code: "1000",
-            value: totalInWords,
-          },
-        ],
-      }
+      details: items.map(item => {
+        const itemIgv = item.total * 0.18;
+        const precioUnitarioConIgv = item.unitPrice * 1.18
+        return {
+          codProducto: item.code,
+          descripcion: item.description,
+          cantidad: item.quantity,
+          unidad: "NIU", 
+          mtoValorUnitario: item.unitPrice,
+          mtoValorVenta: item.total,
+          mtoBaseIgv: item.total,
+          porcentajeIgv: 18,
+          igv: itemIgv,
+          tipAfeIgv: 10,
+          totalImpuestos: itemIgv,
+          mtoPrecioUnitario: precioUnitarioConIgv,
+        };
+      }),
+      legends: [
+        {
+          code: "1000",
+          value: totalInWords,
+        },
+      ],
     };
     
     try {
