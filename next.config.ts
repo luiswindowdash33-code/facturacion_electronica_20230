@@ -40,6 +40,12 @@ const nextConfig: NextConfig = {
         hostname: 'www.bancolombia.com',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'www.rextie.com',
+        port: '',
+        pathname: '/**',
       }
     ],
   },
