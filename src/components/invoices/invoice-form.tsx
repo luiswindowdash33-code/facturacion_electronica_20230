@@ -376,7 +376,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
     softReset();
-    setCorrelative(correlative ? correlativo + 1 : 1);
+    setCorrelative(correlative ? correlative + 1 : 1);
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
