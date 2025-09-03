@@ -253,7 +253,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
     const estadoPago = 'Pagado'; // All methods here are 'Contado'
-    const currentCorrelative = String(correlativo);
+    const currentCorrelative = String(correlative);
     const documentNumber = `${serie}-${currentCorrelative}`;
     
     // Para SUNAT, 'Contado' agrupa Yape, Plin, Efectivo, etc.
