@@ -504,12 +504,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                                 type="button"
                                 onClick={() => handlePaymentMethodSelect(method.id)}
                                 className={cn(
-                                    "flex items-center justify-center p-3 rounded-md border-2 transition-all h-16",
+                                    "flex items-center justify-center p-3 rounded-md border-2 transition-all h-20",
                                     selectedPayments.includes(method.id) ? "border-primary bg-primary/10" : "border-border bg-transparent hover:bg-muted"
                                 )}
                             >
                                 {method.type === 'image' ? (
-                                    <Image src={method.source as string} alt={method.label} width={80} height={40} style={{ objectFit: 'contain' }} />
+                                    <Image src={method.source as string} alt={method.label} width={80} height={40} className="object-contain h-full w-auto" />
                                 ) : (
                                     <span className="flex items-center gap-2">
                                         {React.createElement(method.source as React.ElementType, { className: "h-5 w-5" })}
