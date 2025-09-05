@@ -42,6 +42,7 @@ export default function NewCreditNotePage() {
   const [creditNoteSerie, setCreditNoteSerie] = useState('FC01');
 
   useEffect(() => {
+    // This effect runs only on the client, after hydration, preventing mismatches
     setDate(new Date());
   }, []);
 
