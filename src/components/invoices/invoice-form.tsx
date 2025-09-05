@@ -163,8 +163,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
 
     let attempts = 0;
-    const maxAttempts = 10;
-    const pollInterval = 3000;
+    const maxAttempts = 10; // 10 attempts
+    const pollInterval = 3000; // 3 seconds
 
     const intervalId = setInterval(async () => {
       attempts++;
@@ -208,14 +208,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       }
     }, pollInterval);
 
-    // Original:
-    // return () => clearInterval(intervalId);
-    // Fixed: The polling must stop when SUNAT returns success or error
-    return () => {
-      if (pollingStatus === 'success' || pollingStatus === 'error') {
-          clearInterval(intervalId);
-      }
-    }
+    return () => clearInterval(intervalId);
   }, [lastSubmittedInvoice, pollingStatus]);
   
   const handleProductSelect = (product: typeof products[0]) => {
@@ -545,7 +538,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                                       <Image 
                                         src={method.source as string} 
                                         alt={method.label} 
-                                        layout="fill" 
+                                        fill={true}
                                         className={cn(
                                             "object-contain", 
                                             method.id === 'Yape' && 'p-0',
@@ -700,5 +693,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
 
     
