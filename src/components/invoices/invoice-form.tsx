@@ -269,7 +269,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const currentCorrelative = String(correlative);
     const documentNumber = `${serie}-${currentCorrelative}`;
     
-    // Para SUNAT, 'Contado' agrupa Yape, Plin, Efectivo, etc.
     const formaPagoSunat = 'Contado';
 
     const payments = selectedPayments.map(method => ({
@@ -344,7 +343,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           value: totalInWords,
         },
       ],
-      payments: payments // <-- AQUÍ AÑADIMOS LA CAJITA DE PAGOS
+      payments: payments
     };
     
     try {
