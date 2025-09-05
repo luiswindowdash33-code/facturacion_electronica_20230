@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -76,6 +77,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const difference = total - totalPaid;
   
   useEffect(() => {
+    // This effect runs only on the client, after hydration
     setDate(new Date());
   }, []);
 
@@ -107,7 +109,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const handleFullReset = () => {
     softReset();
-    setCorrelative(correlative ? correlativo + 1 : 1);
+    setCorrelative(prevCorrelative => (prevCorrelative ? prevCorrelative + 1 : 1));
     setLastSubmittedInvoice(null);
     setPollingStatus('idle');
     setPrintablePdfUrl(null);
