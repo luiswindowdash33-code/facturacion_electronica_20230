@@ -554,8 +554,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   <div className="space-y-2 pt-4">
                     {selectedPayments.map((methodId) => (
                       <div key={methodId} className="flex items-center gap-2">
-                          <Label htmlFor={`payment-${methodId}`} className="w-20 text-muted-foreground">{methodId}</Label>
-                          <Input 
+                          <Label htmlFor={`payment-${methodId}`} className="w-20 text-muted-foreground">{methodId}</Label>                          <Input 
                               id={`payment-${methodId}`}
                               type="text"
                               inputMode="decimal"
@@ -685,5 +684,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
