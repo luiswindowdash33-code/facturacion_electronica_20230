@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -47,7 +46,7 @@ const paymentMethods = [
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
   const { toast } = useToast();
-  const [date, setDate] = useState<Date | undefined>(new Date());
+  const [date, setDate] = useState<Date | undefined>(undefined);
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
   const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string} | null>(null);
@@ -76,6 +75,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const totalPaid = Object.values(paymentAmounts).reduce((acc, amount) => acc + (Number(amount) || 0), 0);
   const difference = total - totalPaid;
   
+  useEffect(() => {
+    setDate(new Date());
+  }, []);
+
   useEffect(() => {
     setIsClient(true);
     setTotalInWords(numberToWords(total));
@@ -376,7 +379,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
     softReset();
-    setCorrelative(correlative ? correlative + 1 : 1);
+    setCorrelative(correlative ? correlativo + 1 : 1);
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
