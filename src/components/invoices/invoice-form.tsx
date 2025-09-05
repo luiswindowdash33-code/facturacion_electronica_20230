@@ -170,7 +170,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const { data, error } = await supabaseClient
           .from('FACTURACION SUNAT')
           .select('sunat_success, pdf_url')
-          .eq('serie_correlativo', `${lastSubmittedInvoice.serie}-${lastSubmittedInvoice.correlativo}`)
+          .eq('serie_correlativo', `${lastSubmittedInvoice.serie}-${lastSubmittedInvoice.correlative}`)
           .maybeSingle();
           
         if (error) {
@@ -464,7 +464,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={serie} readOnly />
-                  <Input value={correlative !== null ? correlativo : 'Cargando...'} readOnly />
+                  <Input value={correlative !== null ? correlative : 'Cargando...'} readOnly />
                 </div>
               </div>
               <div className="space-y-2">
@@ -684,3 +684,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
