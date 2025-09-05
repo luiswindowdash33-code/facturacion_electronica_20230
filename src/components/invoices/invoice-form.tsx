@@ -162,7 +162,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     setPollingStatus('polling');
     let attempts = 0;
-    const maxAttempts = 10; 
+    const maxAttempts = 20; // Increased attempts
+    const pollInterval = 5000; // Increased interval to 5 seconds
 
     const intervalId = setInterval(async () => {
       attempts++;
@@ -177,28 +178,34 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           console.error("Error polling Supabase:", error.message);
           setPollingStatus('error');
           clearInterval(intervalId);
+          return;
         }
 
-        if (data && data.sunat_success === true) {
-          setPollingStatus('success');
-          setPrintablePdfUrl(data.pdf_url);
-          clearInterval(intervalId);
-        } else if (data && data.sunat_success === false) {
-           setPollingStatus('error');
-           clearInterval(intervalId);
+        if (data) {
+          if (data.sunat_success === true) {
+            setPollingStatus('success');
+            setPrintablePdfUrl(data.pdf_url);
+            clearInterval(intervalId);
+            return;
+          } else if (data.sunat_success === false) {
+             setPollingStatus('error');
+             clearInterval(intervalId);
+             return;
+          }
         }
 
       } catch (e) {
         console.error("Exception during polling:", e);
         setPollingStatus('error');
         clearInterval(intervalId);
+        return;
       }
 
       if (attempts >= maxAttempts) {
         setPollingStatus('timeout');
         clearInterval(intervalId);
       }
-    }, 3000); 
+    }, pollInterval); 
 
     return () => clearInterval(intervalId);
   }, [lastSubmittedInvoice]);
@@ -684,5 +691,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
