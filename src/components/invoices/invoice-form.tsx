@@ -109,7 +109,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const handleFullReset = () => {
     softReset();
-    setCorrelative(prevCorrelative => (prevCorrelative ? prevCorrelative + 1 : 1));
+    setCorrelative(prev => (prev ? prev + 1 : 1));
     setLastSubmittedInvoice(null);
     setPollingStatus('idle');
     setPrintablePdfUrl(null);
@@ -266,12 +266,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const companyData = branchData[activeBranchId];
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const estadoPago = 'Pagado'; // All methods here are 'Contado'
     const currentCorrelative = String(correlative);
     const documentNumber = `${serie}-${currentCorrelative}`;
     
     // Para SUNAT, 'Contado' agrupa Yape, Plin, Efectivo, etc.
     const formaPagoSunat = 'Contado';
+
+    const payments = selectedPayments.map(method => ({
+      metodo_pago: method,
+      monto: Number(paymentAmounts[method] || 0)
+    }));
 
     const invoiceData = {
       ublVersion: "2.1",
@@ -340,6 +344,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           value: totalInWords,
         },
       ],
+      payments: payments // <-- AQUÍ AÑADIMOS LA CAJITA DE PAGOS
     };
     
     try {
@@ -460,7 +465,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={serie} readOnly />
-                  <Input value={correlative !== null ? correlative : 'Cargando...'} readOnly />
+                  <Input value={correlative !== null ? correlativo : 'Cargando...'} readOnly />
                 </div>
               </div>
               <div className="space-y-2">
@@ -681,3 +686,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
