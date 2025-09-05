@@ -158,12 +158,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
 
   useEffect(() => {
-    if (!lastSubmittedInvoice) return;
+    if (!lastSubmittedInvoice || pollingStatus !== 'polling') {
+      return;
+    }
 
-    setPollingStatus('polling');
     let attempts = 0;
-    const maxAttempts = 20; // Increased attempts
-    const pollInterval = 5000; // Increased interval to 5 seconds
+    const maxAttempts = 10;
+    const pollInterval = 3000;
 
     const intervalId = setInterval(async () => {
       attempts++;
@@ -173,7 +174,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           .select('sunat_success, pdf_url')
           .eq('serie_correlativo', `${lastSubmittedInvoice.serie}-${lastSubmittedInvoice.correlative}`)
           .maybeSingle();
-          
+
         if (error) {
           console.error("Error polling Supabase:", error.message);
           setPollingStatus('error');
@@ -188,9 +189,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             clearInterval(intervalId);
             return;
           } else if (data.sunat_success === false) {
-             setPollingStatus('error');
-             clearInterval(intervalId);
-             return;
+            setPollingStatus('error');
+            clearInterval(intervalId);
+            return;
           }
         }
 
@@ -205,10 +206,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         setPollingStatus('timeout');
         clearInterval(intervalId);
       }
-    }, pollInterval); 
+    }, pollInterval);
 
-    return () => clearInterval(intervalId);
-  }, [lastSubmittedInvoice]);
+    // Original:
+    // return () => clearInterval(intervalId);
+    // Fixed: The polling must stop when SUNAT returns success or error
+    return () => {
+      if (pollingStatus === 'success' || pollingStatus === 'error') {
+          clearInterval(intervalId);
+      }
+    }
+  }, [lastSubmittedInvoice, pollingStatus]);
   
   const handleProductSelect = (product: typeof products[0]) => {
     if (pollingStatus !== 'idle') {
@@ -370,6 +378,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         }
       
         setLastSubmittedInvoice({ serie, correlativo: currentCorrelative });
+        setPollingStatus('polling');
         setConfirmationData({
             documentNumber,
             documentType: type === 'factura' ? 'Factura' : 'Boleta',
@@ -691,3 +700,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
