@@ -163,8 +163,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
 
     let attempts = 0;
-    const maxAttempts = 10; // 10 attempts
-    const pollInterval = 3000; // 3 seconds
+    const maxAttempts = 10;
+    const pollInterval = 3000; 
 
     const intervalId = setInterval(async () => {
       attempts++;
@@ -172,7 +172,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const { data, error } = await supabaseClient
           .from('FACTURACION SUNAT')
           .select('sunat_success, pdf_url')
-          .eq('serie_correlativo', `${lastSubmittedInvoice.serie}-${lastSubmittedInvoice.correlative}`)
+          .eq('serie', lastSubmittedInvoice.serie)
+          .eq('correlativo', lastSubmittedInvoice.correlative)
           .maybeSingle();
 
         if (error) {
@@ -693,7 +694,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
-
-    
