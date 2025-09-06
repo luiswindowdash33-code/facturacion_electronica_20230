@@ -19,8 +19,6 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
 import { mockInvoices, branchData } from "@/lib/data";
-import { supabaseClient } from "@/lib/supabaseClient";
-
 
 export default function NewCreditNotePage() {
   const { toast } = useToast();
@@ -187,7 +185,7 @@ export default function NewCreditNotePage() {
       mtoOperGravadas: subTotal,
       mtoIGV: igv,
       totalImpuestos: igv,
-      mtoImpVenta: total,
+      mtoImpVenta: total, // The total is sent as a positive value
       details: items.map(item => {
         const itemIgv = item.total * 0.18;
         const precioUnitarioConIgv = item.unitPrice * 1.18;
@@ -426,7 +424,7 @@ export default function NewCreditNotePage() {
                 <div className="text-xs text-muted-foreground pt-2">
                   {isClient ? (
                       <>
-                        SON: {totalInWords}
+                        SON: {numberToWords(total)}
                       </>
                     ) : (
                       <>
@@ -457,3 +455,5 @@ export default function NewCreditNotePage() {
     </>
   );
 }
+
+    
