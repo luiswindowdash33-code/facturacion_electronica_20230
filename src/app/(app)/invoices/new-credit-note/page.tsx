@@ -8,22 +8,24 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, Archive, Search, Loader2 } from "lucide-react";
+import { CalendarIcon, Archive, Search, Loader2, CheckCircle, AlertTriangle, Info } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { ClientForm } from "@/components/clients/client-form";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
 import { mockInvoices, branchData } from "@/lib/data";
+import { supabaseClient } from "@/lib/supabaseClient";
+import { Badge } from "@/components/ui/badge";
+
+type PollingStatus = 'idle' | 'polling' | 'success' | 'error' | 'timeout';
 
 export default function NewCreditNotePage() {
   const { toast } = useToast();
   const [date, setDate] = useState<Date | undefined>(undefined);
-  const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [clientName, setClientName] = useState('');
   const [clientDoc, setClientDoc] = useState('');
@@ -38,6 +40,12 @@ export default function NewCreditNotePage() {
   const [affectedDocSerie, setAffectedDocSerie] = useState('F001');
   const [affectedDocCorrelative, setAffectedDocCorrelative] = useState('');
   const [creditNoteSerie, setCreditNoteSerie] = useState('FC01');
+  
+  const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
+  const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string} | null>(null);
+  const [lastSubmittedCreditNote, setLastSubmittedCreditNote] = useState<{ serie: string; correlativo: string } | null>(null);
+  const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
+  const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
 
   useEffect(() => {
     // This effect runs only on the client, after hydration, preventing mismatches
@@ -48,21 +56,29 @@ export default function NewCreditNotePage() {
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
 
-  // Placeholder for correlative logic. Does not affect Supabase.
   useEffect(() => {
     setCorrelative(1);
   }, [creditNoteSerie]);
 
-  const resetForm = () => {
+  const softReset = () => {
     setAffectedDocCorrelative('');
     setClientName('');
     setClientDoc('');
     setItems([]);
     setDate(new Date());
-    setCorrelative(correlative ? correlative + 1 : 1);
-  };
+  }
+
+  const handleFullReset = () => {
+    softReset();
+    setCorrelative(prev => (prev ? prev + 1 : 1));
+    setLastSubmittedCreditNote(null);
+    setPollingStatus('idle');
+    setPrintablePdfUrl(null);
+    setConfirmationData(null);
+  }
   
   const handleAffectedDocTypeChange = (value: string) => {
+    if (pollingStatus !== 'idle') handleFullReset();
     setAffectedDocType(value);
     if (value === '01') {
       setAffectedDocSerie('F001');
@@ -102,6 +118,8 @@ export default function NewCreditNotePage() {
   };
   
   const handleSearchInvoice = () => {
+    if (pollingStatus !== 'idle') handleFullReset();
+    
     const foundInvoice = mockInvoices.find(
       (inv) => inv.serie === affectedDocSerie && inv.correlativo === affectedDocCorrelative
     );
@@ -133,6 +151,60 @@ export default function NewCreditNotePage() {
     }
   };
 
+  useEffect(() => {
+    if (!lastSubmittedCreditNote || pollingStatus !== 'polling') {
+      return;
+    }
+
+    let attempts = 0;
+    const maxAttempts = 10;
+    const pollInterval = 3000; 
+
+    const intervalId = setInterval(async () => {
+      attempts++;
+      try {
+        const { data, error } = await supabaseClient
+          .from('FACTURACION SUNAT')
+          .select('sunat_success, pdf_url')
+          .eq('serie_correlativo', `${lastSubmittedCreditNote.serie}-${lastSubmittedCreditNote.correlativo}`)
+          .maybeSingle();
+
+        if (error) {
+          console.error("Error polling Supabase:", error.message);
+          setPollingStatus('error');
+          clearInterval(intervalId);
+          return;
+        }
+
+        if (data) {
+          if (data.sunat_success === true) {
+            setPollingStatus('success');
+            setPrintablePdfUrl(data.pdf_url);
+            clearInterval(intervalId);
+            return;
+          } else if (data.sunat_success === false) {
+            setPollingStatus('error');
+            clearInterval(intervalId);
+            return;
+          }
+        }
+
+      } catch (e) {
+        console.error("Exception during polling:", e);
+        setPollingStatus('error');
+        clearInterval(intervalId);
+        return;
+      }
+
+      if (attempts >= maxAttempts) {
+        setPollingStatus('timeout');
+        clearInterval(intervalId);
+      }
+    }, pollInterval);
+
+    return () => clearInterval(intervalId);
+  }, [lastSubmittedCreditNote, pollingStatus]);
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!correlative) {
@@ -146,6 +218,7 @@ export default function NewCreditNotePage() {
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
     const currentCorrelative = String(correlative);
+    const documentNumber = `${creditNoteSerie}-${currentCorrelative}`;
 
     const creditNoteData = {
       ublVersion: "2.1",
@@ -185,7 +258,7 @@ export default function NewCreditNotePage() {
       mtoOperGravadas: subTotal,
       mtoIGV: igv,
       totalImpuestos: igv,
-      mtoImpVenta: total, // The total is sent as a positive value
+      mtoImpVenta: total,
       details: items.map(item => {
         const itemIgv = item.total * 0.18;
         const precioUnitarioConIgv = item.unitPrice * 1.18;
@@ -223,15 +296,18 @@ export default function NewCreditNotePage() {
             throw new Error(`Error en la API de n8n: ${response.status} ${response.statusText} - ${errorBody}`);
         }
       
-      toast({
-          title: '¡Nota de Crédito Emitida!',
-          description: `El comprobante ${creditNoteSerie}-${currentCorrelative} ha sido generado correctamente.`,
-      });
+        setLastSubmittedCreditNote({ serie: creditNoteSerie, correlativo: currentCorrelative });
+        setPollingStatus('polling');
+        setConfirmationData({
+            documentNumber,
+            documentType: 'Nota de Crédito',
+        });
+        setIsConfirmationModalOpen(true);
       
-      resetForm();
 
     } catch (error: any) {
       console.error("Error al emitir nota de crédito:", error);
+      setPollingStatus('error');
       toast({
         variant: "destructive",
         title: "Error al emitir",
@@ -240,6 +316,12 @@ export default function NewCreditNotePage() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleCloseConfirmationModal = () => {
+    setIsConfirmationModalOpen(false);
+    softReset();
+    setCorrelative(prev => (prev ? prev + 1 : 1));
   };
 
 
@@ -315,7 +397,10 @@ export default function NewCreditNotePage() {
                               placeholder="Correlativo" 
                               className="w-[110px]"
                               value={affectedDocCorrelative} 
-                              onChange={(e) => setAffectedDocCorrelative(e.target.value)}
+                              onChange={(e) => {
+                                if (pollingStatus !== 'idle') handleFullReset();
+                                setAffectedDocCorrelative(e.target.value)
+                              }}
                             />
                             <Button type="button" className="px-3" onClick={handleSearchInvoice}>
                                 <Search className="h-4 w-4"/>
@@ -327,6 +412,7 @@ export default function NewCreditNotePage() {
                         <Select 
                             value={reason.code} 
                             onValueChange={(value) => {
+                                if (pollingStatus !== 'idle') handleFullReset();
                                 const newReason = value === '01' 
                                     ? { code: '01', description: 'Anulación de la operación' }
                                     : { code: '07', description: 'Devolución por item' };
@@ -380,7 +466,9 @@ export default function NewCreditNotePage() {
                       <Button
                         type="button"
                         variant={"outline"}
-                        className={cn("w-full justify-start text-left font-normal",!date && "text-muted-foreground")}>
+                        className={cn("w-full justify-start text-left font-normal",!date && "text-muted-foreground")}
+                        onClick={() => { if (pollingStatus !== 'idle') handleFullReset(); }}
+                      >
                         <CalendarIcon className="mr-2 h-4 w-4" />
                         {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
                       </Button>
@@ -392,7 +480,7 @@ export default function NewCreditNotePage() {
                 </div>
                  <div className="space-y-2">
                     <Label>Moneda</Label>
-                    <Select defaultValue="PEN">
+                    <Select defaultValue="PEN" onValueChange={() => { if (pollingStatus !== 'idle') handleFullReset(); }}>
                         <SelectTrigger>
                             <SelectValue />
                         </SelectTrigger>
@@ -435,23 +523,80 @@ export default function NewCreditNotePage() {
                       </>
                   )}
                 </div>
+                 {pollingStatus !== 'idle' && (
+                  <div className="pt-2 text-sm text-center">
+                      {pollingStatus === 'polling' && (
+                          <div className="flex items-center justify-center text-muted-foreground">
+                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                              <span>Consultando estado SUNAT...</span>
+                          </div>
+                      )}
+                      {pollingStatus === 'success' && (
+                           <div className="flex items-center justify-center text-green-600 font-semibold">
+                              <CheckCircle className="mr-2 h-4 w-4" />
+                              <span>Estado: Aceptado</span>
+                          </div>
+                      )}
+                      {(pollingStatus === 'error' || pollingStatus === 'timeout') && (
+                           <div className="flex items-center justify-center text-red-600 font-semibold">
+                              <AlertTriangle className="mr-2 h-4 w-4" />
+                              <span>Error en la consulta.</span>
+                          </div>
+                      )}
+                  </div>
+                )}
               </CardContent>
             </Card>
-             <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading || !correlative}>
-               {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Emitir Nota de Crédito'}
+            <div className="space-y-2">
+             <Button type="submit" className="w-full" size="lg" disabled={items.length === 0 || !clientDoc || isLoading || !correlative || pollingStatus !== 'idle'}>
+               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Enviando...</> : 'Emitir Nota de Crédito'}
              </Button>
+             {lastSubmittedCreditNote && (
+                <Button 
+                    type="button" 
+                    variant="outline" 
+                    className="w-full" 
+                    size="lg"
+                    disabled={pollingStatus !== 'success'}
+                    onClick={() => printablePdfUrl && window.open(printablePdfUrl, '_blank')}
+                >
+                  Imprimir
+                </Button>
+              )}
+            </div>
           </div>
         </form>
       </div>
 
-      <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}>
-        <DialogContent className="sm:max-w-[650px]">
-          <DialogHeader>
-            <DialogTitle>Cliente</DialogTitle>
-          </DialogHeader>
-          <ClientForm onSave={() => setIsClientModalOpen(false)} onCancel={() => setIsClientModalOpen(false)}/>
-        </DialogContent>
-      </Dialog>
+       {confirmationData && (
+        <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => {
+          if (!isOpen) {
+            handleCloseConfirmationModal();
+          }
+          setIsConfirmationModalOpen(isOpen);
+        }}>
+            <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
+                <DialogHeader className="items-center text-center">
+                    <div className="rounded-full bg-blue-100 p-3">
+                       <Info className="h-8 w-8 text-blue-500" />
+                    </div>
+                    <DialogTitle className="text-xl">{confirmationData.documentType} Emitida</DialogTitle>
+                </DialogHeader>
+                <div className="p-4 space-y-4">
+                    <div className="flex justify-between items-center text-lg">
+                        <span className="font-medium">{confirmationData.documentType}</span>
+                        <Badge variant="secondary">{confirmationData.documentNumber}</Badge>
+                    </div>
+                    <p className="text-center text-muted-foreground pt-2">
+                      El comprobante ha sido enviado para su procesamiento.
+                    </p>
+                </div>
+                <DialogFooter>
+                    <Button onClick={handleCloseConfirmationModal} className="w-full">OK</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+      )}
     </>
   );
 }
