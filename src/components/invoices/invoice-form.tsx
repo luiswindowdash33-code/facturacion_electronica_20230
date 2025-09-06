@@ -172,7 +172,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const { data, error } = await supabaseClient
           .from('FACTURACION SUNAT')
           .select('sunat_success, pdf_url')
-          .eq('serie_correlativo', `${lastSubmittedInvoice.serie}-${lastSubmittedInvoice.correlative}`)
+          .eq('serie_correlativo', `${lastSubmittedInvoice.serie}-${lastSubmittedInvoice.correlativo}`)
           .maybeSingle();
 
         if (error) {
