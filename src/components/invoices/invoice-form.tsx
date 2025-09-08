@@ -79,6 +79,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const difference = total - totalPaid;
   
   const tipoDocCod = type === 'factura' ? '01' : '03';
+  const currentSeriePrefix = type === 'factura' ? 'F' : 'B';
 
   useEffect(() => {
     setDate(new Date());
@@ -91,6 +92,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         .from('series_correlativos')
         .select('serie, correlativo_actual')
         .eq('tipo_documento', tipoDocCod)
+        .eq('serie_prefijo', currentSeriePrefix)
         .eq('sucursal_id', activeBranchId)
         .single();
 
@@ -108,16 +110,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         nextCorrelative = data.correlativo_actual + 1;
     }
     
-    const prefix = tipoDocCod === '01' ? 'F' : 'B';
-    setSeriePrefix(prefix);
+    setSeriePrefix(currentSeriePrefix);
     setSerie(String(currentSerie).padStart(3, '0'));
     setCorrelative(nextCorrelative);
   };
   
-  const updateCorrelative = async () => {
+  const updateCorrelative = async (prefix: string) => {
       const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
       const { error } = await supabaseClient.rpc('actualizar_correlativo', {
           p_tipo_documento: tipoDocCod,
+          p_serie_prefijo: prefix,
           p_sucursal_id: activeBranchId,
       });
 
@@ -421,7 +423,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             throw new Error(`Error en la API de n8n: ${response.status} ${response.statusText} - ${errorBody}`);
         }
       
-        await updateCorrelative();
+        await updateCorrelative(seriePrefix);
 
         setLastSubmittedInvoice({ serie: fullSerie, correlativo: currentCorrelative });
         setPollingStatus('polling');

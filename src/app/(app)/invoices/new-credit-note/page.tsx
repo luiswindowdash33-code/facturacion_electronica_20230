@@ -92,7 +92,7 @@ export default function NewCreditNotePage() {
   
   const updateCorrelative = async (prefix: string) => {
       const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
-      const { error } = await supabaseClient.rpc('actualizar_correlativo_nc', {
+      const { error } = await supabaseClient.rpc('actualizar_correlativo', {
           p_tipo_documento: tipoDocCod,
           p_serie_prefijo: prefix,
           p_sucursal_id: activeBranchId,
