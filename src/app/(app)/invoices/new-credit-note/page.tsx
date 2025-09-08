@@ -32,33 +32,84 @@ export default function NewCreditNotePage() {
   const [clientDocType, setClientDocType] = useState('6');
   const [totalInWords, setTotalInWords] = useState('');
   const [isClient, setIsClient] = useState(false);
-  const [correlative, setCorrelative] = useState<number | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
   const [reason, setReason] = useState({ code: '01', description: 'Anulación de la operación' }); // 01: Anulación de la operación
+  const [isLoading, setIsLoading] = useState(false);
 
   const [affectedDocType, setAffectedDocType] = useState('01'); // '01' for Factura, '03' for Boleta
   const [affectedDocSerie, setAffectedDocSerie] = useState('F001');
   const [affectedDocCorrelative, setAffectedDocCorrelative] = useState('');
-  const [creditNoteSerie, setCreditNoteSerie] = useState('FC01');
   
+  const [serie, setSerie] = useState<string>('');
+  const [correlative, setCorrelative] = useState<number | null>(null);
+  const [seriePrefix, setSeriePrefix] = useState('');
+
   const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
   const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string} | null>(null);
   const [lastSubmittedCreditNote, setLastSubmittedCreditNote] = useState<{ serie: string; correlativo: string } | null>(null);
   const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
+  
+  const tipoDocCod = '07';
 
   useEffect(() => {
-    // This effect runs only on the client, after hydration, preventing mismatches
     setDate(new Date());
   }, []);
 
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
+  
+  const fetchCorrelative = async () => {
+    const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
+    
+    // El prefijo de la serie de NC depende del documento afectado
+    const prefix = affectedDocType === '01' ? 'FC' : 'BC';
+    const tipoDocNC = '07';
+
+    const { data, error } = await supabaseClient
+        .from('series_correlativos')
+        .select('serie, correlativo_actual')
+        .eq('tipo_documento', tipoDocNC)
+        .eq('serie_prefijo', prefix) // Filtramos también por prefijo FC o BC
+        .eq('sucursal_id', activeBranchId)
+        .single();
+
+    let currentSerie = 1;
+    let nextCorrelative = 1;
+
+    if (error && error.code !== 'PGRST116') { // No rows returned
+        console.error('Error fetching correlative:', error);
+        toast({ variant: 'destructive', title: 'Error', description: 'No se pudo obtener el correlativo para la Nota de Crédito.' });
+        return;
+    }
+
+    if (data) {
+        currentSerie = data.serie;
+        nextCorrelative = data.correlativo_actual + 1;
+    }
+    
+    setSeriePrefix(prefix);
+    setSerie(String(currentSerie).padStart(2, '0'));
+    setCorrelative(nextCorrelative);
+  };
+  
+  const updateCorrelative = async (prefix: string) => {
+      const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
+      const { error } = await supabaseClient.rpc('actualizar_correlativo_nc', {
+          p_tipo_documento: '07',
+          p_serie_prefijo: prefix,
+          p_sucursal_id: activeBranchId,
+      });
+
+      if (error) {
+          console.error("Error al actualizar correlativo de NC:", error);
+          toast({ variant: "destructive", title: "Error Crítico", description: "No se pudo actualizar el correlativo de la Nota de Crédito." });
+      }
+  };
 
   useEffect(() => {
-    setCorrelative(1);
-  }, [creditNoteSerie]);
+    fetchCorrelative();
+  }, [affectedDocType]);
 
   const softReset = () => {
     setAffectedDocCorrelative('');
@@ -70,7 +121,7 @@ export default function NewCreditNotePage() {
 
   const handleFullReset = () => {
     softReset();
-    setCorrelative(prev => (prev ? prev + 1 : 1));
+    fetchCorrelative();
     setLastSubmittedCreditNote(null);
     setPollingStatus('idle');
     setPrintablePdfUrl(null);
@@ -80,13 +131,7 @@ export default function NewCreditNotePage() {
   const handleAffectedDocTypeChange = (value: string) => {
     if (pollingStatus !== 'idle') handleFullReset();
     setAffectedDocType(value);
-    if (value === '01') {
-      setAffectedDocSerie('F001');
-      setCreditNoteSerie('FC01');
-    } else {
-      setAffectedDocSerie('B001');
-      setCreditNoteSerie('BC01');
-    }
+    setAffectedDocSerie(value === '01' ? 'F001' : 'B001');
     setAffectedDocCorrelative('');
     setClientName('');
     setClientDoc('');
@@ -207,7 +252,7 @@ export default function NewCreditNotePage() {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!correlative) {
+    if (!correlative || !serie) {
         toast({ variant: "destructive", title: "Error", description: "El correlativo no se ha cargado. Por favor, espere." });
         return;
     }
@@ -215,15 +260,16 @@ export default function NewCreditNotePage() {
 
     const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
     const companyData = branchData[activeBranchId];
+    const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
     const currentCorrelative = String(correlative);
-    const documentNumber = `${creditNoteSerie}-${currentCorrelative}`;
+    const documentNumber = `${fullSerie}-${currentCorrelative}`;
 
     const creditNoteData = {
       ublVersion: "2.1",
       tipoDoc: "07",
-      serie: creditNoteSerie,
+      serie: fullSerie,
       correlativo: currentCorrelative,
       fechaEmision: formattedDate,
       tipDocAfectado: affectedDocType,
@@ -296,7 +342,9 @@ export default function NewCreditNotePage() {
             throw new Error(`Error en la API de n8n: ${response.status} ${response.statusText} - ${errorBody}`);
         }
       
-        setLastSubmittedCreditNote({ serie: creditNoteSerie, correlativo: currentCorrelative });
+        await updateCorrelative(seriePrefix);
+
+        setLastSubmittedCreditNote({ serie: fullSerie, correlativo: currentCorrelative });
         setPollingStatus('polling');
         setConfirmationData({
             documentNumber,
@@ -320,10 +368,10 @@ export default function NewCreditNotePage() {
 
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
-    softReset();
-    setCorrelative(prev => (prev ? prev + 1 : 1));
+    handleFullReset();
   };
-
+  
+  const fullSerie = `${seriePrefix}${serie}`;
 
   return (
     <>
@@ -455,8 +503,8 @@ export default function NewCreditNotePage() {
                 <div className="space-y-2">
                   <Label>Serie y Correlativo</Label>
                   <div className="flex gap-2">
-                     <Input className="w-[120px]" value={creditNoteSerie} readOnly />
-                    <Input value={correlative !== null ? correlative : 'Cargando...'} readOnly />
+                     <Input className="w-[120px]" value={fullSerie || 'Cargando...'} readOnly />
+                     <Input value={correlative !== null ? correlative : '...'} readOnly />
                   </div>
                 </div>
                 <div className="space-y-2">
@@ -600,3 +648,5 @@ export default function NewCreditNotePage() {
     </>
   );
 }
+
+    

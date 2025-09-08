@@ -56,7 +56,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [clientDoc, setClientDoc] = useState('');
   const [totalInWords, setTotalInWords] = useState('');
   const [isClient, setIsClient] = useState(false);
+  
+  const [serie, setSerie] = useState<string>('');
   const [correlative, setCorrelative] = useState<number | null>(null);
+  const [seriePrefix, setSeriePrefix] = useState('');
+  
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
   const [isLoading, setIsLoading] = useState(false);
   
@@ -67,8 +71,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
 
-  const serie = type === 'factura' ? 'F001' : 'B001';
-
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
@@ -76,10 +78,62 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const totalPaid = Object.values(paymentAmounts).reduce((acc, amount) => acc + (Number(amount) || 0), 0);
   const difference = total - totalPaid;
   
+  const tipoDocCod = type === 'factura' ? '01' : '03';
+
   useEffect(() => {
-    // This effect runs only on the client, after hydration
     setDate(new Date());
   }, []);
+  
+  const fetchCorrelative = async () => {
+    const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
+    
+    const { data, error } = await supabaseClient
+        .from('series_correlativos')
+        .select('serie, correlativo_actual')
+        .eq('tipo_documento', tipoDocCod)
+        .eq('sucursal_id', activeBranchId)
+        .single();
+
+    let currentSerie = 1;
+    let nextCorrelative = 1;
+
+    if (error && error.code !== 'PGRST116') { // PGRST116 is "No rows returned"
+        console.error('Error fetching correlative:', error);
+        toast({ variant: 'destructive', title: 'Error', description: 'No se pudo obtener el correlativo.' });
+        return;
+    }
+
+    if (data) {
+        currentSerie = data.serie;
+        nextCorrelative = data.correlativo_actual + 1;
+    }
+    
+    const prefix = tipoDocCod === '01' ? 'F' : 'B';
+    setSeriePrefix(prefix);
+    setSerie(String(currentSerie).padStart(3, '0'));
+    setCorrelative(nextCorrelative);
+  };
+  
+  const updateCorrelative = async () => {
+      const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
+      const { error } = await supabaseClient.rpc('actualizar_correlativo', {
+          p_tipo_documento: tipoDocCod,
+          p_sucursal_id: activeBranchId,
+      });
+
+      if (error) {
+          console.error("Error al actualizar correlativo en Supabase:", error);
+          toast({
+              variant: "destructive",
+              title: "Error Crítico",
+              description: "No se pudo actualizar el correlativo en la base de datos. Contacte a soporte."
+          });
+      }
+  };
+
+  useEffect(() => {
+    fetchCorrelative();
+  }, [type]);
 
   useEffect(() => {
     setIsClient(true);
@@ -94,10 +148,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
   }, [total, items]);
 
-  useEffect(() => {
-    setCorrelative(1); 
-  }, [serie]);
-
   const softReset = () => {
     setClientName('');
     setClientDoc('');
@@ -109,7 +159,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const handleFullReset = () => {
     softReset();
-    setCorrelative(prev => (prev ? prev + 1 : 1));
+    fetchCorrelative(); // Vuelve a cargar el siguiente correlativo
     setLastSubmittedInvoice(null);
     setPollingStatus('idle');
     setPrintablePdfUrl(null);
@@ -264,7 +314,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!correlative) {
+    if (!correlative || !serie) {
         toast({ variant: "destructive", title: "Error", description: "El correlativo no se ha cargado. Por favor, espere." });
         return;
     }
@@ -272,10 +322,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
     const companyData = branchData[activeBranchId];
+    const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
     const currentCorrelative = String(correlative);
-    const documentNumber = `${serie}-${currentCorrelative}`;
+    const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
     const formaPagoSunat = 'Contado';
 
@@ -288,8 +339,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       ublVersion: "2.1",
       fecVencimiento: formattedDate,
       tipoOperacion: "0101",
-      tipoDoc: type === 'factura' ? "01" : "03",
-      serie,
+      tipoDoc: tipoDocCod,
+      serie: fullSerie,
       correlativo: currentCorrelative,
       fechaEmision: formattedDate,
       formaPago: {
@@ -370,7 +421,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             throw new Error(`Error en la API de n8n: ${response.status} ${response.statusText} - ${errorBody}`);
         }
       
-        setLastSubmittedInvoice({ serie, correlativo: currentCorrelative });
+        await updateCorrelative();
+
+        setLastSubmittedInvoice({ serie: fullSerie, correlativo: currentCorrelative });
         setPollingStatus('polling');
         setConfirmationData({
             documentNumber,
@@ -393,11 +446,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
-    softReset();
-    setCorrelative(prev => (prev ? prev + 1 : 1));
+    handleFullReset();
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
+  const fullSerie = `${seriePrefix}${serie}`;
 
   return (
     <>
@@ -472,8 +525,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               <div className="space-y-2">
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
-                  <Input value={serie} readOnly />
-                  <Input value={correlative !== null ? correlative : 'Cargando...'} readOnly />
+                  <Input value={fullSerie || 'Cargando...'} readOnly />
+                  <Input value={correlative !== null ? correlative : '...'} readOnly />
                 </div>
               </div>
               <div className="space-y-2">
@@ -693,3 +746,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
