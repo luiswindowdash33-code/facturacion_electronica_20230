@@ -23,7 +23,6 @@ import { clients, branchData } from "@/lib/data";
 import { Badge } from "../ui/badge";
 import { supabaseClient } from "@/lib/supabaseClient";
 import Image from 'next/image';
-import { updateCorrelative } from '@/app/(app)/invoices/actions';
 
 const products = [
     { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', price: 90.00 },
@@ -45,6 +44,25 @@ const paymentMethods = [
   { id: 'Efectivo', label: 'Efectivo', type: 'image', source: 'https://www.footloose.pe/arquivos/ids/1369652/pago-efectivo.svg' },
   { id: 'Tarjeta', label: 'Tarjeta', type: 'image', source: 'https://www.rextie.com/assets/images/auth/new-register/visa.svg' },
 ];
+
+async function updateCorrelative(tipo_documento: string, serie_prefijo: string, sucursal_id: string) {
+    try {
+        const { error: rpcError } = await supabaseClient.rpc('actualizar_correlativo', {
+            p_tipo_documento: tipo_documento,
+            p_serie_prefijo: serie_prefijo,
+            p_sucursal_id: sucursal_id,
+        });
+
+        if (rpcError) {
+            throw new Error(`Error al actualizar correlativo: ${rpcError.message}`);
+        }
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error al actualizar correlativo en Supabase:", error);
+        throw new Error(`Error al actualizar correlativo: ${error.message}`);
+    }
+}
+
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
   const { toast } = useToast();
@@ -410,7 +428,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             throw new Error(`Error en la API de n8n: ${response.status} ${response.statusText} - ${errorBody}`);
         }
         
-        // 2. Update correlative (Server-side via Server Action)
+        // 2. Update correlative (Client-side)
         const correlativeResult = await updateCorrelative(
             invoiceData.tipoDoc,
             invoiceData.serie.startsWith('F') ? 'F' : 'B',
@@ -527,7 +545,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={fullSerie || 'Cargando...'} readOnly />
-                  <Input value={correlative !== null ? String(correlativo).padStart(8, '0') : '...'} readOnly />
+                  <Input value={correlative !== null ? String(correlative).padStart(8, '0') : '...'} readOnly />
                 </div>
               </div>
               <div className="space-y-2">
