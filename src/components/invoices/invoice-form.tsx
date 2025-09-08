@@ -23,6 +23,7 @@ import { clients, branchData } from "@/lib/data";
 import { Badge } from "../ui/badge";
 import { supabaseClient } from "@/lib/supabaseClient";
 import Image from 'next/image';
+import { saveInvoice } from '@/app/(app)/invoices/actions';
 
 const products = [
     { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', price: 90.00 },
@@ -349,6 +350,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         ruc: Number(companyData.ruc),
         razonSocial: companyData.razonSocial,
         nombreComercial: companyData.razonSocial,
+        sucursal_id: activeBranchId,
         address: {
           direccion: companyData.address,
           provincia: companyData.province,
@@ -391,38 +393,19 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
     
     try {
-        const API_URL = 'http://n8n:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
-        
-        const response = await fetch(API_URL, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(invoiceData),
-        });
+        const result = await saveInvoice(invoiceData);
 
-        if (!response.ok) {
-            const errorBody = await response.text();
-            throw new Error(`Error en la API de n8n: ${response.status} ${response.statusText} - ${errorBody}`);
+        if (result.success) {
+            setLastSubmittedInvoice({ serie_correlativo: documentNumber });
+            setPollingStatus('polling');
+            setConfirmationData({
+                documentNumber,
+                documentType: type === 'factura' ? 'Factura' : 'Boleta',
+            });
+            setIsConfirmationModalOpen(true);
+        } else {
+            throw new Error(result.error || "Ocurrió un error desconocido en la acción del servidor.");
         }
-        
-        const { error: rpcError } = await supabaseClient.rpc('actualizar_correlativo', {
-            p_tipo_documento: tipoDocCod,
-            p_serie_prefijo: currentSeriePrefix,
-            p_sucursal_id: activeBranchId,
-        });
-
-        if (rpcError) {
-            throw new Error(`Error al actualizar correlativo: ${rpcError.message}`);
-        }
-
-        setLastSubmittedInvoice({ serie_correlativo: documentNumber });
-        setPollingStatus('polling');
-        setConfirmationData({
-            documentNumber,
-            documentType: type === 'factura' ? 'Factura' : 'Boleta',
-        });
-        setIsConfirmationModalOpen(true);
 
     } catch (error: any) {
        console.error("Error al emitir:", error);
