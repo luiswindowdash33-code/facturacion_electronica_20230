@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Info, CalendarIcon } from "lucide-react";
+import { Search, Info, CalendarIcon, Archive } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Calendar } from "../ui/calendar";
 import { cn } from "@/lib/utils";
@@ -23,87 +23,40 @@ export function CreditNoteForm() {
                 <Card>
                     <CardContent className="p-6 space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <Label htmlFor="affected-document">Comprobante que modifica</Label>
-                                <div className="flex gap-2">
-                                    <Select defaultValue="F001">
-                                        <SelectTrigger id="affected-serie">
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="F001">F001</SelectItem>
-                                            <SelectItem value="B001">B001</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    <Input id="affected-correlative" placeholder="Correlativo" />
-                                     <Button type="button" variant="outline" size="icon">
-                                        <Search className="h-4 w-4" />
-                                    </Button>
-                                </div>
-                            </div>
-                            <div>
+                             <div>
                                 <Label htmlFor="client-name">Cliente</Label>
-                                <Input id="client-name" readOnly placeholder="Nombre del cliente" />
+                                <Input id="client-name" readOnly placeholder="Nombre o Razón Social" className="bg-muted/50"/>
                             </div>
-                        </div>
-                         <div className="border border-dashed rounded-lg p-4 bg-muted/40">
-                            <h4 className="font-semibold mb-2">Detalle del Comprobante Original</h4>
-                            <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                                <p><span className="text-muted-foreground">Fecha Emisión:</span> 24/05/2024</p>
-                                <p><span className="text-muted-foreground">Moneda:</span> PEN</p>
-                                <p><span className="text-muted-foreground">Monto Total:</span> S/ 105.02</p>
-                                <p><span className="text-muted-foreground">Forma de Pago:</span> Contado</p>
+                             <div>
+                                <Label htmlFor="client-doc">RUC/DNI</Label>
+                                <Input id="client-doc" readOnly placeholder="Número de documento" className="bg-muted/50"/>
                             </div>
                         </div>
                     </CardContent>
                 </Card>
 
-                 <Card>
-                    <CardContent className="p-6">
-                        <p className="text-center text-muted-foreground">
-                            La sección para detallar los productos de la nota de crédito está en construcción.
-                        </p>
-                    </CardContent>
-                </Card>
-            </div>
-            <div className="space-y-6">
                 <Card>
-                    <CardContent className="p-6 space-y-4">
-                        <div className="space-y-2">
-                            <Label>Serie y Correlativo</Label>
+                    <CardContent className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                         <div>
+                            <Label htmlFor="affected-document">Documento a Modificar</Label>
                             <div className="flex gap-2">
-                                <Input value="FC01" readOnly />
-                                <Input value="00000023" readOnly />
+                                <Select defaultValue="F001">
+                                    <SelectTrigger id="affected-serie">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="F001">F001</SelectItem>
+                                        <SelectItem value="B001">B001</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <Input id="affected-correlative" placeholder="Correlativo" />
+                                 <Button type="button" variant="outline" size="icon" className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0">
+                                    <Search className="h-4 w-4" />
+                                </Button>
                             </div>
                         </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="date">Fecha de Emisión</Label>
-                            <Popover>
-                                <PopoverTrigger asChild>
-                                    <Button
-                                    type="button"
-                                    variant={"outline"}
-                                    className={cn(
-                                        "w-full justify-start text-left font-normal",
-                                        !date && "text-muted-foreground"
-                                    )}
-                                    >
-                                    <CalendarIcon className="mr-2 h-4 w-4" />
-                                    {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0">
-                                    <Calendar
-                                    mode="single"
-                                    selected={date}
-                                    onSelect={setDate}
-                                    initialFocus
-                                    />
-                                </PopoverContent>
-                            </Popover>
-                        </div>
-                         <div className="space-y-2">
-                            <Label htmlFor="motive">Motivo o Sustento</Label>
+                        <div>
+                            <Label htmlFor="motive">Motivo</Label>
                             <Select>
                                 <SelectTrigger id="motive">
                                     <SelectValue placeholder="Seleccione un motivo" />
@@ -123,6 +76,64 @@ export function CreditNoteForm() {
                         </div>
                     </CardContent>
                 </Card>
+
+                 <Card>
+                    <CardContent className="p-6 flex flex-col items-center justify-center text-center h-48 border-2 border-dashed rounded-lg">
+                       <Archive className="h-10 w-10 text-muted-foreground mb-4" />
+                       <p className="text-muted-foreground">Busque un comprobante para cargar sus productos.</p>
+                    </CardContent>
+                </Card>
+            </div>
+            <div className="space-y-6">
+                <Card>
+                    <CardContent className="p-6 space-y-4">
+                        <div className="space-y-2">
+                            <Label>Serie y Correlativo</Label>
+                            <div className="flex gap-2">
+                                <Input value="FC01" readOnly className="bg-muted/50" />
+                                <Input value="00000023" readOnly className="bg-muted/50" />
+                            </div>
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="date">Fecha de Emisión</Label>
+                            <Popover>
+                                <PopoverTrigger asChild>
+                                    <Button
+                                    type="button"
+                                    variant={"outline"}
+                                    className={cn(
+                                        "w-full justify-start text-left font-normal bg-muted/50",
+                                        !date && "text-muted-foreground"
+                                    )}
+                                    >
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0">
+                                    <Calendar
+                                    mode="single"
+                                    selected={date}
+                                    onSelect={setDate}
+                                    initialFocus
+                                    />
+                                </PopoverContent>
+                            </Popover>
+                        </div>
+                         <div className="space-y-2">
+                            <Label htmlFor="currency">Moneda</Label>
+                            <Select defaultValue="PEN">
+                                <SelectTrigger id="currency" className="bg-muted/50">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="PEN">S/ (Sol)</SelectItem>
+                                    <SelectItem value="USD">$ (Dólar)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </CardContent>
+                </Card>
                 <Card>
                     <CardContent className="p-6 space-y-2">
                         <div className="flex justify-between text-sm">
@@ -133,10 +144,12 @@ export function CreditNoteForm() {
                             <span>IGV (18%):</span>
                             <span>S/ 0.00</span>
                         </div>
+                         <div className="border-t my-2"></div>
                         <div className="flex justify-between font-bold text-base">
                             <span>Importe Total:</span>
                             <span>S/ 0.00</span>
                         </div>
+                        <p className="text-xs text-muted-foreground text-center pt-2">SON: CERO CON 00/100 SOLES</p>
                     </CardContent>
                 </Card>
                 <Button type="submit" className="w-full" size="lg" disabled>
