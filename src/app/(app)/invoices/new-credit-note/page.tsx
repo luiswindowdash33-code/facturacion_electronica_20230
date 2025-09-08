@@ -70,7 +70,7 @@ export default function NewCreditNotePage() {
         .from('series_correlativos')
         .select('serie, correlativo_actual')
         .eq('tipo_documento', tipoDocNC)
-        .eq('serie_prefijo', prefix) // Filtramos también por prefijo FC o BC
+        .eq('serie_prefijo', prefix) 
         .eq('sucursal_id', activeBranchId)
         .single();
 
