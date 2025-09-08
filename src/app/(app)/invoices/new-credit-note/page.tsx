@@ -32,10 +32,10 @@ export default function NewCreditNotePage() {
   const [clientDocType, setClientDocType] = useState('6');
   const [totalInWords, setTotalInWords] = useState('');
   const [isClient, setIsClient] = useState(false);
-  const [reason, setReason] = useState({ code: '01', description: 'Anulación de la operación' }); // 01: Anulación de la operación
+  const [reason, setReason] = useState({ code: '01', description: 'Anulación de la operación' });
   const [isLoading, setIsLoading] = useState(false);
 
-  const [affectedDocType, setAffectedDocType] = useState('01'); // '01' for Factura, '03' for Boleta
+  const [affectedDocType, setAffectedDocType] = useState('01'); 
   const [affectedDocSerie, setAffectedDocSerie] = useState('F001');
   const [affectedDocCorrelative, setAffectedDocCorrelative] = useState('');
   
@@ -61,15 +61,12 @@ export default function NewCreditNotePage() {
   
   const fetchCorrelative = async () => {
     const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
-    
-    // El prefijo de la serie de NC depende del documento afectado
     const prefix = affectedDocType === '01' ? 'FC' : 'BC';
-    const tipoDocNC = '07';
 
     const { data, error } = await supabaseClient
         .from('series_correlativos')
         .select('serie, correlativo_actual')
-        .eq('tipo_documento', tipoDocNC)
+        .eq('tipo_documento', tipoDocCod)
         .eq('serie_prefijo', prefix) 
         .eq('sucursal_id', activeBranchId)
         .single();
@@ -78,7 +75,7 @@ export default function NewCreditNotePage() {
     let nextCorrelative = 1;
 
     if (error && error.code !== 'PGRST116') { // No rows returned
-        console.error('Error fetching correlative:', error);
+        console.error('Error fetching correlative for NC:', error);
         toast({ variant: 'destructive', title: 'Error', description: 'No se pudo obtener el correlativo para la Nota de Crédito.' });
         return;
     }
@@ -96,7 +93,7 @@ export default function NewCreditNotePage() {
   const updateCorrelative = async (prefix: string) => {
       const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
       const { error } = await supabaseClient.rpc('actualizar_correlativo_nc', {
-          p_tipo_documento: '07',
+          p_tipo_documento: tipoDocCod,
           p_serie_prefijo: prefix,
           p_sucursal_id: activeBranchId,
       });
@@ -263,7 +260,7 @@ export default function NewCreditNotePage() {
     const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const currentCorrelative = String(correlative);
+    const currentCorrelative = String(correlative).padStart(8, '0');
     const documentNumber = `${fullSerie}-${currentCorrelative}`;
 
     const creditNoteData = {
@@ -504,7 +501,7 @@ export default function NewCreditNotePage() {
                   <Label>Serie y Correlativo</Label>
                   <div className="flex gap-2">
                      <Input className="w-[120px]" value={fullSerie || 'Cargando...'} readOnly />
-                     <Input value={correlative !== null ? correlative : '...'} readOnly />
+                     <Input value={correlative !== null ? String(correlative).padStart(8, '0') : '...'} readOnly />
                   </div>
                 </div>
                 <div className="space-y-2">
@@ -648,5 +645,3 @@ export default function NewCreditNotePage() {
     </>
   );
 }
-
-    

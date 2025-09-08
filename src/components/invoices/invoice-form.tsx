@@ -159,7 +159,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const handleFullReset = () => {
     softReset();
-    fetchCorrelative(); // Vuelve a cargar el siguiente correlativo
+    fetchCorrelative();
     setLastSubmittedInvoice(null);
     setPollingStatus('idle');
     setPrintablePdfUrl(null);
@@ -325,7 +325,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const currentCorrelative = String(correlative);
+    const currentCorrelative = String(correlative).padStart(8, '0');
     const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
     const formaPagoSunat = 'Contado';
@@ -526,7 +526,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={fullSerie || 'Cargando...'} readOnly />
-                  <Input value={correlative !== null ? correlative : '...'} readOnly />
+                  <Input value={correlative !== null ? String(correlative).padStart(8, '0') : '...'} readOnly />
                 </div>
               </div>
               <div className="space-y-2">
