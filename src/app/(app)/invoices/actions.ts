@@ -1,14 +1,13 @@
 
 'use server';
 
-import { supabaseClient, createSupabaseServerClient } from '@/lib/supabaseClient';
+import { createSupabaseServerClient } from '@/lib/supabaseClient';
 
 // This function is designed to be called from a Server Action.
 export async function saveInvoice(invoiceData: any) {
     // 1. Send data to n8n webhook
     try {
-        // Using a public test webhook URL to ensure connectivity from the server environment.
-        const API_URL = 'https://webhook.site/dd77704d-bcb1-4e23-84d1-11fd702b8392';
+        const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL || 'http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
         
         const response = await fetch(API_URL, {
             method: 'POST',
@@ -51,5 +50,3 @@ export async function saveInvoice(invoiceData: any) {
     // If everything is successful, return a success message
     return { success: true, message: 'Comprobante procesado exitosamente.' };
 }
-
-    

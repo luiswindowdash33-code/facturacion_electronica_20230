@@ -21,8 +21,9 @@ import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoi
 import { useToast } from "@/hooks/use-toast";
 import { clients, branchData } from "@/lib/data";
 import { Badge } from "../ui/badge";
-import { supabaseClient, createSupabaseServerClient } from "@/lib/supabaseClient";
+import { supabaseClient } from "@/lib/supabaseClient";
 import Image from 'next/image';
+import { saveInvoice } from '@/app/(app)/invoices/actions';
 
 const products = [
     { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', price: 90.00 },
@@ -113,21 +114,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setSeriePrefix(currentSeriePrefix);
     setSerie(String(currentSerie).padStart(3, '0'));
     setCorrelative(nextCorrelative);
-  };
-  
-  const updateCorrelative = async () => {
-      const supabase = createSupabaseServerClient();
-      const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
-
-      const { error: rpcError } = await supabase.rpc('actualizar_correlativo', {
-        p_tipo_documento: tipoDocCod,
-        p_serie_prefijo: currentSeriePrefix,
-        p_sucursal_id: activeBranchId,
-      });
-
-      if (rpcError) {
-          throw new Error(`Error al actualizar correlativo: ${rpcError.message}`);
-      }
   };
 
   useEffect(() => {
@@ -406,22 +392,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
     
     try {
-        const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL || 'http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
-        
-        const response = await fetch(API_URL, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(invoiceData),
-        });
+        const result = await saveInvoice(invoiceData);
 
-        if (!response.ok) {
-            const errorBody = await response.text();
-            throw new Error(`Error en la API de n8n: ${response.status} ${response.statusText} - ${errorBody}`);
+        if (!result.success) {
+            throw new Error(result.message || 'Ocurrió un error desconocido al guardar la factura.');
         }
-        
-        await updateCorrelative();
 
         setLastSubmittedInvoice({ serie_correlativo: documentNumber });
         setPollingStatus('polling');
@@ -775,5 +750,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
