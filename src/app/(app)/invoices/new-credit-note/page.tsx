@@ -45,7 +45,7 @@ export default function NewCreditNotePage() {
 
   const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
   const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string} | null>(null);
-  const [lastSubmittedCreditNote, setLastSubmittedCreditNote] = useState<{ serie: string; correlativo: string } | null>(null);
+  const [lastSubmittedCreditNote, setLastSubmittedCreditNote] = useState<{ serie_correlativo: string } | null>(null);
   const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
   
@@ -208,7 +208,7 @@ export default function NewCreditNotePage() {
         const { data, error } = await supabaseClient
           .from('FACTURACION SUNAT')
           .select('sunat_success, pdf_url')
-          .eq('serie_correlativo', `${lastSubmittedCreditNote.serie}-${lastSubmittedCreditNote.correlativo}`)
+          .eq('serie_correlativo', lastSubmittedCreditNote.serie_correlativo)
           .maybeSingle();
 
         if (error) {
@@ -341,7 +341,7 @@ export default function NewCreditNotePage() {
       
         await updateCorrelative(seriePrefix);
 
-        setLastSubmittedCreditNote({ serie: fullSerie, correlativo: currentCorrelative });
+        setLastSubmittedCreditNote({ serie_correlativo: documentNumber });
         setPollingStatus('polling');
         setConfirmationData({
             documentNumber,
@@ -365,7 +365,9 @@ export default function NewCreditNotePage() {
 
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
-    handleFullReset();
+    if (pollingStatus !== 'polling') {
+        handleFullReset();
+    }
   };
   
   const fullSerie = `${seriePrefix}${serie}`;
@@ -635,6 +637,28 @@ export default function NewCreditNotePage() {
                     <p className="text-center text-muted-foreground pt-2">
                       El comprobante ha sido enviado para su procesamiento.
                     </p>
+                     {pollingStatus !== 'idle' && (
+                        <div className="pt-2 text-sm text-center">
+                            {pollingStatus === 'polling' && (
+                                <div className="flex items-center justify-center text-muted-foreground">
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    <span>Consultando estado SUNAT...</span>
+                                </div>
+                            )}
+                            {pollingStatus === 'success' && (
+                                <div className="flex flex-col items-center justify-center text-green-600 font-semibold">
+                                    <CheckCircle className="mr-2 h-5 w-5 mb-1" />
+                                    <span>¡Aceptado por SUNAT!</span>
+                                </div>
+                            )}
+                             {(pollingStatus === 'error' || pollingStatus === 'timeout') && (
+                                <div className="flex flex-col items-center justify-center text-red-600 font-semibold">
+                                    <AlertTriangle className="mr-2 h-5 w-5 mb-1" />
+                                    <span>Error en la consulta.</span>
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </div>
                 <DialogFooter>
                     <Button onClick={handleCloseConfirmationModal} className="w-full">OK</Button>
@@ -645,3 +669,5 @@ export default function NewCreditNotePage() {
     </>
   );
 }
+
+    

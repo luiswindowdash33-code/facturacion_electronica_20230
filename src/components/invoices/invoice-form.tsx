@@ -67,7 +67,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [selectedPayments, setSelectedPayments] = useState<string[]>(['Efectivo']);
   const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: number | string }>({ Efectivo: '' });
 
-  const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie: string; correlativo: string } | null>(null);
+  const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string } | null>(null);
   const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
 
@@ -210,7 +210,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       }));
   };
 
-  useEffect(() => {
+ useEffect(() => {
     if (!lastSubmittedInvoice || pollingStatus !== 'polling') {
       return;
     }
@@ -225,7 +225,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const { data, error } = await supabaseClient
           .from('FACTURACION SUNAT')
           .select('sunat_success, pdf_url')
-          .eq('serie_correlativo', `${lastSubmittedInvoice.serie}-${lastSubmittedInvoice.correlativo}`)
+          .eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo)
           .maybeSingle();
 
         if (error) {
@@ -426,7 +426,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       
         await updateCorrelative();
 
-        setLastSubmittedInvoice({ serie: fullSerie, correlativo: currentCorrelative });
+        setLastSubmittedInvoice({ serie_correlativo: documentNumber });
         setPollingStatus('polling');
         setConfirmationData({
             documentNumber,
@@ -449,7 +449,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
-    handleFullReset();
+    if(pollingStatus !== 'polling') {
+        handleFullReset();
+    }
   };
   
   const buttonText = type === 'factura' ? 'Emitir Factura' : 'Emitir Boleta';
@@ -741,9 +743,31 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         <span className="font-medium">{confirmationData.documentType}</span>
                         <Badge variant="secondary">{confirmationData.documentNumber}</Badge>
                     </div>
-                    <p className="text-center text-muted-foreground pt-2">
-                      El comprobante ha sido enviado para su procesamiento.
+                     <p className="text-center text-muted-foreground pt-2">
+                       El comprobante ha sido enviado para su procesamiento.
                     </p>
+                    {pollingStatus !== 'idle' && (
+                        <div className="pt-2 text-sm text-center">
+                            {pollingStatus === 'polling' && (
+                                <div className="flex items-center justify-center text-muted-foreground">
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    <span>Consultando estado SUNAT...</span>
+                                </div>
+                            )}
+                            {pollingStatus === 'success' && (
+                                <div className="flex flex-col items-center justify-center text-green-600 font-semibold">
+                                    <CheckCircle className="mr-2 h-5 w-5 mb-1" />
+                                    <span>¡Aceptado por SUNAT!</span>
+                                </div>
+                            )}
+                             {(pollingStatus === 'error' || pollingStatus === 'timeout') && (
+                                <div className="flex flex-col items-center justify-center text-red-600 font-semibold">
+                                    <AlertTriangle className="mr-2 h-5 w-5 mb-1" />
+                                    <span>Error en la consulta.</span>
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </div>
                 <DialogFooter>
                     <Button onClick={handleCloseConfirmationModal} className="w-full">OK</Button>
@@ -754,3 +778,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
