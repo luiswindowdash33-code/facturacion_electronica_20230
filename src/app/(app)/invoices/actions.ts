@@ -7,7 +7,7 @@ import { createSupabaseServerClient } from '@/lib/supabaseClient';
 export async function saveInvoice(invoiceData: any) {
     // 1. Send data to n8n webhook
     try {
-        const API_URL = 'https://webhook.site/dd77704d-bcb1-4e23-84d1-11fd702b8392';
+        const API_URL = 'http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
         
         const response = await fetch(API_URL, {
             method: 'POST',
