@@ -1,3 +1,4 @@
+
 'use server';
 
 import { supabaseClient, createSupabaseServerClient } from '@/lib/supabaseClient';
@@ -50,3 +51,5 @@ export async function saveInvoice(invoiceData: any) {
     // If everything is successful, return a success message
     return { success: true, message: 'Comprobante procesado exitosamente.' };
 }
+
+    
