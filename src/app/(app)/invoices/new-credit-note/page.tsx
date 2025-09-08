@@ -163,7 +163,7 @@ export default function NewCreditNotePage() {
     if (pollingStatus !== 'idle') handleFullReset();
     
     const foundInvoice = mockInvoices.find(
-      (inv) => inv.serie === affectedDocSerie && inv.correlativo === affectedDocCorrelative
+      (inv) => inv.serie === affectedDocSerie && inv.correlativo === affectedDocCorrelativo
     );
 
     if (foundInvoice) {
@@ -669,5 +669,3 @@ export default function NewCreditNotePage() {
     </>
   );
 }
-
-    

@@ -23,6 +23,7 @@ import { clients, branchData } from "@/lib/data";
 import { Badge } from "../ui/badge";
 import { supabaseClient } from "@/lib/supabaseClient";
 import Image from 'next/image';
+import { saveInvoice } from '@/app/(app)/invoices/actions';
 
 const products = [
     { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', price: 90.00 },
@@ -115,24 +116,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setCorrelative(nextCorrelative);
   };
   
-  const updateCorrelative = async () => {
-      const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
-      const { error } = await supabaseClient.rpc('actualizar_correlativo', {
-          p_tipo_documento: tipoDocCod,
-          p_serie_prefijo: seriePrefix,
-          p_sucursal_id: activeBranchId,
-      });
-
-      if (error) {
-          console.error("Error al actualizar correlativo en Supabase:", error);
-          toast({
-              variant: "destructive",
-              title: "Error Crítico",
-              description: "No se pudo actualizar el correlativo en la base de datos. Contacte a soporte."
-          });
-      }
-  };
-
   useEffect(() => {
     fetchCorrelative();
   }, [type]);
@@ -409,22 +392,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
     
     try {
-        const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL || 'http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
-        
-        const response = await fetch(API_URL, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(invoiceData),
-        });
+        const result = await saveInvoice(invoiceData);
 
-        if (!response.ok) {
-            const errorBody = await response.text();
-            throw new Error(`Error en la API de n8n: ${response.status} ${response.statusText} - ${errorBody}`);
+        if (!result.success) {
+            throw new Error(result.message || 'Ocurrió un error desconocido en el servidor.');
         }
-      
-        await updateCorrelative();
 
         setLastSubmittedInvoice({ serie_correlativo: documentNumber });
         setPollingStatus('polling');
@@ -778,5 +750,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
