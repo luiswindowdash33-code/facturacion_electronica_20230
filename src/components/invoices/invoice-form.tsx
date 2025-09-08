@@ -23,7 +23,7 @@ import { clients, branchData } from "@/lib/data";
 import { Badge } from "../ui/badge";
 import { supabaseClient } from "@/lib/supabaseClient";
 import Image from 'next/image';
-import { saveInvoice } from '@/app/(app)/invoices/actions';
+import { updateCorrelative } from '@/app/(app)/invoices/actions';
 
 const products = [
     { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', price: 90.00 },
@@ -393,19 +393,42 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
     
     try {
-        const result = await saveInvoice(invoiceData);
+        // 1. Send data to n8n webhook (Client-side)
+        const API_URL = 'http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
+        
+        const response = await fetch(API_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(invoiceData),
+        });
 
-        if (result.success) {
-            setLastSubmittedInvoice({ serie_correlativo: documentNumber });
-            setPollingStatus('polling');
-            setConfirmationData({
-                documentNumber,
-                documentType: type === 'factura' ? 'Factura' : 'Boleta',
-            });
-            setIsConfirmationModalOpen(true);
-        } else {
-            throw new Error(result.error || "Ocurrió un error desconocido en la acción del servidor.");
+        if (!response.ok) {
+            const errorBody = await response.text();
+            console.error("Error body from n8n:", errorBody);
+            throw new Error(`Error en la API de n8n: ${response.status} ${response.statusText} - ${errorBody}`);
         }
+        
+        // 2. Update correlative (Server-side via Server Action)
+        const correlativeResult = await updateCorrelative(
+            invoiceData.tipoDoc,
+            invoiceData.serie.startsWith('F') ? 'F' : 'B',
+            activeBranchId
+        );
+
+        if (!correlativeResult.success) {
+            throw new Error("No se pudo actualizar el correlativo en el servidor.");
+        }
+
+        // 3. Handle success
+        setLastSubmittedInvoice({ serie_correlativo: documentNumber });
+        setPollingStatus('polling');
+        setConfirmationData({
+            documentNumber,
+            documentType: type === 'factura' ? 'Factura' : 'Boleta',
+        });
+        setIsConfirmationModalOpen(true);
 
     } catch (error: any) {
        console.error("Error al emitir:", error);
@@ -504,7 +527,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={fullSerie || 'Cargando...'} readOnly />
-                  <Input value={correlative !== null ? String(correlative).padStart(8, '0') : '...'} readOnly />
+                  <Input value={correlative !== null ? String(correlativo).padStart(8, '0') : '...'} readOnly />
                 </div>
               </div>
               <div className="space-y-2">
