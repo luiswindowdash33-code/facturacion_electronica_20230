@@ -115,11 +115,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setCorrelative(nextCorrelative);
   };
   
-  const updateCorrelative = async (prefix: string) => {
+  const updateCorrelative = async () => {
       const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
       const { error } = await supabaseClient.rpc('actualizar_correlativo', {
           p_tipo_documento: tipoDocCod,
-          p_serie_prefijo: prefix,
+          p_serie_prefijo: seriePrefix,
           p_sucursal_id: activeBranchId,
       });
 
@@ -165,6 +165,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setLastSubmittedInvoice(null);
     setPollingStatus('idle');
     setPrintablePdfUrl(null);
+    setConfirmationData(null);
   }
 
   const handlePaymentMethodSelect = (methodId: string) => {
@@ -423,7 +424,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             throw new Error(`Error en la API de n8n: ${response.status} ${response.statusText} - ${errorBody}`);
         }
       
-        await updateCorrelative(seriePrefix);
+        await updateCorrelative();
 
         setLastSubmittedInvoice({ serie: fullSerie, correlativo: currentCorrelative });
         setPollingStatus('polling');
@@ -655,12 +656,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   </div>
                 </div>
                  <div className="text-xs text-muted-foreground pt-2">
-                    {isClient && pollingStatus === 'idle' ? (
+                    {isClient ? (
                       <>
                         SON: {totalInWords}
                       </>
                     ) : (
-                      <div className="text-xs text-muted-foreground">&nbsp;</div>
+                      <>
+                        SON:
+                        <span className="animate-pulse bg-muted-foreground/20 rounded-md">
+                          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                        </span>
+                      </>
                     )}
                 </div>
                 {pollingStatus !== 'idle' && (
