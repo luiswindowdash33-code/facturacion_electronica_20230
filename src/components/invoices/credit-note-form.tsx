@@ -46,30 +46,32 @@ export function CreditNoteForm() {
                 </Card>
 
                 <Card>
-                    <CardContent className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-                         <div className="space-y-2">
-                             <Label htmlFor="affected-doc-type">Tipo de Documento a Modificar</Label>
-                             <Select value={affectedDocType} onValueChange={setAffectedDocType}>
-                                <SelectTrigger id="affected-doc-type">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="factura">Factura</SelectItem>
-                                    <SelectItem value="boleta">Boleta</SelectItem>
-                                </SelectContent>
-                             </Select>
-                         </div>
-                         <div className="space-y-2">
-                            <Label htmlFor="affected-document">Serie y Correlativo a Modificar</Label>
-                            <div className="flex gap-2">
-                                <Input id="affected-serie" placeholder="F001" />
-                                <Input id="affected-correlative" placeholder="Correlativo" />
-                                 <Button type="button" variant="outline" size="icon" className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0">
-                                    <Search className="h-4 w-4" />
-                                </Button>
+                    <CardContent className="p-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div className="space-y-2 md:col-span-1">
+                                <Label htmlFor="affected-doc-type">Tipo Doc.</Label>
+                                <Select value={affectedDocType} onValueChange={setAffectedDocType}>
+                                    <SelectTrigger id="affected-doc-type">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="factura">Factura</SelectItem>
+                                        <SelectItem value="boleta">Boleta</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-2 md:col-span-2">
+                                <Label htmlFor="affected-document">Serie y Correlativo a Modificar</Label>
+                                <div className="flex gap-2">
+                                    <Input id="affected-serie" placeholder="F001" />
+                                    <Input id="affected-correlative" placeholder="Correlativo" />
+                                    <Button type="button" variant="outline" size="icon" className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0">
+                                        <Search className="h-4 w-4" />
+                                    </Button>
+                                </div>
                             </div>
                         </div>
-                        <div className="md:col-span-2">
+                        <div className="mt-4">
                             <Label htmlFor="motive">Motivo</Label>
                             <Select>
                                 <SelectTrigger id="motive">
@@ -90,6 +92,7 @@ export function CreditNoteForm() {
                         </div>
                     </CardContent>
                 </Card>
+
 
                  <Card>
                     <CardContent className="p-6 flex flex-col items-center justify-center text-center h-48 border-2 border-dashed rounded-lg">
