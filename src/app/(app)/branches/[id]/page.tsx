@@ -20,6 +20,7 @@ import { branchData } from "@/lib/data";
 import { Badge } from "@/components/ui/badge";
 
 const DEFAULT_BRANCH_ID = 'principal';
+const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 export default function BranchDetailPage() {
     const params = useParams();
@@ -27,13 +28,21 @@ export default function BranchDetailPage() {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [branch, setBranch] = useState<any>(null);
     const [activeBranchId, setActiveBranchId] = useState<string>(DEFAULT_BRANCH_ID);
-    
+    const [currentUser, setCurrentUser] = useState<any>(null);
+
     const id = Array.isArray(params.id) ? params.id[0] : params.id;
 
     useEffect(() => {
-        const storedActiveBranch = localStorage.getItem('activeBranchId');
-        if (storedActiveBranch && branchData[storedActiveBranch]) {
-            setActiveBranchId(storedActiveBranch);
+        if (typeof window !== 'undefined') {
+            const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+            if (storedUser) {
+                setCurrentUser(JSON.parse(storedUser));
+            }
+
+            const storedActiveBranch = localStorage.getItem('activeBranchId');
+            if (storedActiveBranch && branchData[storedActiveBranch]) {
+                setActiveBranchId(storedActiveBranch);
+            }
         }
 
         const currentBranch = branchData[id] || branchData.principal;
@@ -56,6 +65,7 @@ export default function BranchDetailPage() {
     }
     
     const isCurrentBranchActive = activeBranchId === branch.id;
+    const isAdministrator = currentUser?.role === 'Administrador';
 
     return (
       <>
@@ -80,15 +90,17 @@ export default function BranchDetailPage() {
                         <CardDescription>{branch.razonSocial} | RUC: {branch.ruc}</CardDescription>
                     </div>
                      <div className="flex items-center gap-2">
-                         {!isCurrentBranchActive && (
+                         {isAdministrator && !isCurrentBranchActive && (
                             <Button onClick={handleSetActiveBranch}>
                                 Activar Sucursal
                             </Button>
                          )}
-                        <Button variant="outline" onClick={() => setIsModalOpen(true)}>
-                            <FilePenLine className="h-4 w-4 mr-2" />
-                            Editar
-                        </Button>
+                        {isAdministrator && (
+                          <Button variant="outline" onClick={() => setIsModalOpen(true)}>
+                              <FilePenLine className="h-4 w-4 mr-2" />
+                              Editar
+                          </Button>
+                        )}
                     </div>
                 </CardHeader>
                 <CardContent>
