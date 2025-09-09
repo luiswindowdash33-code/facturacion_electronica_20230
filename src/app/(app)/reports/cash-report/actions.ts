@@ -7,16 +7,14 @@ import { startOfDay, endOfDay } from 'date-fns';
 export async function getDailyCashReport(reportDate: Date) {
   const startDate = startOfDay(reportDate).toISOString();
   const endDate = endOfDay(reportDate).toISOString();
-  const activeBranchId = 'principal'; // Hardcoded for now, should be dynamic in a real app
 
   try {
-    // 1. Get all invoices for the selected date and branch
+    // 1. Get all invoices for the selected date
     const { data: invoices, error: invoicesError } = await supabaseClient
       .from('FACTURACION SUNAT')
       .select('serie_correlativo')
       .gte('fecha_emision', startDate)
-      .lte('fecha_emision', endDate)
-      .eq('sucursal_id', activeBranchId);
+      .lte('fecha_emision', endDate);
 
     if (invoicesError) {
       console.error('Error fetching invoices for report:', invoicesError);
