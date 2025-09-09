@@ -38,7 +38,7 @@ export default function UsersPage() {
     setLoading(true);
     const { data, error } = await getUsers();
     if (error) {
-        toast({ variant: 'destructive', title: 'Error', description: 'No se pudieron cargar los usuarios.' });
+        toast({ variant: 'destructive', title: 'Error', description: `No se pudieron cargar los usuarios: ${error}` });
     } else {
         setUsers(data || []);
     }
@@ -98,9 +98,7 @@ export default function UsersPage() {
                 <h1 className="text-3xl font-bold tracking-tight">Usuarios</h1>
                 <p className="text-muted-foreground">Gestión de usuarios y roles del sistema.</p>
             </div>
-            {canPerformActions && (
-                <Button onClick={() => handleOpenModal()}>Nuevo Usuario</Button>
-            )}
+             <Button onClick={() => handleOpenModal()}>Nuevo Usuario</Button>
           </div>
         </header>
         
@@ -125,7 +123,7 @@ export default function UsersPage() {
                 ) : users.length === 0 ? (
                     <TableRow>
                         <TableCell colSpan={4} className="h-24 text-center">
-                           No hay usuarios registrados. Cree el primer usuario administrador.
+                           <p>No hay usuarios registrados. Cree el primer usuario administrador.</p>
                            <Button className="mt-4" onClick={() => handleOpenModal()}>Crear Administrador</Button>
                         </TableCell>
                     </TableRow>

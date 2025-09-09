@@ -27,12 +27,32 @@ export function LoginForm() {
     setIsLoading(true);
     setError('');
 
+    // Temporary Bypass for initial setup
+    if (username === 'admin' && password === 'admin') {
+      const tempAdmin = {
+        id: 0,
+        name: 'Usuario Admin Temporal',
+        username: 'admin',
+        role: 'Administrador'
+      };
+      if (typeof window !== 'undefined') {
+          localStorage.setItem(ACTIVE_USER_STORAGE_KEY, JSON.stringify(tempAdmin));
+      }
+      toast({
+          title: `¡Bienvenido, Admin!`,
+          description: `Has iniciado sesión temporalmente para configurar el sistema.`,
+      });
+      router.push('/users');
+      return;
+    }
+
+    // Real authentication against Supabase
     try {
         const { data: user, error: fetchError } = await supabaseClient
             .from('users')
             .select('*')
             .eq('username', username)
-            .eq('password', password) // En un caso real, la contraseña se verificaría contra un hash
+            .eq('password', password)
             .single();
 
         if (fetchError || !user) {
@@ -56,9 +76,7 @@ export function LoginForm() {
         setError('Ocurrió un error inesperado al iniciar sesión.');
         console.error(err);
     } finally {
-        if (!error) { // Avoid resetting loading state if we're navigating
-             setIsLoading(false);
-        }
+        setIsLoading(false);
     }
   };
 
