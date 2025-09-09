@@ -9,9 +9,10 @@ export async function getUsers() {
         const { data, error } = await supabaseClient.from('users').select('*').order('id');
         if (error) {
             console.error("Error fetching users:", error.message);
+            // Return empty array to prevent page crash if table is not accessible
             return { data: [], error: error.message };
         }
-        return { data };
+        return { data: data || [] };
     } catch (e: any) {
         console.error("Error in getUsers:", e.message);
         return { data: [], error: e.message };
@@ -21,32 +22,45 @@ export async function getUsers() {
 export async function saveUser(userData: any, id?: number) {
     try {
         const { name, username, role, password } = userData;
-        const dataToUpsert: any = { name, username, role };
-
-        if (password && password.length > 0) {
-            dataToUpsert.password = password;
-        }
-
-        let query;
+        
         if (id) {
-            // Updating an existing user
-            query = supabaseClient.from('users').update(dataToUpsert).eq('id', id);
+            // UPDATE existing user
+            const dataToUpdate: any = { name, username, role };
+            if (password && password.trim().length > 0) {
+                dataToUpdate.password = password;
+            }
+
+            const { error } = await supabaseClient
+                .from('users')
+                .update(dataToUpdate)
+                .eq('id', id);
+
+            if (error) {
+                console.error("Error updating user:", error);
+                if (error.message.includes('violates row-level security policy')) {
+                     return { error: `Error de base de datos: new row violates row-level security policy for table "users". Verifique los permisos (RLS).` };
+                }
+                return { error: `Error de base de datos: ${error.message}.` };
+            }
         } else {
-            // Creating a new user
-            if (!password) {
+            // CREATE new user
+            if (!password || password.trim().length === 0) {
                 return { error: 'La contraseña es obligatoria para nuevos usuarios.' };
             }
-            query = supabaseClient.from('users').insert([dataToUpsert]).select();
-        }
-        
-        const { error } = await query;
+            
+            const dataToInsert = { name, username, role, password };
 
-        if (error) {
-            console.error("Error saving user to Supabase:", error);
-            if (error.message.includes('violates row-level security policy')) {
-                 return { error: `Error de base de datos: new row violates row-level security policy for table "users". Verifique los permisos (RLS).` };
+            const { error } = await supabaseClient
+                .from('users')
+                .insert([dataToInsert]);
+            
+            if (error) {
+                console.error("Error inserting user:", error);
+                if (error.message.includes('violates row-level security policy')) {
+                     return { error: `Error de base de datos: new row violates row-level security policy for table "users". Verifique los permisos (RLS).` };
+                }
+                return { error: `Error de base de datos: ${error.message}.` };
             }
-            return { error: `Error de base de datos: ${error.message}.` };
         }
 
         revalidatePath('/users');
@@ -64,7 +78,10 @@ export async function deleteUser(id: number) {
         const { error } = await supabaseClient.from('users').delete().eq('id', id);
         if (error) {
             console.error("Error deleting user:", error);
-            return { error: error.message };
+             if (error.message.includes('violates row-level security policy')) {
+                 return { error: `Error de base de datos: new row violates row-level security policy for table "users". Verifique los permisos (RLS).` };
+            }
+            return { error: `Error de base de datos: ${error.message}.` };
         }
 
         revalidatePath('/users');
