@@ -175,7 +175,6 @@ export default function CashReportPage() {
                     defaultMonth={date?.from}
                     selected={date}
                     onSelect={setDate}
-                    numberOfMonths={2}
                     locale={es}
                   />
                 </PopoverContent>
