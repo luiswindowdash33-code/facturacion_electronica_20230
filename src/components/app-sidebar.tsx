@@ -45,12 +45,6 @@ export function AppSidebar() {
     router.push('/users');
   };
 
-  // If no user is logged in, don't render the sidebar.
-  // This is relevant after logout or before the first user is created.
-  if (!currentUser) {
-    return null;
-  }
-
   return (
       <Sidebar>
         <SidebarHeader className="relative">
@@ -125,10 +119,17 @@ export function AppSidebar() {
             </div>
             <Separator className="bg-sidebar-border/50"/>
           <div className="flex items-center gap-3 w-full">
-            <button onClick={handleLogout} className="flex items-center gap-2 w-full">
-                <LogOut className="h-5 w-5" />
-                <span>Cerrar sesión</span>
-            </button>
+            {currentUser ? (
+                 <button onClick={handleLogout} className="flex items-center gap-2 w-full">
+                    <LogOut className="h-5 w-5" />
+                    <span>Cerrar sesión</span>
+                </button>
+            ): (
+                 <button disabled className="flex items-center gap-2 w-full opacity-50 cursor-not-allowed">
+                    <LogOut className="h-5 w-5" />
+                    <span>Cerrar sesión</span>
+                </button>
+            )}
           </div>
         </SidebarFooter>
       </Sidebar>
