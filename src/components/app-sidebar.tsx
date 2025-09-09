@@ -18,7 +18,7 @@ import { Gem, LogOut, Moon, ChevronDown } from 'lucide-react';
 import { Switch } from './ui/switch';
 import { Separator } from './ui/separator';
 import { cn } from '@/lib/utils';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -26,13 +26,30 @@ export function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<any>(null);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+      if (storedUser) {
+        setCurrentUser(JSON.parse(storedUser));
+      }
+    }
+  }, [pathname]);
 
   const handleLogout = () => {
     if (typeof window !== 'undefined') {
         localStorage.removeItem(ACTIVE_USER_STORAGE_KEY);
     }
-    router.push('/login');
+    // Redirect to users page, which will prompt to create admin if none exist.
+    router.push('/users');
   };
+
+  // If no user is logged in, don't render the sidebar.
+  // This is relevant after logout or before the first user is created.
+  if (!currentUser) {
+    return null;
+  }
 
   return (
       <Sidebar>

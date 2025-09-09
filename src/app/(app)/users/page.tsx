@@ -59,7 +59,7 @@ export default function UsersPage() {
 
   const handleSaveUser = async (userData: any) => {
     if (!userData.name || !userData.username) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Nombre y usuario son obligatorios.'});
+        toast({ variant: 'destructive', title: 'Error de Validación', description: 'Nombre y usuario son obligatorios.'});
         return;
     }
 
@@ -69,7 +69,9 @@ export default function UsersPage() {
         if (userData.password && userData.password.trim().length > 0) {
             dataToUpdate.password = userData.password;
         }
+
         const { error } = await supabaseClient.from('users').update(dataToUpdate).eq('id', selectedUser.id);
+        
         if (error) {
             toast({ variant: 'destructive', title: 'Error al Actualizar', description: `Error: ${error.message}` });
         } else {
@@ -80,20 +82,22 @@ export default function UsersPage() {
     } else {
         // CREATE LOGIC
         if (!userData.password || userData.password.trim().length === 0) {
-            toast({ variant: 'destructive', title: 'Error', description: 'La contraseña es obligatoria para nuevos usuarios.'});
+            toast({ variant: 'destructive', title: 'Error de Validación', description: 'La contraseña es obligatoria para nuevos usuarios.'});
             return;
         }
-        const dataToInsert = { 
-            name: userData.name, 
-            username: userData.username, 
-            role: userData.role, 
-            password: userData.password 
-        };
-        const { error } = await supabaseClient.from('users').insert([dataToInsert]);
+
+        const { data, error } = await supabaseClient
+            .from('users')
+            .insert([
+                { name: userData.name, username: userData.username, role: userData.role, password: userData.password }
+            ])
+            .select()
+            .single();
+
         if (error) {
             toast({ variant: 'destructive', title: 'Error al Guardar', description: `Error: ${error.message}` });
         } else {
-            toast({ title: 'Éxito', description: 'Usuario guardado correctamente.' });
+            toast({ title: 'Éxito', description: 'Usuario administrador creado.' });
             fetchUsers();
             handleCloseModal();
         }
