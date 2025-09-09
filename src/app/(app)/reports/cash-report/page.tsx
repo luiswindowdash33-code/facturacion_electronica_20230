@@ -231,7 +231,7 @@ export default function CashReportPage() {
                       const isOpen = openCollapsible === invoice.id;
                       return (
                          <Collapsible asChild key={invoice.id} open={isOpen} onOpenChange={() => isCollapsible && setOpenCollapsible(isOpen ? null : invoice.id)}>
-                            <>
+                            <React.Fragment>
                               <CollapsibleTrigger asChild>
                                 <TableRow className={cn("data-[state=open]:bg-muted/50", isCollapsible && "cursor-pointer")}>
                                   <TableCell className="py-2">
@@ -272,7 +272,7 @@ export default function CashReportPage() {
                                   </tr>
                                 </CollapsibleContent>
                               )}
-                            </>
+                            </React.Fragment>
                          </Collapsible>
                       )
                     })
@@ -307,3 +307,5 @@ function StatCard({ title, icon: Icon, value, className }: { title: string; icon
     </Card>
   );
 }
+
+    
