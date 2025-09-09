@@ -116,13 +116,14 @@ export function CreditNoteForm() {
 
         setIsSearching(true);
         setAffectedInvoice(null);
-        const serieCorrelativo = `${affectedSerie.toUpperCase()}-${affectedCorrelative}`;
+        const serieCorrelativo = `${affectedSerie.toUpperCase()}-${affectedCorrelativo}`;
 
         try {
             const result = await getInvoiceDetails(serieCorrelativo);
 
             if (result.error) {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
+                setAffectedInvoice(null);
                 return;
             }
 
@@ -139,6 +140,7 @@ export function CreditNoteForm() {
 
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error Inesperado', description: error.message });
+            setAffectedInvoice(null);
         } finally {
             setIsSearching(false);
         }
@@ -188,8 +190,10 @@ export function CreditNoteForm() {
         const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
         const currentCorrelative = String(creditNoteCorrelative).padStart(8, '0');
         const documentNumber = `${fullSerie}-${currentCorrelative}`;
-        const motiveElement = document.querySelector('#motive');
-        const motiveDescription = motiveElement ? motiveElement.textContent : 'ANULACION';
+        
+        const motiveSelect = document.getElementById('motive') as HTMLSelectElement;
+        const selectedOption = Array.from(motiveSelect.options).find(opt => opt.value === motive);
+        const motiveDescription = selectedOption ? selectedOption.textContent : 'ANULACION';
 
         const creditNoteData = {
           ublVersion: "2.1",
@@ -356,8 +360,8 @@ export function CreditNoteForm() {
 
                     <Card>
                         <CardContent className="p-6">
-                            <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
-                                <div className="space-y-2 md:col-span-1">
+                            <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 items-end">
+                                <div className="space-y-2 lg:col-span-1">
                                     <Label htmlFor="affected-doc-type">Tipo Doc.</Label>
                                     <Select value={affectedDocType} onValueChange={setAffectedDocType} disabled={isLoading || pollingStatus !== 'idle'}>
                                         <SelectTrigger id="affected-doc-type">
@@ -369,7 +373,7 @@ export function CreditNoteForm() {
                                         </SelectContent>
                                     </Select>
                                 </div>
-                                <div className="space-y-2 md:col-span-2">
+                                <div className="space-y-2 lg:col-span-2">
                                     <Label htmlFor="affected-document">Serie y Correlativo</Label>
                                     <div className="flex gap-2">
                                         <Input id="affected-serie" placeholder="F001" value={affectedSerie} onChange={(e) => setAffectedSerie(e.target.value)} disabled={isLoading || pollingStatus !== 'idle'} />
@@ -379,7 +383,7 @@ export function CreditNoteForm() {
                                         </Button>
                                     </div>
                                 </div>
-                                <div className="space-y-2 md:col-span-2">
+                                <div className="space-y-2 lg:col-span-2">
                                     <Label htmlFor="motive">Motivo</Label>
                                     <Select value={motive} onValueChange={setMotive} disabled={isLoading || pollingStatus !== 'idle'}>
                                         <SelectTrigger id="motive">
@@ -578,3 +582,5 @@ export function CreditNoteForm() {
         </>
     );
 }
+
+    
