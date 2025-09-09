@@ -69,9 +69,9 @@ export function CreditNoteForm() {
     const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
     const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string} | null>(null);
     
-    const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (item.total_linea || 0), 0) || 0;
-    const igv = subTotal * 0.18;
-    const total = subTotal + igv;
+    const subTotal = affectedInvoice?.header?.subtotal || 0;
+    const igv = affectedInvoice?.header?.igv || 0;
+    const total = affectedInvoice?.header?.total || 0;
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
 
@@ -163,9 +163,17 @@ export function CreditNoteForm() {
     const handleItemDelete = (id: string) => {
         if (affectedInvoice) {
             const newItems = affectedInvoice.items.filter(item => item.codigo_producto !== id);
-            
+             const newSubtotal = newItems.reduce((acc, item) => acc + (item.total_linea || 0), 0);
+            const newIgv = newSubtotal * 0.18;
+            const newTotal = newSubtotal + newIgv;
+
             setAffectedInvoice({
-                ...affectedInvoice,
+                header: {
+                    ...affectedInvoice.header,
+                    subtotal: newSubtotal,
+                    igv: newIgv,
+                    total: newTotal
+                },
                 items: newItems,
             });
         }
@@ -589,5 +597,3 @@ export function CreditNoteForm() {
         </>
     );
 }
-
-    
