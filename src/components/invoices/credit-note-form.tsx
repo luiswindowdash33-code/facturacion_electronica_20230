@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Info, CalendarIcon, Archive, Loader2 } from "lucide-react";
+import { Search, Info, CalendarIcon, Archive, Loader2, CheckCircle, AlertTriangle } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Calendar } from "../ui/calendar";
 import { cn, numberToWords } from "@/lib/utils";
@@ -16,34 +16,95 @@ import { es } from "date-fns/locale";
 import { getInvoiceDetails } from "@/app/(app)/invoices/actions";
 import { useToast } from "@/hooks/use-toast";
 import { CreditNoteItemsTable, type CreditNoteItem } from "./credit-note-items-table";
+import { supabaseClient } from "@/lib/supabaseClient";
+import { branchData } from "@/lib/data";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "../ui/dialog";
+import { Badge } from "../ui/badge";
+
+type PollingStatus = 'idle' | 'polling' | 'success' | 'error' | 'timeout';
+
+async function updateCorrelative(tipo_documento: string, serie_prefijo: string, sucursal_id: string) {
+    try {
+        const { error: rpcError } = await supabaseClient.rpc('actualizar_correlativo', {
+            p_tipo_documento: tipo_documento,
+            p_serie_prefijo: serie_prefijo,
+            p_sucursal_id: sucursal_id,
+        });
+
+        if (rpcError) {
+            throw new Error(`Error al actualizar correlativo: ${rpcError.message}`);
+        }
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error al actualizar correlativo en Supabase:", error);
+        throw new Error(`Error al actualizar correlativo: ${error.message}`);
+    }
+}
 
 export function CreditNoteForm() {
     const { toast } = useToast();
     const [date, setDate] = useState<Date | undefined>(new Date());
     const [affectedDocType, setAffectedDocType] = useState('factura');
-    const [creditNoteSerie, setCreditNoteSerie] = useState('FC01');
+    const [creditNoteSeriePrefix, setCreditNoteSeriePrefix] = useState('FC');
+    const [creditNoteSerie, setCreditNoteSerie] = useState('001');
+    const [creditNoteCorrelative, setCreditNoteCorrelative] = useState<number | null>(null);
+    const [motive, setMotive] = useState<string>('');
 
     const [affectedSerie, setAffectedSerie] = useState('');
     const [affectedCorrelative, setAffectedCorrelative] = useState('');
     const [isSearching, setIsSearching] = useState(false);
+    const [isLoading, setIsLoading] = useState(false);
     
     const [affectedInvoice, setAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
+
+    const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string } | null>(null);
+    const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
+    const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
+    const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
+    const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string} | null>(null);
     
     const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (Number(item.valor_unitario) * Number(item.cantidad) || 0), 0) || 0;
     const igv = subTotal * 0.18;
     const total = subTotal + igv;
     const totalInWords = numberToWords(total);
+    const tipoDocCod = "07";
+
+    const fetchCorrelative = async (prefix: 'FC' | 'BC') => {
+        const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
+        
+        const { data, error } = await supabaseClient
+            .from('series_correlativos')
+            .select('serie, correlativo_actual')
+            .eq('tipo_documento', tipoDocCod)
+            .eq('serie_prefijo', prefix)
+            .eq('sucursal_id', activeBranchId)
+            .single();
+
+        let currentSerie = 1;
+        let nextCorrelative = 1;
+
+        if (error && error.code !== 'PGRST116') {
+            console.error('Error fetching correlative for NC:', error);
+            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo obtener el correlativo de la Nota de Crédito.' });
+            return;
+        }
+
+        if (data) {
+            currentSerie = data.serie;
+            nextCorrelative = data.correlativo_actual + 1;
+        }
+        
+        setCreditNoteSeriePrefix(prefix);
+        setCreditNoteSerie(String(currentSerie).padStart(3, '0'));
+        setCreditNoteCorrelative(nextCorrelative);
+    };
 
     useEffect(() => {
-        if (affectedDocType === 'factura') {
-            setCreditNoteSerie('FC01');
-        } else {
-            setCreditNoteSerie('BC01');
-        }
+        const newPrefix = affectedDocType === 'factura' ? 'FC' : 'BC';
+        fetchCorrelative(newPrefix);
         setAffectedInvoice(null);
         setAffectedSerie('');
         setAffectedCorrelative('');
-
     }, [affectedDocType]);
 
     const handleSearchInvoice = async () => {
@@ -51,6 +112,7 @@ export function CreditNoteForm() {
             toast({ variant: 'destructive', title: 'Error', description: 'Por favor ingrese la serie y el correlativo.' });
             return;
         }
+        if (pollingStatus !== 'idle') handleFullReset();
 
         setIsSearching(true);
         setAffectedInvoice(null);
@@ -83,7 +145,7 @@ export function CreditNoteForm() {
     };
     
     const handleItemChange = (id: string, field: keyof CreditNoteItem, value: any) => {
-        // Lógica de cambio deshabilitada para notas de crédito, los items no se modifican.
+        // Not used
     };
 
     const handleItemDelete = (id: string) => {
@@ -96,157 +158,422 @@ export function CreditNoteForm() {
         }
     };
 
-    return (
-        <form className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
-            <div className="md:col-span-2 space-y-6">
-                <Card>
-                    <CardContent className="p-6 space-y-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                             <div>
-                                <Label htmlFor="client-name">Cliente</Label>
-                                <Input id="client-name" readOnly value={affectedInvoice?.header?.cliente_nombre || ''} placeholder="Nombre o Razón Social" className="bg-muted/50"/>
-                            </div>
-                             <div>
-                                <Label htmlFor="client-doc">RUC/DNI</Label>
-                                <Input id="client-doc" readOnly value={affectedInvoice?.header?.Ruc || ''} placeholder="Número de documento" className="bg-muted/50"/>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
+    const handleFullReset = () => {
+        setDate(new Date());
+        setAffectedInvoice(null);
+        setAffectedSerie('');
+        setAffectedCorrelative('');
+        setMotive('');
+        setLastSubmittedInvoice(null);
+        setPollingStatus('idle');
+        setPrintablePdfUrl(null);
+        setConfirmationData(null);
+        const prefix = affectedDocType === 'factura' ? 'FC' : 'BC';
+        fetchCorrelative(prefix);
+    };
 
-                <Card>
-                    <CardContent className="p-6">
-                        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
-                            <div className="space-y-2 md:col-span-1">
-                                <Label htmlFor="affected-doc-type">Tipo Doc.</Label>
-                                <Select value={affectedDocType} onValueChange={setAffectedDocType}>
-                                    <SelectTrigger id="affected-doc-type">
+    const handleSubmit = async (event: React.FormEvent) => {
+        event.preventDefault();
+
+        if (!creditNoteCorrelative || !creditNoteSerie || !affectedInvoice || !motive) {
+            toast({ variant: "destructive", title: "Datos incompletos", description: "Por favor, complete todos los campos requeridos." });
+            return;
+        }
+        setIsLoading(true);
+
+        const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
+        const companyData = branchData[activeBranchId];
+        const fullSerie = `${creditNoteSeriePrefix}${creditNoteSerie}`;
+
+        const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
+        const currentCorrelative = String(creditNoteCorrelative).padStart(8, '0');
+        const documentNumber = `${fullSerie}-${currentCorrelative}`;
+        const motiveDescription = document.getElementById('motive')?.textContent || 'ANULACION';
+
+        const creditNoteData = {
+          ublVersion: "2.1",
+          tipoDoc: tipoDocCod,
+          serie: fullSerie,
+          correlativo: currentCorrelative,
+          fechaEmision: formattedDate,
+          tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
+          numDocfectado: `${affectedSerie.toUpperCase()}-${affectedCorrelative}`,
+          codMotivo: motive,
+          desMotivo: motiveDescription,
+          tipoMoneda: "PEN",
+          client: {
+            tipoDoc: affectedInvoice.header.Ruc.length === 11 ? '6' : '1',
+            numDoc: Number(affectedInvoice.header.Ruc),
+            rznSocial: affectedInvoice.header.cliente_nombre,
+          },
+          company: {
+            ruc: Number(companyData.ruc),
+            razonSocial: companyData.razonSocial,
+            nombreComercial: companyData.razonSocial,
+            sucursal_id: activeBranchId,
+            address: {
+              direccion: companyData.address,
+              provincia: companyData.province,
+              departamento: companyData.department,
+              distrito: companyData.district,
+              ubigueo: "150101", 
+            },
+          },
+          mtoOperGravadas: subTotal,
+          mtoIGV: igv,
+          totalImpuestos: igv,
+          mtoImpVenta: total,
+          details: affectedInvoice.items.map(item => {
+            const itemSubTotal = item.cantidad * item.valor_unitario;
+            const itemIgv = itemSubTotal * 0.18;
+            const precioUnitarioConIgv = item.valor_unitario * 1.18;
+            return {
+              codProducto: item.codigo_producto,
+              descripcion: item.descripcion_producto,
+              cantidad: item.cantidad,
+              unidad: "NIU",
+              mtoValorUnitario: item.valor_unitario,
+              mtoValorVenta: itemSubTotal,
+              mtoBaseIgv: itemSubTotal,
+              porcentajeIgv: 18,
+              igv: itemIgv,
+              tipAfeIgv: 10,
+              totalImpuestos: itemIgv,
+              mtoPrecioUnitario: precioUnitarioConIgv,
+            };
+          }),
+          legends: [ { code: "1000", value: totalInWords } ],
+        };
+
+        try {
+            const API_URL = 'http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(creditNoteData),
+            });
+
+            if (!response.ok) {
+                const errorBody = await response.text();
+                throw new Error(`Error en la API de n8n: ${response.status} - ${errorBody}`);
+            }
+
+            await updateCorrelative(
+                creditNoteData.tipoDoc,
+                creditNoteData.serie.startsWith('F') ? 'FC' : 'BC',
+                activeBranchId
+            );
+
+            setLastSubmittedInvoice({ serie_correlativo: documentNumber });
+            setPollingStatus('polling');
+            setConfirmationData({
+                documentNumber,
+                documentType: 'Nota de Crédito',
+            });
+            setIsConfirmationModalOpen(true);
+
+        } catch (error: any) {
+           console.error("Error al emitir nota de crédito:", error);
+           setPollingStatus('error');
+           toast({
+            variant: "destructive",
+            title: "Error Crítico al Emitir",
+            description: error.message || "No se pudo completar la operación.",
+          });
+        } finally {
+            setIsLoading(false);
+        }
+    };
+    
+    useEffect(() => {
+        if (!lastSubmittedInvoice || pollingStatus !== 'polling') return;
+
+        let attempts = 0;
+        const maxAttempts = 10;
+        const pollInterval = 3000;
+
+        const intervalId = setInterval(async () => {
+            attempts++;
+            try {
+                const { data, error } = await supabaseClient
+                    .from('FACTURACION SUNAT')
+                    .select('sunat_success, pdf_url')
+                    .eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo)
+                    .maybeSingle();
+
+                if (error) throw error;
+                if (data) {
+                    if (data.sunat_success === true) {
+                        setPollingStatus('success');
+                        setPrintablePdfUrl(data.pdf_url);
+                        clearInterval(intervalId);
+                    } else if (data.sunat_success === false) {
+                        setPollingStatus('error');
+                        clearInterval(intervalId);
+                    }
+                }
+            } catch (e) {
+                setPollingStatus('error');
+                clearInterval(intervalId);
+            }
+            if (attempts >= maxAttempts) {
+                setPollingStatus('timeout');
+                clearInterval(intervalId);
+            }
+        }, pollInterval);
+
+        return () => clearInterval(intervalId);
+    }, [lastSubmittedInvoice, pollingStatus]);
+
+    const handleCloseConfirmationModal = () => {
+        setIsConfirmationModalOpen(false);
+        if(pollingStatus !== 'polling') {
+            handleFullReset();
+        }
+    };
+
+    const fullCreditNoteSerie = `${creditNoteSeriePrefix}${creditNoteSerie}`;
+
+    return (
+        <>
+            <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
+                <div className="md:col-span-2 space-y-6">
+                    <Card>
+                        <CardContent className="p-6 space-y-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <Label htmlFor="client-name">Cliente</Label>
+                                    <Input id="client-name" readOnly value={affectedInvoice?.header?.cliente_nombre || ''} placeholder="Nombre o Razón Social" className="bg-muted/50"/>
+                                </div>
+                                <div>
+                                    <Label htmlFor="client-doc">RUC/DNI</Label>
+                                    <Input id="client-doc" readOnly value={affectedInvoice?.header?.Ruc || ''} placeholder="Número de documento" className="bg-muted/50"/>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardContent className="p-6">
+                            <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
+                                <div className="space-y-2 md:col-span-1">
+                                    <Label htmlFor="affected-doc-type">Tipo Doc.</Label>
+                                    <Select value={affectedDocType} onValueChange={setAffectedDocType} disabled={isLoading || pollingStatus !== 'idle'}>
+                                        <SelectTrigger id="affected-doc-type">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="factura">Factura</SelectItem>
+                                            <SelectItem value="boleta">Boleta</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2 md:col-span-2">
+                                    <Label htmlFor="affected-document">Serie y Correlativo</Label>
+                                    <div className="flex gap-2">
+                                        <Input id="affected-serie" placeholder="F001" value={affectedSerie} onChange={(e) => setAffectedSerie(e.target.value)} disabled={isLoading || pollingStatus !== 'idle'} />
+                                        <Input id="affected-correlative" placeholder="Correlativo" value={affectedCorrelative} onChange={(e) => setAffectedCorrelative(e.target.value)} disabled={isLoading || pollingStatus !== 'idle'} />
+                                        <Button type="button" variant="outline" size="icon" className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" onClick={handleSearchInvoice} disabled={isSearching || isLoading || pollingStatus !== 'idle'}>
+                                            {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}
+                                        </Button>
+                                    </div>
+                                </div>
+                                <div className="space-y-2 md:col-span-2">
+                                    <Label htmlFor="motive">Motivo</Label>
+                                    <Select value={motive} onValueChange={setMotive} disabled={isLoading || pollingStatus !== 'idle'}>
+                                        <SelectTrigger id="motive">
+                                            <SelectValue placeholder="Seleccione un motivo" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="01">Anulación de la operación</SelectItem>
+                                            <SelectItem value="06">Devolución total</SelectItem>
+                                            <SelectItem value="07">Devolución por ítem</SelectItem>
+                                            <SelectItem value="10">Otros conceptos</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardContent className="p-6">
+                        {affectedInvoice?.items && affectedInvoice.items.length > 0 ? (
+                                <CreditNoteItemsTable
+                                    items={affectedInvoice.items}
+                                    onItemChange={handleItemChange}
+                                    onItemDelete={handleItemDelete}
+                                />
+                        ) : (
+                            <div className="flex flex-col items-center justify-center text-center h-48 border-2 border-dashed rounded-lg">
+                                <Archive className="h-10 w-10 text-muted-foreground mb-4" />
+                                <p className="text-muted-foreground">Busque un comprobante para cargar sus productos.</p>
+                            </div>
+                        )}
+                        </CardContent>
+                    </Card>
+                </div>
+                <div className="space-y-6">
+                    <Card>
+                        <CardContent className="p-6 space-y-4">
+                            <div className="space-y-2">
+                                <Label>Serie y Correlativo</Label>
+                                <div className="flex gap-2">
+                                    <Input value={fullCreditNoteSerie || '...'} readOnly className="bg-muted/50" />
+                                    <Input value={creditNoteCorrelative !== null ? String(creditNoteCorrelative).padStart(8, '0') : '...'} readOnly className="bg-muted/50" />
+                                </div>
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="date">Fecha de Emisión</Label>
+                                <Popover>
+                                    <PopoverTrigger asChild>
+                                        <Button
+                                        type="button"
+                                        variant={"outline"}
+                                        className={cn(
+                                            "w-full justify-start text-left font-normal",
+                                            !date && "text-muted-foreground"
+                                        )}
+                                        disabled={isLoading || pollingStatus !== 'idle'}
+                                        >
+                                        <CalendarIcon className="mr-2 h-4 w-4" />
+                                        {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0">
+                                        <Calendar
+                                        mode="single"
+                                        selected={date}
+                                        onSelect={setDate}
+                                        initialFocus
+                                        />
+                                    </PopoverContent>
+                                </Popover>
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="currency">Moneda</Label>
+                                <Select defaultValue="PEN" disabled={isLoading || pollingStatus !== 'idle'}>
+                                    <SelectTrigger id="currency">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="factura">Factura</SelectItem>
-                                        <SelectItem value="boleta">Boleta</SelectItem>
+                                        <SelectItem value="PEN">S/ (Sol)</SelectItem>
+                                        <SelectItem value="USD">$ (Dólar)</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className="space-y-2 md:col-span-2">
-                                <Label htmlFor="affected-document">Serie y Correlativo</Label>
-                                <div className="flex gap-2">
-                                    <Input id="affected-serie" placeholder="F001" value={affectedSerie} onChange={(e) => setAffectedSerie(e.target.value)} />
-                                    <Input id="affected-correlative" placeholder="Correlativo" value={affectedCorrelative} onChange={(e) => setAffectedCorrelative(e.target.value)} />
-                                    <Button type="button" variant="outline" size="icon" className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" onClick={handleSearchInvoice} disabled={isSearching}>
-                                        {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}
-                                    </Button>
-                                </div>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardContent className="p-6 space-y-2">
+                            <div className="flex justify-between text-sm">
+                                <span>Ope. Gravada:</span>
+                                <span>S/ {subTotal.toFixed(2)}</span>
                             </div>
-                             <div className="space-y-2 md:col-span-2">
-                                <Label htmlFor="motive">Motivo</Label>
-                                <Select>
-                                    <SelectTrigger id="motive">
-                                        <SelectValue placeholder="Seleccione un motivo" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="01">Anulación de la operación</SelectItem>
-                                        <SelectItem value="06">Devolución total</SelectItem>
-                                        <SelectItem value="07">Devolución por ítem</SelectItem>
-                                        <SelectItem value="10">Otros conceptos</SelectItem>
-                                    </SelectContent>
-                                </Select>
+                            <div className="flex justify-between text-sm">
+                                <span>IGV (18%):</span>
+                                <span>S/ {igv.toFixed(2)}</span>
                             </div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-
-                 <Card>
-                    <CardContent className="p-6">
-                       {affectedInvoice?.items && affectedInvoice.items.length > 0 ? (
-                            <CreditNoteItemsTable
-                                items={affectedInvoice.items}
-                                onItemChange={handleItemChange}
-                                onItemDelete={handleItemDelete}
-                            />
-                       ) : (
-                           <div className="flex flex-col items-center justify-center text-center h-48 border-2 border-dashed rounded-lg">
-                               <Archive className="h-10 w-10 text-muted-foreground mb-4" />
-                               <p className="text-muted-foreground">Busque un comprobante para cargar sus productos.</p>
-                           </div>
-                       )}
-                    </CardContent>
-                </Card>
-            </div>
-            <div className="space-y-6">
-                <Card>
-                    <CardContent className="p-6 space-y-4">
-                        <div className="space-y-2">
-                            <Label>Serie y Correlativo</Label>
-                            <div className="flex gap-2">
-                                <Input value={creditNoteSerie} readOnly className="bg-muted/50" />
-                                <Input value="00000023" readOnly className="bg-muted/50" />
+                            <div className="border-t my-2"></div>
+                            <div className="flex justify-between font-bold text-base">
+                                <span>Importe Total:</span>
+                                <span>S/ {total.toFixed(2)}</span>
                             </div>
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="date">Fecha de Emisión</Label>
-                            <Popover>
-                                <PopoverTrigger asChild>
-                                    <Button
-                                    type="button"
-                                    variant={"outline"}
-                                    className={cn(
-                                        "w-full justify-start text-left font-normal",
-                                        !date && "text-muted-foreground"
+                            <p className="text-xs text-muted-foreground text-center pt-2">SON: {totalInWords}</p>
+                            {pollingStatus !== 'idle' && (
+                              <div className="pt-2 text-sm text-center">
+                                  {pollingStatus === 'polling' && (
+                                      <div className="flex items-center justify-center text-muted-foreground">
+                                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                          <span>Consultando estado SUNAT...</span>
+                                      </div>
+                                  )}
+                                  {pollingStatus === 'success' && (
+                                      <div className="flex items-center justify-center text-green-600 font-semibold">
+                                          <CheckCircle className="mr-2 h-4 w-4" />
+                                          <span>Estado: Aceptado</span>
+                                      </div>
+                                  )}
+                                  {(pollingStatus === 'error' || pollingStatus === 'timeout') && (
+                                      <div className="flex items-center justify-center text-red-600 font-semibold">
+                                          <AlertTriangle className="mr-2 h-4 w-4" />
+                                          <span>Error en la consulta.</span>
+                                      </div>
+                                  )}
+                              </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                    <div className="space-y-2">
+                        <Button type="submit" className="w-full" size="lg" disabled={!affectedInvoice || isLoading || pollingStatus !== 'idle'}>
+                             {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Enviando...</> : 'Emitir Nota de Crédito'}
+                        </Button>
+                        {lastSubmittedInvoice && (
+                            <Button 
+                                type="button" 
+                                variant="outline" 
+                                className="w-full" 
+                                size="lg"
+                                disabled={pollingStatus !== 'success'}
+                                onClick={() => printablePdfUrl && window.open(printablePdfUrl, '_blank')}
+                            >
+                              Imprimir
+                            </Button>
+                        )}
+                    </div>
+                </div>
+            </form>
+            {confirmationData && (
+                <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => {
+                if (!isOpen) {
+                    handleCloseConfirmationModal();
+                }
+                setIsConfirmationModalOpen(isOpen);
+                }}>
+                    <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
+                        <DialogHeader className="items-center text-center">
+                            <div className="rounded-full bg-blue-100 p-3">
+                            <Info className="h-8 w-8 text-blue-500" />
+                            </div>
+                            <DialogTitle className="text-xl">{confirmationData.documentType} Emitida</DialogTitle>
+                        </DialogHeader>
+                        <div className="p-4 space-y-4">
+                            <div className="flex justify-between items-center text-lg">
+                                <span className="font-medium">{confirmationData.documentType}</span>
+                                <Badge variant="secondary">{confirmationData.documentNumber}</Badge>
+                            </div>
+                            <p className="text-center text-muted-foreground pt-2">
+                                El comprobante ha sido enviado para su procesamiento.
+                            </p>
+                            {pollingStatus !== 'idle' && (
+                                <div className="pt-2 text-sm text-center">
+                                    {pollingStatus === 'polling' && (
+                                        <div className="flex items-center justify-center text-muted-foreground">
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            <span>Consultando estado SUNAT...</span>
+                                        </div>
                                     )}
-                                    >
-                                    <CalendarIcon className="mr-2 h-4 w-4" />
-                                    {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0">
-                                    <Calendar
-                                    mode="single"
-                                    selected={date}
-                                    onSelect={setDate}
-                                    initialFocus
-                                    />
-                                </PopoverContent>
-                            </Popover>
+                                    {pollingStatus === 'success' && (
+                                        <div className="flex flex-col items-center justify-center text-green-600 font-semibold">
+                                            <CheckCircle className="mr-2 h-5 w-5 mb-1" />
+                                            <span>¡Aceptado por SUNAT!</span>
+                                        </div>
+                                    )}
+                                    {(pollingStatus === 'error' || pollingStatus === 'timeout') && (
+                                        <div className="flex flex-col items-center justify-center text-red-600 font-semibold">
+                                            <AlertTriangle className="mr-2 h-5 w-5 mb-1" />
+                                            <span>Error en la consulta.</span>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </div>
-                         <div className="space-y-2">
-                            <Label htmlFor="currency">Moneda</Label>
-                            <Select defaultValue="PEN">
-                                <SelectTrigger id="currency">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="PEN">S/ (Sol)</SelectItem>
-                                    <SelectItem value="USD">$ (Dólar)</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardContent className="p-6 space-y-2">
-                        <div className="flex justify-between text-sm">
-                            <span>Ope. Gravada:</span>
-                            <span>S/ {subTotal.toFixed(2)}</span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                            <span>IGV (18%):</span>
-                            <span>S/ {igv.toFixed(2)}</span>
-                        </div>
-                         <div className="border-t my-2"></div>
-                        <div className="flex justify-between font-bold text-base">
-                            <span>Importe Total:</span>
-                            <span>S/ {total.toFixed(2)}</span>
-                        </div>
-                        <p className="text-xs text-muted-foreground text-center pt-2">SON: {totalInWords}</p>
-                    </CardContent>
-                </Card>
-                <Button type="submit" className="w-full" size="lg" disabled={!affectedInvoice}>
-                    Emitir Nota de Crédito
-                </Button>
-            </div>
-        </form>
+                        <DialogFooter>
+                            <Button onClick={handleCloseConfirmationModal} className="w-full">OK</Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            )}
+        </>
     );
 }
