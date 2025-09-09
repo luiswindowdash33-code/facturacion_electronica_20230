@@ -69,9 +69,9 @@ export function CreditNoteForm() {
     const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
     const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string} | null>(null);
     
-    const subTotal = affectedInvoice?.header?.subtotal || 0;
-    const igv = affectedInvoice?.header?.igv || 0;
-    const total = affectedInvoice?.header?.total || 0;
+    const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (item.total_linea || 0), 0) || 0;
+    const igv = subTotal * 0.18;
+    const total = subTotal + igv;
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
 
@@ -140,17 +140,8 @@ export function CreditNoteForm() {
                     total_linea: Number(item.total_linea)
                 }));
                 
-                const newSubtotal = parsedItems.reduce((acc, item) => acc + (item.total_linea || 0), 0);
-                const newIgv = newSubtotal * 0.18;
-                const newTotal = newSubtotal + newIgv;
-
                 setAffectedInvoice({ 
-                    header: { 
-                        ...result.data.header,
-                        subtotal: newSubtotal,
-                        igv: newIgv,
-                        total: newTotal,
-                    }, 
+                    header: result.data.header, 
                     items: parsedItems 
                 });
 
@@ -172,19 +163,10 @@ export function CreditNoteForm() {
     const handleItemDelete = (id: string) => {
         if (affectedInvoice) {
             const newItems = affectedInvoice.items.filter(item => item.codigo_producto !== id);
-            const newSubtotal = newItems.reduce((acc, item) => acc + (Number(item.total_linea) || 0), 0);
-            const newIgv = newSubtotal * 0.18;
-            const newTotal = newSubtotal + newIgv;
-
+            
             setAffectedInvoice({
                 ...affectedInvoice,
                 items: newItems,
-                header: {
-                    ...affectedInvoice.header,
-                    subtotal: newSubtotal,
-                    igv: newIgv,
-                    total: newTotal,
-                }
             });
         }
     };
@@ -255,7 +237,7 @@ export function CreditNoteForm() {
           totalImpuestos: igv,
           mtoImpVenta: total,
           details: affectedInvoice.items.map(item => {
-            const itemSubTotal = item.cantidad * item.valor_unitario;
+            const itemSubTotal = item.total_linea;
             const itemIgv = itemSubTotal * 0.18;
             const precioUnitarioConIgv = item.valor_unitario * 1.18;
             return {
@@ -416,10 +398,9 @@ export function CreditNoteForm() {
                                             <SelectValue placeholder="Seleccione un motivo" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="01">Anulación de la operación</SelectItem>
-                                            <SelectItem value="06">Devolución total</SelectItem>
-                                            <SelectItem value="07">Devolución por ítem</SelectItem>
-                                            <SelectItem value="10">Otros conceptos</SelectItem>
+                                            {Object.entries(creditNoteMotives).map(([code, description]) => (
+                                                <SelectItem key={code} value={code}>{description}</SelectItem>
+                                            ))}
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -608,3 +589,5 @@ export function CreditNoteForm() {
         </>
     );
 }
+
+    
