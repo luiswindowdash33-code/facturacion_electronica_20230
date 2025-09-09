@@ -259,7 +259,7 @@ export default function CashReportPage() {
 
                       return (
                         <Collapsible asChild key={invoice.id} open={isOpen} onOpenChange={() => setOpenCollapsible(isOpen ? null : invoice.id)}>
-                            <React.Fragment>
+                            <>
                                 <TableRow className={cn(isOpen && "bg-muted/50")}>
                                     <TableCell className="py-2">
                                     {isCollapsible && (
@@ -306,7 +306,7 @@ export default function CashReportPage() {
                                     </tr>
                                     </CollapsibleContent>
                                 )}
-                            </React.Fragment>
+                            </>
                         </Collapsible>
                       )
                     })
