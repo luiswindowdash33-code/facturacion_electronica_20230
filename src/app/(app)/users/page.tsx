@@ -86,14 +86,12 @@ export default function UsersPage() {
             return;
         }
 
-        const { data, error } = await supabaseClient
+        const { error } = await supabaseClient
             .from('users')
             .insert([
                 { name: userData.name, username: userData.username, role: userData.role, password: userData.password }
-            ])
-            .select()
-            .single();
-
+            ]);
+            
         if (error) {
             toast({ variant: 'destructive', title: 'Error al Guardar', description: `Error: ${error.message}` });
         } else {
