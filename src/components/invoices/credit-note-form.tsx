@@ -23,14 +23,13 @@ export function CreditNoteForm() {
     const [affectedDocType, setAffectedDocType] = useState('factura');
     const [creditNoteSerie, setCreditNoteSerie] = useState('FC01');
 
-    const [affectedSerie, setAffectedSerie]_useState('');
+    const [affectedSerie, setAffectedSerie] = useState('');
     const [affectedCorrelative, setAffectedCorrelative] = useState('');
     const [isSearching, setIsSearching] = useState(false);
     
     const [affectedInvoice, setAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
-
-    // Corregido: 'subTotal' es la operación gravada (sin IGV), se calcula desde los items del comprobante afectado.
-    const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (Number(item.total_linea) || 0), 0) || 0;
+    
+    const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (Number(item.valor_unitario) * Number(item.cantidad) || 0), 0) || 0;
     const igv = subTotal * 0.18;
     const total = subTotal + igv;
     const totalInWords = numberToWords(total);
@@ -66,7 +65,6 @@ export function CreditNoteForm() {
             }
 
             if (result.data) {
-                // Asegurarse que los datos numéricos son números. Este era el punto del error.
                 const parsedItems = result.data.items.map(item => ({
                     ...item,
                     cantidad: Number(item.cantidad),
