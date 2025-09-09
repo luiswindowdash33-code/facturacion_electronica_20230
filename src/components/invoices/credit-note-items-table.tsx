@@ -41,7 +41,7 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                                 type="number"
                                 readOnly
                                 value={item.cantidad}
-                                className="h-8 w-full min-w-[70px] bg-muted/50"
+                                className="h-8 w-full min-w-[70px] bg-muted/50 text-center"
                             />
                         </TableCell>
                         <TableCell className="py-1">{item.codigo_producto}</TableCell>
@@ -66,3 +66,5 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
         </Table>
     );
 }
+
+    

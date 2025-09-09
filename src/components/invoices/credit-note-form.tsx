@@ -29,6 +29,7 @@ export function CreditNoteForm() {
     
     const [affectedInvoice, setAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
 
+    // Corregido: 'subTotal' es la operación gravada (sin IGV)
     const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (item.total_linea || 0), 0) || 0;
     const igv = subTotal * 0.18;
     const total = subTotal + igv;
@@ -65,7 +66,14 @@ export function CreditNoteForm() {
             }
 
             if (result.data) {
-                setAffectedInvoice(result.data);
+                // Asegurarse que los datos numéricos son números
+                const parsedItems = result.data.items.map(item => ({
+                    ...item,
+                    cantidad: Number(item.cantidad),
+                    valor_unitario: Number(item.valor_unitario),
+                    total_linea: Number(item.total_linea)
+                }));
+                setAffectedInvoice({ header: result.data.header, items: parsedItems });
                 toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos del comprobante.' });
             }
 
@@ -249,3 +257,5 @@ export function CreditNoteForm() {
         </form>
     );
 }
+
+    
