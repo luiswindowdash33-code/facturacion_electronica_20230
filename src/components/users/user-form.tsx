@@ -68,9 +68,9 @@ export function UserForm({ user, onSave, onCancel, isFirstUser = false }: UserFo
             </div>
              <div className="space-y-2">
                 <Label htmlFor="role">Rol</Label>
-                <Select value={formData.role} onValueChange={handleRoleChange} disabled={isFirstUser}>
+                <Select value={formData.role} onValueChange={handleRoleChange}>
                     <SelectTrigger id="role">
-                        <SelectValue />
+                        <SelectValue placeholder="Seleccionar rol..." />
                     </SelectTrigger>
                     <SelectContent>
                         <SelectItem value="Administrador">Administrador</SelectItem>
