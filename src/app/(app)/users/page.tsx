@@ -12,7 +12,7 @@ import { FilePenLine, Loader2, Trash2 } from "lucide-react";
 import { UserForm } from "@/components/users/user-form";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { getUsers, saveUser, deleteUser } from "./actions";
+import { supabaseClient } from "@/lib/supabaseClient";
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -24,6 +24,17 @@ export default function UsersPage() {
   const [currentUser, setCurrentUser] = useState<any>(null);
   const { toast } = useToast();
 
+  const fetchUsers = async () => {
+    setLoading(true);
+    const { data, error } = await supabaseClient.from('users').select('*').order('id');
+    if (error) {
+        toast({ variant: 'destructive', title: 'Error', description: `No se pudieron cargar los usuarios: ${error.message}` });
+    } else {
+        setUsers(data || []);
+    }
+    setLoading(false);
+  };
+  
   useEffect(() => {
     if (typeof window !== 'undefined') {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
@@ -34,16 +45,6 @@ export default function UsersPage() {
     fetchUsers();
   }, []);
 
-  const fetchUsers = async () => {
-    setLoading(true);
-    const { data, error } = await getUsers();
-    if (error) {
-        toast({ variant: 'destructive', title: 'Error', description: `No se pudieron cargar los usuarios: ${error}` });
-    } else {
-        setUsers(data || []);
-    }
-    setLoading(false);
-  };
 
   const handleOpenModal = (user: any = null) => {
     setSelectedUser(user);
@@ -56,19 +57,33 @@ export default function UsersPage() {
   }
 
   const handleSaveUser = async (userData: any) => {
-    // Client-side validation before sending to server action
     if (!userData.name || !userData.username) {
         toast({ variant: 'destructive', title: 'Error', description: 'Nombre y usuario son obligatorios.'});
         return;
     }
-    if (!selectedUser && (!userData.password || userData.password.trim().length === 0)) {
-        toast({ variant: 'destructive', title: 'Error', description: 'La contraseña es obligatoria para nuevos usuarios.'});
-        return;
+
+    let error;
+    if (selectedUser?.id) {
+        // UPDATE
+        const dataToUpdate: any = { name: userData.name, username: userData.username, role: userData.role };
+        if (userData.password && userData.password.trim().length > 0) {
+            dataToUpdate.password = userData.password;
+        }
+        const result = await supabaseClient.from('users').update(dataToUpdate).eq('id', selectedUser.id);
+        error = result.error;
+    } else {
+        // CREATE
+        if (!userData.password || userData.password.trim().length === 0) {
+            toast({ variant: 'destructive', title: 'Error', description: 'La contraseña es obligatoria para nuevos usuarios.'});
+            return;
+        }
+        const dataToInsert = { name: userData.name, username: userData.username, role: userData.role, password: userData.password };
+        const result = await supabaseClient.from('users').insert([dataToInsert]);
+        error = result.error;
     }
 
-    const result = await saveUser(userData, selectedUser?.id);
-    if (result.error) {
-        toast({ variant: 'destructive', title: 'Error al Guardar', description: result.error });
+    if (error) {
+        toast({ variant: 'destructive', title: 'Error al Guardar', description: `Error de base de datos: ${error.message}` });
     } else {
         toast({ title: 'Éxito', description: 'Usuario guardado correctamente.' });
         fetchUsers();
@@ -77,9 +92,9 @@ export default function UsersPage() {
   };
 
   const handleDeleteUser = async (id: number) => {
-      const result = await deleteUser(id);
-      if (result.error) {
-          toast({ variant: 'destructive', title: 'Error', description: `No se pudo eliminar el usuario: ${result.error}` });
+      const { error } = await supabaseClient.from('users').delete().eq('id', id);
+      if (error) {
+          toast({ variant: 'destructive', title: 'Error', description: `No se pudo eliminar el usuario: ${error.message}` });
       } else {
           toast({ title: 'Éxito', description: 'Usuario eliminado.' });
           fetchUsers();
