@@ -97,7 +97,7 @@ export function CreditNoteForm() {
                 </Card>
 
                 <Card>
-                    <CardContent className="p-6 space-y-4">
+                    <CardContent className="p-6">
                         <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                             <div className="space-y-2 md:col-span-1">
                                 <Label htmlFor="affected-doc-type">Tipo Doc.</Label>
