@@ -1,18 +1,17 @@
 
 'use server';
 
-import { createSupabaseServerClient } from '@/lib/supabaseClient';
+import { supabaseClient } from '@/lib/supabaseClient';
 import { startOfDay, endOfDay } from 'date-fns';
 
 export async function getDailyCashReport(reportDate: Date) {
-  const supabase = createSupabaseServerClient();
   const startDate = startOfDay(reportDate).toISOString();
   const endDate = endOfDay(reportDate).toISOString();
   const activeBranchId = 'principal'; // Hardcoded for now, should be dynamic in a real app
 
   try {
     // 1. Get all invoices for the selected date and branch
-    const { data: invoices, error: invoicesError } = await supabase
+    const { data: invoices, error: invoicesError } = await supabaseClient
       .from('FACTURACION SUNAT')
       .select('serie_correlativo')
       .gte('fecha_emision', startDate)
@@ -31,7 +30,7 @@ export async function getDailyCashReport(reportDate: Date) {
     const serieCorrelativos = invoices.map(inv => inv.serie_correlativo);
 
     // 2. Get all payments related to those invoices
-    const { data: payments, error: paymentsError } = await supabase
+    const { data: payments, error: paymentsError } = await supabaseClient
       .from('DETALLE_PAGOS')
       .select('metodo_pago, monto')
       .in('serie_correlativo_factura', serieCorrelativos);
