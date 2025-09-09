@@ -19,7 +19,7 @@ export function UserForm({ user, onSave, onCancel, isFirstUser = false }: UserFo
   const [formData, setFormData] = useState({
     name: '',
     username: '',
-    role: 'Administrador', // Default to Administrator for the first user
+    role: 'Administrador', 
     password: '',
   });
 
@@ -66,20 +66,18 @@ export function UserForm({ user, onSave, onCancel, isFirstUser = false }: UserFo
                 <Label htmlFor="username">Nombre de Usuario</Label>
                 <Input id="username" value={formData.username} onChange={handleChange} placeholder="Ej: jperez" required/>
             </div>
-             {!isFirstUser && (
-                <div className="space-y-2">
-                    <Label htmlFor="role">Rol</Label>
-                    <Select value={formData.role} onValueChange={handleRoleChange}>
-                        <SelectTrigger id="role">
-                            <SelectValue placeholder="Seleccionar rol..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="Administrador">Administrador</SelectItem>
-                            <SelectItem value="Colaborador">Colaborador</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </div>
-            )}
+            <div className="space-y-2">
+                <Label htmlFor="role">Rol</Label>
+                <Select value={formData.role} onValueChange={handleRoleChange} disabled={isFirstUser}>
+                    <SelectTrigger id="role">
+                        <SelectValue placeholder="Seleccionar rol..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="Administrador">Administrador</SelectItem>
+                        <SelectItem value="Colaborador">Colaborador</SelectItem>
+                    </SelectContent>
+                </Select>
+            </div>
              <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="password">Contraseña</Label>
                 <Input id="password" type="password" value={formData.password} onChange={handleChange} placeholder={user ? 'Dejar en blanco para no cambiar' : '••••••••'} required={!user} />
