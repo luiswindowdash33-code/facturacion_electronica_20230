@@ -16,6 +16,16 @@ import { es } from "date-fns/locale";
 
 export function CreditNoteForm() {
     const [date, setDate] = useState<Date | undefined>(new Date());
+    const [affectedDocType, setAffectedDocType] = useState('factura');
+    const [creditNoteSerie, setCreditNoteSerie] = useState('FC01');
+
+    useEffect(() => {
+        if (affectedDocType === 'factura') {
+            setCreditNoteSerie('FC01');
+        } else {
+            setCreditNoteSerie('BC01');
+        }
+    }, [affectedDocType]);
     
     return (
         <form className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
@@ -37,25 +47,29 @@ export function CreditNoteForm() {
 
                 <Card>
                     <CardContent className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-                         <div>
-                            <Label htmlFor="affected-document">Documento a Modificar</Label>
+                         <div className="space-y-2">
+                             <Label htmlFor="affected-doc-type">Tipo de Documento a Modificar</Label>
+                             <Select value={affectedDocType} onValueChange={setAffectedDocType}>
+                                <SelectTrigger id="affected-doc-type">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="factura">Factura</SelectItem>
+                                    <SelectItem value="boleta">Boleta</SelectItem>
+                                </SelectContent>
+                             </Select>
+                         </div>
+                         <div className="space-y-2">
+                            <Label htmlFor="affected-document">Serie y Correlativo a Modificar</Label>
                             <div className="flex gap-2">
-                                <Select defaultValue="F001">
-                                    <SelectTrigger id="affected-serie">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="F001">F001</SelectItem>
-                                        <SelectItem value="B001">B001</SelectItem>
-                                    </SelectContent>
-                                </Select>
+                                <Input id="affected-serie" placeholder="F001" />
                                 <Input id="affected-correlative" placeholder="Correlativo" />
                                  <Button type="button" variant="outline" size="icon" className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0">
                                     <Search className="h-4 w-4" />
                                 </Button>
                             </div>
                         </div>
-                        <div>
+                        <div className="md:col-span-2">
                             <Label htmlFor="motive">Motivo</Label>
                             <Select>
                                 <SelectTrigger id="motive">
@@ -90,7 +104,7 @@ export function CreditNoteForm() {
                         <div className="space-y-2">
                             <Label>Serie y Correlativo</Label>
                             <div className="flex gap-2">
-                                <Input value="FC01" readOnly className="bg-muted/50" />
+                                <Input value={creditNoteSerie} readOnly className="bg-muted/50" />
                                 <Input value="00000023" readOnly className="bg-muted/50" />
                             </div>
                         </div>
@@ -159,4 +173,3 @@ export function CreditNoteForm() {
         </form>
     );
 }
-
