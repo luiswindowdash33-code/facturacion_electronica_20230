@@ -21,7 +21,7 @@ export async function getUsers() {
 export async function saveUser(userData: any, id?: number) {
     try {
         const { name, username, role, password } = userData;
-        
+
         if (id) {
             // UPDATE existing user
             const dataToUpdate: any = { name, username, role };
@@ -36,6 +36,7 @@ export async function saveUser(userData: any, id?: number) {
 
             if (error) {
                 console.error("Error updating user:", error);
+                // The detailed error from Supabase is the most useful here.
                 return { error: `Error de base de datos: ${error.message}.` };
             }
         } else {
@@ -52,6 +53,7 @@ export async function saveUser(userData: any, id?: number) {
             
             if (error) {
                 console.error("Error inserting user:", error);
+                 // The detailed error from Supabase is the most useful here.
                 return { error: `Error de base de datos: ${error.message}.` };
             }
         }
@@ -65,8 +67,11 @@ export async function saveUser(userData: any, id?: number) {
     }
 }
 
+
 export async function deleteUser(id: number) {
     try {
+        // Deleting should likely use a service role key in a real-world scenario
+        // but for this setup, we'll rely on RLS policies.
         const { error } = await supabaseClient.from('users').delete().eq('id', id);
         if (error) {
             console.error("Error deleting user:", error);
