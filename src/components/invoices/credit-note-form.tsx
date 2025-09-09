@@ -23,6 +23,13 @@ import { Badge } from "../ui/badge";
 
 type PollingStatus = 'idle' | 'polling' | 'success' | 'error' | 'timeout';
 
+const creditNoteMotives: { [key: string]: string } = {
+    '01': 'Anulación de la operación',
+    '06': 'Devolución total',
+    '07': 'Devolución por ítem',
+    '10': 'Otros conceptos',
+};
+
 async function updateCorrelative(tipo_documento: string, serie_prefijo: string, sucursal_id: string) {
     try {
         const { error: rpcError } = await supabaseClient.rpc('actualizar_correlativo', {
@@ -132,7 +139,21 @@ export function CreditNoteForm() {
                     valor_unitario: Number(item.valor_unitario),
                     total_linea: Number(item.total_linea)
                 }));
-                setAffectedInvoice({ header: result.data.header, items: parsedItems });
+                
+                const newSubtotal = parsedItems.reduce((acc, item) => acc + (item.total_linea || 0), 0);
+                const newIgv = newSubtotal * 0.18;
+                const newTotal = newSubtotal + newIgv;
+
+                setAffectedInvoice({ 
+                    header: { 
+                        ...result.data.header,
+                        subtotal: newSubtotal,
+                        igv: newIgv,
+                        total: newTotal,
+                    }, 
+                    items: parsedItems 
+                });
+
                 toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos del comprobante.' });
             }
 
@@ -198,9 +219,7 @@ export function CreditNoteForm() {
         const currentCorrelative = String(creditNoteCorrelative).padStart(8, '0');
         const documentNumber = `${fullSerie}-${currentCorrelative}`;
         
-        const motiveSelect = document.getElementById('motive') as HTMLSelectElement;
-        const selectedOption = Array.from(motiveSelect.options).find(opt => opt.value === motive);
-        const motiveDescription = selectedOption ? selectedOption.textContent : 'ANULACION';
+        const motiveDescription = creditNoteMotives[motive] || 'ANULACION';
         
         const creditNoteData = {
           ublVersion: "2.1",
