@@ -229,51 +229,53 @@ export default function CashReportPage() {
                     detailedInvoices.map((invoice) => {
                       const isCollapsible = invoice.payments.length > 1;
                       const isOpen = openCollapsible === invoice.id;
+
                       return (
-                         <Collapsible asChild key={invoice.id} open={isOpen} onOpenChange={() => isCollapsible && setOpenCollapsible(isOpen ? null : invoice.id)}>
-                            <React.Fragment>
-                              <CollapsibleTrigger asChild>
-                                <TableRow className={cn("data-[state=open]:bg-muted/50", isCollapsible && "cursor-pointer")}>
-                                  <TableCell className="py-2">
-                                     {isCollapsible && (
-                                        <ChevronDown className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")}/>
-                                     )}
-                                  </TableCell>
-                                  <TableCell className="py-2">{formatDate(invoice.fecha_emision)}</TableCell>
-                                  <TableCell className="font-medium py-2">{invoice.serie_correlativo}</TableCell>
-                                  <TableCell className="py-2">{invoice.cliente_nombre}</TableCell>
-                                  <TableCell className="py-2">
-                                    <div className="flex flex-wrap gap-1">
-                                      {invoice.payments.map((p, index) => (
-                                        <Badge key={index} variant="outline" className={cn("font-normal", paymentMethodBadgeColors[p.method.toLowerCase()] || '')}>
-                                          {p.method}
-                                        </Badge>
-                                      ))}
-                                    </div>
-                                  </TableCell>
-                                  <TableCell className="text-right py-2">{formatCurrency(invoice.total)}</TableCell>
-                                </TableRow>
-                              </CollapsibleTrigger>
+                        <React.Fragment key={invoice.id}>
+                          <TableRow className={cn("data-[state=open]:bg-muted/50", isOpen && "bg-muted/50")}>
+                            <TableCell className="py-2">
                               {isCollapsible && (
-                                <CollapsibleContent asChild>
-                                  <tr className="bg-muted/50">
-                                    <TableCell colSpan={6} className="p-0">
-                                      <div className="p-4 pl-12">
-                                        <h4 className="font-semibold mb-2">Desglose de Pagos:</h4>
-                                        <ul className="list-disc pl-5 space-y-1 text-sm text-muted-foreground">
-                                          {invoice.payments.map((p, index) => (
-                                            <li key={index}>
-                                              <span className="font-medium text-foreground">{p.method}:</span> {formatCurrency(p.amount)}
-                                            </li>
-                                          ))}
-                                        </ul>
-                                      </div>
-                                    </TableCell>
-                                  </tr>
-                                </CollapsibleContent>
+                                <Button 
+                                  variant="ghost" 
+                                  size="icon" 
+                                  onClick={() => setOpenCollapsible(isOpen ? null : invoice.id)}
+                                  className="h-8 w-8"
+                                >
+                                  <ChevronDown className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")}/>
+                                </Button>
                               )}
-                            </React.Fragment>
-                         </Collapsible>
+                            </TableCell>
+                            <TableCell className="py-2">{formatDate(invoice.fecha_emision)}</TableCell>
+                            <TableCell className="font-medium py-2">{invoice.serie_correlativo}</TableCell>
+                            <TableCell className="py-2">{invoice.cliente_nombre}</TableCell>
+                            <TableCell className="py-2">
+                              <div className="flex flex-wrap gap-1">
+                                {invoice.payments.map((p, index) => (
+                                  <Badge key={index} variant="outline" className={cn("font-normal", paymentMethodBadgeColors[p.method.toLowerCase()] || '')}>
+                                    {p.method}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-right py-2">{formatCurrency(invoice.total)}</TableCell>
+                          </TableRow>
+                          {isCollapsible && isOpen && (
+                            <TableRow className="bg-muted/50">
+                              <TableCell colSpan={6} className="p-0">
+                                <div className="p-4 pl-16">
+                                  <h4 className="font-semibold mb-2">Desglose de Pagos:</h4>
+                                  <ul className="list-disc pl-5 space-y-1 text-sm text-muted-foreground">
+                                    {invoice.payments.map((p, index) => (
+                                      <li key={index}>
+                                        <span className="font-medium text-foreground">{p.method}:</span> {formatCurrency(p.amount)}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </React.Fragment>
                       )
                     })
                   ) : (
@@ -307,5 +309,3 @@ function StatCard({ title, icon: Icon, value, className }: { title: string; icon
     </Card>
   );
 }
-
-    
