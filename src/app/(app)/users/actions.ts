@@ -25,6 +25,7 @@ export async function saveUser(userData: any, id?: number) {
         if (id) {
             // UPDATE existing user
             const dataToUpdate: any = { name, username, role };
+            // Only include password in the update if it's provided
             if (password && password.trim().length > 0) {
                 dataToUpdate.password = password;
             }
@@ -36,15 +37,17 @@ export async function saveUser(userData: any, id?: number) {
 
             if (error) {
                 console.error("Error updating user:", error);
-                // The detailed error from Supabase is the most useful here.
-                return { error: `Error de base de datos: ${error.message}.` };
+                return { error: `Error de base de datos: ${error.message}` };
             }
         } else {
             // CREATE new user
+            // Password is required for new users, this should be validated on the client,
+            // but we double-check here.
             if (!password || password.trim().length === 0) {
                 return { error: 'La contraseña es obligatoria para nuevos usuarios.' };
             }
             
+            // Prepare a clean object for insertion, letting Supabase handle the 'id'.
             const dataToInsert = { name, username, role, password };
 
             const { error } = await supabaseClient
@@ -53,8 +56,7 @@ export async function saveUser(userData: any, id?: number) {
             
             if (error) {
                 console.error("Error inserting user:", error);
-                 // The detailed error from Supabase is the most useful here.
-                return { error: `Error de base de datos: ${error.message}.` };
+                return { error: `Error de base de datos: ${error.message}` };
             }
         }
 
@@ -63,25 +65,23 @@ export async function saveUser(userData: any, id?: number) {
 
     } catch(e: any) {
         console.error("Server-side error in saveUser:", e.message);
-        return { error: `Error de servidor: ${e.message}.` };
+        return { error: `Error de servidor: ${e.message}` };
     }
 }
 
 
 export async function deleteUser(id: number) {
     try {
-        // Deleting should likely use a service role key in a real-world scenario
-        // but for this setup, we'll rely on RLS policies.
         const { error } = await supabaseClient.from('users').delete().eq('id', id);
         if (error) {
             console.error("Error deleting user:", error);
-            return { error: `Error de base de datos: ${error.message}.` };
+            return { error: `Error de base de datos: ${error.message}` };
         }
 
         revalidatePath('/users');
         return { success: true };
     } catch (e: any) {
         console.error("Error in deleteUser:", e.message);
-        return { error: `Error de servidor: ${e.message}.` };
+        return { error: `Error de servidor: ${e.message}` };
     }
 }

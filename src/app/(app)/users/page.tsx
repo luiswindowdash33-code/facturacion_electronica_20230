@@ -56,14 +56,24 @@ export default function UsersPage() {
   }
 
   const handleSaveUser = async (userData: any) => {
+    // Client-side validation before sending to server action
+    if (!userData.name || !userData.username) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Nombre y usuario son obligatorios.'});
+        return;
+    }
+    if (!selectedUser && (!userData.password || userData.password.trim().length === 0)) {
+        toast({ variant: 'destructive', title: 'Error', description: 'La contraseña es obligatoria para nuevos usuarios.'});
+        return;
+    }
+
     const result = await saveUser(userData, selectedUser?.id);
     if (result.error) {
-        toast({ variant: 'destructive', title: 'Error', description: `No se pudo guardar el usuario: ${result.error}` });
+        toast({ variant: 'destructive', title: 'Error al Guardar', description: result.error });
     } else {
         toast({ title: 'Éxito', description: 'Usuario guardado correctamente.' });
         fetchUsers();
+        handleCloseModal();
     }
-    handleCloseModal();
   };
 
   const handleDeleteUser = async (id: number) => {
