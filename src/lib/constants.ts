@@ -10,6 +10,7 @@ import {
   type LucideIcon,
   PlusCircle,
   FileMinus,
+  Search,
 } from 'lucide-react';
 
 export type SubNavLink = {
@@ -35,6 +36,7 @@ export const NAV_LINKS: NavLink[] = [
       { href: '/invoices/new-invoice', label: 'Crear Factura', icon: PlusCircle },
       { href: '/invoices/new-receipt', label: 'Crear Boleta', icon: PlusCircle },
       { href: '/invoices/new-credit-note', label: 'Crear Nota de Crédito', icon: FileMinus },
+      { href: '/invoices/consultas', label: 'Consultas', icon: Search },
     ]
   },
   { href: '/clients', label: 'Clientes', icon: Users },
