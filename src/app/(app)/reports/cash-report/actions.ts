@@ -22,7 +22,7 @@ export async function getDailyCashReport(reportDate: Date) {
     }
 
     if (!invoices || invoices.length === 0) {
-      return { data: {} }; // No invoices for this date, return empty report
+      return { data: { Efectivo: 0, Tarjeta: 0, Yape: 0, Plin: 0 } }; // Return zeroed report
     }
 
     const serieCorrelativos = invoices.map(inv => inv.serie_correlativo);
@@ -49,8 +49,10 @@ export async function getDailyCashReport(reportDate: Date) {
     if (payments) {
         for (const payment of payments) {
             if (payment.metodo_pago && typeof payment.monto === 'number') {
-                if (report.hasOwnProperty(payment.metodo_pago)) {
-                    report[payment.metodo_pago] += payment.monto;
+                // Capitalize first letter to match keys like "Efectivo", "Yape", etc.
+                const methodName = payment.metodo_pago.charAt(0).toUpperCase() + payment.metodo_pago.slice(1).toLowerCase();
+                if (report.hasOwnProperty(methodName)) {
+                    report[methodName] += payment.monto;
                 }
             }
         }
