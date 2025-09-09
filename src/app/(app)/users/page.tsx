@@ -29,6 +29,7 @@ export default function UsersPage() {
     const { data, error } = await supabaseClient.from('users').select('*').order('id');
     if (error) {
         toast({ variant: 'destructive', title: 'Error', description: `No se pudieron cargar los usuarios: ${error.message}` });
+        setUsers([]);
     } else {
         setUsers(data || []);
     }
@@ -62,32 +63,40 @@ export default function UsersPage() {
         return;
     }
 
-    let error;
     if (selectedUser?.id) {
-        // UPDATE
+        // UPDATE LOGIC
         const dataToUpdate: any = { name: userData.name, username: userData.username, role: userData.role };
         if (userData.password && userData.password.trim().length > 0) {
             dataToUpdate.password = userData.password;
         }
-        const result = await supabaseClient.from('users').update(dataToUpdate).eq('id', selectedUser.id);
-        error = result.error;
+        const { error } = await supabaseClient.from('users').update(dataToUpdate).eq('id', selectedUser.id);
+        if (error) {
+            toast({ variant: 'destructive', title: 'Error al Actualizar', description: `Error: ${error.message}` });
+        } else {
+            toast({ title: 'Éxito', description: 'Usuario actualizado correctamente.' });
+            fetchUsers();
+            handleCloseModal();
+        }
     } else {
-        // CREATE
+        // CREATE LOGIC
         if (!userData.password || userData.password.trim().length === 0) {
             toast({ variant: 'destructive', title: 'Error', description: 'La contraseña es obligatoria para nuevos usuarios.'});
             return;
         }
-        const dataToInsert = { name: userData.name, username: userData.username, role: userData.role, password: userData.password };
-        const result = await supabaseClient.from('users').insert([dataToInsert]);
-        error = result.error;
-    }
-
-    if (error) {
-        toast({ variant: 'destructive', title: 'Error al Guardar', description: `Error de base de datos: ${error.message}` });
-    } else {
-        toast({ title: 'Éxito', description: 'Usuario guardado correctamente.' });
-        fetchUsers();
-        handleCloseModal();
+        const dataToInsert = { 
+            name: userData.name, 
+            username: userData.username, 
+            role: userData.role, 
+            password: userData.password 
+        };
+        const { error } = await supabaseClient.from('users').insert([dataToInsert]);
+        if (error) {
+            toast({ variant: 'destructive', title: 'Error al Guardar', description: `Error: ${error.message}` });
+        } else {
+            toast({ title: 'Éxito', description: 'Usuario guardado correctamente.' });
+            fetchUsers();
+            handleCloseModal();
+        }
     }
   };
 
@@ -101,7 +110,7 @@ export default function UsersPage() {
       }
   }
   
-  const canPerformActions = currentUser?.role === 'Administrador';
+  const canPerformActions = currentUser?.role === 'Administrador' || users.length === 0;
 
   return (
     <>
@@ -147,8 +156,9 @@ export default function UsersPage() {
                     </TableRow>
                 ) : users.length === 0 ? (
                     <TableRow>
-                        <TableCell colSpan={4} className="h-24 text-center">
-                           <p>No hay usuarios registrados. Cree el primer usuario administrador.</p>
+                        <TableCell colSpan={4} className="h-48 text-center">
+                           <h3 className="text-xl font-semibold">¡Bienvenido a FacturaPro!</h3>
+                           <p className="text-muted-foreground mt-2">No hay usuarios registrados. El primer paso es crear su cuenta de administrador.</p>
                            <Button className="mt-4" onClick={() => handleOpenModal()}>Crear Administrador</Button>
                         </TableCell>
                     </TableRow>

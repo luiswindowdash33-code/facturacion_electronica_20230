@@ -17,8 +17,8 @@ const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 export function LoginForm() {
   const router = useRouter();
   const { toast } = useToast();
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('admin');
+  const [username, setUsername] = useState('demo');
+  const [password, setPassword] = useState('demo');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
@@ -26,25 +26,6 @@ export function LoginForm() {
     e.preventDefault();
     setIsLoading(true);
     setError('');
-
-    // Temporary Bypass for initial setup
-    if (username === 'admin' && password === 'admin') {
-      const tempAdmin = {
-        id: 0,
-        name: 'Usuario Admin Temporal',
-        username: 'admin',
-        role: 'Administrador'
-      };
-      if (typeof window !== 'undefined') {
-          localStorage.setItem(ACTIVE_USER_STORAGE_KEY, JSON.stringify(tempAdmin));
-      }
-      toast({
-          title: `¡Bienvenido, Admin!`,
-          description: `Has iniciado sesión temporalmente para configurar el sistema.`,
-      });
-      router.push('/users');
-      return;
-    }
 
     // Real authentication against Supabase
     try {
@@ -104,7 +85,7 @@ export function LoginForm() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="username">Usuario</Label>
-            <Input id="username" type="text" placeholder="admin" required value={username} onChange={(e) => setUsername(e.target.value)} disabled={isLoading} />
+            <Input id="username" type="text" placeholder="Tu usuario" required value={username} onChange={(e) => setUsername(e.target.value)} disabled={isLoading} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">Contraseña</Label>
