@@ -6,14 +6,30 @@ import { revalidatePath } from 'next/cache';
 
 export async function getUsers() {
     try {
+        // Para obtener usuarios, sí es seguro usar el cliente de servidor si está disponible,
+        // o el cliente público si no lo está, ya que la lectura debería estar permitida.
         const supabase = createSupabaseServerClient();
         const { data, error } = await supabase.from('users').select('*').order('id');
         if (error) {
             console.error("Error fetching users:", error);
+            // Si falla por RLS o clave, devolver array vacío para no bloquear la UI.
             return { data: [] };
         }
         return { data };
     } catch (e: any) {
+        // Captura el error si la service key no está definida.
+        if (e.message.includes("service role key")) {
+            console.warn("Supabase service key not set, falling back to public client for getUsers. RLS policies must allow read access.");
+             try {
+                // Intento de fallback con el cliente público.
+                const { data, error: publicError } = await supabaseClient.from('users').select('*').order('id');
+                if(publicError) throw publicError;
+                return { data };
+             } catch (publicE: any) {
+                console.error("Error fetching users with public client:", publicE.message);
+                return { data: [] };
+             }
+        }
         console.error("Server-side Supabase error in getUsers:", e.message);
         return { data: [] };
     }
@@ -21,50 +37,50 @@ export async function getUsers() {
 
 export async function saveUser(userData: any, id?: number) {
     try {
-        // Usamos el cliente público para permitir la creación del primer usuario
-        // sin la clave de servicio. Esto requiere que la tabla 'users'
-        // tenga las políticas RLS adecuadas para permitir inserciones.
+        // Usar SIEMPRE el cliente público para inserciones/actualizaciones desde la UI.
+        // La autorización debe ser manejada por las políticas de RLS de Supabase.
         const supabase = supabaseClient;
         const { name, username, role, password } = userData;
 
         const dataToUpsert: any = { name, username, role };
-        if (password) {
+        
+        // Solo incluir la contraseña si se está proporcionando una.
+        if (password && password.length > 0) {
             dataToUpsert.password = password;
         }
 
         let query;
         if (id) {
-            // La actualización puede requerir la clave de servicio.
-            const serverSupabase = createSupabaseServerClient();
-            query = serverSupabase.from('users').update(dataToUpsert).eq('id', id);
+            // Actualizar un usuario existente
+            query = supabase.from('users').update(dataToUpsert).eq('id', id);
         } else {
+            // Crear un nuevo usuario. La contraseña es obligatoria.
             if (!password) {
                 return { error: 'La contraseña es obligatoria para nuevos usuarios.' };
             }
-            query = supabase.from('users').insert([{ ...dataToUpsert, password: password }]).select();
+            query = supabase.from('users').insert([ dataToUpsert ]).select();
         }
         
         const { error } = await query;
+
         if (error) {
             console.error("Error saving user:", error);
-            // Proporcionar un mensaje de error más específico
-            if (error.message.includes("service role key")) {
-                 return { error: `Error de servidor: Supabase service role key is not defined. This is required for server-side operations.. Verifique la configuración de la clave de servicio de Supabase.` };
-            }
-            return { error: error.message };
+            return { error: `Error de base de datos: ${error.message}. Verifique los permisos (RLS).` };
         }
 
         revalidatePath('/users');
         return { success: true };
 
     } catch(e: any) {
-        console.error("Server-side Supabase error in saveUser:", e.message);
+        console.error("Server-side error in saveUser:", e.message);
         return { error: `Error de servidor: ${e.message}.` };
     }
 }
 
 export async function deleteUser(id: number) {
     try {
+        // La eliminación es una operación destructiva, por lo que es más seguro
+        // requerir la clave de servicio del servidor aquí.
         const supabase = createSupabaseServerClient();
         const { error } = await supabase.from('users').delete().eq('id', id);
         if (error) {
