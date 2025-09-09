@@ -15,8 +15,7 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { getInvoiceDetails } from "@/app/(app)/invoices/actions";
 import { useToast } from "@/hooks/use-toast";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { InvoiceItem } from "./invoice-items-table";
+import { CreditNoteItemsTable, type CreditNoteItem } from "./credit-note-items-table";
 
 export function CreditNoteForm() {
     const { toast } = useToast();
@@ -28,7 +27,7 @@ export function CreditNoteForm() {
     const [affectedCorrelative, setAffectedCorrelative] = useState('');
     const [isSearching, setIsSearching] = useState(false);
     
-    const [affectedInvoice, setAffectedInvoice] = useState<{header: any, items: any[] } | null>(null);
+    const [affectedInvoice, setAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
 
     const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (item.total_linea || 0), 0) || 0;
     const igv = subTotal * 0.18;
@@ -41,7 +40,6 @@ export function CreditNoteForm() {
         } else {
             setCreditNoteSerie('BC01');
         }
-        // Reset search when type changes
         setAffectedInvoice(null);
         setAffectedSerie('');
         setAffectedCorrelative('');
@@ -78,6 +76,20 @@ export function CreditNoteForm() {
         }
     };
     
+    const handleItemChange = (id: string, field: keyof CreditNoteItem, value: any) => {
+        // Lógica de cambio deshabilitada para notas de crédito, los items no se modifican.
+    };
+
+    const handleItemDelete = (id: string) => {
+        if (affectedInvoice) {
+            const newItems = affectedInvoice.items.filter(item => item.codigo_producto !== id);
+            setAffectedInvoice({
+                ...affectedInvoice,
+                items: newItems,
+            });
+        }
+    };
+
     return (
         <form className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
             <div className="md:col-span-2 space-y-6">
@@ -148,28 +160,11 @@ export function CreditNoteForm() {
                  <Card>
                     <CardContent className="p-6">
                        {affectedInvoice?.items && affectedInvoice.items.length > 0 ? (
-                           <Table>
-                               <TableHeader>
-                                   <TableRow>
-                                       <TableHead>CÓDIGO</TableHead>
-                                       <TableHead>DESCRIPCIÓN</TableHead>
-                                       <TableHead className="text-center">CANT.</TableHead>
-                                       <TableHead className="text-right">P. UNIT</TableHead>
-                                       <TableHead className="text-right">TOTAL</TableHead>
-                                   </TableRow>
-                               </TableHeader>
-                               <TableBody>
-                                   {affectedInvoice.items.map((item, index) => (
-                                       <TableRow key={index}>
-                                           <TableCell>{item.codigo_producto}</TableCell>
-                                           <TableCell>{item.descripcion_producto}</TableCell>
-                                           <TableCell className="text-center">{item.cantidad}</TableCell>
-                                           <TableCell className="text-right">S/ {Number(item.valor_unitario).toFixed(2)}</TableCell>
-                                           <TableCell className="text-right">S/ {Number(item.total_linea).toFixed(2)}</TableCell>
-                                       </TableRow>
-                                   ))}
-                               </TableBody>
-                           </Table>
+                            <CreditNoteItemsTable
+                                items={affectedInvoice.items}
+                                onItemChange={handleItemChange}
+                                onItemDelete={handleItemDelete}
+                            />
                        ) : (
                            <div className="flex flex-col items-center justify-center text-center h-48 border-2 border-dashed rounded-lg">
                                <Archive className="h-10 w-10 text-muted-foreground mb-4" />
