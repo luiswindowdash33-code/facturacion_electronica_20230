@@ -50,8 +50,7 @@ export function CreditNoteForm() {
     const [creditNoteCorrelative, setCreditNoteCorrelative] = useState<number | null>(null);
     const [motive, setMotive] = useState<string>('');
 
-    const [affectedSerie, setAffectedSerie] = useState('');
-    const [affectedCorrelative, setAffectedCorrelative] = useState('');
+    const [searchValues, setSearchValues] = useState({ serie: '', correlativo: '' });
     const [isSearching, setIsSearching] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     
@@ -63,9 +62,9 @@ export function CreditNoteForm() {
     const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
     const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string} | null>(null);
     
-    const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (Number(item.total_linea) || 0), 0) || 0;
-    const igv = subTotal * 0.18;
-    const total = subTotal + igv;
+    const subTotal = affectedInvoice?.header?.subtotal || 0;
+    const igv = affectedInvoice?.header?.igv || 0;
+    const total = affectedInvoice?.header?.total || 0;
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
 
@@ -103,12 +102,11 @@ export function CreditNoteForm() {
         const newPrefix = affectedDocType === 'factura' ? 'FF' : 'BB';
         fetchCorrelative(newPrefix);
         setAffectedInvoice(null);
-        setAffectedSerie('');
-        setAffectedCorrelative('');
+        setSearchValues({ serie: '', correlativo: '' });
     }, [affectedDocType]);
 
     const handleSearchInvoice = async () => {
-        if (!affectedSerie || !affectedCorrelative) {
+        if (!searchValues.serie || !searchValues.correlativo) {
             toast({ variant: 'destructive', title: 'Error', description: 'Por favor ingrese la serie y el correlativo.' });
             return;
         }
@@ -116,7 +114,7 @@ export function CreditNoteForm() {
 
         setIsSearching(true);
         setAffectedInvoice(null);
-        const serieCorrelativo = `${affectedSerie.toUpperCase()}-${affectedCorrelativo}`;
+        const serieCorrelativo = `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`;
 
         try {
             const result = await getInvoiceDetails(serieCorrelativo);
@@ -153,9 +151,19 @@ export function CreditNoteForm() {
     const handleItemDelete = (id: string) => {
         if (affectedInvoice) {
             const newItems = affectedInvoice.items.filter(item => item.codigo_producto !== id);
+            const newSubtotal = newItems.reduce((acc, item) => acc + (Number(item.total_linea) || 0), 0);
+            const newIgv = newSubtotal * 0.18;
+            const newTotal = newSubtotal + newIgv;
+
             setAffectedInvoice({
                 ...affectedInvoice,
                 items: newItems,
+                header: {
+                    ...affectedInvoice.header,
+                    subtotal: newSubtotal,
+                    igv: newIgv,
+                    total: newTotal,
+                }
             });
         }
     };
@@ -163,8 +171,7 @@ export function CreditNoteForm() {
     const handleFullReset = () => {
         setDate(new Date());
         setAffectedInvoice(null);
-        setAffectedSerie('');
-        setAffectedCorrelative('');
+        setSearchValues({ serie: '', correlativo: '' });
         setMotive('');
         setLastSubmittedInvoice(null);
         setPollingStatus('idle');
@@ -194,7 +201,7 @@ export function CreditNoteForm() {
         const motiveSelect = document.getElementById('motive') as HTMLSelectElement;
         const selectedOption = Array.from(motiveSelect.options).find(opt => opt.value === motive);
         const motiveDescription = selectedOption ? selectedOption.textContent : 'ANULACION';
-
+        
         const creditNoteData = {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
@@ -202,7 +209,7 @@ export function CreditNoteForm() {
           correlativo: currentCorrelative,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
-          numDocfectado: `${affectedSerie.toUpperCase()}-${affectedCorrelative}`,
+          numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
           codMotivo: motive,
           desMotivo: motiveDescription,
           tipoMoneda: "PEN",
@@ -376,8 +383,8 @@ export function CreditNoteForm() {
                                 <div className="space-y-2 lg:col-span-2">
                                     <Label htmlFor="affected-document">Serie y Correlativo</Label>
                                     <div className="flex gap-2">
-                                        <Input id="affected-serie" placeholder="F001" value={affectedSerie} onChange={(e) => setAffectedSerie(e.target.value)} disabled={isLoading || pollingStatus !== 'idle'} />
-                                        <Input id="affected-correlative" placeholder="Correlativo" value={affectedCorrelative} onChange={(e) => setAffectedCorrelative(e.target.value)} disabled={isLoading || pollingStatus !== 'idle'} />
+                                        <Input id="affected-serie" placeholder="F001" value={searchValues.serie} onChange={(e) => setSearchValues(prev => ({ ...prev, serie: e.target.value }))} disabled={isLoading || pollingStatus !== 'idle'} />
+                                        <Input id="affected-correlative" placeholder="Correlativo" value={searchValues.correlativo} onChange={(e) => setSearchValues(prev => ({ ...prev, correlativo: e.target.value }))} disabled={isLoading || pollingStatus !== 'idle'} />
                                         <Button type="button" variant="outline" size="icon" className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" onClick={handleSearchInvoice} disabled={isSearching || isLoading || pollingStatus !== 'idle'}>
                                             {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}
                                         </Button>
@@ -582,5 +589,3 @@ export function CreditNoteForm() {
         </>
     );
 }
-
-    
