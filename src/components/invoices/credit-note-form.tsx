@@ -46,8 +46,8 @@ export function CreditNoteForm() {
                 </Card>
 
                 <Card>
-                    <CardContent className="p-6">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <CardContent className="p-6 space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                             <div className="space-y-2 md:col-span-1">
                                 <Label htmlFor="affected-doc-type">Tipo Doc.</Label>
                                 <Select value={affectedDocType} onValueChange={setAffectedDocType}>
@@ -61,7 +61,7 @@ export function CreditNoteForm() {
                                 </Select>
                             </div>
                             <div className="space-y-2 md:col-span-2">
-                                <Label htmlFor="affected-document">Serie y Correlativo a Modificar</Label>
+                                <Label htmlFor="affected-document">Serie y Correlativo</Label>
                                 <div className="flex gap-2">
                                     <Input id="affected-serie" placeholder="F001" />
                                     <Input id="affected-correlative" placeholder="Correlativo" />
@@ -70,25 +70,25 @@ export function CreditNoteForm() {
                                     </Button>
                                 </div>
                             </div>
-                        </div>
-                        <div className="mt-4">
-                            <Label htmlFor="motive">Motivo</Label>
-                            <Select>
-                                <SelectTrigger id="motive">
-                                    <SelectValue placeholder="Seleccione un motivo" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="01">Anulación de la operación</SelectItem>
-                                    <SelectItem value="02">Anulación por error en el RUC</SelectItem>
-                                    <SelectItem value="03">Corrección por error en la descripción</SelectItem>
-                                    <SelectItem value="04">Descuento global</SelectItem>
-                                    <SelectItem value="05">Descuento por ítem</SelectItem>
-                                    <SelectItem value="06">Devolución total</SelectItem>
-                                    <SelectItem value="07">Devolución por ítem</SelectItem>
-                                    <SelectItem value="08">Bonificación</SelectItem>
-                                    <SelectItem value="09">Disminución en el valor</SelectItem>
-                                </SelectContent>
-                            </Select>
+                             <div className="space-y-2 md:col-span-2">
+                                <Label htmlFor="motive">Motivo</Label>
+                                <Select>
+                                    <SelectTrigger id="motive">
+                                        <SelectValue placeholder="Seleccione un motivo" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="01">Anulación de la operación</SelectItem>
+                                        <SelectItem value="02">Anulación por error en el RUC</SelectItem>
+                                        <SelectItem value="03">Corrección por error en la descripción</SelectItem>
+                                        <SelectItem value="04">Descuento global</SelectItem>
+                                        <SelectItem value="05">Descuento por ítem</SelectItem>
+                                        <SelectItem value="06">Devolución total</SelectItem>
+                                        <SelectItem value="07">Devolución por ítem</SelectItem>
+                                        <SelectItem value="08">Bonificación</SelectItem>
+                                        <SelectItem value="09">Disminución en el valor</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
                         </div>
                     </CardContent>
                 </Card>
