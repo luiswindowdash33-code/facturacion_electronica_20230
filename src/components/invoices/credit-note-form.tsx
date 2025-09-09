@@ -29,7 +29,7 @@ export function CreditNoteForm() {
     
     const [affectedInvoice, setAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
     
-    const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (Number(item.total_linea) || 0), 0) || 0;
+    const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (Number(item.valor_unitario) * Number(item.cantidad) || 0), 0) || 0;
     const igv = subTotal * 0.18;
     const total = subTotal + igv;
     const totalInWords = numberToWords(total);
@@ -147,14 +147,9 @@ export function CreditNoteForm() {
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="01">Anulación de la operación</SelectItem>
-                                        <SelectItem value="02">Anulación por error en el RUC</SelectItem>
-                                        <SelectItem value="03">Corrección por error en la descripción</SelectItem>
-                                        <SelectItem value="04">Descuento global</SelectItem>
-                                        <SelectItem value="05">Descuento por ítem</SelectItem>
                                         <SelectItem value="06">Devolución total</SelectItem>
                                         <SelectItem value="07">Devolución por ítem</SelectItem>
-                                        <SelectItem value="08">Bonificación</SelectItem>
-                                        <SelectItem value="09">Disminución en el valor</SelectItem>
+                                        <SelectItem value="10">Otros conceptos</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
