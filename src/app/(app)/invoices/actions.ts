@@ -1,4 +1,42 @@
+
 'use server';
 
-// This file is intentionally left blank to remove the server action.
-// The logic has been moved to the client-side form.
+import { supabaseClient } from '@/lib/supabaseClient';
+
+export async function getInvoiceDetails(serieCorrelativo: string) {
+  try {
+    const { data: invoiceData, error: invoiceError } = await supabaseClient
+      .from('FACTURACION SUNAT')
+      .select('cliente_nombre, cliente_documento, total, subtotal, igv')
+      .eq('serie_correlativo', serieCorrelativo)
+      .single();
+
+    if (invoiceError) {
+      console.error('Error fetching invoice header:', invoiceError);
+      if (invoiceError.code === 'PGRST116') { // No rows returned
+        return { error: 'No se encontró el comprobante.' };
+      }
+      throw invoiceError;
+    }
+
+    const { data: itemsData, error: itemsError } = await supabaseClient
+      .from('DETALLE_PRODUCTOS')
+      .select('codigo_producto, descripcion_producto, cantidad, valor_unitario, total_linea')
+      .eq('serie_correlativo_factura', serieCorrelativo);
+
+    if (itemsError) {
+      console.error('Error fetching invoice items:', itemsError);
+      throw itemsError;
+    }
+
+    return {
+      data: {
+        header: invoiceData,
+        items: itemsData,
+      },
+    };
+  } catch (error: any) {
+    console.error('Error in getInvoiceDetails:', error);
+    return { error: `Ocurrió un error en el servidor: ${error.message}` };
+  }
+}
