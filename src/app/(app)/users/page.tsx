@@ -13,6 +13,7 @@ import { UserForm } from "@/components/users/user-form";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { createUser } from "./actions";
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -41,6 +42,13 @@ export default function UsersPage() {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         if (storedUser) {
             setCurrentUser(JSON.parse(storedUser));
+        } else {
+           if (users.length > 0) {
+            // If there's no active user but there are users in DB, try to log in with the first one
+             const firstUser = users[0];
+             localStorage.setItem(ACTIVE_USER_STORAGE_KEY, JSON.stringify(firstUser));
+             setCurrentUser(firstUser);
+           }
         }
     }
     fetchUsers();
@@ -86,14 +94,10 @@ export default function UsersPage() {
             return;
         }
 
-        const { error } = await supabaseClient
-            .from('users')
-            .insert([
-                { name: userData.name, username: userData.username, role: userData.role, password: userData.password }
-            ]);
+        const result = await createUser(userData);
             
-        if (error) {
-            toast({ variant: 'destructive', title: 'Error al Guardar', description: `Error: ${error.message}` });
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error al Guardar', description: `Error: ${result.error}` });
         } else {
             toast({ title: 'Éxito', description: 'Usuario creado correctamente.' });
             fetchUsers();
