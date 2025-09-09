@@ -258,56 +258,53 @@ export default function CashReportPage() {
                       const isOpen = openCollapsible === invoice.id;
 
                       return (
-                        <Collapsible asChild key={invoice.id} open={isOpen} onOpenChange={() => setOpenCollapsible(isOpen ? null : invoice.id)}>
-                            <>
-                                <TableRow className={cn(isOpen && "bg-muted/50")}>
-                                    <TableCell className="py-2">
-                                    {isCollapsible && (
-                                        <CollapsibleTrigger asChild>
-                                        <Button 
-                                            variant="ghost" 
-                                            size="icon" 
-                                            className="h-8 w-8"
-                                        >
-                                            <ChevronDown className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")}/>
-                                        </Button>
-                                        </CollapsibleTrigger>
-                                    )}
-                                    </TableCell>
-                                    <TableCell className="py-2">{formatDate(invoice.fecha_emision)}</TableCell>
-                                    <TableCell className="font-medium py-2">{invoice.serie_correlativo}</TableCell>
-                                    <TableCell className="py-2">{invoice.cliente_nombre}</TableCell>
-                                    <TableCell className="py-2">
-                                    <div className="flex flex-wrap gap-1">
-                                        {invoice.payments.map((p, index) => (
-                                        <Badge key={index} variant="outline" className={cn("font-normal", paymentMethodBadgeColors[p.method.toLowerCase()] || '')}>
-                                            {p.method}
-                                        </Badge>
-                                        ))}
-                                    </div>
-                                    </TableCell>
-                                    <TableCell className="text-right py-2">{formatCurrency(invoice.total)}</TableCell>
-                                </TableRow>
+                        <React.Fragment key={invoice.id}>
+                          <TableRow 
+                              className={cn(isOpen && "bg-muted/50", isCollapsible && "cursor-pointer")}
+                              onClick={() => isCollapsible && setOpenCollapsible(isOpen ? null : invoice.id)}
+                          >
+                              <TableCell className="py-2">
                                 {isCollapsible && (
-                                    <CollapsibleContent asChild>
-                                    <tr className="bg-muted/50">
-                                        <td colSpan={6} className="p-0">
-                                        <div className="p-4 pl-16">
-                                            <h4 className="font-semibold mb-2">Desglose de Pagos:</h4>
-                                            <ul className="list-disc pl-5 space-y-1 text-sm text-muted-foreground">
-                                            {invoice.payments.map((p, index) => (
-                                                <li key={index}>
-                                                <span className="font-medium text-foreground capitalize">{p.method}:</span> {formatCurrency(p.amount)}
-                                                </li>
-                                            ))}
-                                            </ul>
-                                        </div>
-                                        </td>
-                                    </tr>
-                                    </CollapsibleContent>
+                                  <Button 
+                                      variant="ghost" 
+                                      size="icon" 
+                                      className="h-8 w-8"
+                                  >
+                                      <ChevronDown className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")}/>
+                                  </Button>
                                 )}
-                            </>
-                        </Collapsible>
+                              </TableCell>
+                              <TableCell className="py-2">{formatDate(invoice.fecha_emision)}</TableCell>
+                              <TableCell className="font-medium py-2">{invoice.serie_correlativo}</TableCell>
+                              <TableCell className="py-2">{invoice.cliente_nombre}</TableCell>
+                              <TableCell className="py-2">
+                                <div className="flex flex-wrap gap-1">
+                                    {invoice.payments.map((p, index) => (
+                                      <Badge key={index} variant="outline" className={cn("font-normal", paymentMethodBadgeColors[p.method.toLowerCase()] || '')}>
+                                          {p.method}
+                                      </Badge>
+                                    ))}
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-right py-2">{formatCurrency(invoice.total)}</TableCell>
+                          </TableRow>
+                          {isCollapsible && isOpen && (
+                              <TableRow className="bg-muted/50">
+                                  <TableCell colSpan={6} className="p-0">
+                                  <div className="p-4 pl-16">
+                                      <h4 className="font-semibold mb-2">Desglose de Pagos:</h4>
+                                      <ul className="list-disc pl-5 space-y-1 text-sm text-muted-foreground">
+                                      {invoice.payments.map((p, index) => (
+                                          <li key={index}>
+                                          <span className="font-medium text-foreground capitalize">{p.method}:</span> {formatCurrency(p.amount)}
+                                          </li>
+                                      ))}
+                                      </ul>
+                                  </div>
+                                  </TableCell>
+                              </TableRow>
+                          )}
+                        </React.Fragment>
                       )
                     })
                   ) : (
