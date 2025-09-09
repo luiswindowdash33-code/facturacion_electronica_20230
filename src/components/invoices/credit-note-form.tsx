@@ -29,7 +29,7 @@ export function CreditNoteForm() {
     
     const [affectedInvoice, setAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
     
-    const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (Number(item.valor_unitario) * Number(item.cantidad) || 0), 0) || 0;
+    const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (Number(item.total_linea) || 0), 0) || 0;
     const igv = subTotal * 0.18;
     const total = subTotal + igv;
     const totalInWords = numberToWords(total);
@@ -108,7 +108,7 @@ export function CreditNoteForm() {
                             </div>
                              <div>
                                 <Label htmlFor="client-doc">RUC/DNI</Label>
-                                <Input id="client-doc" readOnly value={affectedInvoice?.header?.cliente_documento || ''} placeholder="Número de documento" className="bg-muted/50"/>
+                                <Input id="client-doc" readOnly value={affectedInvoice?.header?.Ruc || ''} placeholder="Número de documento" className="bg-muted/50"/>
                             </div>
                         </div>
                     </CardContent>
@@ -116,7 +116,7 @@ export function CreditNoteForm() {
 
                 <Card>
                     <CardContent className="p-6">
-                        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
                             <div className="space-y-2 md:col-span-1">
                                 <Label htmlFor="affected-doc-type">Tipo Doc.</Label>
                                 <Select value={affectedDocType} onValueChange={setAffectedDocType}>

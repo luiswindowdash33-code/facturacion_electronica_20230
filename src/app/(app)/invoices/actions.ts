@@ -7,7 +7,7 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
   try {
     const { data: invoiceData, error: invoiceError } = await supabaseClient
       .from('FACTURACION SUNAT')
-      .select('cliente_nombre, cliente_documento, total, subtotal, igv')
+      .select('cliente_nombre, Ruc, total, subtotal, igv')
       .eq('serie_correlativo', serieCorrelativo)
       .single();
 
