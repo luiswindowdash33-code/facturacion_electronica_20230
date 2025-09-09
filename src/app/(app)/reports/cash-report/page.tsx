@@ -4,18 +4,34 @@
 import { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Search, Loader2, AlertTriangle, CalendarIcon, DollarSign, CreditCard, Smartphone } from "lucide-react";
-import { format, startOfDay, endOfDay } from 'date-fns';
+import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { getDailyCashReport } from './actions';
+import { Badge } from '@/components/ui/badge';
 
-interface ReportData {
+interface SummaryData {
     [key: string]: number;
+}
+
+interface PaymentDetail {
+  method: string;
+  amount: number;
+}
+
+interface DetailedInvoice {
+  id: string;
+  fecha_emision: string;
+  serie_correlativo: string;
+  cliente_nombre: string;
+  total: number;
+  payments: PaymentDetail[];
 }
 
 const paymentMethodIcons: { [key: string]: React.ElementType } = {
@@ -32,9 +48,17 @@ const paymentMethodColors: { [key: string]: string } = {
   Plin: 'text-sky-600',
 };
 
+const paymentMethodBadgeColors: { [key: string]: string } = {
+  efectivo: 'bg-green-100 text-green-800 border-green-200',
+  tarjeta: 'bg-blue-100 text-blue-800 border-blue-200',
+  yape: 'bg-purple-100 text-purple-800 border-purple-200',
+  plin: 'bg-sky-100 text-sky-800 border-sky-200',
+};
+
 export default function CashReportPage() {
   const [date, setDate] = useState<Date | undefined>(new Date());
-  const [reportData, setReportData] = useState<ReportData | null>(null);
+  const [reportSummary, setReportSummary] = useState<SummaryData | null>(null);
+  const [detailedInvoices, setDetailedInvoices] = useState<DetailedInvoice[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,7 +70,8 @@ export default function CashReportPage() {
 
     setIsLoading(true);
     setError(null);
-    setReportData(null);
+    setReportSummary(null);
+    setDetailedInvoices([]);
 
     try {
       const { data, error: fetchError } = await getDailyCashReport(date);
@@ -54,8 +79,12 @@ export default function CashReportPage() {
       if (fetchError) {
         throw new Error(fetchError);
       }
+      
+      if (data) {
+        setReportSummary(data.summary);
+        setDetailedInvoices(data.invoices);
+      }
 
-      setReportData(data);
     } catch (e: any) {
       setError(e.message || "Ocurrió un error al generar el reporte.");
     } finally {
@@ -63,8 +92,25 @@ export default function CashReportPage() {
     }
   };
 
-  const totalGeneral = reportData ? Object.values(reportData).reduce((sum, amount) => sum + amount, 0) : 0;
+  const totalGeneral = reportSummary ? Object.values(reportSummary).reduce((sum, amount) => sum + amount, 0) : 0;
   const orderedPaymentMethods = ['Efectivo', 'Tarjeta', 'Yape', 'Plin'];
+  
+  const formatDate = (dateString: string | null) => {
+    if (!dateString) return 'N/A';
+    try {
+      const date = new Date(dateString);
+      const userTimezoneOffset = date.getTimezoneOffset() * 60000;
+      return format(new Date(date.getTime() + userTimezoneOffset), 'dd/MM/yyyy HH:mm');
+    } catch (error) {
+      return dateString;
+    }
+  };
+  
+  const formatCurrency = (amount: number | null | undefined) => {
+    if (amount === null || amount === undefined) return 'S/ 0.00';
+    return `S/ ${amount.toFixed(2)}`;
+  };
+
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-8">
@@ -129,7 +175,7 @@ export default function CashReportPage() {
         </div>
       )}
 
-      {reportData && !isLoading && (
+      {reportSummary && !isLoading && (
         <>
           <Card>
              <CardHeader>
@@ -142,7 +188,7 @@ export default function CashReportPage() {
                     key={method}
                     title={method}
                     icon={paymentMethodIcons[method] || DollarSign}
-                    value={`S/ ${(reportData[method] || 0).toFixed(2)}`}
+                    value={`S/ ${(reportSummary[method] || 0).toFixed(2)}`}
                     className={paymentMethodColors[method]}
                   />
                 ))}
@@ -156,6 +202,52 @@ export default function CashReportPage() {
                   </CardContent>
                 </Card>
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Detalle de Comprobantes</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>F. Emisión</TableHead>
+                    <TableHead>Documento</TableHead>
+                    <TableHead>Cliente</TableHead>
+                    <TableHead>Métodos de Pago</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {detailedInvoices.length > 0 ? (
+                    detailedInvoices.map((invoice) => (
+                      <TableRow key={invoice.id}>
+                        <TableCell>{formatDate(invoice.fecha_emision)}</TableCell>
+                        <TableCell className="font-medium">{invoice.serie_correlativo}</TableCell>
+                        <TableCell>{invoice.cliente_nombre}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-1">
+                            {invoice.payments.map((p, index) => (
+                              <Badge key={index} variant="outline" className={cn("font-normal", paymentMethodBadgeColors[p.method.toLowerCase()] || '')}>
+                                {p.method}
+                              </Badge>
+                            ))}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">{formatCurrency(invoice.total)}</TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={5} className="h-24 text-center">
+                        No se encontraron comprobantes para la fecha seleccionada.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
             </CardContent>
           </Card>
         </>
