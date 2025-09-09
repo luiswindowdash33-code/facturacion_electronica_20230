@@ -45,8 +45,8 @@ export function CreditNoteForm() {
     const { toast } = useToast();
     const [date, setDate] = useState<Date | undefined>(new Date());
     const [affectedDocType, setAffectedDocType] = useState('factura');
-    const [creditNoteSeriePrefix, setCreditNoteSeriePrefix] = useState('FC');
-    const [creditNoteSerie, setCreditNoteSerie] = useState('001');
+    const [creditNoteSeriePrefix, setCreditNoteSeriePrefix] = useState('FF');
+    const [creditNoteSerie, setCreditNoteSerie] = useState('01');
     const [creditNoteCorrelative, setCreditNoteCorrelative] = useState<number | null>(null);
     const [motive, setMotive] = useState<string>('');
 
@@ -63,13 +63,13 @@ export function CreditNoteForm() {
     const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
     const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string} | null>(null);
     
-    const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (Number(item.valor_unitario) * Number(item.cantidad) || 0), 0) || 0;
+    const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (Number(item.total_linea) || 0), 0) || 0;
     const igv = subTotal * 0.18;
     const total = subTotal + igv;
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
 
-    const fetchCorrelative = async (prefix: 'FC' | 'BC') => {
+    const fetchCorrelative = async (prefix: 'FF' | 'BB') => {
         const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
         
         const { data, error } = await supabaseClient
@@ -95,12 +95,12 @@ export function CreditNoteForm() {
         }
         
         setCreditNoteSeriePrefix(prefix);
-        setCreditNoteSerie(String(currentSerie).padStart(3, '0'));
+        setCreditNoteSerie(String(currentSerie).padStart(2, '0'));
         setCreditNoteCorrelative(nextCorrelative);
     };
 
     useEffect(() => {
-        const newPrefix = affectedDocType === 'factura' ? 'FC' : 'BC';
+        const newPrefix = affectedDocType === 'factura' ? 'FF' : 'BB';
         fetchCorrelative(newPrefix);
         setAffectedInvoice(null);
         setAffectedSerie('');
@@ -168,7 +168,7 @@ export function CreditNoteForm() {
         setPollingStatus('idle');
         setPrintablePdfUrl(null);
         setConfirmationData(null);
-        const prefix = affectedDocType === 'factura' ? 'FC' : 'BC';
+        const prefix = affectedDocType === 'factura' ? 'FF' : 'BB';
         fetchCorrelative(prefix);
     };
 
@@ -188,7 +188,8 @@ export function CreditNoteForm() {
         const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
         const currentCorrelative = String(creditNoteCorrelative).padStart(8, '0');
         const documentNumber = `${fullSerie}-${currentCorrelative}`;
-        const motiveDescription = document.getElementById('motive')?.textContent || 'ANULACION';
+        const motiveElement = document.querySelector('#motive');
+        const motiveDescription = motiveElement ? motiveElement.textContent : 'ANULACION';
 
         const creditNoteData = {
           ublVersion: "2.1",
@@ -260,7 +261,7 @@ export function CreditNoteForm() {
 
             await updateCorrelative(
                 creditNoteData.tipoDoc,
-                creditNoteData.serie.startsWith('F') ? 'FC' : 'BC',
+                creditNoteData.serie.startsWith('F') ? 'FF' : 'BB',
                 activeBranchId
             );
 
