@@ -11,6 +11,7 @@ import {
   PlusCircle,
   FileMinus,
   Search,
+  AreaChart,
 } from 'lucide-react';
 
 export type SubNavLink = {
@@ -39,6 +40,7 @@ export const NAV_LINKS: NavLink[] = [
       { href: '/invoices/consultas', label: 'Consultas', icon: Search },
     ]
   },
+  { href: '/reports/cash-report', label: 'Reporte de Caja', icon: AreaChart },
   { href: '/clients', label: 'Clientes', icon: Users },
   { href: '/products', label: 'Productos', icon: Box },
   { href: '/users', label: 'Usuarios', icon: UserCog },
