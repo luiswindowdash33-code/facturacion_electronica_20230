@@ -4,12 +4,12 @@
 import { supabaseClient } from '@/lib/supabaseClient';
 import { startOfDay, endOfDay } from 'date-fns';
 
-export async function getDailyCashReport(reportDate: Date) {
-  const startDate = startOfDay(reportDate).toISOString();
-  const endDate = endOfDay(reportDate).toISOString();
+export async function getCashReportByDateRange(dateRange: { from: Date; to: Date }) {
+  const startDate = startOfDay(dateRange.from).toISOString();
+  const endDate = endOfDay(dateRange.to).toISOString();
 
   try {
-    // 1. Get all invoices for the selected date, including their totals and client names
+    // 1. Get all invoices for the selected date range, including their totals and client names
     const { data: invoices, error: invoicesError } = await supabaseClient
       .from('FACTURACION SUNAT')
       .select('id, fecha_emision, serie_correlativo, cliente_nombre, total')
@@ -83,7 +83,7 @@ export async function getDailyCashReport(reportDate: Date) {
     };
 
   } catch (error: any) {
-    console.error('Error in getDailyCashReport:', error);
+    console.error('Error in getCashReportByDateRange:', error);
     return { error: `Ocurrió un error en el servidor: ${error.message}` };
   }
 }

@@ -14,9 +14,12 @@ import { Search, Loader2, AlertTriangle, CalendarIcon, DollarSign, CreditCard, S
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
-import { getDailyCashReport } from './actions';
+import { getCashReportByDateRange } from './actions';
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import type { DateRange } from "react-day-picker";
+import { addDays } from "date-fns";
+
 
 interface SummaryData {
     [key: string]: number;
@@ -58,7 +61,10 @@ const paymentMethodBadgeColors: { [key: string]: string } = {
 };
 
 export default function CashReportPage() {
-  const [date, setDate] = useState<Date | undefined>(new Date());
+  const [date, setDate] = useState<DateRange | undefined>({
+    from: new Date(),
+    to: new Date(),
+  });
   const [reportSummary, setReportSummary] = useState<SummaryData | null>(null);
   const [detailedInvoices, setDetailedInvoices] = useState<DetailedInvoice[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -66,8 +72,8 @@ export default function CashReportPage() {
   const [openCollapsible, setOpenCollapsible] = useState<string | null>(null);
 
   const handleGenerateReport = async () => {
-    if (!date) {
-      setError("Por favor, seleccione una fecha.");
+    if (!date?.from || !date?.to) {
+      setError("Por favor, seleccione un rango de fechas válido.");
       return;
     }
 
@@ -77,7 +83,7 @@ export default function CashReportPage() {
     setDetailedInvoices([]);
 
     try {
-      const { data, error: fetchError } = await getDailyCashReport(date);
+      const { data, error: fetchError } = await getCashReportByDateRange({from: date.from, to: date.to});
 
       if (fetchError) {
         throw new Error(fetchError);
@@ -130,27 +136,49 @@ export default function CashReportPage() {
           </BreadcrumbList>
         </Breadcrumb>
         <h1 className="text-3xl font-bold tracking-tight mt-4">Reporte de Caja</h1>
-        <p className="text-muted-foreground">Consulte los totales de venta por método de pago para una fecha específica.</p>
+        <p className="text-muted-foreground">Consulte los totales de venta por método de pago para un rango de fechas.</p>
       </header>
 
       <Card>
         <CardContent className="p-6">
           <div className="flex flex-col sm:flex-row items-end gap-4">
-            <div className="flex-1 w-full space-y-2">
-              <Label htmlFor="date">Fecha del Reporte</Label>
+            <div className="grid gap-2 flex-1 w-full">
+              <Label htmlFor="date">Rango de Fechas</Label>
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
                     id="date"
                     variant={"outline"}
-                    className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")}
+                    className={cn(
+                      "w-full justify-start text-left font-normal",
+                      !date && "text-muted-foreground"
+                    )}
                   >
                     <CalendarIcon className="mr-2 h-4 w-4" />
-                    {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
+                    {date?.from ? (
+                      date.to ? (
+                        <>
+                          {format(date.from, "LLL dd, y", {locale: es})} -{" "}
+                          {format(date.to, "LLL dd, y", {locale: es})}
+                        </>
+                      ) : (
+                        format(date.from, "LLL dd, y", {locale: es})
+                      )
+                    ) : (
+                      <span>Seleccionar rango</span>
+                    )}
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar mode="single" selected={date} onSelect={setDate} initialFocus />
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    initialFocus
+                    mode="range"
+                    defaultMonth={date?.from}
+                    selected={date}
+                    onSelect={setDate}
+                    numberOfMonths={2}
+                    locale={es}
+                  />
                 </PopoverContent>
               </Popover>
             </div>
@@ -182,7 +210,7 @@ export default function CashReportPage() {
         <>
           <Card>
              <CardHeader>
-                <CardTitle>Resumen de Pagos para el {date ? format(date, "d 'de' MMMM 'de' yyyy", { locale: es }) : ''}</CardTitle>
+                <CardTitle>Resumen de Pagos</CardTitle>
               </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -232,17 +260,19 @@ export default function CashReportPage() {
 
                       return (
                         <React.Fragment key={invoice.id}>
-                          <TableRow className={cn("data-[state=open]:bg-muted/50", isOpen && "bg-muted/50")}>
+                          <TableRow className={cn(isOpen && "bg-muted/50")}>
                             <TableCell className="py-2">
                               {isCollapsible && (
-                                <Button 
-                                  variant="ghost" 
-                                  size="icon" 
-                                  onClick={() => setOpenCollapsible(isOpen ? null : invoice.id)}
-                                  className="h-8 w-8"
-                                >
-                                  <ChevronDown className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")}/>
-                                </Button>
+                                <CollapsibleTrigger asChild>
+                                  <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    onClick={() => setOpenCollapsible(isOpen ? null : invoice.id)}
+                                    className="h-8 w-8"
+                                  >
+                                    <ChevronDown className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")}/>
+                                  </Button>
+                                </CollapsibleTrigger>
                               )}
                             </TableCell>
                             <TableCell className="py-2">{formatDate(invoice.fecha_emision)}</TableCell>
@@ -259,21 +289,23 @@ export default function CashReportPage() {
                             </TableCell>
                             <TableCell className="text-right py-2">{formatCurrency(invoice.total)}</TableCell>
                           </TableRow>
-                          {isCollapsible && isOpen && (
-                            <TableRow className="bg-muted/50">
-                              <TableCell colSpan={6} className="p-0">
-                                <div className="p-4 pl-16">
-                                  <h4 className="font-semibold mb-2">Desglose de Pagos:</h4>
-                                  <ul className="list-disc pl-5 space-y-1 text-sm text-muted-foreground">
-                                    {invoice.payments.map((p, index) => (
-                                      <li key={index}>
-                                        <span className="font-medium text-foreground">{p.method}:</span> {formatCurrency(p.amount)}
-                                      </li>
-                                    ))}
-                                  </ul>
-                                </div>
-                              </TableCell>
-                            </TableRow>
+                          {isCollapsible && (
+                            <CollapsibleContent asChild>
+                              <tr className="bg-muted/50">
+                                <td colSpan={6} className="p-0">
+                                  <div className="p-4 pl-16">
+                                    <h4 className="font-semibold mb-2">Desglose de Pagos:</h4>
+                                    <ul className="list-disc pl-5 space-y-1 text-sm text-muted-foreground">
+                                      {invoice.payments.map((p, index) => (
+                                        <li key={index}>
+                                          <span className="font-medium text-foreground">{p.method}:</span> {formatCurrency(p.amount)}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                </td>
+                              </tr>
+                            </CollapsibleContent>
                           )}
                         </React.Fragment>
                       )
@@ -281,7 +313,7 @@ export default function CashReportPage() {
                   ) : (
                     <TableRow>
                       <TableCell colSpan={6} className="h-24 text-center">
-                        No se encontraron comprobantes para la fecha seleccionada.
+                        No se encontraron comprobantes para el rango de fechas seleccionado.
                       </TableCell>
                     </TableRow>
                   )}
