@@ -162,8 +162,7 @@ export default function UsersPage() {
                     <TableRow>
                         <TableCell colSpan={4} className="h-48 text-center">
                            <h3 className="text-xl font-semibold">¡Bienvenido a FacturaPro!</h3>
-                           <p className="text-muted-foreground mt-2">No hay usuarios registrados. El primer paso es crear su cuenta de administrador.</p>
-                           <Button className="mt-4" onClick={() => handleOpenModal()}>Crear Administrador</Button>
+                           <p className="text-muted-foreground mt-2">No hay usuarios registrados. Haga clic en "Nuevo Usuario" para crear su cuenta de administrador.</p>
                         </TableCell>
                     </TableRow>
                 ) : (
