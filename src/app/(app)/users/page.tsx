@@ -41,11 +41,6 @@ export default function UsersPage() {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         if (storedUser) {
             setCurrentUser(JSON.parse(storedUser));
-        } else if (users.length > 0) {
-            // If there are users but no one is logged in, redirect to login
-            // This prevents access to user management without authentication
-            // We skip this check if users array is empty to allow first user creation
-            // router.push('/login');
         }
     }
     fetchUsers();
