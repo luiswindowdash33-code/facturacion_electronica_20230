@@ -9,12 +9,13 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Search, Loader2, AlertTriangle, CalendarIcon, DollarSign, CreditCard, Smartphone } from "lucide-react";
+import { Search, Loader2, AlertTriangle, CalendarIcon, DollarSign, CreditCard, Smartphone, ChevronDown } from "lucide-react";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { getDailyCashReport } from './actions';
 import { Badge } from '@/components/ui/badge';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 interface SummaryData {
     [key: string]: number;
@@ -61,6 +62,7 @@ export default function CashReportPage() {
   const [detailedInvoices, setDetailedInvoices] = useState<DetailedInvoice[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [openCollapsible, setOpenCollapsible] = useState<string | null>(null);
 
   const handleGenerateReport = async () => {
     if (!date) {
@@ -213,6 +215,7 @@ export default function CashReportPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-px"></TableHead>
                     <TableHead>F. Emisión</TableHead>
                     <TableHead>Documento</TableHead>
                     <TableHead>Cliente</TableHead>
@@ -222,26 +225,59 @@ export default function CashReportPage() {
                 </TableHeader>
                 <TableBody>
                   {detailedInvoices.length > 0 ? (
-                    detailedInvoices.map((invoice) => (
-                      <TableRow key={invoice.id}>
-                        <TableCell>{formatDate(invoice.fecha_emision)}</TableCell>
-                        <TableCell className="font-medium">{invoice.serie_correlativo}</TableCell>
-                        <TableCell>{invoice.cliente_nombre}</TableCell>
-                        <TableCell>
-                          <div className="flex flex-wrap gap-1">
-                            {invoice.payments.map((p, index) => (
-                              <Badge key={index} variant="outline" className={cn("font-normal", paymentMethodBadgeColors[p.method.toLowerCase()] || '')}>
-                                {p.method}
-                              </Badge>
-                            ))}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right">{formatCurrency(invoice.total)}</TableCell>
-                      </TableRow>
-                    ))
+                    detailedInvoices.map((invoice) => {
+                      const isCollapsible = invoice.payments.length > 1;
+                      const isOpen = openCollapsible === invoice.id;
+                      return (
+                         <Collapsible asChild key={invoice.id} open={isOpen} onOpenChange={() => isCollapsible && setOpenCollapsible(isOpen ? null : invoice.id)}>
+                            <>
+                              <CollapsibleTrigger asChild>
+                                <TableRow className={cn(isCollapsible && "cursor-pointer")}>
+                                  <TableCell className="py-2">
+                                     {isCollapsible && (
+                                        <ChevronDown className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")}/>
+                                     )}
+                                  </TableCell>
+                                  <TableCell className="py-2">{formatDate(invoice.fecha_emision)}</TableCell>
+                                  <TableCell className="font-medium py-2">{invoice.serie_correlativo}</TableCell>
+                                  <TableCell className="py-2">{invoice.cliente_nombre}</TableCell>
+                                  <TableCell className="py-2">
+                                    <div className="flex flex-wrap gap-1">
+                                      {invoice.payments.map((p, index) => (
+                                        <Badge key={index} variant="outline" className={cn("font-normal", paymentMethodBadgeColors[p.method.toLowerCase()] || '')}>
+                                          {p.method}
+                                        </Badge>
+                                      ))}
+                                    </div>
+                                  </TableCell>
+                                  <TableCell className="text-right py-2">{formatCurrency(invoice.total)}</TableCell>
+                                </TableRow>
+                              </CollapsibleTrigger>
+                              {isCollapsible && (
+                                <CollapsibleContent asChild>
+                                  <tr className="bg-muted/50">
+                                    <TableCell colSpan={6} className="p-0">
+                                      <div className="p-4 pl-12">
+                                        <h4 className="font-semibold mb-2">Desglose de Pagos:</h4>
+                                        <ul className="list-disc pl-5 space-y-1 text-sm text-muted-foreground">
+                                          {invoice.payments.map((p, index) => (
+                                            <li key={index}>
+                                              <span className="font-medium text-foreground">{p.method}:</span> {formatCurrency(p.amount)}
+                                            </li>
+                                          ))}
+                                        </ul>
+                                      </div>
+                                    </TableCell>
+                                  </tr>
+                                </CollapsibleContent>
+                              )}
+                            </>
+                         </Collapsible>
+                      )
+                    })
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={5} className="h-24 text-center">
+                      <TableCell colSpan={6} className="h-24 text-center">
                         No se encontraron comprobantes para la fecha seleccionada.
                       </TableCell>
                     </TableRow>
@@ -270,3 +306,4 @@ function StatCard({ title, icon: Icon, value, className }: { title: string; icon
     </Card>
   );
 }
+
