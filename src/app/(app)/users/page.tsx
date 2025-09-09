@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from "@/components/ui/badge";
-import { FilePenLine, Loader2, Trash2, TriangleAlert } from "lucide-react";
+import { FilePenLine, Loader2, Trash2 } from "lucide-react";
 import { UserForm } from "@/components/users/user-form";
 import { getUsers, saveUser, deleteUser } from "./actions";
 import { useToast } from "@/hooks/use-toast";
@@ -76,22 +76,7 @@ export default function UsersPage() {
       }
   }
   
-  if (currentUser?.role !== 'Administrador') {
-    return (
-        <div className="flex flex-col gap-8 p-4 md:p-8 h-full items-center justify-center">
-            <Card className="w-full max-w-md p-8 text-center shadow-lg">
-                <TriangleAlert className="mx-auto h-16 w-16 text-yellow-500 mb-4" />
-                <h1 className="text-2xl font-bold tracking-tight">Acceso Denegado</h1>
-                <p className="text-muted-foreground mt-2">
-                    No tienes los permisos necesarios para gestionar usuarios. Por favor, contacta a un administrador.
-                </p>
-                <Button onClick={() => window.history.back()} className="mt-6">
-                    Volver
-                </Button>
-            </Card>
-        </div>
-    );
-  }
+  const canPerformActions = currentUser?.role === 'Administrador';
 
   return (
     <>
@@ -113,7 +98,9 @@ export default function UsersPage() {
                 <h1 className="text-3xl font-bold tracking-tight">Usuarios</h1>
                 <p className="text-muted-foreground">Gestión de usuarios y roles del sistema.</p>
             </div>
-            <Button onClick={() => handleOpenModal()}>Nuevo Usuario</Button>
+            {canPerformActions && (
+                <Button onClick={() => handleOpenModal()}>Nuevo Usuario</Button>
+            )}
           </div>
         </header>
         
@@ -135,6 +122,13 @@ export default function UsersPage() {
                             <Loader2 className="mx-auto h-6 w-6 animate-spin" />
                         </TableCell>
                     </TableRow>
+                ) : users.length === 0 ? (
+                    <TableRow>
+                        <TableCell colSpan={4} className="h-24 text-center">
+                           No hay usuarios registrados. Cree el primer usuario administrador.
+                           <Button className="mt-4" onClick={() => handleOpenModal()}>Crear Administrador</Button>
+                        </TableCell>
+                    </TableRow>
                 ) : (
                     users.map((user) => (
                     <TableRow key={user.id}>
@@ -147,12 +141,12 @@ export default function UsersPage() {
                         </TableCell>
                         <TableCell>
                         <div className="flex gap-2">
-                            <Button size="icon" variant="outline" onClick={() => handleOpenModal(user)}>
-                            <FilePenLine className="h-4 w-4" />
+                            <Button size="icon" variant="outline" onClick={() => handleOpenModal(user)} disabled={!canPerformActions}>
+                                <FilePenLine className="h-4 w-4" />
                             </Button>
                             <AlertDialog>
                                 <AlertDialogTrigger asChild>
-                                    <Button size="icon" variant="destructive" disabled={user.id === currentUser.id}>
+                                    <Button size="icon" variant="destructive" disabled={!canPerformActions || user.id === currentUser?.id}>
                                         <Trash2 className="h-4 w-4" />
                                     </Button>
                                 </AlertDialogTrigger>
@@ -182,12 +176,13 @@ export default function UsersPage() {
       <Dialog open={isModalOpen} onOpenChange={handleCloseModal}>
         <DialogContent className="sm:max-w-[550px]">
           <DialogHeader>
-            <DialogTitle>{selectedUser ? 'Editar Usuario' : 'Nuevo Usuario'}</DialogTitle>
+            <DialogTitle>{selectedUser ? 'Editar Usuario' : (users.length === 0 ? 'Crear Administrador' : 'Nuevo Usuario')}</DialogTitle>
           </DialogHeader>
           <UserForm 
             user={selectedUser} 
             onSave={handleSaveUser} 
             onCancel={handleCloseModal}
+            isFirstUser={users.length === 0}
           />
         </DialogContent>
       </Dialog>

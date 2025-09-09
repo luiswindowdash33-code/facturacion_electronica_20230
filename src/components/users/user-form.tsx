@@ -12,9 +12,10 @@ interface UserFormProps {
     user?: any;
     onSave: (user: any) => void;
     onCancel: () => void;
+    isFirstUser?: boolean;
 }
 
-export function UserForm({ user, onSave, onCancel }: UserFormProps) {
+export function UserForm({ user, onSave, onCancel, isFirstUser = false }: UserFormProps) {
   const [formData, setFormData] = useState({
     name: '',
     username: '',
@@ -34,11 +35,11 @@ export function UserForm({ user, onSave, onCancel }: UserFormProps) {
        setFormData({
         name: '',
         username: '',
-        role: 'Colaborador',
+        role: isFirstUser ? 'Administrador' : 'Colaborador',
         password: '',
       });
     }
-  }, [user]);
+  }, [user, isFirstUser]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { id, value } = e.target;
@@ -67,13 +68,13 @@ export function UserForm({ user, onSave, onCancel }: UserFormProps) {
             </div>
              <div className="space-y-2">
                 <Label htmlFor="role">Rol</Label>
-                <Select value={formData.role} onValueChange={handleRoleChange}>
+                <Select value={formData.role} onValueChange={handleRoleChange} disabled={isFirstUser}>
                     <SelectTrigger id="role">
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                        <SelectItem value="Colaborador">Colaborador</SelectItem>
                         <SelectItem value="Administrador">Administrador</SelectItem>
+                        <SelectItem value="Colaborador">Colaborador</SelectItem>
                     </SelectContent>
                 </Select>
             </div>
