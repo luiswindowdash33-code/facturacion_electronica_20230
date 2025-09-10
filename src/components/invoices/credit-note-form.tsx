@@ -20,6 +20,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { branchData } from "@/lib/data";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "../ui/dialog";
 import { Badge } from "../ui/badge";
+import { TicketDialog } from './ticket-dialog';
 
 type PollingStatus = 'idle' | 'polling' | 'success' | 'error' | 'timeout';
 
@@ -63,11 +64,13 @@ export function CreditNoteForm() {
     
     const [affectedInvoice, setAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
 
-    const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string } | null>(null);
+    const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null } | null>(null);
     const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
     const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
     const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
     const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string} | null>(null);
+    const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
+
     
     const subTotal = affectedInvoice?.header?.subtotal || 0;
     const igv = affectedInvoice?.header?.igv || 0;
@@ -188,6 +191,7 @@ export function CreditNoteForm() {
         setPollingStatus('idle');
         setPrintablePdfUrl(null);
         setConfirmationData(null);
+        setIsTicketModalOpen(false);
         const prefix = affectedDocType === 'factura' ? 'FF' : 'BB';
         fetchCorrelative(prefix);
     };
@@ -279,13 +283,18 @@ export function CreditNoteForm() {
                 throw new Error(`Error en la API de n8n: ${response.status} - ${errorBody}`);
             }
 
+            const responseData = await response.json();
+
             await updateCorrelative(
                 creditNoteData.tipoDoc,
                 creditNoteData.serie.startsWith('F') ? 'FF' : 'BB',
                 activeBranchId
             );
 
-            setLastSubmittedInvoice({ serie_correlativo: documentNumber });
+            setLastSubmittedInvoice({ 
+                serie_correlativo: documentNumber,
+                xml_request_base64: responseData.xml_request_base64 || null,
+            });
             setPollingStatus('polling');
             setConfirmationData({
                 documentNumber,
@@ -593,6 +602,13 @@ export function CreditNoteForm() {
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
+            )}
+            {isTicketModalOpen && lastSubmittedInvoice && (
+              <TicketDialog 
+                isOpen={isTicketModalOpen}
+                onClose={() => setIsTicketModalOpen(false)}
+                xmlBase64={lastSubmittedInvoice.xml_request_base64}
+              />
             )}
         </>
     );

@@ -4,7 +4,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Loader2, Printer, X } from 'lucide-react';
+import { Loader2, Printer } from 'lucide-react';
 import { XMLParser } from 'fast-xml-parser';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
@@ -13,7 +13,6 @@ interface TicketDialogProps {
   isOpen: boolean;
   onClose: () => void;
   xmlBase64: string | null;
-  qrValue: string | null;
 }
 
 interface ParsedData {
@@ -26,6 +25,7 @@ interface ParsedData {
     serieCorrelativo: string;
     fechaEmision: string;
     tipoDoc: string;
+    tipoDocCod: string;
   };
   client: {
     numDoc: string;
@@ -38,6 +38,7 @@ interface ParsedData {
     mtoImpVenta: number;
     leyenda: string;
   };
+  qrData?: string;
 }
 
 // Function to safely get nested properties from an object
@@ -54,7 +55,7 @@ const get = (obj: any, path: string, defaultValue: any = null) => {
 };
 
 
-export function TicketDialog({ isOpen, onClose, xmlBase64, qrValue }: TicketDialogProps) {
+export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) {
   const { toast } = useToast();
   const [parsedData, setParsedData] = useState<ParsedData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -88,6 +89,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64, qrValue }: TicketDial
             : [get(docNode, 'cac:CreditNoteLine')].filter(Boolean);
             
         const allItems = [...itemsArray, ...creditNoteItems];
+        
+        const tipoDocCod = get(docNode, 'cbc:InvoiceTypeCode.#text', '01');
 
         const data: ParsedData = {
           company: {
@@ -98,9 +101,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64, qrValue }: TicketDial
           invoice: {
             serieCorrelativo: get(docNode, 'cbc:ID.#text', 'N/A'),
             fechaEmision: get(docNode, 'cbc:IssueDate.#text', 'N/A'),
-            tipoDoc: get(docNode, 'cbc:InvoiceTypeCode.@_listName', 'FACTURA') === 'Tipo de Documento' 
-                ? (get(docNode, 'cbc:InvoiceTypeCode.#text', '01') === '01' ? 'FACTURA ELECTRÓNICA' : 'BOLETA ELECTRÓNICA')
-                : 'NOTA DE CRÉDITO ELECTRÓNICA'
+            tipoDocCod: tipoDocCod,
+            tipoDoc: tipoDocCod === '01' ? 'FACTURA ELECTRÓNICA' : (tipoDocCod === '03' ? 'BOLETA ELECTRÓNICA' : 'NOTA DE CRÉDITO ELECTRÓNICA')
           },
           client: {
             numDoc: get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyIdentification.cbc:ID.#text', 'N/A'),
@@ -119,6 +121,21 @@ export function TicketDialog({ isOpen, onClose, xmlBase64, qrValue }: TicketDial
             leyenda: get(docNode, 'cac:Note.#text', ''),
           }
         };
+
+        // Construct QR Data String
+        const qrParts = [
+          data.company.ruc,
+          data.invoice.tipoDocCod,
+          data.invoice.serieCorrelativo.split('-')[0], // Serie
+          data.invoice.serieCorrelativo.split('-')[1], // Correlativo
+          data.totals.mtoIGV.toFixed(2),
+          data.totals.mtoImpVenta.toFixed(2),
+          data.invoice.fechaEmision,
+          get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyIdentification.cbc:ID.@_schemeID', '1'), // Tipo Doc Cliente
+          data.client.numDoc,
+          // DigestValue (Hashing) is complex to do on client-side, so we omit it for a basic QR
+        ];
+        data.qrData = qrParts.join('|');
 
         setParsedData(data);
       } catch (error: any) {
@@ -229,7 +246,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64, qrValue }: TicketDial
       );
     }
     
-    const { company, invoice, client, items, totals } = parsedData;
+    const { company, invoice, client, items, totals, qrData } = parsedData;
 
     return (
       <div id="ticket-content" ref={ticketRef} className="font-mono text-xs text-black bg-white p-2">
@@ -289,9 +306,16 @@ export function TicketDialog({ isOpen, onClose, xmlBase64, qrValue }: TicketDial
 
         <div className="divider my-2"></div>
 
-        {qrValue && (
+        {qrData && (
             <div className="text-center">
-                 <Image src={`data:image/png;base64,${qrValue}`} alt="Código QR" width={150} height={150} className="mx-auto qr-code" />
+                 <Image 
+                    src={`https://chart.googleapis.com/chart?cht=qr&chs=150x150&chl=${encodeURIComponent(qrData)}`} 
+                    alt="Código QR" 
+                    width={150} 
+                    height={150} 
+                    className="mx-auto qr-code" 
+                    unoptimized // Important for external dynamic images
+                 />
             </div>
         )}
         <p className="text-center text-xs mt-2">Gracias por su compra</p>

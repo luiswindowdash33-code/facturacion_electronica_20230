@@ -23,7 +23,7 @@ async function getInvoicePrintData(invoiceId: number) {
   try {
     const { data, error } = await supabaseClient
       .from('FACTURACION SUNAT')
-      .select('xml_request_base64, sunat_cdr_zip_base64, sunat_qr_value, serie_correlativo')
+      .select('xml_request_base64, sunat_cdr_zip_base64, serie_correlativo')
       .eq('id', invoiceId)
       .single();
 
@@ -58,7 +58,7 @@ export default function ConsultasPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
-  const [ticketData, setTicketData] = useState<{ xml: string | null, qr: string | null } | null>(null);
+  const [ticketData, setTicketData] = useState<{ xml: string | null } | null>(null);
   const [isFetchingPrintData, setIsFetchingPrintData] = useState<number | null>(null);
 
   const handleSearch = async () => {
@@ -157,7 +157,7 @@ export default function ConsultasPage() {
     try {
       const { data, error } = await getInvoicePrintData(invoiceId);
       if (error) throw new Error(error.toString());
-      setTicketData({ xml: data.xml_request_base64, qr: data.sunat_qr_value || null });
+      setTicketData({ xml: data.xml_request_base64 });
     } catch (error: any) {
        toast({ variant: 'destructive', title: 'Error al Obtener Datos', description: error.message });
     } finally {
@@ -336,7 +336,6 @@ export default function ConsultasPage() {
           isOpen={!!ticketData}
           onClose={() => setTicketData(null)}
           xmlBase64={ticketData.xml}
-          qrValue={ticketData.qr}
         />
       )}
     </>

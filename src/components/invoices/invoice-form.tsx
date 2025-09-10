@@ -87,7 +87,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [selectedPayments, setSelectedPayments] = useState<string[]>(['Efectivo']);
   const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: number | string }>({ Efectivo: '' });
 
-  const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, sunat_qr_value: string | null } | null>(null);
+  const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null } | null>(null);
   const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
@@ -228,7 +228,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       try {
         const { data, error } = await supabaseClient
           .from('FACTURACION SUNAT')
-          .select('sunat_success, pdf_url, sunat_qr_value')
+          .select('sunat_success, pdf_url')
           .eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo)
           .maybeSingle();
 
@@ -243,9 +243,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           if (data.sunat_success === true) {
             setPollingStatus('success');
             setPrintablePdfUrl(data.pdf_url);
-             if (lastSubmittedInvoice) {
-                setLastSubmittedInvoice(prev => ({...prev!, sunat_qr_value: data.sunat_qr_value}));
-            }
             clearInterval(intervalId);
             return;
           } else if (data.sunat_success === false) {
@@ -448,7 +445,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         setLastSubmittedInvoice({ 
             serie_correlativo: documentNumber,
             xml_request_base64: responseData.xml_request_base64 || null,
-            sunat_qr_value: null,
         });
         setPollingStatus('polling');
         setConfirmationData({
@@ -821,7 +817,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           isOpen={isTicketModalOpen}
           onClose={() => setIsTicketModalOpen(false)}
           xmlBase64={lastSubmittedInvoice.xml_request_base64}
-          qrValue={lastSubmittedInvoice.sunat_qr_value}
         />
       )}
     </>
