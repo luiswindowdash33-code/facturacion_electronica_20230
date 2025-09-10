@@ -60,12 +60,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="hidden md:block">
         <AppSidebar />
       </div>
-      <div className="flex flex-col flex-1">
+      <div className="flex flex-col flex-1 w-full">
         <MobileHeader onSidebarToggle={() => setSheetOpen(!isSheetOpen)} isSheetOpen={isSheetOpen} setSheetOpen={setSheetOpen} />
         <main className="flex-1 overflow-auto">
-          <div className="p-4 sm:px-6 sm:py-0">
-            {children}
-          </div>
+          {children}
         </main>
       </div>
     </div>

@@ -25,8 +25,8 @@ export default function ClientsPage() {
 
   return (
     <>
-      <div className="flex flex-col gap-4 py-4 md:py-8">
-        <header className="px-4 md:px-0">
+      <div className="flex flex-col gap-4 p-4 sm:p-6 md:p-8">
+        <header>
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem>
