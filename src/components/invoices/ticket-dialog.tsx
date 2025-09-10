@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
@@ -197,7 +196,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           issueDate,
           clientTipoDocCod,
           clientNumDoc,
-          digestValue,
         ];
             
         if (qrParts.every(p => p !== undefined && p !== '')) {
@@ -282,14 +280,15 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                             }
                             .items-table th, .items-table td {
                                 padding: 1px 0;
+                                vertical-align: top;
                             }
                              .items-table th {
                                 text-align: left;
                                 border-bottom: 1px solid #000;
                             }
-                            .item-desc {
+                             .items-table .item-desc {
                                 font-size: 8pt;
-                                padding-bottom: 3px;
+                                padding-left: 2px;
                             }
                              .totals-row {
                                 display: grid;
@@ -373,20 +372,19 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     return (
       <div id="ticket-content" ref={ticketRef} className="font-mono text-xs text-black bg-white p-2" style={{ fontFamily: "'Courier New', Courier, monospace", fontSize: '9pt' }}>
         <div className="text-center space-y-px">
-          <p className="font-bold uppercase text-sm">{company.nombreComercial}</p>
-          <p className="font-bold uppercase">{company.razonSocial}</p>
+          <p className="font-bold uppercase">{company.nombreComercial}</p>
           <p>RUC: {company.ruc}</p>
           <p className="uppercase text-[8pt]">{company.direccion}</p>
         </div>
 
-        <div className="divider"></div>
+        <div className="divider my-2"></div>
         
         <div className="text-center">
           <p className="font-bold uppercase">{invoice.tipoDoc}</p>
           <p className="font-bold">{invoice.serieCorrelativo}</p>
         </div>
         
-        <div className="divider"></div>
+        <div className="divider my-2"></div>
 
         <div>
           <div className="flex justify-between">
@@ -397,7 +395,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           <p>{client.tipoDoc}: {client.numDoc}</p>
         </div>
 
-        <div className="divider"></div>
+        <div className="divider my-2"></div>
 
         <table className="items-table w-full">
             <thead>
@@ -410,17 +408,29 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             </thead>
             <tbody>
                 {items.map((item, index) => (
-                    <tr key={index} className="align-top">
-                        <td>{item.quantity}</td>
-                        <td>{formatCurrency(item.unitPrice)}</td>
-                        <td className="uppercase">{item.description}</td>
-                        <td className="text-right">{formatCurrency(item.total)}</td>
+                    <tr key={index}>
+                        <td colSpan={4}>
+                            <table>
+                                <tbody>
+                                    <tr className="align-top">
+                                        <td className="w-[15%]">{item.quantity}</td>
+                                        <td className="w-[20%]">{formatCurrency(item.unitPrice)}</td>
+                                        <td className="w-[45%] uppercase"></td>
+                                        <td className="w-[20%] text-right">{formatCurrency(item.total)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td></td>
+                                        <td colSpan={3} className="item-desc uppercase">{item.description}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </td>
                     </tr>
                 ))}
             </tbody>
         </table>
 
-        <div className="divider"></div>
+        <div className="divider my-2"></div>
         
         <div className="space-y-1 mt-2 text-right">
             <div className="totals-row">
@@ -439,7 +449,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         
         <p className="mt-2 text-xs uppercase">SON: {totals.leyenda}</p>
         
-        <div className="divider"></div>
+        <div className="divider my-2"></div>
 
         <div className="space-y-1">
             <p><span className="font-bold">FORMA DE PAGO:</span> {invoice.formaPago}</p>
