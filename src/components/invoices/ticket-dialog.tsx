@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Loader2, Printer } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
+import { XMLParser } from 'fast-xml-parser';
 
 interface TicketDialogProps {
   isOpen: boolean;
@@ -43,6 +44,27 @@ interface ParsedData {
   };
   qrData?: string;
 }
+
+
+const parserOptions = {
+    ignoreAttributes: false,
+    attributeNamePrefix: '',
+    textNodeName: '#text',
+    parseAttributeValue: true,
+    cdataPropName: '#text',
+};
+
+// Helper function to safely extract text from a node, handling CDATA
+const getText = (value: any): string => {
+    if (typeof value === 'object' && value !== null && value['#text']) {
+        return String(value['#text']).trim();
+    }
+    if (typeof value === 'string' || typeof value === 'number') {
+        return String(value).trim();
+    }
+    return '';
+};
+
 
 export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) {
   const { toast } = useToast();
@@ -93,7 +115,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             throw new Error("No se pudo encontrar el nodo 'Invoice' o 'CreditNote' en el XML.");
         }
         
-        const tipoDocCod = getTagValue(docNode, isCreditNote ? 'cbc:CreditNoteTypeCode' : 'cbc:InvoiceTypeCode');
+        const tipoDocCod = getTagValue(docNode, 'cbc:InvoiceTypeCode') || getTagValue(docNode, 'cbc:CreditNoteTypeCode');
         let tipoDocString = 'COMPROBANTE ELECTRÓNICO';
         if (tipoDocCod === '01') tipoDocString = 'FACTURA ELECTRÓNICA';
         else if (tipoDocCod === '03') tipoDocString = 'BOLETA DE VENTA ELECTRÓNICA';
@@ -104,44 +126,44 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const itemNodes = docNode.getElementsByTagName(isCreditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine');
 
         const items = Array.from(itemNodes).map(item => ({
-            quantity: getTagValue(item, isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity'),
+            quantity: getTagValue(item, 'cbc:InvoicedQuantity') || getTagValue(item, 'cbc:CreditedQuantity'),
             description: getTagValue(item.getElementsByTagName('cac:Item')[0], 'cbc:Description'),
             unitPrice: parseFloat(getTagValue(item.getElementsByTagName('cac:Price')[0], 'cbc:PriceAmount')),
             total: parseFloat(getTagValue(item, 'cbc:LineExtensionAmount')),
         }));
 
         const serieCorrelativo = getTagValue(docNode, 'cbc:ID');
-        const companyRuc = getTagValue(supplierParty?.getElementsByTagName('cac:PartyIdentification')[0], 'cbc:ID');
+        const companyPartyId = supplierParty?.getElementsByTagName('cac:PartyIdentification')[0];
+        const companyRuc = getTagValue(companyPartyId, 'cbc:ID');
+
         const clientPartyId = customerParty?.getElementsByTagName('cac:PartyIdentification')[0];
         const clientTipoDocCod = getAttributeValue(clientPartyId, 'cbc:ID', 'schemeID');
         const clientNumDoc = getTagValue(clientPartyId, 'cbc:ID');
+
         const issueDate = getTagValue(docNode, 'cbc:IssueDate');
         const issueTime = getTagValue(docNode, 'cbc:IssueTime');
-        const digestValue = getTagValue(docNode.getElementsByTagName('ds:Reference')[0], 'ds:DigestValue');
+        
+        // Correct path for DigestValue
+        const signatureNode = xmlDoc.getElementsByTagName('ds:Signature')[0];
+        const digestValue = getTagValue(signatureNode, 'ds:DigestValue');
         
         const totalTaxNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
         const totalIgv = parseFloat(getTagValue(totalTaxNode, 'cbc:TaxAmount'));
         
         const monetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0];
-        const totalVenta = parseFloat(getTagValue(monetaryTotalNode, 'cbc:PayableAmount'));
-        const totalGravada = parseFloat(getTagValue(monetaryTotalNode, 'cbc:LineExtensionAmount'))
+        const totalVenta = parseFloat(getTagValue(monetaryTotalNode, 'cbc:PayableAmount') || getTagValue(monetaryTotalNode, 'cbc:TaxInclusiveAmount'));
+        const totalGravada = parseFloat(getTagValue(monetaryTotalNode, 'cbc:LineExtensionAmount'));
 
-        const leyendaNode = Array.from(docNode.getElementsByTagName('cbc:Note')).find(node => node.getAttribute('languageLocaleID') === '1000');
+        const noteNodes = Array.from(docNode.getElementsByTagName('cbc:Note'));
+        const leyendaNode = noteNodes.find(node => node.getAttribute('languageLocaleID') === '1000');
         const leyenda = leyendaNode?.textContent?.trim() || '';
-
-        const getText = (value: any): string => {
-            if (typeof value === 'object' && value !== null && '#text' in value) {
-                return String(value['#text']);
-            }
-            return String(value || '');
-        };
 
         const data: ParsedData = {
           company: {
             ruc: companyRuc,
-            razonSocial: getText(getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName')),
-            nombreComercial: getText(getTagValue(supplierParty?.getElementsByTagName('cac:PartyName')[0], 'cbc:Name') || getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName')),
-            direccion: getText(getTagValue(supplierParty?.getElementsByTagName('cac:RegistrationAddress')[0], 'cbc:Line')),
+            razonSocial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
+            nombreComercial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyName')[0], 'cbc:Name') || getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
+            direccion: getTagValue(supplierParty?.getElementsByTagName('cac:RegistrationAddress')[0], 'cbc:Line'),
           },
           invoice: {
             serieCorrelativo: serieCorrelativo,
@@ -152,8 +174,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           },
           client: {
             numDoc: clientNumDoc,
-            rznSocial: getText(getTagValue(customerParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName')),
-            tipoDoc: clientTipoDocCod === '6' ? 'RUC' : 'DNI',
+            rznSocial: getTagValue(customerParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
+            tipoDoc: clientTipoDocCod === '6' ? 'RUC' : (clientTipoDocCod === '1' ? 'DNI' : 'DOC.'),
             tipoDocCod: clientTipoDocCod,
           },
           items: items,
@@ -161,7 +183,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             mtoOperGravadas: totalGravada,
             mtoIGV: totalIgv,
             mtoImpVenta: totalVenta,
-            leyenda: getText(leyenda),
+            leyenda: leyenda,
           },
         };
         
@@ -292,13 +314,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     }
   };
 
-  const getText = (value: any): string => {
-    if (typeof value === 'object' && value !== null) {
-      return value['#text'] || '';
-    }
-    return value || '';
-  };
-  
   const renderContent = () => {
     if (loading) {
       return (
