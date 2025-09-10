@@ -19,6 +19,7 @@ import { Switch } from './ui/switch';
 import { Separator } from './ui/separator';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
+import { ScrollArea } from './ui/scroll-area';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -67,61 +68,63 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
             <span className="font-semibold text-lg">FacturaPro</span>
           </div>
         </SidebarHeader>
-        <SidebarContent>
-          <SidebarMenu className="gap-4 mt-8">
-            {NAV_LINKS.map((link) => (
-              link.subLinks ? (
-                <Collapsible key={link.href} open={openMenu === link.href} onOpenChange={() => setOpenMenu(openMenu === link.href ? null : link.href)}>
-                  <CollapsibleTrigger asChild>
-                     <SidebarMenuButton
+        <ScrollArea className="flex-1">
+          <SidebarContent>
+            <SidebarMenu className="gap-4 mt-8">
+              {NAV_LINKS.map((link) => (
+                link.subLinks ? (
+                  <Collapsible key={link.href} open={openMenu === link.href} onOpenChange={() => setOpenMenu(openMenu === link.href ? null : link.href)}>
+                    <CollapsibleTrigger asChild>
+                      <SidebarMenuButton
+                        isActive={pathname.startsWith(link.href)}
+                        className="justify-between"
+                      >
+                        <div className="flex items-center gap-2">
+                          <link.icon className="h-5 w-5" />
+                          <span>{link.label}</span>
+                        </div>
+                        <ChevronDown className={cn("h-4 w-4 transition-transform", openMenu === link.href && "rotate-180")} />
+                      </SidebarMenuButton>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <ul className='ml-4 mt-2 border-l border-border pl-4 space-y-2'>
+                        {link.subLinks.map((subLink) => (
+                          <li key={subLink.href}>
+                            <SidebarMenuButton
+                              asChild
+                              isActive={pathname === subLink.href}
+                              variant='ghost'
+                              className='h-auto py-1.5'
+                              onClick={handleLinkClick}
+                            >
+                              <Link href={subLink.href}>
+                                <subLink.icon className="h-5 w-5" />
+                                <span>{subLink.label}</span>
+                              </Link>
+                            </SidebarMenuButton>
+                          </li>
+                        ))}
+                      </ul>
+                    </CollapsibleContent>
+                  </Collapsible>
+                ) : (
+                  <SidebarMenuItem key={link.href}>
+                    <SidebarMenuButton
+                      asChild
                       isActive={pathname.startsWith(link.href)}
-                      className="justify-between"
+                      onClick={handleLinkClick}
                     >
-                      <div className="flex items-center gap-2">
+                      <Link href={link.href}>
                         <link.icon className="h-5 w-5" />
                         <span>{link.label}</span>
-                      </div>
-                      <ChevronDown className={cn("h-4 w-4 transition-transform", openMenu === link.href && "rotate-180")} />
+                      </Link>
                     </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <ul className='ml-4 mt-2 border-l border-border pl-4 space-y-2'>
-                       {link.subLinks.map((subLink) => (
-                        <li key={subLink.href}>
-                           <SidebarMenuButton
-                            asChild
-                            isActive={pathname === subLink.href}
-                            variant='ghost'
-                            className='h-auto py-1.5'
-                            onClick={handleLinkClick}
-                          >
-                            <Link href={subLink.href}>
-                              <subLink.icon className="h-5 w-5" />
-                              <span>{subLink.label}</span>
-                            </Link>
-                          </SidebarMenuButton>
-                        </li>
-                      ))}
-                    </ul>
-                  </CollapsibleContent>
-                </Collapsible>
-              ) : (
-                <SidebarMenuItem key={link.href}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={pathname.startsWith(link.href)}
-                    onClick={handleLinkClick}
-                  >
-                    <Link href={link.href}>
-                      <link.icon className="h-5 w-5" />
-                      <span>{link.label}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              )
-            ))}
-          </SidebarMenu>
-        </SidebarContent>
+                  </SidebarMenuItem>
+                )
+              ))}
+            </SidebarMenu>
+          </SidebarContent>
+        </ScrollArea>
         <SidebarFooter className='flex-col items-start gap-4'>
             <Separator className="bg-sidebar-border/50" />
              <div className="flex items-center justify-between w-full">
