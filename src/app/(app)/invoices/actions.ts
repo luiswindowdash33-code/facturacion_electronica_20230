@@ -45,7 +45,7 @@ export async function findInvoices({ ruc, serieCorrelativo }: { ruc?: string; se
   try {
     let query = supabaseClient
       .from('FACTURACION SUNAT')
-      .select('id, fecha_emision, Ruc, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante, pdf_url, xml_request_base64, sunat_cdr_zip_base64, sunat_qr_value')
+      .select('id, fecha_emision, Ruc, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante, pdf_url')
       .order('fecha_emision', { ascending: false });
 
     if (ruc) {
