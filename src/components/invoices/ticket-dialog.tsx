@@ -62,13 +62,20 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
   const ticketRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!isOpen || !xmlBase64) {
-      setLoading(false);
-      return;
-    }
-
     const parseXml = () => {
       setLoading(true);
+      if (!xmlBase64) {
+        console.error("TicketDialog: xmlBase64 prop is null or empty.");
+        toast({
+          variant: 'destructive',
+          title: 'Error de Ticket',
+          description: 'La información del comprobante (XML) no está disponible.',
+        });
+        setParsedData(null);
+        setLoading(false);
+        return;
+      }
+
       try {
         const xmlString = atob(xmlBase64);
         const parser = new XMLParser({
@@ -151,7 +158,9 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
       }
     };
 
-    parseXml();
+    if (isOpen) {
+      parseXml();
+    }
   }, [isOpen, xmlBase64, toast]);
   
   const handlePrint = () => {
