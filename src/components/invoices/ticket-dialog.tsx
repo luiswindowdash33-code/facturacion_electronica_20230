@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Loader2, Printer } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { XMLParser } from 'fast-xml-parser';
 import QRCode from 'qrcode';
 
 interface TicketDialogProps {
@@ -18,20 +17,25 @@ interface TicketDialogProps {
 interface ParsedData {
   company: {
     ruc: string;
-    razonSocial: any;
-    nombreComercial: any;
-    direccion: any;
+    razonSocial: string;
+    nombreComercial: string;
+    direccion: string;
+    email: string;
+    telefono: string;
   };
   invoice: {
     serieCorrelativo: string;
     fechaEmision: string;
+    horaEmision: string;
     tipoDoc: string;
     tipoDocCod: string;
     docAfectado?: string;
+    formaPago?: string;
+    condVenta?: string;
   };
   client: {
     numDoc: string;
-    rznSocial: any;
+    rznSocial: string;
     tipoDoc: string;
   };
   items: any[];
@@ -39,22 +43,10 @@ interface ParsedData {
     mtoOperGravadas: number;
     mtoIGV: number;
     mtoImpVenta: number;
-    leyenda: any;
+    leyenda: string;
   };
   qrData?: string;
 }
-
-// Helper function to safely extract text from a node
-const getText = (value: any): string => {
-    if (typeof value === 'object' && value !== null && value['#text']) {
-        return String(value['#text']).trim();
-    }
-    if (typeof value === 'string' || typeof value === 'number') {
-        return String(value).trim();
-    }
-    return '';
-};
-
 
 export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) {
   const { toast } = useToast();
@@ -92,12 +84,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             const element = context.getElementsByTagName(tag)[0];
             return element?.textContent?.trim() || '';
         };
-
-        const getAttributeValue = (context: Document | Element | null | undefined, tag: string, attribute: string) => {
-            if (!context) return '';
-            const element = context.getElementsByTagName(tag)[0];
-            return element?.getAttribute(attribute) || '';
-        };
         
         const isCreditNote = xmlDoc.getElementsByTagName('CreditNote').length > 0;
         const docNode = isCreditNote ? xmlDoc.getElementsByTagName('CreditNote')[0] : xmlDoc.getElementsByTagName('Invoice')[0];
@@ -118,6 +104,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
 
         const items = Array.from(itemNodes).map(item => ({
             quantity: getTagValue(item, 'cbc:InvoicedQuantity') || getTagValue(item, 'cbc:CreditedQuantity'),
+            unit: getAttributeValue(item.getElementsByTagName('cbc:InvoicedQuantity')[0] || item.getElementsByTagName('cbc:CreditedQuantity')[0], 'unitCode') || 'NIU',
+            code: getTagValue(item.getElementsByTagName('cac:Item')[0]?.getElementsByTagName('cac:SellersItemIdentification')[0], 'cbc:ID'),
             description: getTagValue(item.getElementsByTagName('cac:Item')[0], 'cbc:Description'),
             unitPrice: parseFloat(getTagValue(item.getElementsByTagName('cac:Price')[0], 'cbc:PriceAmount')),
             total: parseFloat(getTagValue(item, 'cbc:LineExtensionAmount')),
@@ -134,8 +122,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const issueDate = getTagValue(docNode, 'cbc:IssueDate');
         const issueTime = getTagValue(docNode, 'cbc:IssueTime');
         
-        const signatureNode = docNode.querySelector('ExtensionContent > ds\\:Signature, Signature');
-        const digestValue = getTagValue(signatureNode, 'ds:DigestValue');
+        const signatureExtension = Array.from(docNode.getElementsByTagName('ext:UBLExtension')).find(ext => ext.innerHTML.includes('ds:Signature'));
+        const digestValue = getTagValue(signatureExtension, 'ds:DigestValue');
         
         const totalTaxNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
         const totalIgv = parseFloat(getTagValue(totalTaxNode, 'cbc:TaxAmount'));
@@ -145,8 +133,13 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const totalGravada = parseFloat(getTagValue(monetaryTotalNode, 'cbc:LineExtensionAmount'));
 
         const noteNodes = Array.from(docNode.getElementsByTagName('cbc:Note'));
-        const leyendaNode = noteNodes.find(node => node.getAttribute('languageLocaleID') === '1000');
+        const leyendaNode = noteNodes.find(node => getAttributeValue(node, 'languageLocaleID') === '1000');
         const leyenda = leyendaNode?.textContent?.trim() || '';
+        
+        const paymentTermsNode = docNode.getElementsByTagName('cac:PaymentTerms')[0];
+        const formaPago = getTagValue(paymentTermsNode, 'cbc:PaymentMeansID');
+        const condVenta = getTagValue(paymentTermsNode, 'cbc:PaymentDueDate') ? 'CRÉDITO' : 'CONTADO';
+
 
         const data: ParsedData = {
           company: {
@@ -154,13 +147,18 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             razonSocial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
             nombreComercial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyName')[0], 'cbc:Name') || getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
             direccion: getTagValue(supplierParty?.getElementsByTagName('cac:RegistrationAddress')[0], 'cbc:Line'),
+            email: getTagValue(supplierParty?.getElementsByTagName('cac:Contact')[0], 'cbc:ElectronicMail'),
+            telefono: getTagValue(supplierParty?.getElementsByTagName('cac:Contact')[0], 'cbc:Telephone')
           },
           invoice: {
             serieCorrelativo: serieCorrelativo,
-            fechaEmision: `${issueDate} ${issueTime}`,
+            fechaEmision: issueDate,
+            horaEmision: issueTime,
             tipoDocCod: tipoDocCod,
             tipoDoc: tipoDocString,
             docAfectado: isCreditNote ? getTagValue(docNode.getElementsByTagName('cac:DiscrepancyResponse')[0], 'cbc:ReferenceID') : undefined,
+            formaPago: formaPago,
+            condVenta: condVenta,
           },
           client: {
             numDoc: clientNumDoc,
@@ -209,6 +207,10 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
       }
     };
 
+    const getAttributeValue = (element: Element | null, attributeName: string): string => {
+        return element?.getAttribute(attributeName) || '';
+    };
+
     if (isOpen) {
       parseXml();
     }
@@ -216,7 +218,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
   
   useEffect(() => {
     if (parsedData?.qrData && qrCanvasRef.current) {
-        QRCode.toCanvas(qrCanvasRef.current, parsedData.qrData, { width: 100, margin: 1 }, (error) => {
+        QRCode.toCanvas(qrCanvasRef.current, parsedData.qrData, { width: 120, margin: 1 }, (error) => {
             if (error) console.error("Error al generar QR:", error);
         });
     }
@@ -229,12 +231,11 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const qrCanvas = qrCanvasRef.current;
         let qrImgHtml = '';
         if (qrCanvas) {
-            // Convert canvas to data URL to embed in the print content
             const qrImgDataUrl = qrCanvas.toDataURL('image/png');
-            qrImgHtml = `<img src="${qrImgDataUrl}" alt="Código QR" class="qr-code" />`;
+            qrImgHtml = `<img src="${qrImgDataUrl}" alt="Código QR" style="display: block; margin: 10px auto;" />`;
         }
 
-        const ticketHtml = ticketRef.current.innerHTML.replace('<canvas class="qr-code-canvas"></canvas>', qrImgHtml);
+        const ticketHtml = ticketRef.current.innerHTML.replace(/<canvas.*?><\/canvas>/, qrImgHtml);
 
         printWindow.document.write(`
             <html>
@@ -247,11 +248,11 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                                 margin: 2mm; 
                             }
                             body { 
-                                font-family: 'Courier New', Courier, monospace;
-                                font-size: 10pt;
+                                font-family: 'Helvetica', 'Arial', sans-serif;
+                                font-size: 8pt;
                                 color: #000;
                             }
-                            #ticket-container {
+                            #ticket-content {
                                 width: 100%;
                             }
                             .text-center { text-align: center; }
@@ -261,35 +262,29 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                             .uppercase { text-transform: uppercase; }
                             .divider {
                                 border-top: 1px dashed #000;
-                                margin: 5px 0;
+                                margin: 8px 0;
                             }
-                            .item-row {
-                                display: flex;
-                                justify-content: space-between;
+                             .items-table {
+                                width: 100%;
+                                border-collapse: collapse;
+                            }
+                            .items-table th, .items-table td {
+                                padding: 2px 0;
+                            }
+                             .items-table th {
+                                text-align: left;
+                                border-bottom: 1px solid #000;
                             }
                             .item-desc {
-                                flex-grow: 1;
-                                text-align: left;
-                                padding-right: 5px;
+                                font-size: 7pt;
                             }
-                            .item-total {
-                                min-width: 60px;
-                                text-align: right;
-                            }
-                             .footer-container {
+                             .totals-row {
                                 display: flex;
                                 justify-content: space-between;
-                                align-items: center;
-                                margin-top: 10px;
                             }
-                            .footer-text {
-                                flex-grow: 1;
-                                padding-right: 10px;
-                            }
-                            .qr-code {
-                                max-width: 100px;
-                                max-height: 100px;
-                                display: block;
+                            .totals-row.total {
+                                font-weight: bold;
+                                font-size: 9pt;
                             }
                         }
                     </style>
@@ -307,21 +302,38 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
   };
 
   const formatCurrency = (amount: number) => {
-      if (isNaN(amount)) return 'S/ 0.00';
-      return `S/ ${amount.toFixed(2)}`;
+      if (isNaN(amount)) return '0.00';
+      return `${amount.toFixed(2)}`;
   }
   const formatDate = (dateString: string) => {
-    if(!dateString || !dateString.includes(' ')) return 'N/A';
+    if(!dateString) return 'N/A';
     try {
-      const [datePart, timePart] = dateString.split(' ');
-      if (!datePart || datePart.split('-').length < 3) return dateString;
-      const [year, month, day] = datePart.split('-');
-      
-      return `${day}/${month}/${year} ${timePart || ''}`;
+      const date = new Date(dateString);
+      const userTimezoneOffset = date.getTimezoneOffset() * 60000;
+      const correctedDate = new Date(date.getTime() + userTimezoneOffset);
+      const day = String(correctedDate.getDate()).padStart(2, '0');
+      const month = String(correctedDate.getMonth() + 1).padStart(2, '0');
+      const year = correctedDate.getFullYear();
+      return `${day}/${month}/${year}`;
     } catch {
       return dateString;
     }
   };
+
+   const formatTime = (timeString: string) => {
+    if(!timeString) return '';
+    try {
+      const [h, m] = timeString.split(':');
+      let hour = parseInt(h, 10);
+      const ampm = hour >= 12 ? 'PM' : 'AM';
+      hour = hour % 12;
+      hour = hour ? hour : 12; // La hora '0' debe ser '12'
+      return `${String(hour).padStart(2, '0')}:${m} ${ampm}`;
+    } catch {
+      return timeString;
+    }
+  }
+
 
   const renderContent = () => {
     if (loading) {
@@ -345,82 +357,98 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     const sunatText = `Representación Impresa de la ${invoice.tipoDoc}, consulte su validez en www.sunat.gob.pe`;
 
     return (
-      <div id="ticket-content" ref={ticketRef} className="font-mono text-xs text-black bg-white p-2">
-        <div className="text-center space-y-1">
-          <h2 className="font-bold text-sm uppercase">{company.nombreComercial}</h2>
-          <p className="block">RUC: {company.ruc}</p>
-          <p className="block uppercase">{company.razonSocial}</p>
-          <p className="block uppercase">{company.direccion}</p>
+      <div id="ticket-content" ref={ticketRef} className="font-mono text-xs text-black bg-white p-2" style={{ fontFamily: "'Helvetica', 'Arial', sans-serif", fontSize: '9pt' }}>
+        <div className="text-center space-y-px">
+            <div className="w-full h-16 bg-black flex items-center justify-center text-white font-bold text-lg mb-2">
+                LOGO
+            </div>
+          <p className="font-bold uppercase">{company.nombreComercial}</p>
+          <p className="font-bold uppercase">{company.razonSocial}</p>
+          <p className="uppercase">RUC: {company.ruc}</p>
+          <p className="uppercase">{company.direccion}</p>
+          <p>Telf: {company.telefono}</p>
+          <p>Correo: {company.email}</p>
         </div>
 
-        <div className="divider my-2"></div>
+        <div className="divider"></div>
         
         <div className="text-center">
           <p className="font-bold uppercase">{invoice.tipoDoc}</p>
           <p className="font-bold">{invoice.serieCorrelativo}</p>
         </div>
         
-        {invoice.docAfectado && (
-            <div className="text-center">
-                <p>DOC. AFECTADO: {invoice.docAfectado}</p>
-            </div>
-        )}
-
-        <div className="divider my-2"></div>
+        <div className="divider"></div>
 
         <div>
-          <p>FECHA: {formatDate(invoice.fechaEmision)}</p>
-          <p>CLIENTE: {client.rznSocial}</p>
-          <p>{client.tipoDoc}: {client.numDoc}</p>
+          <p className="uppercase">{client.rznSocial}</p>
+          <p className="font-bold uppercase">{client.tipoDoc}: {client.numDoc}</p>
+          <p>---------------------------------</p>
+          <div className="flex justify-between">
+              <span>FECHA: {formatDate(invoice.fechaEmision)}</span>
+              <span>HORA: {formatTime(invoice.horaEmision)}</span>
+          </div>
         </div>
 
-        <div className="divider my-2"></div>
+        <div className="divider"></div>
 
-        <div>
-            {items.map((item, index) => (
-                <div key={index} className="space-y-1 mb-1">
-                    <p className="uppercase">{item.description}</p>
-                    <div className="item-row">
-                        <span>{`${item.quantity} x ${formatCurrency(item.unitPrice)}`}</span>
-                        <span className="item-total">{formatCurrency(item.total)}</span>
-                    </div>
-                </div>
-            ))}
-        </div>
-
-        <div className="divider my-2"></div>
-
-        <div className="space-y-1">
-            <div className="item-row">
+        <table className="items-table w-full">
+            <thead>
+                <tr>
+                    <th className="text-left">Cant</th>
+                    <th className="text-left">U.M</th>
+                    <th className="text-left">Descripción</th>
+                    <th className="text-right">P.Unit</th>
+                    <th className="text-right">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {items.map((item, index) => (
+                    <tr key={index}>
+                        <td colSpan={5} className="item-desc uppercase">{item.description}</td>
+                    </tr>
+                ))}
+                 <tr><td colSpan={5}>&nbsp;</td></tr>
+                 <tr>
+                    <td colSpan={5}><div className="divider"></div></td>
+                </tr>
+            </tbody>
+        </table>
+        
+        <div className="space-y-1 mt-2">
+            <div className="totals-row flex justify-between">
                 <span>OP. GRAVADA:</span>
-                <span className="item-total">{formatCurrency(totals.mtoOperGravadas)}</span>
+                <span>(S/) {formatCurrency(totals.mtoOperGravadas)}</span>
             </div>
-             <div className="item-row">
-                <span>IGV (18%):</span>
-                <span className="item-total">{formatCurrency(totals.mtoIGV)}</span>
+             <div className="totals-row flex justify-between">
+                <span>I.G.V:</span>
+                <span>(S/) {formatCurrency(totals.mtoIGV)}</span>
             </div>
-             <div className="item-row font-bold">
+             <div className="totals-row total flex justify-between font-bold text-base">
                 <span>TOTAL:</span>
-                <span className="item-total">{formatCurrency(totals.mtoImpVenta)}</span>
+                <span>(S/) {formatCurrency(totals.mtoImpVenta)}</span>
             </div>
         </div>
         
         <p className="mt-2 text-xs uppercase">SON: {totals.leyenda}</p>
+        
+        <div className="divider"></div>
 
-        <div className="divider my-2"></div>
-         
-        <div className="footer-container mt-4 flex items-center">
-            <div className="footer-text flex-1 pr-2">
-                <p>{sunatText}</p>
-            </div>
-            {qrData ? (
-                <div className="qr-code-container">
-                    <canvas ref={qrCanvasRef} className="qr-code-canvas"></canvas>
-                </div>
-            ) : <p className="text-center text-xs mt-2">[No se pudo generar el código QR]</p>}
+        <div className="space-y-1">
+            <p><span className="font-bold">FORMA DE PAGO:</span> {invoice.formaPago}</p>
+            <p><span className="font-bold">COND. VENTA:</span> {invoice.condVenta}</p>
+            <p><span className="font-bold">Observaciones:</span></p>
         </div>
 
-        <p className="text-center text-xs mt-2">Gracias por su compra</p>
+        <div className="flex flex-col items-center justify-center my-4">
+            {qrData ? (
+                <canvas ref={qrCanvasRef} />
+            ) : <p className="text-center text-xs">[No se pudo generar el código QR]</p>}
+        </div>
+
+        <div className="text-center text-xs space-y-1">
+          <p>{sunatText}</p>
+          <p>Autorizado mediante Resolución 034-005-0007241</p>
+        </div>
       </div>
     );
   };
