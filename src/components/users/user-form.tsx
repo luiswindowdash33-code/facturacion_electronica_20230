@@ -19,16 +19,16 @@ export function UserForm({ user, onSave, onCancel, isFirstUser = false }: UserFo
   const [formData, setFormData] = useState({
     name: '',
     username: '',
-    role: 'Administrador', 
+    role: 'Colaborador', 
     password: '',
   });
 
   useEffect(() => {
     if (user) {
       setFormData({
-        name: user.name,
-        username: user.username,
-        role: user.role,
+        name: user.name || '',
+        username: user.username || '',
+        role: user.role || 'Colaborador',
         password: '',
       });
     } else {

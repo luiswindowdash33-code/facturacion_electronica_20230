@@ -77,12 +77,20 @@ export default function UsersPage() {
 
     if (selectedUser?.id) {
         // UPDATE LOGIC
-        const dataToUpdate: any = { name: userData.name, username: userData.username, role: userData.role };
+        const dataToUpdate: any = { 
+            name: userData.name, 
+            username: userData.username, 
+            role: userData.role 
+        };
+        
         if (userData.password && userData.password.trim().length > 0) {
-            dataToUpdate.password = userData.password;
+            dataToUpdate.password = userData.password; // Hash password on server if needed
         }
 
-        const { error } = await supabaseClient.from('users').update(dataToUpdate).eq('id', selectedUser.id);
+        const { error } = await supabaseClient
+            .from('users')
+            .update(dataToUpdate)
+            .eq('id', selectedUser.id);
         
         if (error) {
             toast({ variant: 'destructive', title: 'Error al Actualizar', description: `Error: ${error.message}` });
