@@ -20,6 +20,7 @@ interface ParsedData {
     ruc: string;
     razonSocial: string;
     direccion: string;
+    nombreComercial: string;
   };
   invoice: {
     serieCorrelativo: string;
@@ -31,6 +32,7 @@ interface ParsedData {
     numDoc: string;
     rznSocial: string;
     tipoDoc: string;
+    tipoDocCod: string;
   };
   items: any[];
   totals: {
@@ -47,12 +49,12 @@ const get = (obj: any, path: string, defaultValue: any = null) => {
   const keys = path.split('.');
   let result = obj;
   for (const key of keys) {
-    result = result?.[key];
     if (result === undefined || result === null) {
       return defaultValue;
     }
+    result = result[key];
   }
-  return result;
+  return result === undefined || result === null ? defaultValue : result;
 };
 
 
@@ -66,7 +68,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     const parseXml = () => {
       setLoading(true);
       if (!xmlBase64) {
-        console.error("TicketDialog: xmlBase64 prop is null or empty.");
         toast({
           variant: 'destructive',
           title: 'Error de Ticket',
@@ -84,66 +85,81 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             attributeNamePrefix: "@_",
             textNodeName: "#text",
             isArray: (name, jpath) => {
-                return ['cac:InvoiceLine', 'cac:CreditNoteLine', 'cac:Note'].includes(name);
+                const arrayPaths = [
+                    'Invoice.cac:InvoiceLine',
+                    'CreditNote.cac:CreditNoteLine',
+                    'Invoice.cac:Note',
+                    'CreditNote.cac:Note'
+                ];
+                return arrayPaths.includes(jpath);
             }
         });
         const jsonObj = parser.parse(xmlString);
         
-        const docNode = jsonObj.Invoice || jsonObj.CreditNote;
+        const isCreditNote = !!jsonObj.CreditNote;
+        const docNode = isCreditNote ? jsonObj.CreditNote : jsonObj.Invoice;
+
         if (!docNode) {
             throw new Error("No se pudo encontrar el nodo 'Invoice' o 'CreditNote' en el XML.");
         }
 
-        const isCreditNote = !!jsonObj.CreditNote;
-        
-        const itemsNode = isCreditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine';
-        const quantityNode = isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity';
+        const itemsPath = isCreditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine';
+        const quantityPath = isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity';
+        const lineTotalPAth = isCreditNote ? 'cbc:LineExtensionAmount' : 'cbc:LineExtensionAmount';
 
-        const allItems = docNode[itemsNode] || [];
+        const allItems = get(docNode, itemsPath, []);
         
-        const tipoDocCod = get(docNode, 'cbc:InvoiceTypeCode.#text', get(docNode, 'cbc:Note.@_languageLocaleID')); // Fallback for NC
-        const clientTipoDoc = get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyIdentification.cbc:ID.@_schemeID', '1');
+        const clientTipoDocCod = get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyIdentification.cbc:ID.@_schemeID', '1');
 
         let tipoDocString = 'COMPROBANTE ELECTRÓNICO';
+        const tipoDocCod = get(docNode, 'cbc:InvoiceTypeCode.#text') || (isCreditNote ? '07' : 'N/A');
+
         if (tipoDocCod === '01') tipoDocString = 'FACTURA ELECTRÓNICA';
         else if (tipoDocCod === '03') tipoDocString = 'BOLETA ELECTRÓNICA';
         else if (tipoDocCod === '07') tipoDocString = 'NOTA DE CRÉDITO ELECTRÓNICA';
 
-        // Find the legend with code 1000
-        const legendNode = get(docNode, 'cac:Note', []).find((n: any) => get(n, 'cbc:Note.@_languageLocaleID') === '1000' || get(n, 'cbc:ID.#text') === '1000');
-        const legendText = get(legendNode, 'cbc:Note.#text', 'CERO SOLES');
+        const legendNode = get(docNode, 'cac:Note', []).find((n: any) => get(n, 'cbc:Note.@_languageLocaleID') === '1000' || get(n, '@_languageLocaleID') === '1000' || get(n, 'cbc:ID.#text') === '1000');
+        const legendText = get(legendNode, 'cbc:Note.#text', get(legendNode, '#text', 'CERO CON 00/100 SOLES'));
+
+        const taxableAmountPath = isCreditNote ? 'cac:TaxTotal.cac:TaxSubtotal.cbc:TaxableAmount' : 'cac:TaxTotal.cac:TaxSubtotal.cbc:TaxableAmount';
+        const taxAmountPath = isCreditNote ? 'cac:TaxTotal.cac:TaxSubtotal.cbc:TaxAmount' : 'cac:TaxTotal.cac:TaxSubtotal.cbc:TaxAmount';
+        const payableAmountPath = isCreditNote ? 'cac:LegalMonetaryTotal.cbc:PayableAmount' : 'cac:LegalMonetaryTotal.cbc:PayableAmount';
 
         const data: ParsedData = {
           company: {
             ruc: get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyIdentification.cbc:ID.#text', 'N/A'),
             razonSocial: get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyLegalEntity.cbc:RegistrationName.#text', 'N/A'),
+            nombreComercial: get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyName.cbc:Name.#text', get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyLegalEntity.cbc:RegistrationName.#text', 'N/A')),
             direccion: get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyLegalEntity.cac:RegistrationAddress.cac:AddressLine.cbc:Line.#text', 'N/A'),
           },
           invoice: {
             serieCorrelativo: get(docNode, 'cbc:ID.#text', 'N/A'),
-            fechaEmision: get(docNode, 'cbc:IssueDate.#text', 'N/A') + 'T' + get(docNode, 'cbc:IssueTime.#text', ''),
+            fechaEmision: get(docNode, 'cbc:IssueDate.#text', 'N/A') + ' ' + get(docNode, 'cbc:IssueTime.#text', ''),
             tipoDocCod: tipoDocCod,
             tipoDoc: tipoDocString
           },
           client: {
             numDoc: get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyIdentification.cbc:ID.#text', 'N/A'),
             rznSocial: get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyLegalEntity.cbc:RegistrationName.#text', 'N/A'),
-            tipoDoc: clientTipoDoc === '6' ? 'RUC' : 'DNI',
+            tipoDoc: clientTipoDocCod === '6' ? 'RUC' : 'DNI',
+            tipoDocCod: clientTipoDocCod
           },
           items: allItems.map((item: any) => ({
-            quantity: get(item, `${quantityNode}.#text`, 0),
+            quantity: get(item, `${quantityPath}.#text`, 0),
             description: get(item, 'cac:Item.cbc:Description.#text', 'N/A'),
             unitPrice: parseFloat(get(item, 'cac:Price.cbc:PriceAmount.#text', '0')),
-            total: parseFloat(get(item, 'cbc:LineExtensionAmount.#text', '0')),
+            total: parseFloat(get(item, lineTotalPAth + '.#text', '0')),
           })),
           totals: {
-            mtoOperGravadas: parseFloat(get(docNode, 'cac:TaxTotal.cac:TaxSubtotal.cbc:TaxableAmount.#text', '0')),
-            mtoIGV: parseFloat(get(docNode, 'cac:TaxTotal.cac:TaxSubtotal.cbc:TaxAmount.#text', '0')),
-            mtoImpVenta: parseFloat(get(docNode, 'cac:LegalMonetaryTotal.cbc:PayableAmount.#text', '0')),
+            mtoOperGravadas: parseFloat(get(docNode, taxableAmountPath + '.#text', '0')),
+            mtoIGV: parseFloat(get(docNode, taxAmountPath + '.#text', '0')),
+            mtoImpVenta: parseFloat(get(docNode, payableAmountPath + '.#text', '0')),
             leyenda: legendText,
           }
         };
 
+        const digestValue = get(docNode, 'ext:UBLExtensions.ext:UBLExtension.ext:ExtensionContent.ds:Signature.ds:SignedInfo.ds:Reference.ds:DigestValue.#text', '');
+        
         const qrParts = [
           data.company.ruc,
           data.invoice.tipoDocCod,
@@ -152,11 +168,14 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           data.totals.mtoIGV.toFixed(2),
           data.totals.mtoImpVenta.toFixed(2),
           get(docNode, 'cbc:IssueDate.#text', 'N/A'),
-          clientTipoDoc,
+          data.client.tipoDocCod,
           data.client.numDoc,
-          get(docNode, 'ext:UBLExtensions.ext:UBLExtension.ext:ExtensionContent.ds:Signature.ds:SignedInfo.ds:Reference.ds:DigestValue.#text', '')
+          digestValue
         ];
-        data.qrData = qrParts.join('|');
+        
+        if (qrParts.every(p => p)) {
+            data.qrData = qrParts.join('|');
+        }
 
         setParsedData(data);
       } catch (error: any) {
@@ -243,18 +262,12 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
 
   const formatCurrency = (amount: number) => `S/ ${amount.toFixed(2)}`;
   const formatDate = (dateString: string) => {
-    if(!dateString) return 'N/A';
+    if(!dateString || !dateString.includes(' ')) return 'N/A';
     try {
-      const date = new Date(dateString);
-      if (isNaN(date.getTime())) return dateString; // Invalid date
+      const [datePart, timePart] = dateString.split(' ');
+      const [year, month, day] = datePart.split('-');
       
-      const day = String(date.getDate()).padStart(2, '0');
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const year = date.getFullYear();
-      const hours = String(date.getHours()).padStart(2, '0');
-      const minutes = String(date.getMinutes()).padStart(2, '0');
-
-      return `${day}/${month}/${year} ${hours}:${minutes}`;
+      return `${day}/${month}/${year} ${timePart}`;
     } catch {
       return dateString;
     }
@@ -282,7 +295,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     return (
       <div id="ticket-content" ref={ticketRef} className="font-mono text-xs text-black bg-white p-2">
         <div className="text-center space-y-1">
-          <h2 className="font-bold text-sm uppercase">{company.razonSocial}</h2>
+          <h2 className="font-bold text-sm uppercase">{company.nombreComercial}</h2>
           <p className="block">RUC: {company.ruc}</p>
           <p className="block">{company.direccion}</p>
         </div>
@@ -337,7 +350,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
 
         <div className="divider my-2"></div>
 
-        {qrData && (
+        {qrData ? (
             <div className="text-center">
                  <Image 
                     src={`https://chart.googleapis.com/chart?cht=qr&chs=150x150&chl=${encodeURIComponent(qrData)}`} 
@@ -348,7 +361,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                     unoptimized
                  />
             </div>
-        )}
+        ) : <p className="text-center text-xs mt-2">[No se pudo generar el código QR]</p>}
         <p className="text-center text-xs mt-2">Gracias por su compra</p>
       </div>
     );
