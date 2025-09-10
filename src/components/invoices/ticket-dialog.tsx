@@ -77,7 +77,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
       }
 
       try {
-        const xmlString = atob(xmlBase64);
+        const xmlString = xmlBase64; // The data is plain text, not Base64. No need for atob().
         const parser = new XMLParser({
             ignoreAttributes: false,
             attributeNamePrefix: "@_",
