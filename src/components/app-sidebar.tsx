@@ -22,7 +22,11 @@ import { useState, useEffect } from 'react';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
-export function AppSidebar() {
+interface AppSidebarProps {
+  onLinkClick?: () => void;
+}
+
+export function AppSidebar({ onLinkClick }: AppSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [openMenu, setOpenMenu] = useState<string | null>(null);
@@ -35,15 +39,27 @@ export function AppSidebar() {
         setCurrentUser(JSON.parse(storedUser));
       }
     }
+    
+    const parentPath = `/${pathname.split('/')[1]}`;
+    if(NAV_LINKS.some(link => link.href === parentPath && link.subLinks)) {
+      setOpenMenu(parentPath);
+    }
+
   }, [pathname]);
 
   const handleLogout = () => {
     if (typeof window !== 'undefined') {
         localStorage.removeItem(ACTIVE_USER_STORAGE_KEY);
     }
-    // Redirect to users page, which will prompt to create admin if none exist.
+    if (onLinkClick) onLinkClick();
     router.push('/users');
   };
+
+  const handleLinkClick = () => {
+    if (onLinkClick) {
+      onLinkClick();
+    }
+  }
 
   return (
       <Sidebar>
@@ -81,6 +97,7 @@ export function AppSidebar() {
                             isActive={pathname === subLink.href}
                             variant='ghost'
                             className='h-auto py-1.5'
+                            onClick={handleLinkClick}
                           >
                             <Link href={subLink.href}>
                               <subLink.icon className="h-5 w-5" />
@@ -97,6 +114,7 @@ export function AppSidebar() {
                   <SidebarMenuButton
                     asChild
                     isActive={pathname.startsWith(link.href)}
+                    onClick={handleLinkClick}
                   >
                     <Link href={link.href}>
                       <link.icon className="h-5 w-5" />

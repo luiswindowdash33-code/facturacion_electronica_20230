@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -35,7 +36,7 @@ const Sidebar = React.forwardRef<
       <div
         ref={ref}
         className={cn(
-          "hidden md:block text-sidebar-foreground w-[16rem] bg-sidebar flex-col h-screen",
+          "text-sidebar-foreground w-full md:w-[16rem] bg-sidebar flex-col h-screen flex",
           className
         )}
         {...props}

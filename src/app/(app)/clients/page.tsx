@@ -25,8 +25,8 @@ export default function ClientsPage() {
 
   return (
     <>
-      <div className="flex flex-col gap-4 p-4 md:p-8">
-        <header>
+      <div className="flex flex-col gap-4 py-4 md:py-8">
+        <header className="px-4 md:px-0">
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem>
@@ -79,41 +79,43 @@ export default function ClientsPage() {
               </div>
             </div>
 
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>TIPO DOC.</TableHead>
-                  <TableHead>NUM. DOC.</TableHead>
-                  <TableHead>RAZÓN SOCIAL</TableHead>
-                  <TableHead>CORREO ELECTRÓNICO</TableHead>
-                  <TableHead>TELÉFONO</TableHead>
-                  <TableHead>DIRECCIÓN</TableHead>
-                  <TableHead>ACCIONES</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {clients.map((client) => (
-                  <TableRow key={client.id}>
-                    <TableCell>{client.type}</TableCell>
-                    <TableCell>{client.doc}</TableCell>
-                    <TableCell className="font-medium">{client.name}</TableCell>
-                    <TableCell>{client.email}</TableCell>
-                    <TableCell>{client.phone}</TableCell>
-                    <TableCell>{client.address}</TableCell>
-                    <TableCell>
-                      <div className="flex gap-2">
-                        <Button size="icon" className="bg-green-500 hover:bg-green-600">
-                          <FilePenLine className="h-4 w-4" />
-                        </Button>
-                         <Button size="icon" variant="destructive">
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>TIPO DOC.</TableHead>
+                    <TableHead>NUM. DOC.</TableHead>
+                    <TableHead>RAZÓN SOCIAL</TableHead>
+                    <TableHead>CORREO ELECTRÓNICO</TableHead>
+                    <TableHead>TELÉFONO</TableHead>
+                    <TableHead>DIRECCIÓN</TableHead>
+                    <TableHead>ACCIONES</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {clients.map((client) => (
+                    <TableRow key={client.id}>
+                      <TableCell>{client.type}</TableCell>
+                      <TableCell>{client.doc}</TableCell>
+                      <TableCell className="font-medium">{client.name}</TableCell>
+                      <TableCell>{client.email}</TableCell>
+                      <TableCell>{client.phone}</TableCell>
+                      <TableCell>{client.address}</TableCell>
+                      <TableCell>
+                        <div className="flex gap-2">
+                          <Button size="icon" className="bg-green-500 hover:bg-green-600">
+                            <FilePenLine className="h-4 w-4" />
+                          </Button>
+                           <Button size="icon" variant="destructive">
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           </CardContent>
         </Card>
       </div>
