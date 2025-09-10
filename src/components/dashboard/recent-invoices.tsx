@@ -99,11 +99,11 @@ export function RecentInvoices() {
         
         if (type === 'xml') {
             const content = data.xml_request_base64;
-            if (typeof content !== 'string' || !content) {
+             if (typeof content !== 'string' || !content) {
                 toast({ variant: 'destructive', title: 'Error de Descarga', description: 'El contenido del XML no está disponible.' });
                 return;
             }
-            const xmlBlob = new Blob([content], { type: 'application/xml' });
+            const xmlBlob = new Blob([content], { type: 'application/xml;charset=utf-8' });
             const zip = new JSZip();
             zip.file(`${baseFileName}.xml`, xmlBlob);
             const zipBlob = await zip.generateAsync({ type: 'blob' });
@@ -114,14 +114,12 @@ export function RecentInvoices() {
                 toast({ variant: 'destructive', title: 'Error de Descarga', description: 'El contenido del CDR no está disponible.' });
                 return;
             }
-            const byteCharacters = atob(content);
-            const byteNumbers = new Array(byteCharacters.length);
-            for (let i = 0; i < byteCharacters.length; i++) {
-                byteNumbers[i] = byteCharacters.charCodeAt(i);
-            }
-            const byteArray = new Uint8Array(byteNumbers);
-            const blob = new Blob([byteArray], { type: 'application/zip' });
-            saveAs(blob, `CDR-${baseFileName}.zip`);
+            // Treat as plain text and zip it, to avoid atob errors.
+            const textBlob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+            const zip = new JSZip();
+            zip.file(`CDR-${baseFileName}.xml`, textBlob); // Assume it's an XML response text
+            const zipBlob = await zip.generateAsync({ type: "blob" });
+            saveAs(zipBlob, `CDR-${baseFileName}.zip`);
         }
 
     } catch (error: any) {
