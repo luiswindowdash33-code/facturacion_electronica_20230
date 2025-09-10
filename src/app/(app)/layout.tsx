@@ -21,8 +21,8 @@ function MobileHeader({ onSidebarToggle, isSheetOpen, setSheetOpen }: { onSideba
           </Button>
         </SheetTrigger>
         <SheetContent side="left" className="sm:max-w-xs p-0">
-          <SheetHeader className="sr-only">
-             <SheetTitle>Menú Principal</SheetTitle>
+          <SheetHeader className="p-4">
+             <SheetTitle className="sr-only">Menú Principal</SheetTitle>
           </SheetHeader>
           <AppSidebar onLinkClick={() => setSheetOpen(false)} />
         </SheetContent>
@@ -62,8 +62,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </div>
       <div className="flex flex-col flex-1">
         <MobileHeader onSidebarToggle={() => setSheetOpen(!isSheetOpen)} isSheetOpen={isSheetOpen} setSheetOpen={setSheetOpen} />
-        <main className="flex-1 overflow-auto p-4 sm:px-6 sm:py-0">
-          {children}
+        <main className="flex-1 overflow-auto">
+          <div className="p-4 sm:px-6 sm:py-0">
+            {children}
+          </div>
         </main>
       </div>
     </div>

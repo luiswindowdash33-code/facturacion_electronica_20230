@@ -52,7 +52,7 @@ export function ClientForm({ onSave, onCancel }: ClientFormProps) {
         </div>
         <DialogFooter>
             <Button type="button" variant="outline" onClick={onCancel}>
-                Cancel
+                Cancelar
             </Button>
             <Button type="submit">Guardar</Button>
         </DialogFooter>
