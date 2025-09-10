@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { Archive, PlusCircle, Search, Info, CalendarIcon, CheckCircle, Loader2, AlertTriangle, CreditCard, DollarSign } from "lucide-react";
+import { Archive, PlusCircle, Search, Info, CalendarIcon, CheckCircle, Loader2, AlertTriangle, Printer, Receipt, FileText } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -23,6 +23,7 @@ import { clients, branchData } from "@/lib/data";
 import { Badge } from "../ui/badge";
 import { supabaseClient } from "@/lib/supabaseClient";
 import Image from 'next/image';
+import { TicketDialog } from './ticket-dialog';
 
 const products = [
     { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', price: 90.00 },
@@ -86,9 +87,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [selectedPayments, setSelectedPayments] = useState<string[]>(['Efectivo']);
   const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: number | string }>({ Efectivo: '' });
 
-  const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string } | null>(null);
+  const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, sunat_qr_value: string | null } | null>(null);
   const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
+  const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
+
 
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
   const igv = subTotal * 0.18;
@@ -225,7 +228,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       try {
         const { data, error } = await supabaseClient
           .from('FACTURACION SUNAT')
-          .select('sunat_success, pdf_url')
+          .select('sunat_success, pdf_url, sunat_qr_value')
           .eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo)
           .maybeSingle();
 
@@ -240,6 +243,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           if (data.sunat_success === true) {
             setPollingStatus('success');
             setPrintablePdfUrl(data.pdf_url);
+             if (lastSubmittedInvoice) {
+                setLastSubmittedInvoice(prev => ({...prev!, sunat_qr_value: data.sunat_qr_value}));
+            }
             clearInterval(intervalId);
             return;
           } else if (data.sunat_success === false) {
@@ -411,7 +417,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
     
     try {
-        // 1. Send data to n8n webhook (Client-side)
         const API_URL = 'http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
         
         const response = await fetch(API_URL, {
@@ -428,7 +433,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             throw new Error(`Error en la API de n8n: ${response.status} ${response.statusText} - ${errorBody}`);
         }
         
-        // 2. Update correlative (Client-side)
+        const responseData = await response.json();
+        
         const correlativeResult = await updateCorrelative(
             invoiceData.tipoDoc,
             invoiceData.serie.startsWith('F') ? 'F' : 'B',
@@ -439,8 +445,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             throw new Error("No se pudo actualizar el correlativo en el servidor.");
         }
 
-        // 3. Handle success
-        setLastSubmittedInvoice({ serie_correlativo: documentNumber });
+        setLastSubmittedInvoice({ 
+            serie_correlativo: documentNumber,
+            xml_request_base64: responseData.xml_request_base64 || null,
+            sunat_qr_value: null,
+        });
         setPollingStatus('polling');
         setConfirmationData({
             documentNumber,
@@ -783,11 +792,37 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         </div>
                     )}
                 </div>
-                <DialogFooter>
-                    <Button onClick={handleCloseConfirmationModal} className="w-full">OK</Button>
+                <DialogFooter className="flex-col gap-2">
+                    <Button 
+                      onClick={() => printablePdfUrl && window.open(printablePdfUrl, '_blank')} 
+                      disabled={pollingStatus !== 'success'}
+                      className="w-full"
+                    >
+                      <FileText className="mr-2 h-4 w-4" />
+                      Imprimir A4
+                    </Button>
+                    <Button 
+                      variant="secondary" 
+                      onClick={() => setIsTicketModalOpen(true)}
+                      disabled={pollingStatus !== 'success' || !lastSubmittedInvoice?.xml_request_base64}
+                      className="w-full"
+                    >
+                      <Receipt className="mr-2 h-4 w-4" />
+                      Imprimir Ticket
+                    </Button>
+                    <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Cerrar</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+      )}
+
+      {isTicketModalOpen && lastSubmittedInvoice && (
+        <TicketDialog 
+          isOpen={isTicketModalOpen}
+          onClose={() => setIsTicketModalOpen(false)}
+          xmlBase64={lastSubmittedInvoice.xml_request_base64}
+          qrValue={lastSubmittedInvoice.sunat_qr_value}
+        />
       )}
     </>
   );

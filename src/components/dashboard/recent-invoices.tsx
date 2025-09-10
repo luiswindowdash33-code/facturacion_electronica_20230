@@ -6,18 +6,21 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Download, FileText, CheckCircle, AlertCircle, AlertTriangle } from 'lucide-react';
+import { Download, FileText, CheckCircle, AlertCircle, AlertTriangle, Printer, Receipt } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { format } from 'date-fns';
 import { supabaseClient } from '@/lib/supabaseClient';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import { useToast } from '@/hooks/use-toast';
+import { TicketDialog } from '@/components/invoices/ticket-dialog';
 
 export function RecentInvoices() {
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
+  const [ticketData, setTicketData] = useState<{ xml: string | null, qr: string | null } | null>(null);
 
   useEffect(() => {
     async function fetchInvoices() {
@@ -26,7 +29,7 @@ export function RecentInvoices() {
       try {
         const { data, error: supabaseError } = await supabaseClient
           .from('FACTURACION SUNAT')
-          .select('id, fecha_emision, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante, pdf_url, xml_request_base64, sunat_cdr_zip_base64')
+          .select('id, fecha_emision, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante, pdf_url, xml_request_base64, sunat_cdr_zip_base64, sunat_qr_value')
           .order('fecha_emision', { ascending: false })
           .limit(10);
 
@@ -92,15 +95,10 @@ export function RecentInvoices() {
     window.open(pdfUrl, '_blank');
   };
 
-  const PdfIcon = () => (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M20 8.5V20.5C20 21.6046 19.1046 22.5 18 22.5H6C4.89543 22.5 4 21.6046 4 20.5V3.5C4 2.39543 4.89543 1.5 6 1.5H13.5L20 8.5Z" stroke="#D93025" strokeWidth="2" strokeLinejoin="round"/>
-      <path d="M8 14H10.5C11.6046 14 12.5 14.8954 12.5 16C12.5 17.1046 11.6046 18 10.5 18H8V14Z" stroke="#D93025" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M14 18V14H16V18" stroke="#D93025" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M16 16H14" stroke="#D93025" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <text x="6.5" y="21" fill="black" fontSize="5" fontWeight="bold">PDF</text>
-    </svg>
-  );
+  const handleOpenTicket = (invoice: any) => {
+    setTicketData({ xml: invoice.xml_request_base64, qr: invoice.sunat_qr_value || null });
+  };
+
 
   return (
     <>
@@ -121,7 +119,7 @@ export function RecentInvoices() {
                   <TableHead>Total</TableHead>
                   <TableHead>PAGO</TableHead>
                   <TableHead>SUNAT</TableHead>
-                  <TableHead className="text-center">PDF</TableHead>
+                  <TableHead className="text-center">Imprimir</TableHead>
                   <TableHead className="text-center">XML</TableHead>
                   <TableHead className="text-center">CDR</TableHead>
                 </TableRow>
@@ -163,15 +161,23 @@ export function RecentInvoices() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-center">
-                        <Button 
-                          size="icon" 
-                          variant="ghost" 
-                          disabled={!invoice.pdf_url}
-                          onClick={() => handleViewPdf(invoice.pdf_url)}
-                          title="Ver PDF"
-                        >
-                          <PdfIcon />
-                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button size="icon" variant="ghost" disabled={!invoice.pdf_url && !invoice.xml_request_base64}>
+                              <Printer className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem disabled={!invoice.pdf_url} onClick={() => handleViewPdf(invoice.pdf_url)}>
+                              <FileText className="mr-2 h-4 w-4" />
+                              Imprimir A4
+                            </DropdownMenuItem>
+                            <DropdownMenuItem disabled={!invoice.xml_request_base64} onClick={() => handleOpenTicket(invoice)}>
+                              <Receipt className="mr-2 h-4 w-4" />
+                              Imprimir Ticket
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                     </TableCell>
                     <TableCell className="text-center">
                         <Button 
@@ -207,6 +213,14 @@ export function RecentInvoices() {
             </Table>
         </CardContent>
       </Card>
+      {ticketData && (
+        <TicketDialog
+          isOpen={!!ticketData}
+          onClose={() => setTicketData(null)}
+          xmlBase64={ticketData.xml}
+          qrValue={ticketData.qr}
+        />
+      )}
     </>
   );
 }
