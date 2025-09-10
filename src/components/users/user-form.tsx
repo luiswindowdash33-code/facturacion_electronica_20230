@@ -68,7 +68,7 @@ export function UserForm({ user, onSave, onCancel, isFirstUser = false }: UserFo
             </div>
             <div className="space-y-2">
                 <Label htmlFor="role">Rol</Label>
-                <Select value={formData.role} onValueChange={handleRoleChange}>
+                <Select value={formData.role} onValueChange={handleRoleChange} disabled={isFirstUser}>
                     <SelectTrigger id="role">
                         <SelectValue placeholder="Seleccionar rol..." />
                     </SelectTrigger>
@@ -87,7 +87,7 @@ export function UserForm({ user, onSave, onCancel, isFirstUser = false }: UserFo
             <Button type="button" variant="outline" onClick={onCancel}>
                 Cancelar
             </Button>
-            <Button type="submit">Guardar</Button>
+            <Button type="submit">{user ? 'Actualizar' : 'Guardar'}</Button>
         </DialogFooter>
     </form>
   );
