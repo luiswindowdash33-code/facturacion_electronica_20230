@@ -35,23 +35,27 @@ export default function UsersPage() {
         setUsers(data || []);
     }
     setLoading(false);
+    return data || [];
   };
   
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
-        if (storedUser) {
-            setCurrentUser(JSON.parse(storedUser));
-        } else {
-           if (users.length > 0) {
-            // If there's no active user but there are users in DB, try to log in with the first one
-             const firstUser = users[0];
-             localStorage.setItem(ACTIVE_USER_STORAGE_KEY, JSON.stringify(firstUser));
-             setCurrentUser(firstUser);
-           }
+    const initializeUserSession = async () => {
+        const userList = await fetchUsers();
+        if (typeof window !== 'undefined') {
+            let activeUser = null;
+            const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+
+            if (storedUser) {
+                activeUser = JSON.parse(storedUser);
+            } else if (userList.length > 0) {
+                // If no user is in local storage, automatically "log in" with the first user from the DB.
+                activeUser = userList[0];
+                localStorage.setItem(ACTIVE_USER_STORAGE_KEY, JSON.stringify(activeUser));
+            }
+            setCurrentUser(activeUser);
         }
-    }
-    fetchUsers();
+    };
+    initializeUserSession();
   }, []);
 
 
@@ -100,7 +104,12 @@ export default function UsersPage() {
             toast({ variant: 'destructive', title: 'Error al Guardar', description: `Error: ${result.error}` });
         } else {
             toast({ title: 'Éxito', description: 'Usuario creado correctamente.' });
-            fetchUsers();
+            const userList = await fetchUsers();
+            // If this is the very first user, set them as the active user.
+            if (userList.length === 1) {
+                localStorage.setItem(ACTIVE_USER_STORAGE_KEY, JSON.stringify(userList[0]));
+                setCurrentUser(userList[0]);
+            }
             handleCloseModal();
         }
     }
@@ -116,6 +125,7 @@ export default function UsersPage() {
       }
   }
   
+  // Only an Admin can perform actions. The first user creation is a special case.
   const canPerformActions = currentUser?.role === 'Administrador' || users.length === 0;
 
   return (
