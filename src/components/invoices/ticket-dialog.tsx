@@ -5,7 +5,6 @@ import { useEffect, useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Loader2, Printer } from 'lucide-react';
-import { XMLParser } from 'fast-xml-parser';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 
@@ -17,10 +16,10 @@ interface TicketDialogProps {
 
 interface ParsedData {
   company: {
-    ruc: any;
-    razonSocial: any;
-    direccion: any;
-    nombreComercial: any;
+    ruc: string;
+    razonSocial: string;
+    direccion: string;
+    nombreComercial: string;
   };
   invoice: {
     serieCorrelativo: string;
@@ -30,8 +29,8 @@ interface ParsedData {
     docAfectado?: string;
   };
   client: {
-    numDoc: any;
-    rznSocial: any;
+    numDoc: string;
+    rznSocial: string;
     tipoDoc: string;
     tipoDocCod: string;
   };
@@ -40,21 +39,10 @@ interface ParsedData {
     mtoOperGravadas: number;
     mtoIGV: number;
     mtoImpVenta: number;
-    leyenda: any;
+    leyenda: string;
   };
   qrData?: string;
 }
-
-const get = (obj: any, path: string, defaultValue: any = null) => {
-    const keys = path.split('.');
-    let result = obj;
-    for (const key of keys) {
-        if (result === undefined || result === null) return defaultValue;
-        result = result[key];
-    }
-    return result === undefined || result === null ? defaultValue : result;
-};
-
 
 export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) {
   const { toast } = useToast();
@@ -77,105 +65,98 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
       }
 
       try {
-        const xmlString = xmlBase64;
-        const parser = new XMLParser({
-            ignoreAttributes: false,
-            attributeNamePrefix: "_",
-            textNodeName: "#text",
-            isArray: (name, jpath) => {
-                const arrayPaths = [
-                    'Invoice.cac:InvoiceLine',
-                    'CreditNote.cac:CreditNoteLine',
-                    'Invoice.cac:Note',
-                    'CreditNote.cac:Note'
-                ];
-                return arrayPaths.includes(jpath);
-            },
-            cdataPropName: "#text",
-        });
-        const jsonObj = parser.parse(xmlString);
+        const parser = new DOMParser();
+        const xmlDoc = parser.parseFromString(xmlBase64, "application/xml");
+
+        const getTagValue = (context: Document | Element, tag: string) => {
+            const element = context.getElementsByTagName(tag)[0];
+            return element?.textContent?.trim() || '';
+        };
         
-        const isCreditNote = !!jsonObj.CreditNote;
-        const docNode = isCreditNote ? jsonObj.CreditNote : jsonObj.Invoice;
+        const getAttributeValue = (context: Document | Element, tag: string, attribute: string) => {
+            const element = context.getElementsByTagName(tag)[0];
+            return element?.getAttribute(attribute) || '';
+        };
+
+        const isCreditNote = xmlDoc.getElementsByTagName('CreditNote').length > 0;
+        const docNode = isCreditNote ? xmlDoc.getElementsByTagName('CreditNote')[0] : xmlDoc.getElementsByTagName('Invoice')[0];
 
         if (!docNode) {
             throw new Error("No se pudo encontrar el nodo 'Invoice' o 'CreditNote' en el XML.");
         }
-        
-        let allItems = get(docNode, isCreditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine', []);
-        if (allItems && !Array.isArray(allItems)) {
-            allItems = [allItems];
-        }
 
-        let noteNodes = get(docNode, 'cac:Note', []);
-        if (noteNodes && !Array.isArray(noteNodes)) {
-            noteNodes = [noteNodes]; 
-        }
-        const legendNode = noteNodes.find((n: any) => get(n, '_languageLocaleID') === '1000');
-        
-        const clientTipoDocCod = get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyIdentification.cbc:ID._schemeID', '1');
-        const tipoDocCod = get(docNode, 'cbc:InvoiceTypeCode.#text', get(docNode, 'cbc:CreditNoteTypeCode.#text', 'N/A'));
-
+        const tipoDocCod = getTagValue(docNode, isCreditNote ? 'cbc:CreditNoteTypeCode' : 'cbc:InvoiceTypeCode');
         let tipoDocString = 'COMPROBANTE ELECTRÓNICO';
         if (tipoDocCod === '01') tipoDocString = 'FACTURA ELECTRÓNICA';
         else if (tipoDocCod === '03') tipoDocString = 'BOLETA ELECTRÓNICA';
         else if (tipoDocCod === '07') tipoDocString = 'NOTA DE CRÉDITO ELECTRÓNICA';
-        
-        const serieCorrelativo = get(docNode, 'cbc:ID.#text', 'N/A');
+
+        const supplierParty = docNode.getElementsByTagName('cac:AccountingSupplierParty')[0];
+        const customerParty = docNode.getElementsByTagName('cac:AccountingCustomerParty')[0];
+
+        const itemNodes = docNode.getElementsByTagName(isCreditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine');
+
+        const items = Array.from(itemNodes).map(item => ({
+            quantity: getTagValue(item, isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity'),
+            description: getTagValue(item, 'cbc:Description'),
+            unitPrice: parseFloat(getTagValue(item.getElementsByTagName('cac:Price')[0], 'cbc:PriceAmount')),
+            total: parseFloat(getTagValue(item, 'cbc:LineExtensionAmount')),
+        }));
+
+        const serieCorrelativo = getTagValue(docNode, 'cbc:ID');
+        const companyRuc = getTagValue(supplierParty.getElementsByTagName('cac:PartyIdentification')[0], 'cbc:ID');
+        const clientTipoDocCod = getAttributeValue(customerParty.getElementsByTagName('cac:PartyIdentification')[0], 'cbc:ID', 'schemeID');
+        const clientNumDoc = getTagValue(customerParty.getElementsByTagName('cac:PartyIdentification')[0], 'cbc:ID');
+        const issueDate = getTagValue(docNode, 'cbc:IssueDate');
+        const digestValue = getTagValue(docNode, 'ds:DigestValue');
+        const totalIgv = parseFloat(getTagValue(docNode.getElementsByTagName('cac:TaxTotal')[0], 'cbc:TaxAmount'));
+        const totalVenta = parseFloat(getTagValue(docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0], 'cbc:PayableAmount'));
+
 
         const data: ParsedData = {
           company: {
-            ruc: get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyIdentification.cbc:ID.#text'),
-            razonSocial: get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyLegalEntity.cbc:RegistrationName'),
-            nombreComercial: get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyName.cbc:Name', get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyLegalEntity.cbc:RegistrationName')),
-            direccion: get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyLegalEntity.cac:RegistrationAddress.cac:AddressLine.cbc:Line'),
+            ruc: companyRuc,
+            razonSocial: getTagValue(supplierParty.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
+            nombreComercial: getTagValue(supplierParty.getElementsByTagName('cac:PartyName')[0], 'cbc:Name') || getTagValue(supplierParty.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
+            direccion: getTagValue(supplierParty.getElementsByTagName('cac:RegistrationAddress')[0], 'cbc:Line'),
           },
           invoice: {
             serieCorrelativo: serieCorrelativo,
-            fechaEmision: get(docNode, 'cbc:IssueDate.#text', 'N/A') + ' ' + get(docNode, 'cbc:IssueTime.#text', ''),
+            fechaEmision: `${issueDate} ${getTagValue(docNode, 'cbc:IssueTime')}`,
             tipoDocCod: tipoDocCod,
             tipoDoc: tipoDocString,
-            docAfectado: isCreditNote ? get(docNode, 'cac:DiscrepancyResponse.cbc:ReferenceID.#text') : undefined,
+            docAfectado: isCreditNote ? getTagValue(docNode.getElementsByTagName('cac:DiscrepancyResponse')[0], 'cbc:ReferenceID') : undefined,
           },
           client: {
-            numDoc: get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyIdentification.cbc:ID.#text'),
-            rznSocial: get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyLegalEntity.cbc:RegistrationName'),
+            numDoc: clientNumDoc,
+            rznSocial: getTagValue(customerParty.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
             tipoDoc: clientTipoDocCod === '6' ? 'RUC' : 'DNI',
-            tipoDocCod: clientTipoDocCod
+            tipoDocCod: clientTipoDocCod,
           },
-          items: Array.isArray(allItems) ? allItems.map((item: any) => ({
-            quantity: get(item, isCreditNote ? 'cbc:CreditedQuantity.#text' : 'cbc:InvoicedQuantity.#text', '0'),
-            description: get(item, 'cac:Item.cbc:Description', 'N/A'),
-            unitPrice: parseFloat(get(item, 'cac:Price.cbc:PriceAmount.#text', '0')),
-            total: parseFloat(get(item, 'cbc:LineExtensionAmount.#text', '0')),
-          })) : [],
+          items: items,
           totals: {
-            mtoOperGravadas: parseFloat(get(docNode, 'cac:LegalMonetaryTotal.cbc:LineExtensionAmount.#text', '0')),
-            mtoIGV: parseFloat(get(docNode, 'cac:TaxTotal.cbc:TaxAmount.#text', '0')),
-            mtoImpVenta: parseFloat(get(docNode, 'cac:LegalMonetaryTotal.cbc:PayableAmount.#text', '0')),
-            leyenda: get(legendNode, 'cbc:Note', 'CERO CON 00/100 SOLES'),
-          }
+            mtoOperGravadas: parseFloat(getTagValue(docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0], 'cbc:LineExtensionAmount')),
+            mtoIGV: totalIgv,
+            mtoImpVenta: totalVenta,
+            leyenda: getTagValue(docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0].parentNode?.querySelector('cbc\\:Note[languageLocaleID="1000"]') as Element, 'cbc:Note') || getTagValue(docNode, 'cbc:Note'),
+          },
         };
-
-        const digestValue = get(docNode, 'ext:UBLExtensions.ext:UBLExtension.ext:ExtensionContent.ds:Signature.ds:SignedInfo.ds:Reference.ds:DigestValue.#text');
         
-        if (serieCorrelativo && serieCorrelativo !== 'N/A') {
-            const qrParts = [
-              data.company.ruc,
-              data.invoice.tipoDocCod,
-              serieCorrelativo.split('-')[0],
-              serieCorrelativo.split('-')[1],
-              data.totals.mtoIGV.toFixed(2),
-              data.totals.mtoImpVenta.toFixed(2),
-              get(docNode, 'cbc:IssueDate.#text'),
-              data.client.tipoDocCod,
-              data.client.numDoc,
-              digestValue
-            ];
+        const qrParts = [
+          companyRuc,
+          tipoDocCod,
+          serieCorrelativo.split('-')[0],
+          serieCorrelativo.split('-')[1],
+          totalIgv.toFixed(2),
+          totalVenta.toFixed(2),
+          issueDate,
+          clientTipoDocCod,
+          clientNumDoc,
+          digestValue
+        ];
             
-            if (qrParts.every(p => p && p !== 'N/A' && p !== undefined)) {
-                data.qrData = qrParts.join('|');
-            }
+        if (qrParts.every(p => p && p !== 'N/A' && p !== undefined)) {
+            data.qrData = qrParts.join('|');
         }
 
         setParsedData(data);
@@ -397,5 +378,3 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     </Dialog>
   );
 }
-
-    
