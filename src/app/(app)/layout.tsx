@@ -4,7 +4,7 @@ import { AppSidebar } from '@/components/app-sidebar';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Gem, PanelLeft } from 'lucide-react';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -21,6 +21,9 @@ function MobileHeader({ onSidebarToggle, isSheetOpen, setSheetOpen }: { onSideba
           </Button>
         </SheetTrigger>
         <SheetContent side="left" className="sm:max-w-xs p-0">
+          <SheetHeader className="sr-only">
+             <SheetTitle>Menú Principal</SheetTitle>
+          </SheetHeader>
           <AppSidebar onLinkClick={() => setSheetOpen(false)} />
         </SheetContent>
       </Sheet>
@@ -66,4 +69,3 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
-
