@@ -56,10 +56,13 @@ const get = (obj: any, path: string, defaultValue: any = null) => {
 };
 
 const getText = (value: any, defaultValue: string = 'N/A') => {
+    if (value === null || value === undefined) {
+        return defaultValue;
+    }
     if (typeof value === 'object' && value !== null && '#text' in value) {
         return value['#text'];
     }
-    return value || defaultValue;
+    return String(value);
 };
 
 
@@ -120,20 +123,20 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             allItems = [allItems]; // Ensure items is always an array
         }
         
-        const clientTipoDocCod = get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyIdentification.cbc:ID._schemeID', '1');
+        const clientTipoDocCod = getText(get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyIdentification.cbc:ID._schemeID', '1'));
 
         let tipoDocString = 'COMPROBANTE ELECTRÓNICO';
-        const tipoDocCod = getText(get(docNode, 'cbc:InvoiceTypeCode.#text', get(docNode, 'cbc:InvoiceTypeCode', get(docNode, 'cbc:CreditNoteTypeCode', 'N/A'))));
+        const tipoDocCod = getText(get(docNode, 'cbc:InvoiceTypeCode', get(docNode, 'cbc:CreditNoteTypeCode', { '#text': 'N/A' })));
 
         if (tipoDocCod === '01') tipoDocString = 'FACTURA ELECTRÓNICA';
         else if (tipoDocCod === '03') tipoDocString = 'BOLETA ELECTRÓNICA';
         else if (tipoDocCod === '07') tipoDocString = 'NOTA DE CRÉDITO ELECTRÓNICA';
         
-        let noteNodes = get(docNode, 'cbc:Note', []);
+        let noteNodes = get(docNode, 'cac:Note', get(docNode, 'cbc:Note', []));
         if (noteNodes && !Array.isArray(noteNodes)) {
             noteNodes = [noteNodes]; // Ensure notes is always an array
         }
-        const legendNode = noteNodes.find((n: any) => get(n, '_languageLocaleID') === '1000' || get(n, 'languageLocaleID') === '1000');
+        const legendNode = noteNodes.find((n: any) => get(n, '_languageLocaleID') === '1000');
         const legendText = getText(legendNode, 'CERO CON 00/100 SOLES');
         
         const payableAmountPath = 'cac:LegalMonetaryTotal.cbc:PayableAmount';
@@ -144,26 +147,26 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
 
         const data: ParsedData = {
           company: {
-            ruc: getText(get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyIdentification.cbc:ID.#text'), 'N/A'),
-            razonSocial: getText(get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyLegalEntity.cbc:RegistrationName'), 'N/A'),
-            nombreComercial: getText(get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyName.cbc:Name'), getText(get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyLegalEntity.cbc:RegistrationName'), 'N/A')),
-            direccion: getText(get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyLegalEntity.cac:RegistrationAddress.cac:AddressLine.cbc:Line'), 'N/A'),
+            ruc: getText(get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyIdentification.cbc:ID')),
+            razonSocial: getText(get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyLegalEntity.cbc:RegistrationName')),
+            nombreComercial: getText(get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyName.cbc:Name'), getText(get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyLegalEntity.cbc:RegistrationName'))),
+            direccion: getText(get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyLegalEntity.cac:RegistrationAddress.cac:AddressLine.cbc:Line')),
           },
           invoice: {
-            serieCorrelativo: getText(get(docNode, 'cbc:ID'), 'N/A'),
-            fechaEmision: getText(get(docNode, 'cbc:IssueDate'), 'N/A') + ' ' + getText(get(docNode, 'cbc:IssueTime'), ''),
+            serieCorrelativo: getText(get(docNode, 'cbc:ID')),
+            fechaEmision: getText(get(docNode, 'cbc:IssueDate')) + ' ' + getText(get(docNode, 'cbc:IssueTime')),
             tipoDocCod: tipoDocCod,
             tipoDoc: tipoDocString,
-            docAfectado: isCreditNote ? getText(get(docNode, docAfectadoPath), 'N/A') : undefined,
+            docAfectado: isCreditNote ? getText(get(docNode, docAfectadoPath)) : undefined,
           },
           client: {
-            numDoc: getText(get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyIdentification.cbc:ID.#text'), 'N/A'),
-            rznSocial: getText(get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyLegalEntity.cbc:RegistrationName'), 'N/A'),
+            numDoc: getText(get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyIdentification.cbc:ID')),
+            rznSocial: getText(get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyLegalEntity.cbc:RegistrationName')),
             tipoDoc: clientTipoDocCod === '6' ? 'RUC' : 'DNI',
             tipoDocCod: clientTipoDocCod
           },
           items: Array.isArray(allItems) ? allItems.map((item: any) => ({
-            quantity: getText(get(item, quantityPath), 0),
+            quantity: getText(get(item, quantityPath), '0'),
             description: getText(get(item, descriptionPath), 'N/A'),
             unitPrice: parseFloat(getText(get(item, unitPricePath), '0')),
             total: parseFloat(getText(get(item, lineTotalPAth), '0')),
@@ -177,7 +180,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         };
 
         const digestValuePath = 'ext:UBLExtensions.ext:UBLExtension.ext:ExtensionContent.ds:Signature.ds:SignedInfo.ds:Reference.ds:DigestValue';
-        const digestValue = getText(get(docNode, digestValuePath, get(jsonObj.Invoice, digestValuePath)),'');
+        const digestValue = getText(get(docNode, digestValuePath, get(jsonObj.Invoice, digestValuePath)));
         
         const qrParts = [
           data.company.ruc,
@@ -186,7 +189,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           data.invoice.serieCorrelativo.split('-')[1],
           data.totals.mtoIGV.toFixed(2),
           data.totals.mtoImpVenta.toFixed(2),
-          getText(get(docNode, 'cbc:IssueDate'), ''),
+          getText(get(docNode, 'cbc:IssueDate')),
           data.client.tipoDocCod,
           data.client.numDoc,
           digestValue
