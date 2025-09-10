@@ -52,7 +52,6 @@ const get = (obj: any, path: string, defaultValue: any = null) => {
         if (result === undefined || result === null) return defaultValue;
         result = result[key];
     }
-    // Handle CDATA sections which fast-xml-parser might place in '#text'
     if (typeof result === 'object' && result !== null && '#text' in result) {
       result = result['#text'];
     }
@@ -121,7 +120,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         else if (tipoDocCod === '03') tipoDocString = 'BOLETA ELECTRÓNICA';
         else if (tipoDocCod === '07') tipoDocString = 'NOTA DE CRÉDITO ELECTRÓNICA';
         
-        const legendNode = get(docNode, 'cbc:Note', []).find((n: any) => get(n, '_languageLocaleID') === '1000');
+        const legendNode = get(docNode, 'cbc:Note', []).find((n: any) => get(n, '_languageLocaleID') === '1000' || get(n, 'languageLocaleID') === '1000');
         const legendText = get(legendNode, '#text', 'CERO CON 00/100 SOLES');
         
         const payableAmountPath = 'cac:LegalMonetaryTotal.cbc:PayableAmount';
@@ -400,5 +399,3 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     </Dialog>
   );
 }
-
-    
