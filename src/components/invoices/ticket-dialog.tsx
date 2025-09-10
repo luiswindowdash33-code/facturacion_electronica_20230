@@ -56,12 +56,8 @@ const get = (obj: any, path: string, defaultValue: any = null) => {
 };
 
 const getText = (value: any, defaultValue: string = 'N/A') => {
-    if (typeof value === 'object' && value !== null && value['#text']) {
+    if (typeof value === 'object' && value !== null && '#text' in value) {
         return value['#text'];
-    }
-    if (typeof value === 'object' && value !== null) {
-      // Fallback for cases where it's an object but not the expected cdata format
-      return defaultValue; 
     }
     return value || defaultValue;
 };
@@ -196,7 +192,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           digestValue
         ];
         
-        if (qrParts.every(p => p && p !== 'N/A')) {
+        if (qrParts.every(p => p && p !== 'N/A' && p !== undefined)) {
             data.qrData = qrParts.join('|');
         }
 
