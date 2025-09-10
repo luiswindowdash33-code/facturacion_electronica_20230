@@ -27,22 +27,22 @@ export default function BranchDetailPage() {
     const router = useRouter();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [branch, setBranch] = useState<any>(null);
-    const [activeBranchId, setActiveBranchId] = useState<string>(DEFAULT_BRANCH_ID);
+    const [activeBranchId, setActiveBranchId] = useState<string | null>(null);
     const [currentUser, setCurrentUser] = useState<any>(null);
 
     const id = Array.isArray(params.id) ? params.id[0] : params.id;
 
     useEffect(() => {
-        if (typeof window !== 'undefined') {
-            const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
-            if (storedUser) {
-                setCurrentUser(JSON.parse(storedUser));
-            }
+        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+        if (storedUser) {
+            setCurrentUser(JSON.parse(storedUser));
+        }
 
-            const storedActiveBranch = localStorage.getItem('activeBranchId');
-            if (storedActiveBranch && branchData[storedActiveBranch]) {
-                setActiveBranchId(storedActiveBranch);
-            }
+        const storedActiveBranch = localStorage.getItem('activeBranchId');
+        if (storedActiveBranch && branchData[storedActiveBranch]) {
+            setActiveBranchId(storedActiveBranch);
+        } else {
+            setActiveBranchId(DEFAULT_BRANCH_ID);
         }
 
         const currentBranch = branchData[id] || branchData.principal;
@@ -60,7 +60,7 @@ export default function BranchDetailPage() {
         }
     }
 
-    if (!branch) {
+    if (!branch || !activeBranchId) {
       return <div className="p-8">Cargando...</div>;
     }
     

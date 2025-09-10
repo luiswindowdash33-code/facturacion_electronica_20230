@@ -33,11 +33,9 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
   const [currentUser, setCurrentUser] = useState<any>(null);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
-      if (storedUser) {
-        setCurrentUser(JSON.parse(storedUser));
-      }
+    const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+    if (storedUser) {
+      setCurrentUser(JSON.parse(storedUser));
     }
     
     const parentPath = `/${pathname.split('/')[1]}`;
@@ -48,9 +46,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
   }, [pathname]);
 
   const handleLogout = () => {
-    if (typeof window !== 'undefined') {
-        localStorage.removeItem(ACTIVE_USER_STORAGE_KEY);
-    }
+    localStorage.removeItem(ACTIVE_USER_STORAGE_KEY);
     if (onLinkClick) onLinkClick();
     router.push('/users');
   };
