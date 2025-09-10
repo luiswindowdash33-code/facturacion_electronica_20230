@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
+import { supabaseClient } from '@/lib/supabaseClient';
 
 
 async function getInvoicePrintData(invoiceId: number) {
@@ -36,18 +37,6 @@ async function getInvoicePrintData(invoiceId: number) {
     return { error: `Ocurrió un error en el servidor: ${error.message}` };
   }
 }
-import { supabaseClient } from '@/lib/supabaseClient';
-
-
-const PdfIcon = () => (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M20 8.5V20.5C20 21.6046 19.1046 22.5 18 22.5H6C4.89543 22.5 4 21.6046 4 20.5V3.5C4 2.39543 4.89543 1.5 6 1.5H13.5L20 8.5Z" stroke="#D93025" strokeWidth="2" strokeLinejoin="round"/>
-      <path d="M8 14H10.5C11.6046 14 12.5 14.8954 12.5 16C12.5 17.1046 11.6046 18 10.5 18H8V14Z" stroke="#D93025" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M14 18V14H16V18" stroke="#D93025" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M16 16H14" stroke="#D93025" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <text x="6.5" y="21" fill="black" fontSize="5" fontWeight="bold">PDF</text>
-    </svg>
-);
 
 
 export default function ConsultasPage() {
