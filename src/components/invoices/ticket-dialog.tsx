@@ -124,11 +124,9 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const legendNode = get(docNode, 'cbc:Note', []).find((n: any) => get(n, '_languageLocaleID') === '1000');
         const legendText = get(legendNode, '#text', 'CERO CON 00/100 SOLES');
         
-        const taxableAmountPath = isCreditNote ? 'cac:TaxTotal.cbc:TaxAmount.#text' : 'cac:TaxTotal.cac:TaxSubtotal.cbc:TaxableAmount.#text';
-        const taxAmountPath = isCreditNote ? 'cac:TaxTotal.cbc:TaxAmount.#text' : 'cac:TaxTotal.cac:TaxSubtotal.cbc:TaxAmount.#text';
-        const payableAmountPath = 'cac:LegalMonetaryTotal.cbc:PayableAmount.#text';
+        const payableAmountPath = 'cac:LegalMonetaryTotal.cbc:PayableAmount';
         
-        const docAfectadoPath = 'cac:DiscrepancyResponse.cbc:ReferenceID.#text';
+        const docAfectadoPath = 'cac:DiscrepancyResponse.cbc:ReferenceID';
 
         const data: ParsedData = {
           company: {
@@ -138,8 +136,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             direccion: get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyLegalEntity.cac:RegistrationAddress.cac:AddressLine.cbc:Line', 'N/A'),
           },
           invoice: {
-            serieCorrelativo: get(docNode, 'cbc:ID.#text', 'N/A'),
-            fechaEmision: get(docNode, 'cbc:IssueDate.#text', 'N/A') + ' ' + get(docNode, 'cbc:IssueTime.#text', ''),
+            serieCorrelativo: get(docNode, 'cbc:ID', 'N/A'),
+            fechaEmision: get(docNode, 'cbc:IssueDate', 'N/A') + ' ' + get(docNode, 'cbc:IssueTime', ''),
             tipoDocCod: tipoDocCod,
             tipoDoc: tipoDocString,
             docAfectado: isCreditNote ? get(docNode, docAfectadoPath, 'N/A') : undefined,
@@ -151,14 +149,14 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             tipoDocCod: clientTipoDocCod
           },
           items: Array.isArray(allItems) ? allItems.map((item: any) => ({
-            quantity: get(item, `${quantityPath}.#text`, get(item, quantityPath, 0)),
+            quantity: get(item, quantityPath, 0),
             description: get(item, 'cac:Item.cbc:Description', 'N/A'),
             unitPrice: parseFloat(get(item, 'cac:Price.cbc:PriceAmount.#text', '0')),
-            total: parseFloat(get(item, lineTotalPAth + '.#text', '0')),
+            total: parseFloat(get(item, lineTotalPAth, '0')),
           })) : [],
           totals: {
-            mtoOperGravadas: parseFloat(get(docNode, 'cac:LegalMonetaryTotal.cbc:LineExtensionAmount.#text', '0')),
-            mtoIGV: parseFloat(get(docNode, 'cac:TaxTotal.cbc:TaxAmount.#text', '0')),
+            mtoOperGravadas: parseFloat(get(docNode, 'cac:LegalMonetaryTotal.cbc:LineExtensionAmount', '0')),
+            mtoIGV: parseFloat(get(docNode, 'cac:TaxTotal.cbc:TaxAmount', '0')),
             mtoImpVenta: parseFloat(get(docNode, payableAmountPath, '0')),
             leyenda: legendText,
           }
@@ -173,7 +171,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           data.invoice.serieCorrelativo.split('-')[1],
           data.totals.mtoIGV.toFixed(2),
           data.totals.mtoImpVenta.toFixed(2),
-          get(docNode, 'cbc:IssueDate.#text', 'N/A'),
+          get(docNode, 'cbc:IssueDate', 'N/A'),
           data.client.tipoDocCod,
           data.client.numDoc,
           digestValue
