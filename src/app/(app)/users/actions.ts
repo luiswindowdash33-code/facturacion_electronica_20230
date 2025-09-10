@@ -5,7 +5,6 @@ import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
 
 export async function createUser(userData: any) {
-  // Use the server client for elevated privileges
   const supabase = createSupabaseServerClient();
   try {
     const { error } = await supabase.rpc('create_first_user', {
@@ -31,7 +30,6 @@ export async function createUser(userData: any) {
 export async function updateUser(id: number, userData: any) {
   const supabase = createSupabaseServerClient();
   try {
-    // Determine if password needs to be updated
     const hasPassword = userData.password && userData.password.trim() !== '';
 
     const { error } = await supabase.rpc('update_user', {
@@ -39,7 +37,7 @@ export async function updateUser(id: number, userData: any) {
       p_name: userData.name,
       p_username: userData.username,
       p_role: userData.role,
-      p_password: hasPassword ? userData.password : null // Pass null if no new password
+      p_password: hasPassword ? userData.password : null
     });
 
     if (error) {
@@ -54,7 +52,6 @@ export async function updateUser(id: number, userData: any) {
     return { error: error.message };
   }
 }
-
 
 export async function deleteUser(id: number) {
     const supabase = createSupabaseServerClient();
