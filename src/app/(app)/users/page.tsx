@@ -125,8 +125,8 @@ export default function UsersPage() {
       }
   }
   
-  // Only an Admin can perform actions. The first user creation is a special case.
-  const canPerformActions = currentUser?.role === 'Administrador' || users.length === 0;
+  // Only an Admin can perform actions.
+  const canPerformActions = currentUser?.role === 'Administrador';
 
   return (
     <>
