@@ -48,7 +48,6 @@ export default function UsersPage() {
             if (storedUser) {
                 activeUser = JSON.parse(storedUser);
             } else if (userList.length > 0) {
-                // If no user is in local storage, automatically "log in" with the first user from the DB.
                 activeUser = userList[0];
                 localStorage.setItem(ACTIVE_USER_STORAGE_KEY, JSON.stringify(activeUser));
             }
@@ -77,14 +76,14 @@ export default function UsersPage() {
 
     if (selectedUser?.id) {
         // UPDATE LOGIC
-        const dataToUpdate: any = { 
-            name: userData.name, 
-            username: userData.username, 
-            role: userData.role 
+        const dataToUpdate: any = {
+            name: userData.name,
+            username: userData.username,
+            role: userData.role,
         };
-        
-        if (userData.password && userData.password.trim().length > 0) {
-            dataToUpdate.password = userData.password; // Hash password on server if needed
+
+        if (userData.password && userData.password.trim() !== '') {
+            dataToUpdate.password = userData.password;
         }
 
         const { error } = await supabaseClient
@@ -100,7 +99,7 @@ export default function UsersPage() {
             handleCloseModal();
         }
     } else {
-        // CREATE LOGIC
+        // CREATE LOGIC (using server action with RPC)
         if (!userData.password || userData.password.trim().length === 0) {
             toast({ variant: 'destructive', title: 'Error de Validación', description: 'La contraseña es obligatoria para nuevos usuarios.'});
             return;
@@ -113,7 +112,6 @@ export default function UsersPage() {
         } else {
             toast({ title: 'Éxito', description: 'Usuario creado correctamente.' });
             const userList = await fetchUsers();
-            // If this is the very first user, set them as the active user.
             if (userList.length === 1) {
                 localStorage.setItem(ACTIVE_USER_STORAGE_KEY, JSON.stringify(userList[0]));
                 setCurrentUser(userList[0]);
@@ -133,7 +131,6 @@ export default function UsersPage() {
       }
   }
   
-  // Only an Admin can perform actions.
   const canPerformActions = currentUser?.role === 'Administrador';
 
   return (
@@ -156,7 +153,7 @@ export default function UsersPage() {
                 <h1 className="text-3xl font-bold tracking-tight">Usuarios</h1>
                 <p className="text-muted-foreground">Gestión de usuarios y roles del sistema.</p>
             </div>
-             <Button onClick={() => handleOpenModal()} disabled={!canPerformActions && users.length > 0}>Nuevo Usuario</Button>
+             <Button onClick={() => handleOpenModal()} disabled={users.length > 0 && !canPerformActions}>Nuevo Usuario</Button>
           </div>
         </header>
         
