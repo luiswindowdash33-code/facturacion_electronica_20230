@@ -6,8 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Loader2, Printer } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import Image from 'next/image';
 import { XMLParser } from 'fast-xml-parser';
+import QRCode from 'qrcode';
 
 interface TicketDialogProps {
   isOpen: boolean;
@@ -19,8 +19,8 @@ interface ParsedData {
   company: {
     ruc: string;
     razonSocial: any;
-    direccion: any;
     nombreComercial: any;
+    direccion: any;
   };
   invoice: {
     serieCorrelativo: string;
@@ -33,7 +33,6 @@ interface ParsedData {
     numDoc: string;
     rznSocial: any;
     tipoDoc: string;
-    tipoDocCod: string;
   };
   items: any[];
   totals: {
@@ -45,16 +44,7 @@ interface ParsedData {
   qrData?: string;
 }
 
-
-const parserOptions = {
-    ignoreAttributes: false,
-    attributeNamePrefix: '',
-    textNodeName: '#text',
-    parseAttributeValue: true,
-    cdataPropName: '#text',
-};
-
-// Helper function to safely extract text from a node, handling CDATA
+// Helper function to safely extract text from a node
 const getText = (value: any): string => {
     if (typeof value === 'object' && value !== null && value['#text']) {
         return String(value['#text']).trim();
@@ -71,6 +61,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
   const [parsedData, setParsedData] = useState<ParsedData | null>(null);
   const [loading, setLoading] = useState(true);
   const ticketRef = useRef<HTMLDivElement>(null);
+  const qrCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const parseXml = () => {
@@ -107,7 +98,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             const element = context.getElementsByTagName(tag)[0];
             return element?.getAttribute(attribute) || '';
         };
-
+        
         const isCreditNote = xmlDoc.getElementsByTagName('CreditNote').length > 0;
         const docNode = isCreditNote ? xmlDoc.getElementsByTagName('CreditNote')[0] : xmlDoc.getElementsByTagName('Invoice')[0];
 
@@ -143,8 +134,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const issueDate = getTagValue(docNode, 'cbc:IssueDate');
         const issueTime = getTagValue(docNode, 'cbc:IssueTime');
         
-        // Correct path for DigestValue
-        const signatureNode = xmlDoc.getElementsByTagName('ds:Signature')[0];
+        const signatureNode = docNode.querySelector('ExtensionContent > ds\\:Signature, Signature');
         const digestValue = getTagValue(signatureNode, 'ds:DigestValue');
         
         const totalTaxNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
@@ -176,7 +166,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             numDoc: clientNumDoc,
             rznSocial: getTagValue(customerParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
             tipoDoc: clientTipoDocCod === '6' ? 'RUC' : (clientTipoDocCod === '1' ? 'DNI' : 'DOC.'),
-            tipoDocCod: clientTipoDocCod,
           },
           items: items,
           totals: {
@@ -187,20 +176,22 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           },
         };
         
+        const [serie, numero] = serieCorrelativo ? serieCorrelativo.split('-') : ['', ''];
+
         const qrParts = [
           companyRuc,
           tipoDocCod,
-          serieCorrelativo ? serieCorrelativo.split('-')[0] : '',
-          serieCorrelativo ? serieCorrelativo.split('-')[1] : '',
+          serie,
+          numero,
           totalIgv.toFixed(2),
           totalVenta.toFixed(2),
           issueDate,
           clientTipoDocCod,
           clientNumDoc,
-          digestValue
+          digestValue,
         ];
             
-        if (qrParts.every(p => p && p !== 'N/A' && p !== undefined)) {
+        if (qrParts.every(p => p !== undefined && p !== '')) {
             data.qrData = qrParts.join('|');
         }
 
@@ -223,10 +214,28 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     }
   }, [isOpen, xmlBase64, toast]);
   
+  useEffect(() => {
+    if (parsedData?.qrData && qrCanvasRef.current) {
+        QRCode.toCanvas(qrCanvasRef.current, parsedData.qrData, { width: 100, margin: 1 }, (error) => {
+            if (error) console.error("Error al generar QR:", error);
+        });
+    }
+  }, [parsedData]);
+
+
   const handlePrint = () => {
     const printWindow = window.open('', '_blank');
     if (printWindow && ticketRef.current) {
-        const ticketHtml = ticketRef.current.innerHTML;
+        const qrCanvas = qrCanvasRef.current;
+        let qrImgHtml = '';
+        if (qrCanvas) {
+            // Convert canvas to data URL to embed in the print content
+            const qrImgDataUrl = qrCanvas.toDataURL('image/png');
+            qrImgHtml = `<img src="${qrImgDataUrl}" alt="Código QR" class="qr-code" />`;
+        }
+
+        const ticketHtml = ticketRef.current.innerHTML.replace('<canvas class="qr-code-canvas"></canvas>', qrImgHtml);
+
         printWindow.document.write(`
             <html>
                 <head>
@@ -278,8 +287,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                                 padding-right: 10px;
                             }
                             .qr-code {
-                                max-width: 150px;
-                                margin-left: auto;
+                                max-width: 100px;
+                                max-height: 100px;
                                 display: block;
                             }
                         }
@@ -333,7 +342,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     
     const { company, invoice, client, items, totals, qrData } = parsedData;
 
-    const sunatText = `Representación Impresa de la ${invoice.tipoDoc}. El usuario puede consultar su validez en SUNAT Virtual: www.sunat.gob.pe, en Operaciones sin Clave SOL / Consulta de validez del CPE.`;
+    const sunatText = `Representación Impresa de la ${invoice.tipoDoc}, consulte su validez en www.sunat.gob.pe`;
 
     return (
       <div id="ticket-content" ref={ticketRef} className="font-mono text-xs text-black bg-white p-2">
@@ -406,14 +415,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             </div>
             {qrData ? (
                 <div className="qr-code-container">
-                     <Image 
-                        src={`https://chart.googleapis.com/chart?cht=qr&chs=150x150&chl=${encodeURIComponent(qrData)}`} 
-                        alt="Código QR" 
-                        width={100} 
-                        height={100} 
-                        className="qr-code" 
-                        unoptimized
-                     />
+                    <canvas ref={qrCanvasRef} className="qr-code-canvas"></canvas>
                 </div>
             ) : <p className="text-center text-xs mt-2">[No se pudo generar el código QR]</p>}
         </div>
