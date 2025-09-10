@@ -67,13 +67,21 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
       try {
         const parser = new DOMParser();
         const xmlDoc = parser.parseFromString(xmlBase64, "application/xml");
-
-        const getTagValue = (context: Document | Element, tag: string) => {
+        
+        const errorNode = xmlDoc.querySelector('parsererror');
+        if (errorNode) {
+            console.error("Error al parsear XML:", errorNode.textContent);
+            throw new Error("El formato del XML es inválido.");
+        }
+        
+        const getTagValue = (context: Document | Element | null | undefined, tag: string) => {
+            if (!context) return '';
             const element = context.getElementsByTagName(tag)[0];
             return element?.textContent?.trim() || '';
         };
         
-        const getAttributeValue = (context: Document | Element, tag: string, attribute: string) => {
+        const getAttributeValue = (context: Document | Element | null | undefined, tag: string, attribute: string) => {
+            if (!context) return '';
             const element = context.getElementsByTagName(tag)[0];
             return element?.getAttribute(attribute) || '';
         };
@@ -104,41 +112,50 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         }));
 
         const serieCorrelativo = getTagValue(docNode, 'cbc:ID');
-        const companyRuc = getTagValue(supplierParty.getElementsByTagName('cac:PartyIdentification')[0], 'cbc:ID');
-        const clientTipoDocCod = getAttributeValue(customerParty.getElementsByTagName('cac:PartyIdentification')[0], 'cbc:ID', 'schemeID');
-        const clientNumDoc = getTagValue(customerParty.getElementsByTagName('cac:PartyIdentification')[0], 'cbc:ID');
+        const companyRuc = getTagValue(supplierParty?.getElementsByTagName('cac:PartyIdentification')[0], 'cbc:ID');
+        const clientPartyId = customerParty?.getElementsByTagName('cac:PartyIdentification')[0];
+        const clientTipoDocCod = getAttributeValue(clientPartyId, 'cbc:ID', 'schemeID');
+        const clientNumDoc = getTagValue(clientPartyId, 'cbc:ID');
         const issueDate = getTagValue(docNode, 'cbc:IssueDate');
+        const issueTime = getTagValue(docNode, 'cbc:IssueTime');
         const digestValue = getTagValue(docNode, 'ds:DigestValue');
-        const totalIgv = parseFloat(getTagValue(docNode.getElementsByTagName('cac:TaxTotal')[0], 'cbc:TaxAmount'));
-        const totalVenta = parseFloat(getTagValue(docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0], 'cbc:PayableAmount'));
+        
+        const totalTaxNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
+        const totalIgv = parseFloat(getTagValue(totalTaxNode, 'cbc:TaxAmount'));
+        
+        const monetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0];
+        const totalVenta = parseFloat(getTagValue(monetaryTotalNode, 'cbc:PayableAmount'));
+        const totalGravada = parseFloat(getTagValue(monetaryTotalNode, 'cbc:LineExtensionAmount'))
 
+        const leyendaNode = Array.from(docNode.getElementsByTagName('cbc:Note')).find(node => node.getAttribute('languageLocaleID') === '1000');
+        const leyenda = leyendaNode?.textContent?.trim() || '';
 
         const data: ParsedData = {
           company: {
             ruc: companyRuc,
-            razonSocial: getTagValue(supplierParty.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
-            nombreComercial: getTagValue(supplierParty.getElementsByTagName('cac:PartyName')[0], 'cbc:Name') || getTagValue(supplierParty.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
-            direccion: getTagValue(supplierParty.getElementsByTagName('cac:RegistrationAddress')[0], 'cbc:Line'),
+            razonSocial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
+            nombreComercial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyName')[0], 'cbc:Name') || getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
+            direccion: getTagValue(supplierParty?.getElementsByTagName('cac:RegistrationAddress')[0], 'cbc:Line'),
           },
           invoice: {
             serieCorrelativo: serieCorrelativo,
-            fechaEmision: `${issueDate} ${getTagValue(docNode, 'cbc:IssueTime')}`,
+            fechaEmision: `${issueDate} ${issueTime}`,
             tipoDocCod: tipoDocCod,
             tipoDoc: tipoDocString,
             docAfectado: isCreditNote ? getTagValue(docNode.getElementsByTagName('cac:DiscrepancyResponse')[0], 'cbc:ReferenceID') : undefined,
           },
           client: {
             numDoc: clientNumDoc,
-            rznSocial: getTagValue(customerParty.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
+            rznSocial: getTagValue(customerParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
             tipoDoc: clientTipoDocCod === '6' ? 'RUC' : 'DNI',
             tipoDocCod: clientTipoDocCod,
           },
           items: items,
           totals: {
-            mtoOperGravadas: parseFloat(getTagValue(docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0], 'cbc:LineExtensionAmount')),
+            mtoOperGravadas: totalGravada,
             mtoIGV: totalIgv,
             mtoImpVenta: totalVenta,
-            leyenda: getTagValue(docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0].parentNode?.querySelector('cbc\\:Note[languageLocaleID="1000"]') as Element, 'cbc:Note') || getTagValue(docNode, 'cbc:Note'),
+            leyenda: leyenda,
           },
         };
         
@@ -250,6 +267,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     if(!dateString || !dateString.includes(' ')) return 'N/A';
     try {
       const [datePart, timePart] = dateString.split(' ');
+      if (!datePart || datePart.split('-').length < 3) return dateString;
       const [year, month, day] = datePart.split('-');
       
       return `${day}/${month}/${year} ${timePart || ''}`;
