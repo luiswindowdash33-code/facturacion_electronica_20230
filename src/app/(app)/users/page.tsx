@@ -13,7 +13,7 @@ import { UserForm } from "@/components/users/user-form";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { supabaseClient } from "@/lib/supabaseClient";
-import { createUser } from "./actions";
+import { createUser, updateUser, deleteUser as deleteUserAction } from "./actions";
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -69,46 +69,22 @@ export default function UsersPage() {
   }
 
   const handleSaveUser = async (userData: any) => {
-    if (!userData.name || !userData.username) {
-        toast({ variant: 'destructive', title: 'Error de Validación', description: 'Nombre y usuario son obligatorios.'});
-        return;
-    }
-
+    let result;
     if (selectedUser?.id) {
-        // UPDATE LOGIC
-        const dataToUpdate: any = {
-            name: userData.name,
-            username: userData.username,
-            role: userData.role,
-        };
-
-        if (userData.password && userData.password.trim() !== '') {
-            dataToUpdate.password = userData.password;
-        }
-
-        const { error } = await supabaseClient
-            .from('users')
-            .update(dataToUpdate)
-            .eq('id', selectedUser.id);
-        
-        if (error) {
-            toast({ variant: 'destructive', title: 'Error al Actualizar', description: `Error: ${error.message}` });
+        // UPDATE LOGIC (using server action)
+        result = await updateUser(selectedUser.id, userData);
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error al Actualizar', description: `Error: ${result.error}` });
         } else {
             toast({ title: 'Éxito', description: 'Usuario actualizado correctamente.' });
             fetchUsers();
             handleCloseModal();
         }
     } else {
-        // CREATE LOGIC (using server action with RPC)
-        if (!userData.password || userData.password.trim().length === 0) {
-            toast({ variant: 'destructive', title: 'Error de Validación', description: 'La contraseña es obligatoria para nuevos usuarios.'});
-            return;
-        }
-
-        const result = await createUser(userData);
-            
+        // CREATE LOGIC (using server action)
+        result = await createUser(userData);
         if (result.error) {
-            toast({ variant: 'destructive', title: 'Error al Guardar', description: `Error: ${result.error}` });
+            toast({ variant: 'destructive', title: 'Error al Crear', description: `Error: ${result.error}` });
         } else {
             toast({ title: 'Éxito', description: 'Usuario creado correctamente.' });
             const userList = await fetchUsers();
@@ -122,9 +98,9 @@ export default function UsersPage() {
   };
 
   const handleDeleteUser = async (id: number) => {
-      const { error } = await supabaseClient.from('users').delete().eq('id', id);
-      if (error) {
-          toast({ variant: 'destructive', title: 'Error', description: `No se pudo eliminar el usuario: ${error.message}` });
+      const result = await deleteUserAction(id);
+      if (result.error) {
+          toast({ variant: 'destructive', title: 'Error', description: `No se pudo eliminar el usuario: ${result.error}` });
       } else {
           toast({ title: 'Éxito', description: 'Usuario eliminado.' });
           fetchUsers();
@@ -153,7 +129,7 @@ export default function UsersPage() {
                 <h1 className="text-3xl font-bold tracking-tight">Usuarios</h1>
                 <p className="text-muted-foreground">Gestión de usuarios y roles del sistema.</p>
             </div>
-             <Button onClick={() => handleOpenModal()} disabled={users.length > 0 && !canPerformActions}>Nuevo Usuario</Button>
+             <Button onClick={() => handleOpenModal()} disabled={!canPerformActions && users.length > 0}>Nuevo Usuario</Button>
           </div>
         </header>
         
