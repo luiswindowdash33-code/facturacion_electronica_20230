@@ -59,6 +59,10 @@ const getText = (value: any, defaultValue: string = 'N/A') => {
     if (typeof value === 'object' && value !== null && value['#text']) {
         return value['#text'];
     }
+    if (typeof value === 'object' && value !== null) {
+      // Fallback for cases where it's an object but not the expected cdata format
+      return defaultValue; 
+    }
     return value || defaultValue;
 };
 
@@ -115,18 +119,25 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const descriptionPath = 'cac:Item.cbc:Description';
         const unitPricePath = 'cac:Price.cbc:PriceAmount';
 
-        const allItems = get(docNode, itemsPath, []);
+        let allItems = get(docNode, itemsPath, []);
+        if (allItems && !Array.isArray(allItems)) {
+            allItems = [allItems]; // Ensure items is always an array
+        }
         
         const clientTipoDocCod = get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyIdentification.cbc:ID._schemeID', '1');
 
         let tipoDocString = 'COMPROBANTE ELECTRÓNICO';
-        const tipoDocCod = getText(get(docNode, 'cbc:InvoiceTypeCode', get(docNode, 'cbc:CreditNoteTypeCode', 'N/A')));
+        const tipoDocCod = getText(get(docNode, 'cbc:InvoiceTypeCode.#text', get(docNode, 'cbc:InvoiceTypeCode', get(docNode, 'cbc:CreditNoteTypeCode', 'N/A'))));
 
         if (tipoDocCod === '01') tipoDocString = 'FACTURA ELECTRÓNICA';
         else if (tipoDocCod === '03') tipoDocString = 'BOLETA ELECTRÓNICA';
         else if (tipoDocCod === '07') tipoDocString = 'NOTA DE CRÉDITO ELECTRÓNICA';
         
-        const legendNode = get(docNode, 'cbc:Note', []).find((n: any) => get(n, '_languageLocaleID') === '1000' || get(n, 'languageLocaleID') === '1000');
+        let noteNodes = get(docNode, 'cbc:Note', []);
+        if (noteNodes && !Array.isArray(noteNodes)) {
+            noteNodes = [noteNodes]; // Ensure notes is always an array
+        }
+        const legendNode = noteNodes.find((n: any) => get(n, '_languageLocaleID') === '1000' || get(n, 'languageLocaleID') === '1000');
         const legendText = getText(legendNode, 'CERO CON 00/100 SOLES');
         
         const payableAmountPath = 'cac:LegalMonetaryTotal.cbc:PayableAmount';
@@ -137,7 +148,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
 
         const data: ParsedData = {
           company: {
-            ruc: getText(get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyIdentification.cbc:ID'), 'N/A'),
+            ruc: getText(get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyIdentification.cbc:ID.#text'), 'N/A'),
             razonSocial: getText(get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyLegalEntity.cbc:RegistrationName'), 'N/A'),
             nombreComercial: getText(get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyName.cbc:Name'), getText(get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyLegalEntity.cbc:RegistrationName'), 'N/A')),
             direccion: getText(get(docNode, 'cac:AccountingSupplierParty.cac:Party.cac:PartyLegalEntity.cac:RegistrationAddress.cac:AddressLine.cbc:Line'), 'N/A'),
@@ -150,7 +161,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             docAfectado: isCreditNote ? getText(get(docNode, docAfectadoPath), 'N/A') : undefined,
           },
           client: {
-            numDoc: getText(get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyIdentification.cbc:ID'), 'N/A'),
+            numDoc: getText(get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyIdentification.cbc:ID.#text'), 'N/A'),
             rznSocial: getText(get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyLegalEntity.cbc:RegistrationName'), 'N/A'),
             tipoDoc: clientTipoDocCod === '6' ? 'RUC' : 'DNI',
             tipoDocCod: clientTipoDocCod
@@ -185,7 +196,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           digestValue
         ];
         
-        if (qrParts.every(p => p)) {
+        if (qrParts.every(p => p && p !== 'N/A')) {
             data.qrData = qrParts.join('|');
         }
 
