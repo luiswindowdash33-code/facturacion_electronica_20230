@@ -92,40 +92,40 @@ export function RecentInvoices() {
   const handleDownloadAction = async (invoiceId: number, type: 'xml' | 'cdr') => {
     setIsFetchingPrintData(invoiceId);
     try {
-      const { data, error } = await getInvoicePrintData(invoiceId);
-      if (error) throw new Error(error.toString());
+        const { data, error } = await getInvoicePrintData(invoiceId);
+        if (error) throw new Error(error.toString());
 
-      const content = type === 'xml' ? data.xml_request_base64 : data.sunat_cdr_zip_base64;
-      const baseFileName = data.serie_correlativo;
-      const fileExtension = type === 'cdr' ? 'zip' : 'xml';
-      const zipFileName = `${type.toUpperCase()}-${baseFileName}`;
+        const content = type === 'xml' ? data.xml_request_base64 : data.sunat_cdr_zip_base64;
+        const baseFileName = data.serie_correlativo;
+        const zipFileName = `${type.toUpperCase()}-${baseFileName}.zip`;
 
-      if (typeof content !== 'string' || !content) {
-        toast({ variant: 'destructive', title: 'Error de Descarga', description: 'El contenido del archivo no está disponible o es inválido.' });
-        return;
-      }
-      
-      const byteCharacters = atob(content);
-      const byteNumbers = new Array(byteCharacters.length);
-      for (let i = 0; i < byteCharacters.length; i++) {
-          byteNumbers[i] = byteCharacters.charCodeAt(i);
-      }
-      const byteArray = new Uint8Array(byteNumbers);
-      const blob = new Blob([byteArray], {type: fileExtension === 'zip' ? 'application/zip' : 'application/xml'});
+        if (typeof content !== 'string' || !content) {
+            toast({ variant: 'destructive', title: 'Error de Descarga', description: 'El contenido del archivo no está disponible.' });
+            return;
+        }
 
-      if (fileExtension === 'zip') {
-        saveAs(blob, `${zipFileName}.zip`);
-      } else {
-         const zip = new JSZip();
-         zip.file(`${baseFileName}.xml`, blob);
-         const zipBlob = await zip.generateAsync({ type: 'blob' });
-         saveAs(zipBlob, `${zipFileName}.zip`);
-      }
+        if (type === 'xml') {
+            const xmlBlob = new Blob([content], { type: 'application/xml' });
+            const zip = new JSZip();
+            zip.file(`${baseFileName}.xml`, xmlBlob);
+            const zipBlob = await zip.generateAsync({ type: 'blob' });
+            saveAs(zipBlob, zipFileName);
+        } else { // cdr
+            const byteCharacters = atob(content);
+            const byteNumbers = new Array(byteCharacters.length);
+            for (let i = 0; i < byteCharacters.length; i++) {
+                byteNumbers[i] = byteCharacters.charCodeAt(i);
+            }
+            const byteArray = new Uint8Array(byteNumbers);
+            const blob = new Blob([byteArray], { type: 'application/zip' });
+            saveAs(blob, zipFileName);
+        }
 
     } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Error al Obtener Datos', description: error.message });
+        console.error('Download error:', error);
+        toast({ variant: 'destructive', title: 'Error al Obtener Datos', description: error.message });
     } finally {
-      setIsFetchingPrintData(null);
+        setIsFetchingPrintData(null);
     }
   };
 
@@ -138,7 +138,7 @@ export function RecentInvoices() {
   };
 
   const handleOpenTicket = async (invoiceId: number) => {
-     setIsFetchingPrintData(invoiceId);
+    setIsFetchingPrintData(invoiceId);
     try {
       const { data, error } = await getInvoicePrintData(invoiceId);
       if (error) throw new Error(error.toString());
@@ -240,7 +240,7 @@ export function RecentInvoices() {
                           onClick={() => handleDownloadAction(invoice.id, 'xml')}
                           title="Descargar XML"
                         >
-                          {isLoadingAction(invoice.id) ? <Loader2 className="h-4 w-4 animate-spin"/> : <FileText className="h-4 w-4 text-blue-600" />}
+                          {isFetchingPrintData === invoice.id ? <Loader2 className="h-4 w-4 animate-spin"/> : <FileText className="h-4 w-4 text-blue-600" />}
                         </Button>
                     </TableCell>
                     <TableCell className="text-center">
@@ -251,7 +251,7 @@ export function RecentInvoices() {
                           onClick={() => handleDownloadAction(invoice.id, 'cdr')}
                           title="Descargar CDR"
                         >
-                          {isLoadingAction(invoice.id) ? <Loader2 className="h-4 w-4 animate-spin"/> : <Download className="h-4 w-4 text-green-600" />}
+                          {isFetchingPrintData === invoice.id ? <Loader2 className="h-4 w-4 animate-spin"/> : <Download className="h-4 w-4 text-green-600" />}
                         </Button>
                     </TableCell>
                   </TableRow>
