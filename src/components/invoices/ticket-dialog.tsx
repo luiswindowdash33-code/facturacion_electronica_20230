@@ -120,23 +120,23 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
 
         let allItems = get(docNode, itemsPath, []);
         if (allItems && !Array.isArray(allItems)) {
-            allItems = [allItems]; // Ensure items is always an array
+            allItems = [allItems];
         }
         
         const clientTipoDocCod = getText(get(docNode, 'cac:AccountingCustomerParty.cac:Party.cac:PartyIdentification.cbc:ID._schemeID', '1'));
 
         let tipoDocString = 'COMPROBANTE ELECTRÓNICO';
-        const tipoDocCod = getText(get(docNode, 'cbc:InvoiceTypeCode', get(docNode, 'cbc:CreditNoteTypeCode', { '#text': 'N/A' })));
+        const tipoDocCod = getText(get(docNode, 'cbc:InvoiceTypeCode', get(docNode, 'cbc:CreditNoteTypeCode')));
 
         if (tipoDocCod === '01') tipoDocString = 'FACTURA ELECTRÓNICA';
         else if (tipoDocCod === '03') tipoDocString = 'BOLETA ELECTRÓNICA';
         else if (tipoDocCod === '07') tipoDocString = 'NOTA DE CRÉDITO ELECTRÓNICA';
         
-        let noteNodes = get(docNode, 'cac:Note', get(docNode, 'cbc:Note', []));
+        let noteNodes = get(docNode, 'cac:Note', []);
         if (noteNodes && !Array.isArray(noteNodes)) {
-            noteNodes = [noteNodes]; // Ensure notes is always an array
+            noteNodes = [noteNodes]; 
         }
-        const legendNode = noteNodes.find((n: any) => get(n, '_languageLocaleID') === '1000');
+        const legendNode = noteNodes.find((n: any) => getText(get(n, '_languageLocaleID')) === '1000');
         const legendText = getText(legendNode, 'CERO CON 00/100 SOLES');
         
         const payableAmountPath = 'cac:LegalMonetaryTotal.cbc:PayableAmount';
@@ -180,7 +180,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         };
 
         const digestValuePath = 'ext:UBLExtensions.ext:UBLExtension.ext:ExtensionContent.ds:Signature.ds:SignedInfo.ds:Reference.ds:DigestValue';
-        const digestValue = getText(get(docNode, digestValuePath, get(jsonObj.Invoice, digestValuePath)));
+        const digestValue = getText(get(docNode, digestValuePath));
         
         const qrParts = [
           data.company.ruc,
@@ -418,3 +418,4 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     </Dialog>
   );
 }
+
