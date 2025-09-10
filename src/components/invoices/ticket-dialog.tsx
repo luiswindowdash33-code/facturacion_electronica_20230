@@ -60,9 +60,9 @@ const getText = (value: any, defaultValue: string = 'N/A') => {
         return defaultValue;
     }
     if (typeof value === 'object' && value !== null && '#text' in value) {
-        return value['#text'];
+        return value['#text'].trim();
     }
-    return String(value);
+    return String(value).trim();
 };
 
 
@@ -418,4 +418,5 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     </Dialog>
   );
 }
+
 
