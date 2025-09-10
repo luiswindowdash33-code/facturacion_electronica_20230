@@ -32,11 +32,13 @@ interface ParsedData {
     docAfectado?: string;
     formaPago?: string;
     condVenta?: string;
+    digestValue: string;
   };
   client: {
     numDoc: string;
     rznSocial: string;
     tipoDoc: string;
+    tipoDocCod: string;
   };
   items: any[];
   totals: {
@@ -84,6 +86,11 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             const element = context.getElementsByTagName(tag)[0];
             return element?.textContent?.trim() || '';
         };
+
+        const getAttributeValue = (element: Element | null, attributeName: string, subTagName?: string): string => {
+          const targetElement = subTagName ? element?.getElementsByTagName(subTagName)[0] : element;
+          return targetElement?.getAttribute(attributeName) || '';
+        };
         
         const isCreditNote = xmlDoc.getElementsByTagName('CreditNote').length > 0;
         const docNode = isCreditNote ? xmlDoc.getElementsByTagName('CreditNote')[0] : xmlDoc.getElementsByTagName('Invoice')[0];
@@ -103,21 +110,23 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const itemNodes = docNode.getElementsByTagName(isCreditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine');
 
         const items = Array.from(itemNodes).map(item => ({
-            quantity: getTagValue(item, 'cbc:InvoicedQuantity') || getTagValue(item, 'cbc:CreditedQuantity'),
-            unit: getAttributeValue(item.getElementsByTagName('cbc:InvoicedQuantity')[0] || item.getElementsByTagName('cbc:CreditedQuantity')[0], 'unitCode') || 'NIU',
-            code: getTagValue(item.getElementsByTagName('cac:Item')[0]?.getElementsByTagName('cac:SellersItemIdentification')[0], 'cbc:ID'),
+            quantity: getTagValue(item, isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity'),
+            unit: getAttributeValue(item, 'unitCode', isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || 'NIU',
+            code: getTagValue(item.getElementsByTagName('cac:SellersItemIdentification')[0], 'cbc:ID'),
             description: getTagValue(item.getElementsByTagName('cac:Item')[0], 'cbc:Description'),
             unitPrice: parseFloat(getTagValue(item.getElementsByTagName('cac:Price')[0], 'cbc:PriceAmount')),
             total: parseFloat(getTagValue(item, 'cbc:LineExtensionAmount')),
         }));
 
         const serieCorrelativo = getTagValue(docNode, 'cbc:ID');
-        const companyPartyId = supplierParty?.getElementsByTagName('cac:PartyIdentification')[0];
-        const companyRuc = getTagValue(companyPartyId, 'cbc:ID');
+        const companyRuc = getTagValue(supplierParty?.getElementsByTagName('cac:PartyIdentification')[0], 'cbc:ID');
 
-        const clientPartyId = customerParty?.getElementsByTagName('cac:PartyIdentification')[0];
-        const clientTipoDocCod = getAttributeValue(clientPartyId, 'cbc:ID', 'schemeID');
-        const clientNumDoc = getTagValue(clientPartyId, 'cbc:ID');
+        const clientPartyIdNode = customerParty?.getElementsByTagName('cac:PartyIdentification')[0];
+        const clientTipoDocCod = getAttributeValue(clientPartyIdNode, 'schemeID');
+        const clientNumDoc = getTagValue(clientPartyIdNode, 'cbc:ID');
+        let clientTipoDocString = 'DOC.';
+        if (clientTipoDocCod === '6') clientTipoDocString = 'RUC';
+        else if (clientTipoDocCod === '1') clientTipoDocString = 'DNI';
 
         const issueDate = getTagValue(docNode, 'cbc:IssueDate');
         const issueTime = getTagValue(docNode, 'cbc:IssueTime');
@@ -159,11 +168,13 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             docAfectado: isCreditNote ? getTagValue(docNode.getElementsByTagName('cac:DiscrepancyResponse')[0], 'cbc:ReferenceID') : undefined,
             formaPago: formaPago,
             condVenta: condVenta,
+            digestValue: digestValue,
           },
           client: {
             numDoc: clientNumDoc,
             rznSocial: getTagValue(customerParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
-            tipoDoc: clientTipoDocCod === '6' ? 'RUC' : (clientTipoDocCod === '1' ? 'DNI' : 'DOC.'),
+            tipoDoc: clientTipoDocString,
+            tipoDocCod: clientTipoDocCod,
           },
           items: items,
           totals: {
@@ -207,10 +218,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
       }
     };
 
-    const getAttributeValue = (element: Element | null, attributeName: string): string => {
-        return element?.getAttribute(attributeName) || '';
-    };
-
     if (isOpen) {
       parseXml();
     }
@@ -218,7 +225,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
   
   useEffect(() => {
     if (parsedData?.qrData && qrCanvasRef.current) {
-        QRCode.toCanvas(qrCanvasRef.current, parsedData.qrData, { width: 120, margin: 1 }, (error) => {
+        QRCode.toCanvas(qrCanvasRef.current, parsedData.qrData, { width: 120, margin: 1, errorCorrectionLevel: 'H' }, (error) => {
             if (error) console.error("Error al generar QR:", error);
         });
     }
@@ -231,8 +238,13 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const qrCanvas = qrCanvasRef.current;
         let qrImgHtml = '';
         if (qrCanvas) {
-            const qrImgDataUrl = qrCanvas.toDataURL('image/png');
-            qrImgHtml = `<img src="${qrImgDataUrl}" alt="Código QR" style="display: block; margin: 10px auto;" />`;
+            try {
+                const qrImgDataUrl = qrCanvas.toDataURL('image/png');
+                qrImgHtml = `<img src="${qrImgDataUrl}" alt="Código QR" style="display: block; margin: 10px auto;" />`;
+            } catch(e) {
+                console.error("Error converting canvas to data URL:", e);
+                qrImgHtml = '<p style="text-align: center; font-size: 7pt;">[Error al generar QR para impresión]</p>';
+            }
         }
 
         const ticketHtml = ticketRef.current.innerHTML.replace(/<canvas.*?><\/canvas>/, qrImgHtml);
@@ -248,8 +260,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                                 margin: 2mm; 
                             }
                             body { 
-                                font-family: 'Helvetica', 'Arial', sans-serif;
-                                font-size: 8pt;
+                                font-family: 'Courier New', Courier, monospace;
+                                font-size: 9pt;
                                 color: #000;
                             }
                             #ticket-content {
@@ -258,33 +270,38 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                             .text-center { text-align: center; }
                             .text-right { text-align: right; }
                             .font-bold { font-weight: bold; }
-                            .block { display: block; }
                             .uppercase { text-transform: uppercase; }
                             .divider {
                                 border-top: 1px dashed #000;
-                                margin: 8px 0;
+                                margin: 5px 0;
                             }
                              .items-table {
                                 width: 100%;
                                 border-collapse: collapse;
+                                font-size: 8pt;
                             }
                             .items-table th, .items-table td {
-                                padding: 2px 0;
+                                padding: 1px 0;
                             }
                              .items-table th {
                                 text-align: left;
                                 border-bottom: 1px solid #000;
                             }
                             .item-desc {
-                                font-size: 7pt;
+                                font-size: 8pt;
+                                padding-bottom: 3px;
                             }
                              .totals-row {
-                                display: flex;
-                                justify-content: space-between;
+                                display: grid;
+                                grid-template-columns: 1fr auto;
+                                font-size: 9pt;
                             }
                             .totals-row.total {
                                 font-weight: bold;
-                                font-size: 9pt;
+                            }
+                            .legal-text {
+                                font-size: 7pt;
+                                text-align: center;
                             }
                         }
                     </style>
@@ -296,8 +313,10 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         `);
         printWindow.document.close();
         printWindow.focus();
-        printWindow.print();
-        printWindow.close();
+        setTimeout(() => {
+          printWindow.print();
+          printWindow.close();
+        }, 250);
     }
   };
 
@@ -308,12 +327,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
   const formatDate = (dateString: string) => {
     if(!dateString) return 'N/A';
     try {
-      const date = new Date(dateString);
-      const userTimezoneOffset = date.getTimezoneOffset() * 60000;
-      const correctedDate = new Date(date.getTime() + userTimezoneOffset);
-      const day = String(correctedDate.getDate()).padStart(2, '0');
-      const month = String(correctedDate.getMonth() + 1).padStart(2, '0');
-      const year = correctedDate.getFullYear();
+      const [year, month, day] = dateString.split('-');
       return `${day}/${month}/${year}`;
     } catch {
       return dateString;
@@ -327,7 +341,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
       let hour = parseInt(h, 10);
       const ampm = hour >= 12 ? 'PM' : 'AM';
       hour = hour % 12;
-      hour = hour ? hour : 12; // La hora '0' debe ser '12'
+      hour = hour ? hour : 12;
       return `${String(hour).padStart(2, '0')}:${m} ${ampm}`;
     } catch {
       return timeString;
@@ -357,17 +371,12 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     const sunatText = `Representación Impresa de la ${invoice.tipoDoc}, consulte su validez en www.sunat.gob.pe`;
 
     return (
-      <div id="ticket-content" ref={ticketRef} className="font-mono text-xs text-black bg-white p-2" style={{ fontFamily: "'Helvetica', 'Arial', sans-serif", fontSize: '9pt' }}>
+      <div id="ticket-content" ref={ticketRef} className="font-mono text-xs text-black bg-white p-2" style={{ fontFamily: "'Courier New', Courier, monospace", fontSize: '9pt' }}>
         <div className="text-center space-y-px">
-            <div className="w-full h-16 bg-black flex items-center justify-center text-white font-bold text-lg mb-2">
-                LOGO
-            </div>
-          <p className="font-bold uppercase">{company.nombreComercial}</p>
+          <p className="font-bold uppercase text-sm">{company.nombreComercial}</p>
           <p className="font-bold uppercase">{company.razonSocial}</p>
-          <p className="uppercase">RUC: {company.ruc}</p>
-          <p className="uppercase">{company.direccion}</p>
-          <p>Telf: {company.telefono}</p>
-          <p>Correo: {company.email}</p>
+          <p>RUC: {company.ruc}</p>
+          <p className="uppercase text-[8pt]">{company.direccion}</p>
         </div>
 
         <div className="divider"></div>
@@ -380,13 +389,12 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         <div className="divider"></div>
 
         <div>
-          <p className="uppercase">{client.rznSocial}</p>
-          <p className="font-bold uppercase">{client.tipoDoc}: {client.numDoc}</p>
-          <p>---------------------------------</p>
           <div className="flex justify-between">
               <span>FECHA: {formatDate(invoice.fechaEmision)}</span>
               <span>HORA: {formatTime(invoice.horaEmision)}</span>
           </div>
+          <p>CLIENTE: {client.rznSocial}</p>
+          <p>{client.tipoDoc}: {client.numDoc}</p>
         </div>
 
         <div className="divider"></div>
@@ -394,38 +402,38 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         <table className="items-table w-full">
             <thead>
                 <tr>
-                    <th className="text-left">Cant</th>
-                    <th className="text-left">U.M</th>
-                    <th className="text-left">Descripción</th>
-                    <th className="text-right">P.Unit</th>
-                    <th className="text-right">Total</th>
+                    <th className="w-[15%]">CANT</th>
+                    <th className="w-[20%]">P.UNIT</th>
+                    <th className="w-[45%]">DESCRIPCIÓN</th>
+                    <th className="w-[20%] text-right">TOTAL</th>
                 </tr>
             </thead>
             <tbody>
                 {items.map((item, index) => (
-                    <tr key={index}>
-                        <td colSpan={5} className="item-desc uppercase">{item.description}</td>
+                    <tr key={index} className="align-top">
+                        <td>{item.quantity}</td>
+                        <td>{formatCurrency(item.unitPrice)}</td>
+                        <td className="uppercase">{item.description}</td>
+                        <td className="text-right">{formatCurrency(item.total)}</td>
                     </tr>
                 ))}
-                 <tr><td colSpan={5}>&nbsp;</td></tr>
-                 <tr>
-                    <td colSpan={5}><div className="divider"></div></td>
-                </tr>
             </tbody>
         </table>
+
+        <div className="divider"></div>
         
-        <div className="space-y-1 mt-2">
-            <div className="totals-row flex justify-between">
+        <div className="space-y-1 mt-2 text-right">
+            <div className="totals-row">
                 <span>OP. GRAVADA:</span>
-                <span>(S/) {formatCurrency(totals.mtoOperGravadas)}</span>
+                <span>S/ {formatCurrency(totals.mtoOperGravadas)}</span>
             </div>
-             <div className="totals-row flex justify-between">
+             <div className="totals-row">
                 <span>I.G.V:</span>
-                <span>(S/) {formatCurrency(totals.mtoIGV)}</span>
+                <span>S/ {formatCurrency(totals.mtoIGV)}</span>
             </div>
-             <div className="totals-row total flex justify-between font-bold text-base">
+             <div className="totals-row total">
                 <span>TOTAL:</span>
-                <span>(S/) {formatCurrency(totals.mtoImpVenta)}</span>
+                <span>S/ {formatCurrency(totals.mtoImpVenta)}</span>
             </div>
         </div>
         
@@ -439,13 +447,13 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             <p><span className="font-bold">Observaciones:</span></p>
         </div>
 
-        <div className="flex flex-col items-center justify-center my-4">
+        <div className="flex flex-col items-center justify-center my-2">
             {qrData ? (
                 <canvas ref={qrCanvasRef} />
-            ) : <p className="text-center text-xs">[No se pudo generar el código QR]</p>}
+            ) : <p className="text-center text-xs legal-text">[No se pudo generar el código QR]</p>}
         </div>
 
-        <div className="text-center text-xs space-y-1">
+        <div className="text-center text-xs legal-text space-y-1">
           <p>{sunatText}</p>
           <p>Autorizado mediante Resolución 034-005-0007241</p>
         </div>
