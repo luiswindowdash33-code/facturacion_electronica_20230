@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -102,7 +103,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             throw new Error("No se pudo encontrar el nodo 'Invoice' o 'CreditNote' en el XML.");
         }
         
-        const tipoDocCod = getAttributeValue(docNode, 'listID') || getTagValue(docNode, 'cbc:InvoiceTypeCode') || getTagValue(docNode, 'cbc:CreditNoteTypeCode');
+        const tipoDocCod = getTagValue(docNode, isCreditNote ? 'cbc:CreditNoteTypeCode' : 'cbc:InvoiceTypeCode') || getAttributeValue(docNode, 'listID');
         let tipoDocString = 'COMPROBANTE ELECTRÓNICO';
         if (tipoDocCod === '01') tipoDocString = 'FACTURA DE VENTA ELECTRÓNICA';
         else if (tipoDocCod === '03') tipoDocString = 'BOLETA DE VENTA ELECTRÓNICA';
@@ -267,7 +268,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                             .items-table th, .items-table td { padding: 1px 0; vertical-align: top; }
                             .items-table .item-line td { padding-top: 5px; }
                             .items-table .description-line td { font-size: 8pt; padding-bottom: 5px; }
-                            .totals-grid { display: grid; grid-template-columns: 1fr auto; font-size: 9pt; padding: 1px 0; }
+                            .totals-grid { display: flex; justify-content: space-between; font-size: 9pt; padding: 1px 0; }
                             .totals-grid.total { font-weight: bold; font-size: 10pt; }
                             .legal-text { font-size: 7pt; text-align: center; }
                         }
@@ -339,33 +340,33 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     return (
         <div id="ticket-content" ref={ticketRef} className="font-mono text-xs text-black bg-white p-2" style={{ fontFamily: "'Courier New', Courier, monospace", fontSize: '9pt', color: 'black' }}>
             <div className="text-center space-y-px">
-                <p className="font-bold uppercase">{company.nombreComercial}</p>
-                <p className="uppercase">{company.razonSocial}</p>
-                <p>RUC: {company.ruc}</p>
-                <p className="uppercase text-[8pt]">{company.direccion}</p>
+                <p className="font-bold uppercase text-black">{company.nombreComercial}</p>
+                <p className="uppercase text-black">{company.razonSocial}</p>
+                <p className="text-black">RUC: {company.ruc}</p>
+                <p className="uppercase text-[8pt] text-black">{company.direccion}</p>
             </div>
 
             <div className="divider my-2 border-t border-dashed border-black"></div>
             
             <div className="text-center">
-                <p className="font-bold uppercase">{invoice.tipoDoc}</p>
-                <p className="font-bold">{invoice.serieCorrelativo}</p>
+                <p className="font-bold uppercase text-black">{invoice.tipoDoc}</p>
+                <p className="font-bold text-black">{invoice.serieCorrelativo}</p>
             </div>
             
             <div className="divider my-2 border-t border-dashed border-black"></div>
 
-            <div className="space-y-px">
+            <div className="space-y-px text-black">
                 <p className="uppercase">{client.rznSocial}</p>
                 <p className="uppercase">{client.tipoDoc}: {client.numDoc}</p>
             </div>
 
-            <div className="grid grid-cols-2 mt-2">
+            <div className="grid grid-cols-2 mt-2 text-black">
                  <span>FECHA: {formatDate(invoice.fechaEmision)}</span>
                  <span className="text-right">HORA: {formatTime(invoice.horaEmision)}</span>
             </div>
 
             <div className="divider mt-1 mb-1 border-t border-dashed border-black"></div>
-            <table className="w-full">
+            <table className="w-full text-black">
                 <thead>
                     <tr className="font-bold">
                         <th className="text-left w-[15%]">CANT</th>
@@ -381,7 +382,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             </table>
             <div className="divider mt-1 border-t border-dashed border-black"></div>
 
-            <table className="items-table w-full">
+            <table className="items-table w-full text-black">
                 <tbody>
                     {items.map((item, index) => (
                         <React.Fragment key={index}>
@@ -402,24 +403,24 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
 
             <div className="divider my-2 border-t border-dashed border-black"></div>
             
-            <div className="space-y-1 mt-2">
-                <div className="totals-grid">
+            <div className="space-y-1 mt-2 text-black">
+                <div className="totals-grid flex justify-between">
                     <span>TOTAL GRAVADO:</span>
-                    <span className="text-right">(S/) {formatCurrency(totals.mtoOperGravadas)}</span>
+                    <span>(S/) {formatCurrency(totals.mtoOperGravadas)}</span>
                 </div>
-                <div className="totals-grid">
+                <div className="totals-grid flex justify-between">
                     <span>I.G.V:</span>
-                    <span className="text-right">(S/) {formatCurrency(totals.mtoIGV)}</span>
+                    <span>(S/) {formatCurrency(totals.mtoIGV)}</span>
                 </div>
-                <div className="totals-grid total">
+                <div className="totals-grid total flex justify-between font-bold text-base">
                     <span>TOTAL:</span>
-                    <span className="text-right">(S/) {formatCurrency(totals.mtoImpVenta)}</span>
+                    <span>(S/) {formatCurrency(totals.mtoImpVenta)}</span>
                 </div>
             </div>
             
-            <p className="mt-2 text-xs uppercase">SON: {totals.leyenda}</p>
+            <p className="mt-2 text-xs uppercase text-black">SON: {totals.leyenda}</p>
             
-            <div className="mt-2 space-y-px">
+            <div className="mt-2 space-y-px text-black">
                 <p>FORMA DE PAGO: {payment.formaPago}</p>
                 <p>COND.VENTA: {payment.condVenta}</p>
                 <p>Observaciones: </p>
@@ -429,7 +430,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                 <canvas ref={qrCanvasRef} />
             </div>
 
-            <div className="text-center text-xs legal-text space-y-1">
+            <div className="text-center text-xs legal-text space-y-1 text-black">
                 <p>{sunatText}</p>
                 <p>Autorizado mediante Resolución 034-005-0007241</p>
             </div>
