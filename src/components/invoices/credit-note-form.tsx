@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Info, CalendarIcon, Archive, Loader2, CheckCircle, AlertTriangle } from "lucide-react";
+import { Search, Info, CalendarIcon, Archive, Loader2, CheckCircle, AlertTriangle, FileText, Receipt } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Calendar } from "../ui/calendar";
 import { cn, numberToWords } from "@/lib/utils";
@@ -283,7 +283,7 @@ export function CreditNoteForm() {
                 throw new Error(`Error en la API de n8n: ${response.status} - ${errorBody}`);
             }
 
-            const responseData = await response.json();
+            await response.json();
 
             await updateCorrelative(
                 creditNoteData.tipoDoc,
@@ -293,7 +293,7 @@ export function CreditNoteForm() {
 
             setLastSubmittedInvoice({ 
                 serie_correlativo: documentNumber,
-                xml_request_base64: responseData.xml_request_base64 || null,
+                xml_request_base64: null, 
             });
             setPollingStatus('polling');
             setConfirmationData({
@@ -327,7 +327,7 @@ export function CreditNoteForm() {
             try {
                 const { data, error } = await supabaseClient
                     .from('FACTURACION SUNAT')
-                    .select('sunat_success, pdf_url')
+                    .select('sunat_success, pdf_url, xml_request_base64')
                     .eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo)
                     .maybeSingle();
 
@@ -336,6 +336,7 @@ export function CreditNoteForm() {
                     if (data.sunat_success === true) {
                         setPollingStatus('success');
                         setPrintablePdfUrl(data.pdf_url);
+                        setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: data.xml_request_base64 }));
                         clearInterval(intervalId);
                     } else if (data.sunat_success === false) {
                         setPollingStatus('error');
@@ -597,8 +598,25 @@ export function CreditNoteForm() {
                                 </div>
                             )}
                         </div>
-                        <DialogFooter>
-                            <Button onClick={handleCloseConfirmationModal} className="w-full">OK</Button>
+                        <DialogFooter className="flex-col gap-2">
+                             <Button 
+                              onClick={() => printablePdfUrl && window.open(printablePdfUrl, '_blank')} 
+                              disabled={pollingStatus !== 'success'}
+                              className="w-full"
+                            >
+                              <FileText className="mr-2 h-4 w-4" />
+                              Imprimir A4
+                            </Button>
+                            <Button 
+                              variant="secondary" 
+                              onClick={() => setIsTicketModalOpen(true)}
+                              disabled={pollingStatus !== 'success' || !lastSubmittedInvoice?.xml_request_base64}
+                              className="w-full"
+                            >
+                              <Receipt className="mr-2 h-4 w-4" />
+                              Imprimir Ticket
+                            </Button>
+                            <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Cerrar</Button>
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
