@@ -17,9 +17,8 @@ interface TicketDialogProps {
 
 interface ParsedData {
   company: {
-    ruc: string;
     nombreComercial: string;
-    razonSocial: string;
+    ruc: string;
     direccion: string;
   };
   invoice: {
@@ -104,11 +103,16 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         }
         
         const tipoDocCod = getTagValue(docNode, isCreditNote ? 'cbc:CreditNoteTypeCode' : 'cbc:InvoiceTypeCode') || getAttributeValue(docNode, 'listID', 'cbc:InvoiceTypeCode');
-        let tipoDocString = 'COMPROBANTE ELECTRÓNICO';
-        if (tipoDocCod === '01') tipoDocString = 'FACTURA DE VENTA ELECTRÓNICA';
-        else if (tipoDocCod === '03') tipoDocString = 'BOLETA DE VENTA ELECTRÓNICA';
-        else if (tipoDocCod === '07') tipoDocString = 'NOTA DE CRÉDITO ELECTRÓNICA';
         
+        let tipoDocString = 'COMPROBANTE ELECTRÓNICO';
+        if (isCreditNote) {
+            tipoDocString = 'NOTA DE CRÉDITO ELECTRÓNICA';
+        } else if (tipoDocCod === '01') {
+            tipoDocString = 'FACTURA DE VENTA ELECTRÓNICA';
+        } else if (tipoDocCod === '03') {
+            tipoDocString = 'BOLETA DE VENTA ELECTRÓNICA';
+        }
+
         const supplierParty = docNode.getElementsByTagName('cac:AccountingSupplierParty')[0];
         const customerParty = docNode.getElementsByTagName('cac:AccountingCustomerParty')[0];
         const itemNodes = docNode.getElementsByTagName(isCreditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine');
@@ -148,7 +152,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const totalTaxNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
         const totalIgv = parseFloat(totalTaxNode ? getTagValue(totalTaxNode, 'cbc:TaxAmount') : '0');
         
-        const monetaryTotalNode = docNode.getElementsByTagName(isCreditNote ? 'cac:LegalMonetaryTotal' : 'cac:LegalMonetaryTotal')[0];
+        const monetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0];
         const totalVenta = parseFloat(monetaryTotalNode ? getTagValue(monetaryTotalNode, 'cbc:PayableAmount') : '0');
         
         let totalGravada;
@@ -172,7 +176,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           company: {
             ruc: companyRuc,
             nombreComercial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
-            razonSocial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
             direccion: getTagValue(supplierParty?.getElementsByTagName('cac:RegistrationAddress')[0], 'cbc:Line'),
           },
           invoice: {
@@ -346,7 +349,7 @@ qrData: qrData,
     const sunatText = `Representación Impresa de la ${invoice.tipoDoc}, consulte su validez en www.sunat.gob.pe`;
 
     return (
-        <div id="ticket-content" ref={ticketRef} className="font-mono text-xs p-2 text-black" style={{ fontFamily: "'Courier New', Courier, monospace", background: 'white' }}>
+        <div id="ticket-content" ref={ticketRef} className="font-mono text-xs p-2" style={{ fontFamily: "'Courier New', Courier, monospace", background: 'white' }}>
             <div className="text-center space-y-px">
                 <p className="font-bold uppercase text-black text-sm">{company.nombreComercial}</p>
                 <p className="text-black">RUC: {company.ruc}</p>
@@ -412,19 +415,19 @@ qrData: qrData,
 
             <div className="divider my-2 border-t border-dashed border-black"></div>
             
-             <div className="space-y-1 mt-2 font-mono">
-                <div className="flex justify-between">
-                    <span className="text-black font-bold">TOTAL GRAVADO:</span>
-                    <span className="text-black font-bold">(S/) {formatCurrency(totals.mtoOperGravadas)}</span>
-                </div>
-                <div className="flex justify-between">
-                    <span className="text-black font-bold">I.G.V:</span>
-                    <span className="text-black font-bold">(S/) {formatCurrency(totals.mtoIGV)}</span>
-                </div>
-                <div className="flex justify-between font-bold text-base">
-                    <span className="text-black">TOTAL:</span>
-                    <span className="text-black">(S/) {formatCurrency(totals.mtoImpVenta)}</span>
-                </div>
+            <div className="space-y-1 mt-2 font-mono">
+              <div className="flex justify-between">
+                  <span className="text-black font-bold">TOTAL GRAVADO:</span>
+                  <span className="text-black font-bold">(S/) {formatCurrency(totals.mtoOperGravadas)}</span>
+              </div>
+              <div className="flex justify-between">
+                  <span className="text-black font-bold">I.G.V:</span>
+                  <span className="text-black font-bold">(S/) {formatCurrency(totals.mtoIGV)}</span>
+              </div>
+              <div className="flex justify-between font-bold text-base">
+                  <span className="text-black">TOTAL:</span>
+                  <span className="text-black">(S/) {formatCurrency(totals.mtoImpVenta)}</span>
+              </div>
             </div>
             
             <p className="mt-2 text-xs uppercase text-black">SON: {totals.leyenda}</p>
@@ -467,5 +470,3 @@ qrData: qrData,
     </Dialog>
   );
 }
-
-    
