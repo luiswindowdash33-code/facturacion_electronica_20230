@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -195,6 +194,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           issueDate,
           clientTipoDocCod,
           clientNumDoc,
+          digestValue
         ];
             
         if (qrParts.every(p => p !== undefined && p !== null && p !== '')) {
