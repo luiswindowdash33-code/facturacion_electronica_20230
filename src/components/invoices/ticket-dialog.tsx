@@ -197,7 +197,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         
         setParsedData(data);
         
-        // Use setTimeout to ensure canvas is ready in the DOM after state update
         setTimeout(() => {
             if (qrCanvasRef.current && data.qrData) {
                 QRCode.toCanvas(qrCanvasRef.current, data.qrData, { width: 120, margin: 1, errorCorrectionLevel: 'H' }, (error) => {
@@ -268,8 +267,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                             .items-table th, .items-table td { padding: 1px 0; vertical-align: top; }
                             .items-table .item-line td { padding-top: 5px; }
                             .items-table .description-line td { font-size: 8pt; padding-bottom: 5px; }
-                            .totals-row { display: grid; grid-template-columns: 1fr auto; font-size: 9pt; padding: 1px 0;}
-                            .totals-row.total { font-weight: bold; font-size: 10pt; }
+                            .totals-grid { display: grid; grid-template-columns: 1fr auto; font-size: 9pt; padding: 1px 0; }
+                            .totals-grid.total { font-weight: bold; font-size: 10pt; }
                             .legal-text { font-size: 7pt; text-align: center; }
                         }
                     </style>
@@ -355,28 +354,28 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             
             <div className="divider my-2 border-t border-dashed border-black"></div>
 
-            <div className="text-center">
+            <div className="space-y-px">
                 <p className="uppercase">{client.rznSocial}</p>
                 <p className="uppercase">{client.tipoDoc}: {client.numDoc}</p>
             </div>
 
-            <div className="flex justify-between mt-2">
+            <div className="grid grid-cols-2 mt-2">
                  <span>FECHA: {formatDate(invoice.fechaEmision)}</span>
-                 <span>HORA: {formatTime(invoice.horaEmision)}</span>
+                 <span className="text-right">HORA: {formatTime(invoice.horaEmision)}</span>
             </div>
 
             <div className="divider mt-1 mb-1 border-t border-dashed border-black"></div>
             <table className="w-full">
                 <thead>
-                    <tr>
-                        <th className="text-left font-bold w-[15%]">CANT</th>
-                        <th className="text-left font-bold w-[15%]">U.M</th>
-                        <th className="text-left font-bold">COD</th>
-                        <th className="text-right font-bold w-[20%]">PRECIO</th>
-                        <th className="text-right font-bold w-[20%]">TOTAL</th>
+                    <tr className="font-bold">
+                        <th className="text-left w-[15%]">CANT</th>
+                        <th className="text-left w-[15%]">U.M</th>
+                        <th className="text-left">COD</th>
+                        <th className="text-right w-[20%]">PRECIO</th>
+                        <th className="text-right w-[20%]">TOTAL</th>
                     </tr>
-                     <tr>
-                        <th colSpan={5} className="text-left font-bold">DESCRIPCION</th>
+                     <tr className="font-bold">
+                        <th colSpan={5} className="text-left">DESCRIPCION</th>
                     </tr>
                 </thead>
             </table>
@@ -404,15 +403,15 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             <div className="divider my-2 border-t border-dashed border-black"></div>
             
             <div className="space-y-1 mt-2">
-                <div className="totals-row">
+                <div className="totals-grid">
                     <span>TOTAL GRAVADO:</span>
                     <span className="text-right">(S/) {formatCurrency(totals.mtoOperGravadas)}</span>
                 </div>
-                <div className="totals-row">
+                <div className="totals-grid">
                     <span>I.G.V:</span>
                     <span className="text-right">(S/) {formatCurrency(totals.mtoIGV)}</span>
                 </div>
-                <div className="totals-row total">
+                <div className="totals-grid total">
                     <span>TOTAL:</span>
                     <span className="text-right">(S/) {formatCurrency(totals.mtoImpVenta)}</span>
                 </div>
@@ -420,7 +419,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             
             <p className="mt-2 text-xs uppercase">SON: {totals.leyenda}</p>
             
-            <div className="mt-2">
+            <div className="mt-2 space-y-px">
                 <p>FORMA DE PAGO: {payment.formaPago}</p>
                 <p>COND.VENTA: {payment.condVenta}</p>
                 <p>Observaciones: </p>
