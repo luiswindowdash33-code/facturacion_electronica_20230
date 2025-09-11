@@ -338,10 +338,9 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     const sunatText = `Representación Impresa de la ${invoice.tipoDoc}, consulte su validez en www.sunat.gob.pe`;
 
     return (
-        <div id="ticket-content" ref={ticketRef} className="font-mono text-xs text-black bg-white p-2" style={{ fontFamily: "'Courier New', Courier, monospace", fontSize: '9pt', color: 'black' }}>
+        <div id="ticket-content" ref={ticketRef} className="font-mono text-xs bg-white p-2" style={{ fontFamily: "'Courier New', Courier, monospace" }}>
             <div className="text-center space-y-px">
                 <p className="font-bold uppercase text-black">{company.nombreComercial}</p>
-                <p className="uppercase text-black">{company.razonSocial}</p>
                 <p className="text-black">RUC: {company.ruc}</p>
                 <p className="uppercase text-[8pt] text-black">{company.direccion}</p>
             </div>
@@ -405,12 +404,12 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             
             <div className="space-y-1 mt-2 text-black">
                 <div className="totals-grid flex justify-between">
-                    <span>TOTAL GRAVADO:</span>
-                    <span>(S/) {formatCurrency(totals.mtoOperGravadas)}</span>
+                    <span className="font-bold">TOTAL GRAVADO:</span>
+                    <span className="font-bold">(S/) {formatCurrency(totals.mtoOperGravadas)}</span>
                 </div>
                 <div className="totals-grid flex justify-between">
-                    <span>I.G.V:</span>
-                    <span>(S/) {formatCurrency(totals.mtoIGV)}</span>
+                    <span className="font-bold">I.G.V:</span>
+                    <span className="font-bold">(S/) {formatCurrency(totals.mtoIGV)}</span>
                 </div>
                 <div className="totals-grid total flex justify-between font-bold text-base">
                     <span>TOTAL:</span>
