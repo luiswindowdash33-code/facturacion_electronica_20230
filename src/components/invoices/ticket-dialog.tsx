@@ -19,6 +19,7 @@ interface ParsedData {
   company: {
     ruc: string;
     nombreComercial: string;
+    razonSocial: string;
     direccion: string;
   };
   invoice: {
@@ -171,6 +172,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           company: {
             ruc: companyRuc,
             nombreComercial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
+            razonSocial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
             direccion: getTagValue(supplierParty?.getElementsByTagName('cac:RegistrationAddress')[0], 'cbc:Line'),
           },
           invoice: {
@@ -199,7 +201,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             formaPago: 'EFECTIVO',
             condVenta: 'CONTADO',
           },
-          qrData: qrData,
+qrData: qrData,
         };
         
         setParsedData(data);
@@ -344,7 +346,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     const sunatText = `Representación Impresa de la ${invoice.tipoDoc}, consulte su validez en www.sunat.gob.pe`;
 
     return (
-        <div id="ticket-content" ref={ticketRef} className="font-mono text-xs bg-white p-2" style={{ fontFamily: "'Courier New', Courier, monospace" }}>
+        <div id="ticket-content" ref={ticketRef} className="font-mono text-xs p-2 text-black" style={{ fontFamily: "'Courier New', Courier, monospace", background: 'white' }}>
             <div className="text-center space-y-px">
                 <p className="font-bold uppercase text-black text-sm">{company.nombreComercial}</p>
                 <p className="text-black">RUC: {company.ruc}</p>
@@ -357,11 +359,18 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                 <p className="font-bold uppercase text-black">{invoice.tipoDoc}</p>
                 <p className="font-bold text-black">{invoice.serieCorrelativo}</p>
             </div>
+
+            {invoice.docAfectado && (
+              <>
+                 <div className="divider my-2 border-t border-dashed border-black"></div>
+                 <p className="text-center text-black font-bold uppercase">Documento que Modifica: {invoice.docAfectado}</p>
+              </>
+            )}
             
             <div className="divider my-2 border-t border-dashed border-black"></div>
 
             <div className="space-y-px text-black">
-                <p className="uppercase">{client.rznSocial}</p>
+                <p className="uppercase">CLIENTE: {client.rznSocial}</p>
                 <p className="uppercase">{client.tipoDoc}: {client.numDoc}</p>
             </div>
 
@@ -375,13 +384,9 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                 <thead>
                     <tr className="font-bold">
                         <th className="text-left w-[15%]">CANT</th>
-                        <th className="text-left w-[15%]">U.M</th>
-                        <th className="text-left">COD</th>
-                        <th className="text-right w-[20%]">PRECIO</th>
-                        <th className="text-right w-[20%]">TOTAL</th>
-                    </tr>
-                     <tr className="font-bold">
-                        <th colSpan={5} className="text-left">DESCRIPCION</th>
+                        <th className="text-left w-[55%]">DESCRIPCION</th>
+                        <th className="text-right w-[15%]">P.UNIT</th>
+                        <th className="text-right w-[15%]">TOTAL</th>
                     </tr>
                 </thead>
             </table>
@@ -392,14 +397,13 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                     {items.map((item, index) => (
                         <React.Fragment key={index}>
                           <tr className="item-line">
-                              <td>{item.quantity}</td>
-                              <td>{item.unit}</td>
-                              <td>{item.code}</td>
-                              <td className="text-right">{formatCurrency(item.unitPrice)}</td>
-                              <td className="text-right">{formatCurrency(item.total)}</td>
+                              <td className="align-top">{item.quantity}</td>
+                              <td className="uppercase align-top">{item.description}</td>
+                              <td className="text-right align-top">{formatCurrency(item.unitPrice)}</td>
+                              <td className="text-right align-top">{formatCurrency(item.total)}</td>
                           </tr>
                           <tr className="description-line">
-                              <td colSpan={5} className="uppercase">{item.description}</td>
+                              <td colSpan={5} className="uppercase text-gray-700">CÓDIGO: {item.code}</td>
                           </tr>
                         </React.Fragment>
                     ))}
@@ -410,12 +414,12 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             
              <div className="space-y-1 mt-2 font-mono">
                 <div className="flex justify-between">
-                    <span className="text-black">TOTAL GRAVADO:</span>
-                    <span className="text-black">(S/) {formatCurrency(totals.mtoOperGravadas)}</span>
+                    <span className="text-black font-bold">TOTAL GRAVADO:</span>
+                    <span className="text-black font-bold">(S/) {formatCurrency(totals.mtoOperGravadas)}</span>
                 </div>
                 <div className="flex justify-between">
-                    <span className="text-black">I.G.V:</span>
-                    <span className="text-black">(S/) {formatCurrency(totals.mtoIGV)}</span>
+                    <span className="text-black font-bold">I.G.V:</span>
+                    <span className="text-black font-bold">(S/) {formatCurrency(totals.mtoIGV)}</span>
                 </div>
                 <div className="flex justify-between font-bold text-base">
                     <span className="text-black">TOTAL:</span>
@@ -463,3 +467,5 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     </Dialog>
   );
 }
+
+    
