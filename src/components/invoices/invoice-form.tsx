@@ -333,7 +333,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const currentCorrelative = String(correlativo).padStart(8, '0');
+    const currentCorrelative = String(correlative).padStart(8, '0');
     const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
     const formaPagoSunat = 'Contado';
@@ -349,7 +349,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       tipoOperacion: "0101",
       tipoDoc: tipoDocCod,
       serie: fullSerie,
-      correlativo: currentCorrelativo,
+      correlativo: currentCorrelative,
       fechaEmision: formattedDate,
       formaPago: {
         moneda: "PEN",
@@ -823,3 +823,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
