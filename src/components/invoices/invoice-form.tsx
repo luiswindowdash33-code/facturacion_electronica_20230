@@ -228,7 +228,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       try {
         const { data, error } = await supabaseClient
           .from('FACTURACION SUNAT')
-          .select('sunat_success, pdf_url')
+          .select('sunat_success, pdf_url, xml_request_base64')
           .eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo)
           .maybeSingle();
 
@@ -243,6 +243,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           if (data.sunat_success === true) {
             setPollingStatus('success');
             setPrintablePdfUrl(data.pdf_url);
+            setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: data.xml_request_base64 }));
             clearInterval(intervalId);
             return;
           } else if (data.sunat_success === false) {
@@ -332,7 +333,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const currentCorrelative = String(correlative).padStart(8, '0');
+    const currentCorrelative = String(correlativo).padStart(8, '0');
     const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
     const formaPagoSunat = 'Contado';
@@ -348,7 +349,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       tipoOperacion: "0101",
       tipoDoc: tipoDocCod,
       serie: fullSerie,
-      correlativo: currentCorrelative,
+      correlativo: currentCorrelativo,
       fechaEmision: formattedDate,
       formaPago: {
         moneda: "PEN",
