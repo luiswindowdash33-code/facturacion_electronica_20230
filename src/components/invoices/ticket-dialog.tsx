@@ -18,7 +18,6 @@ interface TicketDialogProps {
 interface ParsedData {
   company: {
     ruc: string;
-    razonSocial: string;
     nombreComercial: string;
     direccion: string;
   };
@@ -148,9 +147,17 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const totalTaxNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
         const totalIgv = parseFloat(totalTaxNode ? getTagValue(totalTaxNode, 'cbc:TaxAmount') : '0');
         
-        const monetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0];
+        const monetaryTotalNode = docNode.getElementsByTagName(isCreditNote ? 'cac:LegalMonetaryTotal' : 'cac:LegalMonetaryTotal')[0];
         const totalVenta = parseFloat(monetaryTotalNode ? getTagValue(monetaryTotalNode, 'cbc:PayableAmount') : '0');
-        const totalGravada = parseFloat(monetaryTotalNode ? getTagValue(monetaryTotalNode, 'cbc:LineExtensionAmount') : '0');
+        
+        let totalGravada;
+        if(isCreditNote) {
+            const taxSubtotalNode = totalTaxNode?.getElementsByTagName('cac:TaxSubtotal')[0];
+            totalGravada = parseFloat(taxSubtotalNode ? getTagValue(taxSubtotalNode, 'cbc:TaxableAmount') : '0');
+        } else {
+            totalGravada = parseFloat(monetaryTotalNode ? getTagValue(monetaryTotalNode, 'cbc:LineExtensionAmount') : '0');
+        }
+
 
         const noteNodes = Array.from(docNode.getElementsByTagName('cbc:Note'));
         const leyendaNode = noteNodes.find(node => getAttributeValue(node, 'languageLocaleID') === '1000');
@@ -163,8 +170,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const data: ParsedData = {
           company: {
             ruc: companyRuc,
-            razonSocial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
-            nombreComercial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyName')[0], 'cbc:Name') || getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
+            nombreComercial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
             direccion: getTagValue(supplierParty?.getElementsByTagName('cac:RegistrationAddress')[0], 'cbc:Line'),
           },
           invoice: {
@@ -402,18 +408,18 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
 
             <div className="divider my-2 border-t border-dashed border-black"></div>
             
-            <div className="space-y-1 mt-2">
-                <div className="flex justify-between font-bold text-black">
-                    <span>TOTAL GRAVADO:</span>
-                    <span>(S/) {formatCurrency(totals.mtoOperGravadas)}</span>
+             <div className="space-y-1 mt-2 font-mono">
+                <div className="flex justify-between">
+                    <span className="text-black">TOTAL GRAVADO:</span>
+                    <span className="text-black">(S/) {formatCurrency(totals.mtoOperGravadas)}</span>
                 </div>
-                <div className="flex justify-between font-bold text-black">
-                    <span>I.G.V:</span>
-                    <span>(S/) {formatCurrency(totals.mtoIGV)}</span>
+                <div className="flex justify-between">
+                    <span className="text-black">I.G.V:</span>
+                    <span className="text-black">(S/) {formatCurrency(totals.mtoIGV)}</span>
                 </div>
-                <div className="flex justify-between font-bold text-black text-base">
-                    <span>TOTAL:</span>
-                    <span>(S/) {formatCurrency(totals.mtoImpVenta)}</span>
+                <div className="flex justify-between font-bold text-base">
+                    <span className="text-black">TOTAL:</span>
+                    <span className="text-black">(S/) {formatCurrency(totals.mtoImpVenta)}</span>
                 </div>
             </div>
             
@@ -457,5 +463,3 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     </Dialog>
   );
 }
-
-    
