@@ -43,6 +43,7 @@ interface ParsedData {
     mtoImpVenta: number;
     leyenda: string;
   };
+  qrData: string;
 }
 
 export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) {
@@ -53,7 +54,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    const parseXmlAndGenerateQr = async () => {
+    const parseXml = async () => {
       setLoading(true);
       setParsedData(null);
       
@@ -150,6 +151,21 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const leyendaNode = noteNodes.find(node => node.getAttribute('languageLocaleID') === '1000');
         const leyenda = leyendaNode?.textContent?.trim() || '';
         
+        const [serie, numero] = (serieCorrelativo || '').split('-');
+        const qrParts = [
+          companyRuc,
+          tipoDocCod,
+          serie,
+          numero,
+          totalIgv.toFixed(2),
+          totalVenta.toFixed(2),
+          issueDate,
+          clientTipoDocCod,
+          clientNumDoc,
+        ];
+        
+        const qrData = qrParts.join('|');
+        
         const data: ParsedData = {
           company: {
             ruc: companyRuc,
@@ -179,32 +195,20 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             mtoImpVenta: totalVenta,
             leyenda: leyenda,
           },
+          qrData: qrData,
         };
         
         setParsedData(data);
-
-        // --- QR Generation Logic ---
-        const [serie, numero] = (serieCorrelativo || '').split('-');
-        const qrParts = [
-          companyRuc,
-          tipoDocCod,
-          serie,
-          numero,
-          totalIgv.toFixed(2),
-          totalVenta.toFixed(2),
-          issueDate,
-          clientTipoDocCod,
-          clientNumDoc,
-        ];
         
-        if (qrParts.every(p => p !== undefined && p !== null && p !== '') && digestValue && qrCanvasRef.current) {
-            const qrData = `${qrParts.join('|')}|${digestValue}|`;
-            try {
-              await QRCode.toCanvas(qrCanvasRef.current, qrData, { width: 120, margin: 1, errorCorrectionLevel: 'H' });
-            } catch (err) {
-              console.error("Error al generar QR:", err);
+        // Use setTimeout to ensure canvas is ready in the DOM
+        setTimeout(() => {
+            if (qrCanvasRef.current && data.qrData) {
+                QRCode.toCanvas(qrCanvasRef.current, data.qrData, { width: 120, margin: 1, errorCorrectionLevel: 'H' }, (error) => {
+                    if (error) console.error("Error al generar QR:", error);
+                });
             }
-        }
+        }, 0);
+
 
       } catch (error: any) {
         console.error("Failed to parse XML:", error);
@@ -220,7 +224,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     };
 
     if (isOpen) {
-      parseXmlAndGenerateQr();
+      parseXml();
     }
   }, [isOpen, xmlBase64, toast]);
 
