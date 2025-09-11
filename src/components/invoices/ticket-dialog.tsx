@@ -20,9 +20,6 @@ interface ParsedData {
     razonSocial: string;
     nombreComercial: string;
     direccion: string;
-    telefono?: string;
-    email?: string;
-    web?: string;
   };
   invoice: {
     serieCorrelativo: string;
@@ -117,8 +114,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
 
         const items = Array.from(itemNodes).map(item => {
           const priceNode = item.getElementsByTagName('cac:Price')[0];
-          // For unit price, we should use mtoValorUnitario from the XML details for better precision
-          const valorUnitario = parseFloat(getTagValue(item, 'cbc:PriceAmount') || getTagValue(priceNode, 'cbc:PriceAmount') || '0');
+          const valorUnitario = parseFloat(getTagValue(priceNode, 'cbc:PriceAmount') || '0');
           const quantity = parseFloat(getTagValue(item, isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || '0');
           const lineTotal = parseFloat(getTagValue(item, 'cbc:LineExtensionAmount') || '0');
           
@@ -161,8 +157,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         
         const [serie, numero] = (serieCorrelativo || '').split('-');
         
-        const qrData = `https://www.sunat.gob.pe/ol-ti-itcpfegem/billConsult.htm?accion=consFacturaElectronica&nroRuc=${companyRuc}&tipo=${tipoDocCod}&serie=${serie}&numero=${numero}&fechaEmision=${issueDate}&monto=${totalVenta.toFixed(2)}&codigo=${digestValue}`;
-
+        const qrData = `${companyRuc}|${tipoDocCod}|${serie}|${numero}|${totalIgv.toFixed(2)}|${totalVenta.toFixed(2)}|${issueDate}|${clientTipoDocCod}|${clientNumDoc}|${digestValue}`;
+        
         const data: ParsedData = {
           company: {
             ruc: companyRuc,
@@ -193,8 +189,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             leyenda: leyenda,
           },
           payment: {
-            formaPago: 'EFECTIVO', // Hardcoded as per image
-            condVenta: 'CONTADO',  // Hardcoded as per image
+            formaPago: 'EFECTIVO',
+            condVenta: 'CONTADO',
           },
           qrData: qrData,
         };
@@ -262,17 +258,18 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                                 font-size: 9pt;
                                 color: #000;
                             }
-                             #ticket-content { width: 100%; }
+                            #ticket-content { width: 100%; }
                             .text-center { text-align: center; }
                             .text-right { text-align: right; }
                             .font-bold { font-weight: bold; }
                             .uppercase { text-transform: uppercase; }
                             .divider { border-top: 1px dashed #000; margin: 5px 0; }
-                             .items-table { width: 100%; border-collapse: collapse; font-size: 8pt; margin-top: 5px; }
-                            .items-table th { text-align: left; border-bottom: 1px solid #000; }
-                            .items-table td { padding: 1px 0; vertical-align: top; }
-                             .totals-row { display: grid; grid-template-columns: 1fr auto; font-size: 9pt; padding: 1px 0;}
-                            .totals-row.total { font-weight: bold; }
+                            .items-table { width: 100%; border-collapse: collapse; font-size: 8pt; margin-top: 5px; }
+                            .items-table th, .items-table td { padding: 1px 0; vertical-align: top; }
+                            .items-table .item-line td { padding-top: 5px; }
+                            .items-table .description-line td { font-size: 8pt; padding-bottom: 5px; }
+                            .totals-row { display: grid; grid-template-columns: 1fr auto; font-size: 9pt; padding: 1px 0;}
+                            .totals-row.total { font-weight: bold; font-size: 10pt; }
                             .legal-text { font-size: 7pt; text-align: center; }
                         }
                     </style>
@@ -341,78 +338,71 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     const sunatText = `Representación Impresa de la ${invoice.tipoDoc}, consulte su validez en www.sunat.gob.pe`;
 
     return (
-        <div id="ticket-content" ref={ticketRef} className="font-mono text-xs text-black bg-white p-2" style={{ fontFamily: "'Courier New', Courier, monospace", fontSize: '9pt' }}>
-            {/* Company Info */}
+        <div id="ticket-content" ref={ticketRef} className="font-mono text-xs text-black bg-white p-2" style={{ fontFamily: "'Courier New', Courier, monospace", fontSize: '9pt', color: 'black' }}>
             <div className="text-center space-y-px">
-                <p className="font-bold uppercase text-sm">{company.nombreComercial}</p>
+                <p className="font-bold uppercase">{company.nombreComercial}</p>
                 <p className="uppercase">{company.razonSocial}</p>
                 <p>RUC: {company.ruc}</p>
                 <p className="uppercase text-[8pt]">{company.direccion}</p>
             </div>
 
-            <div className="divider my-2"></div>
+            <div className="divider my-2 border-t border-dashed border-black"></div>
             
-            {/* Document Info */}
             <div className="text-center">
                 <p className="font-bold uppercase">{invoice.tipoDoc}</p>
                 <p className="font-bold">{invoice.serieCorrelativo}</p>
             </div>
             
-            <div className="divider my-2"></div>
+            <div className="divider my-2 border-t border-dashed border-black"></div>
 
-            {/* Client Info */}
             <div className="text-center">
                 <p className="uppercase">{client.rznSocial}</p>
                 <p className="uppercase">{client.tipoDoc}: {client.numDoc}</p>
             </div>
 
-            {/* Date/Time */}
             <div className="flex justify-between mt-2">
                  <span>FECHA: {formatDate(invoice.fechaEmision)}</span>
                  <span>HORA: {formatTime(invoice.horaEmision)}</span>
             </div>
 
-            {/* Items Table Header */}
-            <div className="divider mt-1 mb-1"></div>
+            <div className="divider mt-1 mb-1 border-t border-dashed border-black"></div>
             <table className="w-full">
                 <thead>
                     <tr>
-                        <th className="text-left w-[15%]">CANT</th>
-                        <th className="text-left w-[15%]">U.M</th>
-                        <th className="text-left">COD</th>
-                        <th className="text-right w-[20%]">PRECIO</th>
-                        <th className="text-right w-[20%]">TOTAL</th>
+                        <th className="text-left font-bold w-[15%]">CANT</th>
+                        <th className="text-left font-bold w-[15%]">U.M</th>
+                        <th className="text-left font-bold">COD</th>
+                        <th className="text-right font-bold w-[20%]">PRECIO</th>
+                        <th className="text-right font-bold w-[20%]">TOTAL</th>
                     </tr>
-                    <tr>
-                        <th colSpan={5} className="text-left">DESCRIPCION</th>
+                     <tr>
+                        <th colSpan={5} className="text-left font-bold">DESCRIPCION</th>
                     </tr>
                 </thead>
             </table>
-            <div className="divider mt-1"></div>
+            <div className="divider mt-1 border-t border-dashed border-black"></div>
 
-            {/* Items Table Body */}
             <table className="items-table w-full">
                 <tbody>
                     {items.map((item, index) => (
                         <React.Fragment key={index}>
-                          <tr className="align-top">
-                              <td className="w-[15%]">{item.quantity}</td>
-                              <td className="w-[15%]">{item.unit}</td>
+                          <tr className="item-line">
+                              <td>{item.quantity}</td>
+                              <td>{item.unit}</td>
                               <td>{item.code}</td>
-                              <td className="text-right w-[20%]">{formatCurrency(item.unitPrice)}</td>
-                              <td className="text-right w-[20%]">{formatCurrency(item.total)}</td>
+                              <td className="text-right">{formatCurrency(item.unitPrice)}</td>
+                              <td className="text-right">{formatCurrency(item.total)}</td>
                           </tr>
-                          <tr>
-                              <td colSpan={5} className="text-left uppercase text-[8pt]">{item.description}</td>
+                          <tr className="description-line">
+                              <td colSpan={5} className="uppercase">{item.description}</td>
                           </tr>
                         </React.Fragment>
                     ))}
                 </tbody>
             </table>
 
-            <div className="divider my-2"></div>
+            <div className="divider my-2 border-t border-dashed border-black"></div>
             
-            {/* Totals */}
             <div className="space-y-1 mt-2">
                 <div className="totals-row">
                     <span>TOTAL GRAVADO:</span>
@@ -422,7 +412,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                     <span>I.G.V:</span>
                     <span className="text-right">(S/) {formatCurrency(totals.mtoIGV)}</span>
                 </div>
-                <div className="totals-row total text-base">
+                <div className="totals-row total">
                     <span>TOTAL:</span>
                     <span className="text-right">(S/) {formatCurrency(totals.mtoImpVenta)}</span>
                 </div>
@@ -430,19 +420,16 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             
             <p className="mt-2 text-xs uppercase">SON: {totals.leyenda}</p>
             
-            {/* Payment Info */}
             <div className="mt-2">
                 <p>FORMA DE PAGO: {payment.formaPago}</p>
                 <p>COND.VENTA: {payment.condVenta}</p>
                 <p>Observaciones: </p>
             </div>
             
-            {/* QR Code */}
             <div className="flex flex-col items-center justify-center my-2">
                 <canvas ref={qrCanvasRef} />
             </div>
 
-            {/* Legal Text */}
             <div className="text-center text-xs legal-text space-y-1">
                 <p>{sunatText}</p>
                 <p>Autorizado mediante Resolución 034-005-0007241</p>
