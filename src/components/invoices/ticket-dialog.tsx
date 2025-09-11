@@ -59,20 +59,22 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
   useEffect(() => {
     const parseXml = () => {
       setLoading(true);
+      setParsedData(null);
+      
       if (typeof xmlBase64 !== 'string' || !xmlBase64) {
         toast({
           variant: 'destructive',
           title: 'Error de Ticket',
           description: 'La información del comprobante (XML) no está disponible.',
         });
-        setParsedData(null);
         setLoading(false);
         return;
       }
 
       try {
         const parser = new DOMParser();
-        const xmlDoc = parser.parseFromString(xmlBase64, "application/xml");
+        const xmlString = atob(xmlBase64);
+        const xmlDoc = parser.parseFromString(xmlString, "application/xml");
         
         const errorNode = xmlDoc.querySelector('parsererror');
         if (errorNode) {
@@ -131,7 +133,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const issueTime = getTagValue(docNode, 'cbc:IssueTime');
         
         const signatureExtension = Array.from(docNode.getElementsByTagName('ext:UBLExtension')).find(ext => ext.innerHTML.includes('ds:Signature'));
-        const digestValue = getTagValue(signatureExtension, 'ds:DigestValue');
+        const digestValue = getTagValue(signatureExtension?.querySelector('ds\\:DigestValue, DigestValue'), 'ds:DigestValue') || getTagValue(signatureExtension, 'DigestValue');
         
         const totalTaxNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
         const totalIgv = parseFloat(getTagValue(totalTaxNode, 'cbc:TaxAmount'));
@@ -196,9 +198,10 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           issueDate,
           clientTipoDocCod,
           clientNumDoc,
+          digestValue
         ];
             
-        if (qrParts.every(p => p !== undefined && p !== '')) {
+        if (qrParts.every(p => p !== undefined && p !== null && p !== '')) {
             data.qrData = qrParts.join('|');
         }
 
@@ -224,7 +227,10 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
   useEffect(() => {
     if (parsedData?.qrData && qrCanvasRef.current) {
         QRCode.toCanvas(qrCanvasRef.current, parsedData.qrData, { width: 120, margin: 1, errorCorrectionLevel: 'H' }, (error) => {
-            if (error) console.error("Error al generar QR:", error);
+            if (error) {
+              console.error("Error al generar QR:", error);
+              setParsedData(prev => prev ? ({ ...prev, qrData: undefined }) : null);
+            }
         });
     }
   }, [parsedData]);
@@ -262,7 +268,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                                 font-size: 9pt;
                                 color: #000;
                             }
-                            #ticket-content {
+                             #ticket-content {
                                 width: 100%;
                             }
                             .text-center { text-align: center; }
@@ -366,108 +372,99 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     }
     
     const { company, invoice, client, items, totals, qrData } = parsedData;
-
     const sunatText = `Representación Impresa de la ${invoice.tipoDoc}, consulte su validez en www.sunat.gob.pe`;
 
     return (
-      <div id="ticket-content" ref={ticketRef} className="font-mono text-xs text-black bg-white p-2" style={{ fontFamily: "'Courier New', Courier, monospace", fontSize: '9pt' }}>
-        <div className="text-center space-y-px">
-          <p className="font-bold uppercase">{company.nombreComercial}</p>
-          <p>RUC: {company.ruc}</p>
-          <p className="uppercase text-[8pt]">{company.direccion}</p>
-        </div>
+        <div id="ticket-content" ref={ticketRef} className="font-mono text-xs text-black bg-white p-2" style={{ fontFamily: "'Courier New', Courier, monospace", fontSize: '9pt' }}>
+            <div className="text-center space-y-px">
+                <p className="font-bold uppercase text-sm">{company.nombreComercial}</p>
+                <p className="uppercase">{company.razonSocial}</p>
+                <p>RUC: {company.ruc}</p>
+                <p className="uppercase text-[8pt]">{company.direccion}</p>
+            </div>
 
-        <div className="divider my-2"></div>
-        
-        <div className="text-center">
-          <p className="font-bold uppercase">{invoice.tipoDoc}</p>
-          <p className="font-bold">{invoice.serieCorrelativo}</p>
-        </div>
-        
-        <div className="divider my-2"></div>
+            <div className="divider my-2"></div>
+            
+            <div className="text-center">
+                <p className="font-bold uppercase">{invoice.tipoDoc}</p>
+                <p className="font-bold">{invoice.serieCorrelativo}</p>
+            </div>
+            
+            <div className="divider my-2"></div>
 
-        <div>
-          <div className="flex justify-between">
-              <span>FECHA: {formatDate(invoice.fechaEmision)}</span>
-              <span>HORA: {formatTime(invoice.horaEmision)}</span>
-          </div>
-          <p>CLIENTE: {client.rznSocial}</p>
-          <p>{client.tipoDoc}: {client.numDoc}</p>
-        </div>
+            <div>
+                <div className="flex justify-between">
+                    <span>FECHA: {formatDate(invoice.fechaEmision)}</span>
+                    <span>HORA: {formatTime(invoice.horaEmision)}</span>
+                </div>
+                <p>CLIENTE: {client.rznSocial}</p>
+                <p>{client.tipoDoc}: {client.numDoc}</p>
+            </div>
 
-        <div className="divider my-2"></div>
+            <div className="divider my-2"></div>
 
-        <table className="items-table w-full">
-            <thead>
-                <tr>
-                    <th className="w-[15%]">CANT</th>
-                    <th className="w-[20%]">P.UNIT</th>
-                    <th className="w-[45%]">DESCRIPCIÓN</th>
-                    <th className="w-[20%] text-right">TOTAL</th>
-                </tr>
-            </thead>
-            <tbody>
-                {items.map((item, index) => (
-                    <tr key={index}>
-                        <td colSpan={4}>
-                            <table>
-                                <tbody>
-                                    <tr className="align-top">
-                                        <td className="w-[15%]">{item.quantity}</td>
-                                        <td className="w-[20%]">{formatCurrency(item.unitPrice)}</td>
-                                        <td className="w-[45%] uppercase"></td>
-                                        <td className="w-[20%] text-right">{formatCurrency(item.total)}</td>
-                                    </tr>
-                                    <tr>
-                                        <td></td>
-                                        <td colSpan={3} className="item-desc uppercase">{item.description}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </td>
+            <table className="items-table w-full">
+                <thead>
+                    <tr>
+                        <th className="w-[15%] text-left">CANT</th>
+                        <th className="w-[20%] text-left">U.M.</th>
+                        <th className="w-[45%] text-left">DESCRIPCIÓN</th>
+                        <th className="w-[20%] text-right">IMPORTE</th>
                     </tr>
-                ))}
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    {items.map((item, index) => (
+                        <tr key={index}>
+                            <td colSpan={4}>
+                                <div className="grid grid-cols-12">
+                                    <div className="col-span-2">{item.quantity}</div>
+                                    <div className="col-span-2 uppercase">{item.unit}</div>
+                                    <div className="col-span-6 uppercase">{item.description}</div>
+                                    <div className="col-span-2 text-right">{formatCurrency(item.total)}</div>
+                                </div>
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
 
-        <div className="divider my-2"></div>
-        
-        <div className="space-y-1 mt-2 text-right">
-            <div className="totals-row">
-                <span>OP. GRAVADA:</span>
-                <span>S/ {formatCurrency(totals.mtoOperGravadas)}</span>
+            <div className="divider my-2"></div>
+            
+            <div className="space-y-1 mt-2 text-right">
+                <div className="totals-row">
+                    <span>OP. GRAVADA:</span>
+                    <span>S/ {formatCurrency(totals.mtoOperGravadas)}</span>
+                </div>
+                <div className="totals-row">
+                    <span>I.G.V:</span>
+                    <span>S/ {formatCurrency(totals.mtoIGV)}</span>
+                </div>
+                <div className="totals-row total">
+                    <span>TOTAL:</span>
+                    <span>S/ {formatCurrency(totals.mtoImpVenta)}</span>
+                </div>
             </div>
-             <div className="totals-row">
-                <span>I.G.V:</span>
-                <span>S/ {formatCurrency(totals.mtoIGV)}</span>
+            
+            <p className="mt-2 text-xs uppercase">SON: {totals.leyenda}</p>
+            
+            <div className="divider my-2"></div>
+
+            <div className="space-y-1">
+                <p><span className="font-bold">FORMA DE PAGO:</span> {invoice.formaPago}</p>
+                <p><span className="font-bold">COND. VENTA:</span> {invoice.condVenta}</p>
             </div>
-             <div className="totals-row total">
-                <span>TOTAL:</span>
-                <span>S/ {formatCurrency(totals.mtoImpVenta)}</span>
+
+            <div className="flex flex-col items-center justify-center my-2">
+                {qrData ? (
+                    <canvas ref={qrCanvasRef} />
+                ) : <p className="text-center text-xs legal-text">[No se pudo generar el código QR]</p>}
+            </div>
+
+            <div className="text-center text-xs legal-text space-y-1">
+                <p>{sunatText}</p>
+                <p>Autorizado mediante Resolución 034-005-0007241</p>
             </div>
         </div>
-        
-        <p className="mt-2 text-xs uppercase">SON: {totals.leyenda}</p>
-        
-        <div className="divider my-2"></div>
-
-        <div className="space-y-1">
-            <p><span className="font-bold">FORMA DE PAGO:</span> {invoice.formaPago}</p>
-            <p><span className="font-bold">COND. VENTA:</span> {invoice.condVenta}</p>
-            <p><span className="font-bold">Observaciones:</span></p>
-        </div>
-
-        <div className="flex flex-col items-center justify-center my-2">
-            {qrData ? (
-                <canvas ref={qrCanvasRef} />
-            ) : <p className="text-center text-xs legal-text">[No se pudo generar el código QR]</p>}
-        </div>
-
-        <div className="text-center text-xs legal-text space-y-1">
-          <p>{sunatText}</p>
-          <p>Autorizado mediante Resolución 034-005-0007241</p>
-        </div>
-      </div>
     );
   };
 
