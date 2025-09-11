@@ -19,8 +19,6 @@ interface ParsedData {
     razonSocial: string;
     nombreComercial: string;
     direccion: string;
-    email: string;
-    telefono: string;
   };
   invoice: {
     serieCorrelativo: string;
@@ -28,10 +26,8 @@ interface ParsedData {
     horaEmision: string;
     tipoDoc: string;
     tipoDocCod: string;
-    docAfectado?: string;
-    formaPago?: string;
-    condVenta?: string;
     digestValue: string;
+    docAfectado?: string;
   };
   client: {
     numDoc: string;
@@ -73,7 +69,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
 
       try {
         const parser = new DOMParser();
-        const xmlString = atob(xmlBase64);
+        // The content is not Base64, it's plain XML text. Do not use atob().
+        const xmlString = xmlBase64;
         const xmlDoc = parser.parseFromString(xmlString, "application/xml");
         
         const errorNode = xmlDoc.querySelector('parsererror');
@@ -89,7 +86,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         };
 
         const getAttributeValue = (element: Element | null, attributeName: string, subTagName?: string): string => {
-          const targetElement = subTagName ? element?.getElementsByTagName(subTagName)[0] : element;
+          if (!element) return '';
+          const targetElement = subTagName ? element.getElementsByTagName(subTagName)[0] : element;
           return targetElement?.getAttribute(attributeName) || '';
         };
         
@@ -110,15 +108,22 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const customerParty = docNode.getElementsByTagName('cac:AccountingCustomerParty')[0];
         const itemNodes = docNode.getElementsByTagName(isCreditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine');
 
-        const items = Array.from(itemNodes).map(item => ({
-            quantity: getTagValue(item, isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity'),
+        const items = Array.from(itemNodes).map(item => {
+          const priceNode = item.getElementsByTagName('cac:Price')[0];
+          const unitPrice = parseFloat(getTagValue(priceNode, 'cbc:PriceAmount') || '0');
+          const quantity = parseFloat(getTagValue(item, isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || '0');
+          const lineTotal = parseFloat(getTagValue(item, 'cbc:LineExtensionAmount') || '0');
+          
+          return {
+            quantity: quantity,
             unit: getAttributeValue(item, 'unitCode', isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || 'NIU',
             code: getTagValue(item.getElementsByTagName('cac:SellersItemIdentification')[0], 'cbc:ID'),
             description: getTagValue(item.getElementsByTagName('cac:Item')[0], 'cbc:Description'),
-            unitPrice: parseFloat(getTagValue(item.getElementsByTagName('cac:Price')[0], 'cbc:PriceAmount')),
-            total: parseFloat(getTagValue(item, 'cbc:LineExtensionAmount')),
-        }));
-
+            unitPrice: unitPrice, // Precio sin IGV
+            total: lineTotal, // Total sin IGV
+          }
+        });
+        
         const serieCorrelativo = getTagValue(docNode, 'cbc:ID');
         const companyRuc = getTagValue(supplierParty?.getElementsByTagName('cac:PartyIdentification')[0], 'cbc:ID');
 
@@ -136,29 +141,22 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const digestValue = getTagValue(signatureExtension?.querySelector('ds\\:DigestValue, DigestValue'), 'ds:DigestValue') || getTagValue(signatureExtension, 'DigestValue');
         
         const totalTaxNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
-        const totalIgv = parseFloat(getTagValue(totalTaxNode, 'cbc:TaxAmount'));
+        const totalIgv = parseFloat(getTagValue(totalTaxNode, 'cbc:TaxAmount') || '0');
         
         const monetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0];
-        const totalVenta = parseFloat(getTagValue(monetaryTotalNode, 'cbc:PayableAmount') || getTagValue(monetaryTotalNode, 'cbc:TaxInclusiveAmount'));
-        const totalGravada = parseFloat(getTagValue(monetaryTotalNode, 'cbc:LineExtensionAmount'));
+        const totalVenta = parseFloat(getTagValue(monetaryTotalNode, 'cbc:PayableAmount') || '0');
+        const totalGravada = parseFloat(getTagValue(monetaryTotalNode, 'cbc:LineExtensionAmount') || '0');
 
         const noteNodes = Array.from(docNode.getElementsByTagName('cbc:Note'));
         const leyendaNode = noteNodes.find(node => getAttributeValue(node, 'languageLocaleID') === '1000');
         const leyenda = leyendaNode?.textContent?.trim() || '';
         
-        const paymentTermsNode = docNode.getElementsByTagName('cac:PaymentTerms')[0];
-        const formaPago = getTagValue(paymentTermsNode, 'cbc:PaymentMeansID');
-        const condVenta = getTagValue(paymentTermsNode, 'cbc:PaymentDueDate') ? 'CRÉDITO' : 'CONTADO';
-
-
         const data: ParsedData = {
           company: {
             ruc: companyRuc,
             razonSocial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
             nombreComercial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyName')[0], 'cbc:Name') || getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
             direccion: getTagValue(supplierParty?.getElementsByTagName('cac:RegistrationAddress')[0], 'cbc:Line'),
-            email: getTagValue(supplierParty?.getElementsByTagName('cac:Contact')[0], 'cbc:ElectronicMail'),
-            telefono: getTagValue(supplierParty?.getElementsByTagName('cac:Contact')[0], 'cbc:Telephone')
           },
           invoice: {
             serieCorrelativo: serieCorrelativo,
@@ -167,8 +165,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             tipoDocCod: tipoDocCod,
             tipoDoc: tipoDocString,
             docAfectado: isCreditNote ? getTagValue(docNode.getElementsByTagName('cac:DiscrepancyResponse')[0], 'cbc:ReferenceID') : undefined,
-            formaPago: formaPago,
-            condVenta: condVenta,
             digestValue: digestValue,
           },
           client: {
@@ -198,7 +194,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           issueDate,
           clientTipoDocCod,
           clientNumDoc,
-          digestValue
+          digestValue,
         ];
             
         if (qrParts.every(p => p !== undefined && p !== null && p !== '')) {
@@ -229,7 +225,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         QRCode.toCanvas(qrCanvasRef.current, parsedData.qrData, { width: 120, margin: 1, errorCorrectionLevel: 'H' }, (error) => {
             if (error) {
               console.error("Error al generar QR:", error);
-              setParsedData(prev => prev ? ({ ...prev, qrData: undefined }) : null);
             }
         });
     }
@@ -268,46 +263,19 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                                 font-size: 9pt;
                                 color: #000;
                             }
-                             #ticket-content {
-                                width: 100%;
-                            }
+                             #ticket-content { width: 100%; }
                             .text-center { text-align: center; }
                             .text-right { text-align: right; }
                             .font-bold { font-weight: bold; }
                             .uppercase { text-transform: uppercase; }
-                            .divider {
-                                border-top: 1px dashed #000;
-                                margin: 5px 0;
-                            }
-                             .items-table {
-                                width: 100%;
-                                border-collapse: collapse;
-                                font-size: 8pt;
-                            }
-                            .items-table th, .items-table td {
-                                padding: 1px 0;
-                                vertical-align: top;
-                            }
-                             .items-table th {
-                                text-align: left;
-                                border-bottom: 1px solid #000;
-                            }
-                             .items-table .item-desc {
-                                font-size: 8pt;
-                                padding-left: 2px;
-                            }
-                             .totals-row {
-                                display: grid;
-                                grid-template-columns: 1fr auto;
-                                font-size: 9pt;
-                            }
-                            .totals-row.total {
-                                font-weight: bold;
-                            }
-                            .legal-text {
-                                font-size: 7pt;
-                                text-align: center;
-                            }
+                            .divider { border-top: 1px dashed #000; margin: 5px 0; }
+                             .items-table { width: 100%; border-collapse: collapse; font-size: 8pt; }
+                            .items-table th, .items-table td { padding: 1px 0; vertical-align: top; }
+                             .items-table th { text-align: left; border-bottom: 1px solid #000; }
+                             .items-table .item-desc { font-size: 8pt; padding-left: 2px; }
+                             .totals-row { display: grid; grid-template-columns: 1fr auto; font-size: 9pt; }
+                            .totals-row.total { font-weight: bold; }
+                            .legal-text { font-size: 7pt; text-align: center; }
                         }
                     </style>
                 </head>
@@ -393,10 +361,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             <div className="divider my-2"></div>
 
             <div>
-                <div className="flex justify-between">
-                    <span>FECHA: {formatDate(invoice.fechaEmision)}</span>
-                    <span>HORA: {formatTime(invoice.horaEmision)}</span>
-                </div>
+                <p>FECHA: {formatDate(invoice.fechaEmision)} {formatTime(invoice.horaEmision)}</p>
                 <p>CLIENTE: {client.rznSocial}</p>
                 <p>{client.tipoDoc}: {client.numDoc}</p>
             </div>
@@ -406,58 +371,54 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             <table className="items-table w-full">
                 <thead>
                     <tr>
-                        <th className="w-[15%] text-left">CANT</th>
-                        <th className="w-[20%] text-left">U.M.</th>
-                        <th className="w-[45%] text-left">DESCRIPCIÓN</th>
-                        <th className="w-[20%] text-right">IMPORTE</th>
+                        <th className="w-[10%]">Cant</th>
+                        <th className="w-[10%]">U.M</th>
+                        <th className="w-[10%]">Cod</th>
+                        <th className="flex-1">Descripción</th>
+                        <th className="w-[15%] text-right">P.U</th>
+                        <th className="w-[15%] text-right">Total</th>
                     </tr>
                 </thead>
                 <tbody>
                     {items.map((item, index) => (
-                        <tr key={index}>
-                            <td colSpan={4}>
-                                <div className="grid grid-cols-12">
-                                    <div className="col-span-2">{item.quantity}</div>
-                                    <div className="col-span-2 uppercase">{item.unit}</div>
-                                    <div className="col-span-6 uppercase">{item.description}</div>
-                                    <div className="col-span-2 text-right">{formatCurrency(item.total)}</div>
-                                </div>
-                            </td>
-                        </tr>
+                        <React.Fragment key={index}>
+                          <tr>
+                              <td colSpan={6} className="pt-1">{item.description}</td>
+                          </tr>
+                          <tr>
+                              <td>{item.quantity}</td>
+                              <td>{item.unit}</td>
+                              <td>{item.code}</td>
+                              <td></td>
+                              <td className="text-right">{formatCurrency(item.unitPrice)}</td>
+                              <td className="text-right">{formatCurrency(item.total)}</td>
+                          </tr>
+                        </React.Fragment>
                     ))}
                 </tbody>
             </table>
 
             <div className="divider my-2"></div>
             
-            <div className="space-y-1 mt-2 text-right">
+            <div className="space-y-1 mt-2">
                 <div className="totals-row">
                     <span>OP. GRAVADA:</span>
-                    <span>S/ {formatCurrency(totals.mtoOperGravadas)}</span>
+                    <span className="text-right">S/ {formatCurrency(totals.mtoOperGravadas)}</span>
                 </div>
                 <div className="totals-row">
                     <span>I.G.V:</span>
-                    <span>S/ {formatCurrency(totals.mtoIGV)}</span>
+                    <span className="text-right">S/ {formatCurrency(totals.mtoIGV)}</span>
                 </div>
                 <div className="totals-row total">
                     <span>TOTAL:</span>
-                    <span>S/ {formatCurrency(totals.mtoImpVenta)}</span>
+                    <span className="text-right">S/ {formatCurrency(totals.mtoImpVenta)}</span>
                 </div>
             </div>
             
             <p className="mt-2 text-xs uppercase">SON: {totals.leyenda}</p>
-            
-            <div className="divider my-2"></div>
-
-            <div className="space-y-1">
-                <p><span className="font-bold">FORMA DE PAGO:</span> {invoice.formaPago}</p>
-                <p><span className="font-bold">COND. VENTA:</span> {invoice.condVenta}</p>
-            </div>
 
             <div className="flex flex-col items-center justify-center my-2">
-                {qrData ? (
-                    <canvas ref={qrCanvasRef} />
-                ) : <p className="text-center text-xs legal-text">[No se pudo generar el código QR]</p>}
+                <canvas ref={qrCanvasRef} />
             </div>
 
             <div className="text-center text-xs legal-text space-y-1">
