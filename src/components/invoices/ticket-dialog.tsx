@@ -43,7 +43,6 @@ interface ParsedData {
     mtoImpVenta: number;
     leyenda: string;
   };
-  qrData?: string;
 }
 
 export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) {
@@ -54,7 +53,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    const parseXml = () => {
+    const parseXmlAndGenerateQr = async () => {
       setLoading(true);
       setParsedData(null);
       
@@ -128,8 +127,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const companyRuc = getTagValue(supplierParty?.getElementsByTagName('cac:PartyIdentification')[0], 'cbc:ID');
 
         const clientPartyIdNode = customerParty?.getElementsByTagName('cac:PartyIdentification')[0];
-        const clientTipoDocCod = getAttributeValue(clientPartyIdNode, 'schemeID');
-        const clientNumDoc = getTagValue(clientPartyIdNode, 'cbc:ID');
+        const clientTipoDocCod = clientPartyIdNode ? getAttributeValue(clientPartyIdNode, 'schemeID') : '';
+        const clientNumDoc = clientPartyIdNode ? getTagValue(clientPartyIdNode, 'cbc:ID') : '';
         let clientTipoDocString = 'DOC.';
         if (clientTipoDocCod === '6') clientTipoDocString = 'RUC';
         else if (clientTipoDocCod === '1') clientTipoDocString = 'DNI';
@@ -137,18 +136,18 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const issueDate = getTagValue(docNode, 'cbc:IssueDate');
         const issueTime = getTagValue(docNode, 'cbc:IssueTime');
         
-        const signatureExtension = Array.from(docNode.getElementsByTagName('ext:UBLExtension')).find(ext => ext.innerHTML.includes('ds:Signature'));
-        const digestValue = getTagValue(signatureExtension?.querySelector('ds\\:DigestValue, DigestValue'), 'ds:DigestValue') || getTagValue(signatureExtension, 'DigestValue');
+        const signatureNode = docNode.querySelector('ext\\:ExtensionContent > ds\\:Signature, ExtensionContent > Signature');
+        const digestValue = signatureNode ? getTagValue(signatureNode.querySelector('ds\\:Reference > ds\\:DigestValue, Reference > DigestValue'), 'ds:DigestValue') : '';
         
         const totalTaxNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
-        const totalIgv = parseFloat(getTagValue(totalTaxNode, 'cbc:TaxAmount') || '0');
+        const totalIgv = parseFloat(totalTaxNode ? getTagValue(totalTaxNode, 'cbc:TaxAmount') : '0');
         
         const monetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0];
-        const totalVenta = parseFloat(getTagValue(monetaryTotalNode, 'cbc:PayableAmount') || '0');
-        const totalGravada = parseFloat(getTagValue(monetaryTotalNode, 'cbc:LineExtensionAmount') || '0');
+        const totalVenta = parseFloat(monetaryTotalNode ? getTagValue(monetaryTotalNode, 'cbc:PayableAmount') : '0');
+        const totalGravada = parseFloat(monetaryTotalNode ? getTagValue(monetaryTotalNode, 'cbc:LineExtensionAmount') : '0');
 
         const noteNodes = Array.from(docNode.getElementsByTagName('cbc:Note'));
-        const leyendaNode = noteNodes.find(node => getAttributeValue(node, 'languageLocaleID') === '1000');
+        const leyendaNode = noteNodes.find(node => node.getAttribute('languageLocaleID') === '1000');
         const leyenda = leyendaNode?.textContent?.trim() || '';
         
         const data: ParsedData = {
@@ -182,8 +181,10 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           },
         };
         
-        const [serie, numero] = serieCorrelativo ? serieCorrelativo.split('-') : ['', ''];
+        setParsedData(data);
 
+        // --- QR Generation Logic ---
+        const [serie, numero] = (serieCorrelativo || '').split('-');
         const qrParts = [
           companyRuc,
           tipoDocCod,
@@ -194,14 +195,17 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           issueDate,
           clientTipoDocCod,
           clientNumDoc,
-          digestValue
         ];
-            
-        if (qrParts.every(p => p !== undefined && p !== null && p !== '')) {
-            data.qrData = qrParts.join('|');
+        
+        if (qrParts.every(p => p !== undefined && p !== null && p !== '') && digestValue && qrCanvasRef.current) {
+            const qrData = `${qrParts.join('|')}|${digestValue}|`;
+            try {
+              await QRCode.toCanvas(qrCanvasRef.current, qrData, { width: 120, margin: 1, errorCorrectionLevel: 'H' });
+            } catch (err) {
+              console.error("Error al generar QR:", err);
+            }
         }
 
-        setParsedData(data);
       } catch (error: any) {
         console.error("Failed to parse XML:", error);
         toast({
@@ -216,19 +220,9 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     };
 
     if (isOpen) {
-      parseXml();
+      parseXmlAndGenerateQr();
     }
   }, [isOpen, xmlBase64, toast]);
-  
-  useEffect(() => {
-    if (parsedData?.qrData && qrCanvasRef.current) {
-        QRCode.toCanvas(qrCanvasRef.current, parsedData.qrData, { width: 120, margin: 1, errorCorrectionLevel: 'H' }, (error) => {
-            if (error) {
-              console.error("Error al generar QR:", error);
-            }
-        });
-    }
-  }, [parsedData]);
 
 
   const handlePrint = () => {
@@ -236,7 +230,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     if (printWindow && ticketRef.current) {
         const qrCanvas = qrCanvasRef.current;
         let qrImgHtml = '';
-        if (qrCanvas) {
+        if (qrCanvas && qrCanvas.toDataURL() !== 'data:,') {
             try {
                 const qrImgDataUrl = qrCanvas.toDataURL('image/png');
                 qrImgHtml = `<img src="${qrImgDataUrl}" alt="Código QR" style="display: block; margin: 10px auto;" />`;
@@ -371,10 +365,9 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             <table className="items-table w-full">
                 <thead>
                     <tr>
-                        <th className="w-[10%]">Cant</th>
-                        <th className="w-[10%]">U.M</th>
-                        <th className="w-[10%]">Cod</th>
-                        <th className="flex-1">Descripción</th>
+                        <th className="w-[10%] text-left">Cant</th>
+                        <th className="w-[10%] text-left">U.M</th>
+                        <th className="flex-1 text-left">Descripción</th>
                         <th className="w-[15%] text-right">P.U</th>
                         <th className="w-[15%] text-right">Total</th>
                     </tr>
@@ -383,12 +376,11 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                     {items.map((item, index) => (
                         <React.Fragment key={index}>
                           <tr>
-                              <td colSpan={6} className="pt-1">{item.description}</td>
+                              <td colSpan={5} className="pt-1">{item.description}</td>
                           </tr>
                           <tr>
                               <td>{item.quantity}</td>
                               <td>{item.unit}</td>
-                              <td>{item.code}</td>
                               <td></td>
                               <td className="text-right">{formatCurrency(item.unitPrice)}</td>
                               <td className="text-right">{formatCurrency(item.total)}</td>
@@ -416,7 +408,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             </div>
             
             <p className="mt-2 text-xs uppercase">SON: {totals.leyenda}</p>
-
+            
             <div className="flex flex-col items-center justify-center my-2">
                 <canvas ref={qrCanvasRef} />
             </div>
