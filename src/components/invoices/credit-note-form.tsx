@@ -72,9 +72,9 @@ export function CreditNoteForm() {
     const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
 
     
-    const subTotal = affectedInvoice?.header?.subtotal || 0;
-    const igv = affectedInvoice?.header?.igv || 0;
-    const total = affectedInvoice?.header?.total || 0;
+    const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (item.total_linea || 0), 0) || 0;
+    const igv = subTotal * 0.18;
+    const total = subTotal + igv;
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
 
@@ -283,7 +283,7 @@ export function CreditNoteForm() {
                 throw new Error(`Error en la API de n8n: ${response.status} - ${errorBody}`);
             }
 
-            await response.json();
+            const responseData = await response.json();
 
             await updateCorrelative(
                 creditNoteData.tipoDoc,
@@ -293,7 +293,7 @@ export function CreditNoteForm() {
 
             setLastSubmittedInvoice({ 
                 serie_correlativo: documentNumber,
-                xml_request_base64: null, 
+                xml_request_base64: responseData.xml_request_base64 || null, 
             });
             setPollingStatus('polling');
             setConfirmationData({
