@@ -103,7 +103,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             throw new Error("No se pudo encontrar el nodo 'Invoice' o 'CreditNote' en el XML.");
         }
         
-        const tipoDocCod = getTagValue(docNode, isCreditNote ? 'cbc:CreditNoteTypeCode' : 'cbc:InvoiceTypeCode') || getAttributeValue(docNode, 'listID');
+        const tipoDocCod = getTagValue(docNode, isCreditNote ? 'cbc:CreditNoteTypeCode' : 'cbc:InvoiceTypeCode') || getAttributeValue(docNode, 'listID', 'cbc:InvoiceTypeCode');
         let tipoDocString = 'COMPROBANTE ELECTRÓNICO';
         if (tipoDocCod === '01') tipoDocString = 'FACTURA DE VENTA ELECTRÓNICA';
         else if (tipoDocCod === '03') tipoDocString = 'BOLETA DE VENTA ELECTRÓNICA';
@@ -153,7 +153,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const totalGravada = parseFloat(monetaryTotalNode ? getTagValue(monetaryTotalNode, 'cbc:LineExtensionAmount') : '0');
 
         const noteNodes = Array.from(docNode.getElementsByTagName('cbc:Note'));
-        const leyendaNode = noteNodes.find(node => node.getAttribute('languageLocaleID') === '1000');
+        const leyendaNode = noteNodes.find(node => getAttributeValue(node, 'languageLocaleID') === '1000');
         const leyenda = leyendaNode?.textContent?.trim() || '';
         
         const [serie, numero] = (serieCorrelativo || '').split('-');
@@ -340,7 +340,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     return (
         <div id="ticket-content" ref={ticketRef} className="font-mono text-xs bg-white p-2" style={{ fontFamily: "'Courier New', Courier, monospace" }}>
             <div className="text-center space-y-px">
-                <p className="font-bold uppercase text-black">{company.nombreComercial}</p>
+                <p className="font-bold uppercase text-black text-sm">{company.nombreComercial}</p>
                 <p className="text-black">RUC: {company.ruc}</p>
                 <p className="uppercase text-[8pt] text-black">{company.direccion}</p>
             </div>
@@ -402,16 +402,16 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
 
             <div className="divider my-2 border-t border-dashed border-black"></div>
             
-            <div className="space-y-1 mt-2 text-black">
-                <div className="totals-grid flex justify-between">
-                    <span className="font-bold">TOTAL GRAVADO:</span>
-                    <span className="font-bold">(S/) {formatCurrency(totals.mtoOperGravadas)}</span>
+            <div className="space-y-1 mt-2">
+                <div className="flex justify-between font-bold text-black">
+                    <span>TOTAL GRAVADO:</span>
+                    <span>(S/) {formatCurrency(totals.mtoOperGravadas)}</span>
                 </div>
-                <div className="totals-grid flex justify-between">
-                    <span className="font-bold">I.G.V:</span>
-                    <span className="font-bold">(S/) {formatCurrency(totals.mtoIGV)}</span>
+                <div className="flex justify-between font-bold text-black">
+                    <span>I.G.V:</span>
+                    <span>(S/) {formatCurrency(totals.mtoIGV)}</span>
                 </div>
-                <div className="totals-grid total flex justify-between font-bold text-base">
+                <div className="flex justify-between font-bold text-black text-base">
                     <span>TOTAL:</span>
                     <span>(S/) {formatCurrency(totals.mtoImpVenta)}</span>
                 </div>
@@ -457,3 +457,5 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     </Dialog>
   );
 }
+
+    
