@@ -140,7 +140,7 @@ export function CreditNoteForm() {
                     ...item,
                     cantidad: Number(item.cantidad),
                     valor_unitario: Number(item.valor_unitario),
-                    total_linea: Number(item.total_linea)
+                    total_linea: Number(item.cantidad) * Number(item.valor_unitario) // Correct calculation
                 }));
                 
                 setAffectedInvoice({ 
@@ -160,24 +160,26 @@ export function CreditNoteForm() {
     };
     
     const handleItemChange = (id: string, field: keyof CreditNoteItem, value: any) => {
-        // Not used
+        // Not used for now as fields are read-only
     };
 
     const handleItemDelete = (id: string) => {
         if (affectedInvoice) {
             const newItems = affectedInvoice.items.filter(item => item.codigo_producto !== id);
              const newSubtotal = newItems.reduce((acc, item) => acc + (item.total_linea || 0), 0);
-            const newIgv = newSubtotal * 0.18;
-            const newTotal = newSubtotal + newIgv;
-
-            setAffectedInvoice({
-                header: {
-                    ...affectedInvoice.header,
-                    subtotal: newSubtotal,
-                    igv: newIgv,
-                    total: newTotal
-                },
-                items: newItems,
+            
+            setAffectedInvoice(prev => {
+                if (!prev) return null;
+                return {
+                    ...prev,
+                    items: newItems,
+                    header: {
+                        ...prev.header,
+                        subtotal: newSubtotal,
+                        igv: newSubtotal * 0.18,
+                        total: newSubtotal * 1.18
+                    }
+                }
             });
         }
     };
@@ -450,7 +452,7 @@ export function CreditNoteForm() {
                                 <Label>Serie y Correlativo</Label>
                                 <div className="flex gap-2">
                                     <Input value={fullCreditNoteSerie || '...'} readOnly className="bg-muted/50" />
-                                    <Input value={creditNoteCorrelative !== null ? String(creditNoteCorrelative).padStart(8, '0') : '...'} readOnly className="bg-muted/50" />
+                                    <Input value={creditNoteCorrelative !== null ? String(creditNoteCorrelativo).padStart(8, '0') : '...'} readOnly className="bg-muted/50" />
                                 </div>
                             </div>
                             <div className="space-y-2">

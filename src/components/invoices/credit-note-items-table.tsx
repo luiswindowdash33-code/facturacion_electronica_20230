@@ -54,6 +54,7 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                                 className="h-8 w-full min-w-[80px] text-right bg-muted/50"
                             />
                         </TableCell>
+                        {/* El total que se muestra es el valor de venta SIN IGV */}
                         <TableCell className="py-1 text-right">S/ {Number(item.total_linea).toFixed(2)}</TableCell>
                         <TableCell className="py-1 text-center">
                             <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.codigo_producto)} className="h-8 w-8">
@@ -66,5 +67,3 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
         </Table>
     );
 }
-
-    
