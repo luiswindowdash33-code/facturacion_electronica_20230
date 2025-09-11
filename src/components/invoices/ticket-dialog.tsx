@@ -1,5 +1,7 @@
+
 'use client';
 
+import * as React from 'react';
 import { useEffect, useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -69,7 +71,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
 
       try {
         const parser = new DOMParser();
-        // The content is not Base64, it's plain XML text. Do not use atob().
         const xmlString = xmlBase64;
         const xmlDoc = parser.parseFromString(xmlString, "application/xml");
         
@@ -119,8 +120,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             unit: getAttributeValue(item, 'unitCode', isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || 'NIU',
             code: getTagValue(item.getElementsByTagName('cac:SellersItemIdentification')[0], 'cbc:ID'),
             description: getTagValue(item.getElementsByTagName('cac:Item')[0], 'cbc:Description'),
-            unitPrice: unitPrice, // Precio sin IGV
-            total: lineTotal, // Total sin IGV
+            unitPrice: unitPrice,
+            total: lineTotal,
           }
         });
         
@@ -194,7 +195,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           issueDate,
           clientTipoDocCod,
           clientNumDoc,
-          digestValue,
         ];
             
         if (qrParts.every(p => p !== undefined && p !== null && p !== '')) {
@@ -339,7 +339,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
       );
     }
     
-    const { company, invoice, client, items, totals, qrData } = parsedData;
+    const { company, invoice, client, items, totals } = parsedData;
     const sunatText = `Representación Impresa de la ${invoice.tipoDoc}, consulte su validez en www.sunat.gob.pe`;
 
     return (
