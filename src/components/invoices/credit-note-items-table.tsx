@@ -11,7 +11,7 @@ export interface CreditNoteItem {
     descripcion_producto: string;
     cantidad: number;
     valor_unitario: number; 
-    total_linea: number; 
+    total_linea: number; // Este es el total SIN IGV
 }
 
 interface CreditNoteItemsTableProps {
@@ -54,8 +54,8 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                                 className="h-8 w-full min-w-[80px] text-right bg-muted/50"
                             />
                         </TableCell>
-                        {/* El total que se muestra es el valor de venta SIN IGV */}
-                        <TableCell className="py-1 text-right">S/ {Number(item.total_linea).toFixed(2)}</TableCell>
+                        {/* El total que se muestra es el valor de venta CON IGV */}
+                        <TableCell className="py-1 text-right">S/ {(Number(item.total_linea) * 1.18).toFixed(2)}</TableCell>
                         <TableCell className="py-1 text-center">
                             <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.codigo_producto)} className="h-8 w-8">
                                 <Trash2 className="h-4 w-4" />
