@@ -189,6 +189,7 @@ export default function EmpresaPage() {
 
     if (branches.length === 0) {
         return (
+            <>
             <div className="flex flex-col items-center justify-center h-[calc(100vh-200px)] text-center p-4">
                 <Building className="h-12 w-12 text-muted-foreground mb-4" />
                 <h2 className="text-xl font-semibold">No hay Sucursales Registradas</h2>
@@ -198,6 +199,19 @@ export default function EmpresaPage() {
                     Crear Sucursal
                 </Button>
             </div>
+            <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+                <DialogContent className="sm:max-w-[650px]">
+                    <DialogHeader>
+                        <DialogTitle>{isCreating ? 'Crear Nueva Sucursal' : 'Editar Sucursal'}</DialogTitle>
+                    </DialogHeader>
+                    <EmpresaForm
+                        branch={selectedBranch}
+                        onSave={handleSave}
+                        onCancel={() => setIsModalOpen(false)}
+                    />
+                </DialogContent>
+            </Dialog>
+            </>
         )
     }
 
