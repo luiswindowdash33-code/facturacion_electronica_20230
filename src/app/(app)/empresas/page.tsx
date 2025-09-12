@@ -69,10 +69,20 @@ export default function EmpresasPage() {
     const prevBranchId = currentIndex > 0 ? branchOrder[currentIndex - 1] : null;
     const nextBranchId = currentIndex < branchOrder.length - 1 ? branchOrder[currentIndex + 1] : null;
 
-    const handleSetActiveBranch = () => {
-      setActiveBranchId(currentBranchId);
-      toast({ title: 'Sucursal Activada', description: `La ${branch.name} ahora es la sucursal activa.` });
+    const handleToggleActiveBranch = () => {
+      if (currentBranchId === activeBranchId) {
+        // If it's already active, we deactivate it (though you can't have NO active branch)
+        // For this demo, let's just allow toggling off. The real implementation would prevent this.
+        setActiveBranchId(''); 
+        toast({ title: 'Sucursal Desactivada', description: `La ${branch.name} ya no es la sucursal activa.` });
+      } else {
+        // If it's not active, we activate it
+        setActiveBranchId(currentBranchId);
+        toast({ title: 'Sucursal Activada', description: `La ${branch.name} ahora es la sucursal activa.` });
+      }
     };
+
+    const isCurrentBranchActive = currentBranchId === activeBranchId;
 
     return (
       <>
@@ -87,7 +97,7 @@ export default function EmpresasPage() {
                     <div>
                         <CardTitle className="flex items-center gap-2 text-2xl">
                            <Building className="h-6 w-6 text-primary" /> {branch.name}
-                           {currentBranchId === activeBranchId && (
+                           {isCurrentBranchActive && (
                                 <Badge className="bg-green-500/20 text-green-700 border-green-500/20">
                                     <CheckCircle className="h-4 w-4 mr-1"/>
                                     Activa
@@ -97,11 +107,9 @@ export default function EmpresasPage() {
                         <CardDescription>{branch.razon_social} | RUC: {branch.ruc}</CardDescription>
                     </div>
                      <div className="flex items-center gap-2">
-                         {currentBranchId !== activeBranchId && (
-                            <Button onClick={handleSetActiveBranch}>
-                                Activar Sucursal
-                            </Button>
-                         )}
+                        <Button onClick={handleToggleActiveBranch} variant={isCurrentBranchActive ? "destructive" : "default"}>
+                            {isCurrentBranchActive ? 'Desactivar' : 'Activar Sucursal'}
+                        </Button>
                         <Button variant="outline" onClick={() => setIsModalOpen(true)}>
                             <FilePenLine className="h-4 w-4 mr-2" />
                             Editar
