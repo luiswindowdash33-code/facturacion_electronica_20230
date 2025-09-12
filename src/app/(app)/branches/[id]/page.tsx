@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useParams, useRouter } from "next/navigation";
-import { Building, Mail, MapPin, Phone, FilePenLine, CheckCircle } from "lucide-react";
+import { Building, Mail, MapPin, Phone, FilePenLine, CheckCircle, Loader2 } from "lucide-react";
 import {
   Pagination,
   PaginationContent,
@@ -16,55 +16,92 @@ import {
 import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BranchForm } from "@/components/branches/branch-form";
-import { branchData } from "@/lib/data";
 import { Badge } from "@/components/ui/badge";
+import { getBranchById, setActiveBranch, getBranches } from "../actions";
+import { useToast } from "@/hooks/use-toast";
 
-const DEFAULT_BRANCH_ID = 'principal';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 export default function BranchDetailPage() {
     const params = useParams();
     const router = useRouter();
+    const { toast } = useToast();
+
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [branch, setBranch] = useState<any>(null);
-    const [activeBranchId, setActiveBranchId] = useState<string | null>(null);
+    const [allBranches, setAllBranches] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [actionLoading, setActionLoading] = useState(false);
     const [currentUser, setCurrentUser] = useState<any>(null);
 
-    const id = Array.isArray(params.id) ? params.id[0] : params.id;
+    const id = Number(Array.isArray(params.id) ? params.id[0] : params.id);
+
+    const fetchData = async () => {
+      setLoading(true);
+      const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+      if (storedUser) {
+        setCurrentUser(JSON.parse(storedUser));
+      }
+
+      const [{ data: branchData, error: branchError }, { data: allBranchesData, error: allBranchesError }] = await Promise.all([
+        getBranchById(id),
+        getBranches()
+      ]);
+
+      if (branchError) {
+        toast({ variant: 'destructive', title: 'Error', description: 'No se pudo cargar la sucursal.' });
+        router.push('/branches'); // Redirect if branch not found
+      } else {
+        setBranch(branchData);
+      }
+
+      if (allBranchesError) {
+        toast({ variant: 'destructive', title: 'Error', description: 'No se pudieron cargar las sucursales.' });
+      } else {
+        setAllBranches(allBranchesData || []);
+      }
+
+      setLoading(false);
+    }
 
     useEffect(() => {
-        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
-        if (storedUser) {
-            setCurrentUser(JSON.parse(storedUser));
+        if(id) {
+            fetchData();
         }
-
-        const storedActiveBranch = localStorage.getItem('activeBranchId');
-        if (storedActiveBranch && branchData[storedActiveBranch]) {
-            setActiveBranchId(storedActiveBranch);
-        } else {
-            setActiveBranchId(DEFAULT_BRANCH_ID);
-        }
-
-        const currentBranch = branchData[id] || branchData.principal;
-        setBranch(currentBranch);
     }, [id]);
 
-    const handleSetActiveBranch = () => {
-        localStorage.setItem('activeBranchId', branch.id);
-        setActiveBranchId(branch.id);
+    const handleSetActiveBranch = async () => {
+        if(!branch) return;
+        setActionLoading(true);
+        const result = await setActiveBranch(branch.id);
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+        } else {
+            toast({ title: 'Éxito', description: 'Sucursal activada correctamente.' });
+            fetchData(); // Refrescar datos para mostrar el estado actualizado
+        }
+        setActionLoading(false);
     };
 
-    const navigateTo = (targetId: string | null) => {
+    const navigateTo = (targetId: number | null) => {
         if(targetId) {
             router.push(`/branches/${targetId}`);
         }
     }
 
-    if (!branch || !activeBranchId) {
-      return <div className="p-8">Cargando...</div>;
+    if (loading) {
+      return <div className="p-8 flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin"/></div>;
     }
     
-    const isCurrentBranchActive = activeBranchId === branch.id;
+    if (!branch) {
+      return <div className="p-8">Sucursal no encontrada.</div>;
+    }
+    
+    const currentIndex = allBranches.findIndex(b => b.id === branch.id);
+    const prevBranchId = currentIndex > 0 ? allBranches[currentIndex - 1].id : null;
+    const nextBranchId = currentIndex < allBranches.length - 1 ? allBranches[currentIndex + 1].id : null;
+
+    const isCurrentBranchActive = branch.is_active;
     const isAdministrator = currentUser?.role === 'Administrador';
 
     return (
@@ -87,11 +124,12 @@ export default function BranchDetailPage() {
                                 </Badge>
                            )}
                         </CardTitle>
-                        <CardDescription>{branch.razonSocial} | RUC: {branch.ruc}</CardDescription>
+                        <CardDescription>{branch.razon_social} | RUC: {branch.ruc}</CardDescription>
                     </div>
                      <div className="flex items-center gap-2">
                          {isAdministrator && !isCurrentBranchActive && (
-                            <Button onClick={handleSetActiveBranch}>
+                            <Button onClick={handleSetActiveBranch} disabled={actionLoading}>
+                                {actionLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
                                 Activar Sucursal
                             </Button>
                          )}
@@ -121,8 +159,8 @@ export default function BranchDetailPage() {
                 <PaginationItem>
                   <PaginationPrevious 
                     href="#"
-                    onClick={(e) => { e.preventDefault(); navigateTo(branch.prev); }} 
-                    className={!branch.prev ? 'pointer-events-none opacity-50' : ''}
+                    onClick={(e) => { e.preventDefault(); navigateTo(prevBranchId); }} 
+                    className={!prevBranchId ? 'pointer-events-none opacity-50' : ''}
                   />
                 </PaginationItem>
                  <PaginationItem>
@@ -131,8 +169,8 @@ export default function BranchDetailPage() {
                 <PaginationItem>
                   <PaginationNext 
                     href="#"
-                    onClick={(e) => { e.preventDefault(); navigateTo(branch.next); }}
-                    className={!branch.next ? 'pointer-events-none opacity-50' : ''}
+                    onClick={(e) => { e.preventDefault(); navigateTo(nextBranchId); }}
+                    className={!nextBranchId ? 'pointer-events-none opacity-50' : ''}
                   />
                 </PaginationItem>
               </PaginationContent>
@@ -145,7 +183,7 @@ export default function BranchDetailPage() {
                 </DialogHeader>
                 <BranchForm
                     branch={branch}
-                    onSave={() => setIsModalOpen(false)}
+                    onSave={() => { setIsModalOpen(false); fetchData(); }}
                     onCancel={() => setIsModalOpen(false)}
                 />
             </DialogContent>

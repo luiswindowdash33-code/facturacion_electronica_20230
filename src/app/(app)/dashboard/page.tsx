@@ -8,7 +8,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { FileText, ShoppingCart, Star, Wallet, AlertTriangle } from 'lucide-react';
 import { getDashboardStats } from './actions';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { getActiveUserAndCompany } from '../company/actions';
+import { getActiveBranchInfo } from '../branches/actions';
+
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -52,7 +53,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeUserName, setActiveUserName] = useState('Usuario Demo');
-  const [activeCompanyName, setActiveCompanyName] = useState('Mi Negocio S.A.C.');
+  const [activeBranchName, setActiveBranchName] = useState('Mi Negocio S.A.C.');
 
   useEffect(() => {
     async function loadData() {
@@ -65,10 +66,10 @@ export default function DashboardPage() {
           setActiveUserName(JSON.parse(storedUser).name);
         }
 
-        // Fetch stats and company info in parallel
-        const [statsResult, companyResult] = await Promise.all([
+        // Fetch stats and branch info in parallel
+        const [statsResult, branchResult] = await Promise.all([
           getDashboardStats(),
-          getActiveUserAndCompany()
+          getActiveBranchInfo()
         ]);
 
         if (statsResult.error) {
@@ -76,10 +77,10 @@ export default function DashboardPage() {
         }
         setStats(statsResult.data);
 
-        if (companyResult.error) {
-           console.warn('Could not fetch active company name:', companyResult.error);
+        if (branchResult.error) {
+           console.warn('Could not fetch active branch name:', branchResult.error);
         } else {
-           setActiveCompanyName(companyResult.data.activeCompany.razon_social);
+           setActiveBranchName(branchResult.data.activeBranchName);
         }
 
       } catch (e: any) {
@@ -99,7 +100,7 @@ export default function DashboardPage() {
             Bienvenido, {activeUserName}
           </h1>
           <p className="text-muted-foreground">
-            Empresa: {activeCompanyName}
+            Sucursal: {activeBranchName}
           </p>
         </header>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

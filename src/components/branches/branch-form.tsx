@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DialogFooter } from "../ui/dialog";
 import { useState, useEffect } from "react";
-import { updateCompany } from "@/app/(app)/company/actions";
+import { updateBranch } from "@/app/(app)/branches/actions";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 
@@ -19,6 +19,7 @@ interface BranchFormProps {
 export function BranchForm({ branch, onSave, onCancel }: BranchFormProps) {
   const { toast } = useToast();
   const [formData, setFormData] = useState({
+      id: null,
       name: '',
       ruc: '',
       razon_social: '',
@@ -34,6 +35,7 @@ export function BranchForm({ branch, onSave, onCancel }: BranchFormProps) {
   useEffect(() => {
     if (branch) {
       setFormData({
+        id: branch.id || null,
         name: branch.name || '',
         ruc: branch.ruc || '',
         razon_social: branch.razon_social || '',
@@ -54,12 +56,16 @@ export function BranchForm({ branch, onSave, onCancel }: BranchFormProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(!formData.id) {
+        toast({ variant: 'destructive', title: 'Error', description: 'ID de sucursal no encontrado.' });
+        return;
+    }
     setLoading(true);
-    const result = await updateCompany(branch.id, formData);
+    const result = await updateBranch(formData.id, formData);
     if (result.error) {
       toast({ variant: 'destructive', title: 'Error', description: result.error });
     } else {
-      toast({ title: 'Éxito', description: 'Empresa actualizada correctamente.' });
+      toast({ title: 'Éxito', description: 'Sucursal actualizada correctamente.' });
       onSave();
     }
     setLoading(false);

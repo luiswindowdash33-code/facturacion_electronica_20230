@@ -4,7 +4,7 @@
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
 
-export async function getCompanies() {
+export async function getBranches() {
   const supabase = createSupabaseServerClient();
   try {
     const { data, error } = await supabase.from('empresas').select('*').order('id');
@@ -15,7 +15,7 @@ export async function getCompanies() {
   }
 }
 
-export async function getCompanyById(id: number) {
+export async function getBranchById(id: number) {
     const supabase = createSupabaseServerClient();
     try {
         const { data, error } = await supabase.from('empresas').select('*').eq('id', id).single();
@@ -26,13 +26,15 @@ export async function getCompanyById(id: number) {
     }
 }
 
-export async function updateCompany(id: number, companyData: any) {
+export async function updateBranch(id: number, branchData: any) {
   const supabase = createSupabaseServerClient();
   try {
-    const { error } = await supabase.from('empresas').update(companyData).eq('id', id);
+    // We remove the id from the data to be updated, as it's not a column in the table
+    const { id: branchId, ...updateData } = branchData;
+    const { error } = await supabase.from('empresas').update(updateData).eq('id', id);
     if (error) throw error;
-    revalidatePath('/company');
-    revalidatePath(`/company/${id}`);
+    revalidatePath('/branches');
+    revalidatePath(`/branches/${id}`);
     revalidatePath('/dashboard');
     return { success: true };
   } catch (error: any) {
@@ -40,7 +42,7 @@ export async function updateCompany(id: number, companyData: any) {
   }
 }
 
-export async function setActiveCompany(id: number) {
+export async function setActiveBranch(id: number) {
     const supabase = createSupabaseServerClient();
     try {
         // First, set all to inactive
@@ -57,8 +59,8 @@ export async function setActiveCompany(id: number) {
             .eq('id', id);
         if (errorActive) throw errorActive;
 
-        revalidatePath('/company');
-        revalidatePath(`/company/${id}`);
+        revalidatePath('/branches');
+        revalidatePath(`/branches/${id}`);
         revalidatePath('/dashboard');
         return { success: true };
     } catch (error: any) {
@@ -66,26 +68,27 @@ export async function setActiveCompany(id: number) {
     }
 }
 
-export async function getActiveUserAndCompany() {
+export async function getActiveBranchInfo() {
     const supabase = createSupabaseServerClient();
     try {
-        const { data: company, error: companyError } = await supabase
+        const { data: branch, error: branchError } = await supabase
             .from('empresas')
             .select('razon_social')
             .eq('is_active', true)
             .single();
         
-        if (companyError && companyError.code !== 'PGRST116') { // Ignore "No rows found"
-            throw companyError;
+        if (branchError && branchError.code !== 'PGRST116') { // Ignore "No rows found"
+            throw branchError;
         }
 
         return { 
             data: {
-                activeCompany: company || { razon_social: 'Mi Negocio S.A.C.' }
+                activeBranchName: branch?.razon_social || 'Mi Negocio S.A.C.'
             }
         };
 
     } catch (error: any) {
+        console.error('Error fetching active branch:', error);
         return { error: error.message };
     }
 }
