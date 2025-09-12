@@ -79,7 +79,7 @@ export default function ProductsPage() {
     } else {
       toast({ title: 'Éxito', description: `Producto ${isCreating ? 'creado' : 'actualizado'} correctamente.` });
       setIsModalOpen(false);
-      await fetchProducts(); // Espera a que los productos se recarguen
+      await fetchProducts();
     }
   };
 
@@ -89,7 +89,7 @@ export default function ProductsPage() {
       toast({ variant: 'destructive', title: 'Error al Eliminar', description: result.error });
     } else {
       toast({ title: 'Éxito', description: 'Producto eliminado correctamente.' });
-      await fetchProducts(); // Espera a que los productos se recarguen
+      await fetchProducts();
     }
   };
 
@@ -243,3 +243,5 @@ export default function ProductsPage() {
     </>
   );
 }
+
+    
