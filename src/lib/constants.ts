@@ -42,6 +42,6 @@ export const NAV_LINKS: NavLink[] = [
   { href: '/reports/cash-report', label: 'Reporte de Caja', icon: AreaChart },
   { href: '/clients', label: 'Clientes', icon: Users },
   { href: '/products', label: 'Productos', icon: Box },
-  { href: '/branches', label: 'Sucursales', icon: Briefcase },
+  { href: '/branches', label: 'SUCUR', icon: Briefcase },
   { href: '/users', label: 'Usuarios', icon: UserCog },
 ];
