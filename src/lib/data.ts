@@ -1,5 +1,5 @@
-
 // This file is being kept for mock data, but branchData is now sourced from Supabase.
+// NOTE: `branchData` is deprecated and will be removed. Use database queries instead.
 export const branchData: { [key: string]: any } = {
   principal: {
     id: 'principal',
@@ -12,8 +12,6 @@ export const branchData: { [key: string]: any } = {
     department: 'Cusco',
     phone: '(084) 223344',
     email: 'principal@luislopezsac.com',
-    next: 'secundaria',
-    prev: null
   },
   secundaria: {
     id: 'secundaria',
@@ -26,8 +24,6 @@ export const branchData: { [key: string]: any } = {
     department: 'Lima',
     phone: '(01) 4455667',
     email: 'secundaria@luislopezsac.com',
-    next: null,
-    prev: 'principal'
   }
 };
 
