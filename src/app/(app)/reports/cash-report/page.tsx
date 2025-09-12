@@ -36,16 +36,8 @@ interface DetailedInvoice {
   total: number;
   payments: PaymentDetail[];
   tipo_comprobante: string;
-  doc_afectado?: string;
-  motivo_nota_cod?: string;
+  doc_afectado?: string | null;
 }
-
-const creditNoteMotives: { [key: string]: string } = {
-    '01': 'Anulación de la operación',
-    '06': 'Devolución total',
-    '07': 'Devolución por ítem',
-    '10': 'Otros conceptos',
-};
 
 const paymentMethodIcons: { [key: string]: React.ElementType } = {
   Efectivo: DollarSign,
@@ -313,12 +305,6 @@ export default function CashReportPage() {
                                             <div className="text-sm">
                                               <span className="font-semibold text-foreground">Documento Afectado:</span>
                                               <span className="text-muted-foreground ml-2">{invoice.doc_afectado}</span>
-                                            </div>
-                                          )}
-                                          {invoice.motivo_nota_cod && (
-                                            <div className="text-sm">
-                                              <span className="font-semibold text-foreground">Motivo:</span>
-                                              <span className="text-muted-foreground ml-2">{creditNoteMotives[invoice.motivo_nota_cod] || 'No especificado'}</span>
                                             </div>
                                           )}
                                         </>
