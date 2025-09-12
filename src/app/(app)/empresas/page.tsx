@@ -4,7 +4,6 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { useParams, useRouter } from "next/navigation";
 import { Building, Mail, MapPin, Phone, FilePenLine, CheckCircle, Loader2 } from "lucide-react";
 import {
   Pagination,
@@ -17,124 +16,63 @@ import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BranchForm } from "@/components/branches/branch-form";
 import { Badge } from "@/components/ui/badge";
-import { getBranchById, setActiveBranch, getBranches } from "../branches/actions";
 import { useToast } from "@/hooks/use-toast";
 
-const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
+// Static data for demonstration
+const staticBranches = {
+  principal: {
+    id: 'principal',
+    is_active: true,
+    name: 'Sucursal Principal',
+    ruc: '20415800369',
+    razon_social: 'Luis Lopez SAC',
+    address: 'Av. El Sol 123, Piso 4',
+    district: 'Cusco',
+    province: 'Cusco',
+    department: 'Cusco',
+    phone: '(084) 223344',
+    email: 'principal@luislopezsac.com',
+  },
+  secundaria: {
+    id: 'secundaria',
+    is_active: false,
+    name: 'Sucursal Secundaria',
+    ruc: '20415800369',
+    razon_social: 'Luis Lopez SAC',
+    address: 'Calle Las Begonias 456',
+    district: 'San Isidro',
+    province: 'Lima',
+    department: 'Lima',
+    phone: '(01) 4455667',
+    email: 'secundaria@luislopezsac.com',
+  }
+};
+
+const branchOrder = ['principal', 'secundaria'];
 
 export default function EmpresasPage() {
-    const router = useRouter();
+    const [currentBranchId, setCurrentBranchId] = useState('principal');
+    const [isModalOpen, setIsModalOpen] = useState(false);
     const { toast } = useToast();
 
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [branch, setBranch] = useState<any>(null);
-    const [allBranches, setAllBranches] = useState<any[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [actionLoading, setActionLoading] = useState(false);
-    const [currentUser, setCurrentUser] = useState<any>(null);
-    const [currentBranchId, setCurrentBranchId] = useState<number | null>(null);
+    const branch = staticBranches[currentBranchId as keyof typeof staticBranches];
 
-    const fetchData = async (id?: number) => {
-      setLoading(true);
-      const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
-      if (storedUser) {
-        setCurrentUser(JSON.parse(storedUser));
-      }
-
-      const { data: allBranchesData, error: allBranchesError } = await getBranches();
-
-      if (allBranchesError) {
-          toast({ variant: 'destructive', title: 'Error', description: 'No se pudieron cargar las sucursales.' });
-          setLoading(false);
-          return;
-      }
-      
-      const branches = allBranchesData || [];
-      setAllBranches(branches);
-
-      if (branches.length === 0) {
-        setLoading(false);
-        return;
-      }
-
-      let branchToLoad = null;
-      if (id) {
-        branchToLoad = branches.find(b => b.id === id);
-      } else {
-        branchToLoad = branches.find(b => b.is_active) || branches[0];
-      }
-      
-      if (branchToLoad) {
-        setBranch(branchToLoad);
-        setCurrentBranchId(branchToLoad.id);
-      } else {
-         toast({ variant: 'destructive', title: 'Error', description: 'No se pudo encontrar la sucursal.' });
-      }
-
-      setLoading(false);
-    }
-
-    useEffect(() => {
-        fetchData();
-    }, []);
-    
-    useEffect(() => {
-        if(currentBranchId) {
-            fetchData(currentBranchId);
+    const navigateTo = (direction: 'prev' | 'next') => {
+        const currentIndex = branchOrder.indexOf(currentBranchId);
+        if (direction === 'next' && currentIndex < branchOrder.length - 1) {
+            setCurrentBranchId(branchOrder[currentIndex + 1]);
+        } else if (direction === 'prev' && currentIndex > 0) {
+            setCurrentBranchId(branchOrder[currentIndex - 1]);
         }
-    }, [currentBranchId]);
-
-
-    const handleSetActiveBranch = async () => {
-        if(!branch) return;
-        setActionLoading(true);
-        const result = await setActiveBranch(branch.id);
-        if (result.error) {
-            toast({ variant: 'destructive', title: 'Error', description: result.error });
-        } else {
-            toast({ title: 'Éxito', description: 'Sucursal activada correctamente.' });
-            fetchData(branch.id);
-        }
-        setActionLoading(false);
     };
-
-    const navigateTo = (targetId: number | null) => {
-        if(targetId) {
-            setCurrentBranchId(targetId);
-        }
-    }
-
-    if (loading) {
-      return <div className="p-8 flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin"/></div>;
-    }
     
-    if (!branch && !loading) {
-      return (
-         <div className="flex flex-col gap-8 p-4 md:p-8">
-            <header>
-                <h1 className="text-3xl font-bold tracking-tight">Gestión de Empresa</h1>
-                <p className="text-muted-foreground">Información detallada de la empresa y sus sucursales.</p>
-            </header>
-            <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm min-h-[400px]">
-                <div className="flex flex-col items-center gap-1 text-center">
-                <h3 className="text-2xl font-bold tracking-tight">
-                    No hay sucursales registradas
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                    Añada una sucursal para empezar a gestionar la información.
-                </p>
-                </div>
-            </div>
-        </div>
-      );
-    }
-    
-    const currentIndex = allBranches.findIndex(b => b.id === branch.id);
-    const prevBranchId = currentIndex > 0 ? allBranches[currentIndex - 1].id : null;
-    const nextBranchId = currentIndex < allBranches.length - 1 ? allBranches[currentIndex + 1].id : null;
+    const currentIndex = branchOrder.indexOf(currentBranchId);
+    const prevBranchId = currentIndex > 0 ? branchOrder[currentIndex - 1] : null;
+    const nextBranchId = currentIndex < branchOrder.length - 1 ? branchOrder[currentIndex + 1] : null;
 
-    const isCurrentBranchActive = branch.is_active;
-    const isAdministrator = currentUser?.role === 'Administrador';
+    const handleSetActiveBranch = () => {
+      toast({ title: 'Funcionalidad en desarrollo', description: 'La activación de sucursal se conectará pronto.' });
+    };
 
     return (
       <>
@@ -149,7 +87,7 @@ export default function EmpresasPage() {
                     <div>
                         <CardTitle className="flex items-center gap-2 text-2xl">
                            <Building className="h-6 w-6 text-primary" /> {branch.name}
-                           {isCurrentBranchActive && (
+                           {branch.is_active && (
                                 <Badge className="bg-green-500/20 text-green-700 border-green-500/20">
                                     <CheckCircle className="h-4 w-4 mr-1"/>
                                     Activa
@@ -159,18 +97,15 @@ export default function EmpresasPage() {
                         <CardDescription>{branch.razon_social} | RUC: {branch.ruc}</CardDescription>
                     </div>
                      <div className="flex items-center gap-2">
-                         {isAdministrator && !isCurrentBranchActive && (
-                            <Button onClick={handleSetActiveBranch} disabled={actionLoading}>
-                                {actionLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                         {!branch.is_active && (
+                            <Button onClick={handleSetActiveBranch}>
                                 Activar Sucursal
                             </Button>
                          )}
-                        {isAdministrator && (
-                          <Button variant="outline" onClick={() => setIsModalOpen(true)}>
-                              <FilePenLine className="h-4 w-4 mr-2" />
-                              Editar
-                          </Button>
-                        )}
+                        <Button variant="outline" onClick={() => setIsModalOpen(true)}>
+                            <FilePenLine className="h-4 w-4 mr-2" />
+                            Editar
+                        </Button>
                     </div>
                 </CardHeader>
                 <CardContent>
@@ -191,7 +126,7 @@ export default function EmpresasPage() {
                 <PaginationItem>
                   <PaginationPrevious 
                     href="#"
-                    onClick={(e) => { e.preventDefault(); navigateTo(prevBranchId); }} 
+                    onClick={(e) => { e.preventDefault(); navigateTo('prev'); }} 
                     className={!prevBranchId ? 'pointer-events-none opacity-50' : ''}
                   />
                 </PaginationItem>
@@ -201,7 +136,7 @@ export default function EmpresasPage() {
                 <PaginationItem>
                   <PaginationNext 
                     href="#"
-                    onClick={(e) => { e.preventDefault(); navigateTo(nextBranchId); }}
+                    onClick={(e) => { e.preventDefault(); navigateTo('next'); }}
                     className={!nextBranchId ? 'pointer-events-none opacity-50' : ''}
                   />
                 </PaginationItem>
@@ -215,7 +150,10 @@ export default function EmpresasPage() {
                 </DialogHeader>
                 <BranchForm
                     branch={branch}
-                    onSave={() => { setIsModalOpen(false); fetchData(currentBranchId ?? undefined); }}
+                    onSave={() => {
+                        toast({ title: 'Funcionalidad en desarrollo', description: 'El guardado se conectará pronto.' });
+                        setIsModalOpen(false);
+                    }}
                     onCancel={() => setIsModalOpen(false)}
                 />
             </DialogContent>
