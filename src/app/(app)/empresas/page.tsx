@@ -22,7 +22,6 @@ import { useToast } from "@/hooks/use-toast";
 const staticBranches = {
   principal: {
     id: 'principal',
-    is_active: true,
     name: 'Sucursal Principal',
     ruc: '20415800369',
     razon_social: 'Luis Lopez SAC',
@@ -35,7 +34,6 @@ const staticBranches = {
   },
   secundaria: {
     id: 'secundaria',
-    is_active: false,
     name: 'Sucursal Secundaria',
     ruc: '20415800369',
     razon_social: 'Luis Lopez SAC',
@@ -52,6 +50,7 @@ const branchOrder = ['principal', 'secundaria'];
 
 export default function EmpresasPage() {
     const [currentBranchId, setCurrentBranchId] = useState('principal');
+    const [activeBranchId, setActiveBranchId] = useState('principal'); // 'principal' is active by default
     const [isModalOpen, setIsModalOpen] = useState(false);
     const { toast } = useToast();
 
@@ -71,7 +70,8 @@ export default function EmpresasPage() {
     const nextBranchId = currentIndex < branchOrder.length - 1 ? branchOrder[currentIndex + 1] : null;
 
     const handleSetActiveBranch = () => {
-      toast({ title: 'Funcionalidad en desarrollo', description: 'La activación de sucursal se conectará pronto.' });
+      setActiveBranchId(currentBranchId);
+      toast({ title: 'Sucursal Activada', description: `La ${branch.name} ahora es la sucursal activa.` });
     };
 
     return (
@@ -87,7 +87,7 @@ export default function EmpresasPage() {
                     <div>
                         <CardTitle className="flex items-center gap-2 text-2xl">
                            <Building className="h-6 w-6 text-primary" /> {branch.name}
-                           {branch.is_active && (
+                           {currentBranchId === activeBranchId && (
                                 <Badge className="bg-green-500/20 text-green-700 border-green-500/20">
                                     <CheckCircle className="h-4 w-4 mr-1"/>
                                     Activa
@@ -97,7 +97,7 @@ export default function EmpresasPage() {
                         <CardDescription>{branch.razon_social} | RUC: {branch.ruc}</CardDescription>
                     </div>
                      <div className="flex items-center gap-2">
-                         {!branch.is_active && (
+                         {currentBranchId !== activeBranchId && (
                             <Button onClick={handleSetActiveBranch}>
                                 Activar Sucursal
                             </Button>
