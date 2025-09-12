@@ -8,6 +8,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { FileText, ShoppingCart, Star, Wallet, AlertTriangle } from 'lucide-react';
 import { getDashboardStats } from './actions';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { getActiveUserAndCompany } from '../company/actions';
+
+const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 interface DashboardStats {
   dailyInvoicesCount: number;
@@ -48,24 +51,44 @@ export default function DashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [activeUserName, setActiveUserName] = useState('Usuario Demo');
+  const [activeCompanyName, setActiveCompanyName] = useState('Mi Negocio S.A.C.');
 
   useEffect(() => {
-    async function loadStats() {
+    async function loadData() {
       setLoading(true);
       setError(null);
       try {
-        const result = await getDashboardStats();
-        if (result.error) {
-          throw new Error(result.error);
+        // Load user from local storage
+        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+        if (storedUser) {
+          setActiveUserName(JSON.parse(storedUser).name);
         }
-        setStats(result.data);
+
+        // Fetch stats and company info in parallel
+        const [statsResult, companyResult] = await Promise.all([
+          getDashboardStats(),
+          getActiveUserAndCompany()
+        ]);
+
+        if (statsResult.error) {
+          throw new Error(statsResult.error);
+        }
+        setStats(statsResult.data);
+
+        if (companyResult.error) {
+           console.warn('Could not fetch active company name:', companyResult.error);
+        } else {
+           setActiveCompanyName(companyResult.data.activeCompany.razon_social);
+        }
+
       } catch (e: any) {
         setError(e.message);
       } finally {
         setLoading(false);
       }
     }
-    loadStats();
+    loadData();
   }, []);
 
   return (
@@ -73,10 +96,10 @@ export default function DashboardPage() {
       <div className="flex flex-col gap-8 p-4 md:p-8">
         <header>
           <h1 className="text-3xl font-bold tracking-tight">
-            Bienvenido, Usuario Demo
+            Bienvenido, {activeUserName}
           </h1>
           <p className="text-muted-foreground">
-            Empresa: Mi Negocio S.A.C.
+            Empresa: {activeCompanyName}
           </p>
         </header>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

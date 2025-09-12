@@ -1,4 +1,5 @@
 
+// This file is being kept for mock data, but branchData is now sourced from Supabase.
 export const branchData: { [key: string]: any } = {
   principal: {
     id: 'principal',

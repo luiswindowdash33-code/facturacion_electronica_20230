@@ -5,7 +5,6 @@ import {
   Users,
   Box,
   UserCog,
-  Building2,
   Briefcase,
   type LucideIcon,
   PlusCircle,
@@ -43,7 +42,6 @@ export const NAV_LINKS: NavLink[] = [
   { href: '/reports/cash-report', label: 'Reporte de Caja', icon: AreaChart },
   { href: '/clients', label: 'Clientes', icon: Users },
   { href: '/products', label: 'Productos', icon: Box },
-  { href: '/users', label: 'Usuarios', icon: UserCog },
-  { href: '/branches', label: 'Sucursales', icon: Building2 },
   { href: '/company', label: 'Empresa', icon: Briefcase },
+  { href: '/users', label: 'Usuarios', icon: UserCog },
 ];
