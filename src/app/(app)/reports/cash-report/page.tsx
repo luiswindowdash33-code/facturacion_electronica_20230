@@ -36,9 +36,16 @@ interface DetailedInvoice {
   total: number;
   payments: PaymentDetail[];
   tipo_comprobante: string;
-  documento_modificado?: string;
-  motivo_nota?: string;
+  doc_afectado?: string;
+  motivo_nota_cod?: string;
 }
+
+const creditNoteMotives: { [key: string]: string } = {
+    '01': 'Anulación de la operación',
+    '06': 'Devolución total',
+    '07': 'Devolución por ítem',
+    '10': 'Otros conceptos',
+};
 
 const paymentMethodIcons: { [key: string]: React.ElementType } = {
   Efectivo: DollarSign,
@@ -302,16 +309,16 @@ export default function CashReportPage() {
                                     <div className="p-4 pl-16 space-y-2">
                                       {isCreditNote ? (
                                         <>
-                                          {invoice.documento_modificado && (
+                                          {invoice.doc_afectado && (
                                             <div className="text-sm">
                                               <span className="font-semibold text-foreground">Documento Afectado:</span>
-                                              <span className="text-muted-foreground ml-2">{invoice.documento_modificado}</span>
+                                              <span className="text-muted-foreground ml-2">{invoice.doc_afectado}</span>
                                             </div>
                                           )}
-                                          {invoice.motivo_nota && (
+                                          {invoice.motivo_nota_cod && (
                                             <div className="text-sm">
                                               <span className="font-semibold text-foreground">Motivo:</span>
-                                              <span className="text-muted-foreground ml-2">{invoice.motivo_nota}</span>
+                                              <span className="text-muted-foreground ml-2">{creditNoteMotives[invoice.motivo_nota_cod] || 'No especificado'}</span>
                                             </div>
                                           )}
                                         </>
