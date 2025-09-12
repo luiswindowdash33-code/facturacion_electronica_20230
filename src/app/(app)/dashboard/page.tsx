@@ -18,10 +18,10 @@ interface DashboardStats {
 function DashboardStatsSkeleton() {
   return (
     <>
-      <Skeleton className="h-28 w-full" />
-      <Skeleton className="h-28 w-full" />
-      <Skeleton className="h-28 w-full" />
-      <Skeleton className="h-28 w-full" />
+      <Skeleton className="h-32 w-full" />
+      <Skeleton className="h-32 w-full" />
+      <Skeleton className="h-32 w-full" />
+      <Skeleton className="h-32 w-full" />
     </>
   );
 }
@@ -88,26 +88,34 @@ export default function DashboardPage() {
               <StatCard 
                 title="Comprobantes del Día"
                 icon={FileText}
-                value={stats.dailyInvoicesCount.toString()}
+                value={stats.dailyInvoicesCount > 0 ? stats.dailyInvoicesCount.toString() : '-'}
                 note="Facturas, boletas y N.C. de hoy"
+                color="text-blue-600"
+                bgColor="bg-blue-50"
               />
               <StatCard 
                 title="Ítems Vendidos (Hoy)"
                 icon={ShoppingCart}
-                value={stats.totalItemsSold.toString()}
+                value={stats.totalItemsSold > 0 ? stats.totalItemsSold.toString() : '-'}
                 note="Total de unidades de productos"
+                color="text-green-600"
+                bgColor="bg-green-50"
               />
               <StatCard 
                 title="Producto Más Vendido (Hoy)"
                 icon={Star}
                 value={stats.topProduct}
                 note="Producto con más unidades vendidas"
+                color="text-amber-600"
+                bgColor="bg-amber-50"
               />
               <StatCard 
                 title="Pago Más Usado (Hoy)"
                 icon={Wallet}
                 value={stats.topPaymentMethod}
                 note="Método de pago más frecuente"
+                color="text-violet-600"
+                bgColor="bg-violet-50"
               />
             </>
           ) : null}

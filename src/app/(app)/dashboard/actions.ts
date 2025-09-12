@@ -28,8 +28,8 @@ export async function getDashboardStats() {
         data: {
           dailyInvoicesCount: 0,
           totalItemsSold: 0,
-          topProduct: 'N/A',
-          topPaymentMethod: 'N/A',
+          topProduct: '-',
+          topPaymentMethod: '-',
         }
       };
     }
@@ -64,7 +64,7 @@ export async function getDashboardStats() {
 
 
     // --- Card 3: Producto Más Vendido (Hoy) ---
-    let topProduct = 'N/A';
+    let topProduct = '-';
     if (saleInvoiceSerials.length > 0) {
         const { data: productSales, error: productSalesError } = await supabaseClient
             .from('DETALLE_PRODUCTOS')
@@ -85,7 +85,7 @@ export async function getDashboardStats() {
 
 
     // --- Card 4: Pago Más Usado (Hoy) ---
-    let topPaymentMethod = 'N/A';
+    let topPaymentMethod = '-';
     if (saleInvoiceSerials.length > 0) {
         const { data: payments, error: paymentsError } = await supabaseClient
             .from('DETALLE_PAGOS')
