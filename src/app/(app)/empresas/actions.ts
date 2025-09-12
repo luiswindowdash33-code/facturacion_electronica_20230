@@ -8,7 +8,12 @@ import { revalidatePath } from "next/cache";
 export async function getBranches() {
   const supabase = createSupabaseServerClient();
   try {
-    const { data, error } = await supabase.rpc('get_all_branches');
+    // Se cambia de RPC a un SELECT directo para evitar errores de coincidencia de tipos.
+    const { data, error } = await supabase
+      .from('empresas')
+      .select('*')
+      .order('id');
+      
     if (error) throw error;
     return { data };
   } catch (error: any) {
