@@ -71,7 +71,7 @@ export default function ProductsPage() {
   };
   
   const handleSave = async (formData: Partial<Product>) => {
-    const action = isCreating ? createProduct : (data) => updateProduct(selectedProduct!.id, data);
+    const action = isCreating ? createProduct : (data: any) => updateProduct(selectedProduct!.id, data);
     const result = await action(formData);
     
     if (result.error) {
@@ -79,7 +79,7 @@ export default function ProductsPage() {
     } else {
       toast({ title: 'Éxito', description: `Producto ${isCreating ? 'creado' : 'actualizado'} correctamente.` });
       setIsModalOpen(false);
-      fetchProducts();
+      await fetchProducts(); // Espera a que los productos se recarguen
     }
   };
 
@@ -89,7 +89,7 @@ export default function ProductsPage() {
       toast({ variant: 'destructive', title: 'Error al Eliminar', description: result.error });
     } else {
       toast({ title: 'Éxito', description: 'Producto eliminado correctamente.' });
-      fetchProducts();
+      await fetchProducts(); // Espera a que los productos se recarguen
     }
   };
 
@@ -243,5 +243,3 @@ export default function ProductsPage() {
     </>
   );
 }
-
-    
