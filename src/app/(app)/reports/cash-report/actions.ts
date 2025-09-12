@@ -12,7 +12,7 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
     // 1. Get all invoices for the selected date range, including their totals and client names
     const { data: invoices, error: invoicesError } = await supabaseClient
       .from('FACTURACION SUNAT')
-      .select('id, fecha_emision, serie_correlativo, cliente_nombre, total, tipo_comprobante, documento_modificado, motivo_nota')
+      .select('id, fecha_emision, serie_correlativo, cliente_nombre, total, tipo_comprobante, doc_afectado, motivo_nota')
       .gte('fecha_emision', startDate)
       .lte('fecha_emision', endDate)
       .order('fecha_emision', { ascending: true });
