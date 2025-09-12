@@ -4,64 +4,25 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Building, Mail, MapPin, Phone, FilePenLine, CheckCircle, Loader2 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { Building, Mail, MapPin, Phone, FilePenLine, CheckCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { getBranches } from "../branches/actions"; // Re-using actions from branches
-import { useToast } from "@/hooks/use-toast";
+
+// Hardcoded data for demonstration purposes, as requested.
+const company = {
+    name: 'Sucursal de Ejemplo',
+    razon_social: 'Mi Empresa S.A.C.',
+    ruc: '20123456789',
+    is_active: true,
+    address: 'Av. Siempre Viva 742',
+    district: 'Springfield',
+    province: 'Springfield',
+    department: 'EE.UU.',
+    phone: '987654321',
+    email: 'contacto@miempresa.com'
+};
+
 
 export default function EmpresaPage() {
-    const { toast } = useToast();
-    const [company, setCompany] = useState<any>(null);
-    const [loading, setLoading] = useState(true);
-
-    const fetchData = async () => {
-      setLoading(true);
-      
-      const { data, error } = await getBranches();
-
-      if (error) {
-        toast({ variant: 'destructive', title: 'Error', description: 'No se pudo cargar la información de la empresa.' });
-        setCompany(null);
-      } else {
-        const activeCompany = data?.find(c => c.is_active);
-        // If there's an active company, show it. Otherwise, show the first one in the list.
-        setCompany(activeCompany || data?.[0] || null);
-      }
-
-      setLoading(false);
-    }
-
-    useEffect(() => {
-        fetchData();
-    }, []);
-
-    if (loading) {
-      return <div className="p-8 flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin"/></div>;
-    }
-    
-    if (!company) {
-      return (
-         <div className="flex flex-col gap-8 p-4 md:p-8">
-          <header>
-            <h1 className="text-3xl font-bold tracking-tight">Empresa</h1>
-            <p className="text-muted-foreground">
-              Gestión de la información de su empresa.
-            </p>
-          </header>
-          <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm h-[50vh]">
-            <div className="flex flex-col items-center gap-1 text-center">
-              <h3 className="text-2xl font-bold tracking-tight">
-                No hay empresas registradas
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                Vaya a la sección de configuración para añadir una empresa.
-              </p>
-            </div>
-          </div>
-        </div>
-      );
-    }
 
     return (
         <div className="flex flex-col gap-8 p-4 md:p-8">
