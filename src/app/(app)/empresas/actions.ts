@@ -91,11 +91,27 @@ export async function setActiveBranch(id: number) {
     }
 }
 
+// Desactivar una sucursal
+export async function deactivateBranch(id: number) {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { error } = await supabase.rpc('deactivate_branch', { p_branch_id: id });
+        if (error) throw error;
+        revalidatePath('/empresas');
+        revalidatePath('/dashboard');
+        return { success: true };
+    } catch (error: any) {
+        console.error('Error deactivating branch:', error);
+        return { error: `Error al desactivar la sucursal: ${error.message}` };
+    }
+}
 
-// Sobrescribe la función anterior para asegurar que esté en el contexto correcto
+
+// Obtiene el nombre de la sucursal activa para mostrar en el dashboard
 export async function getActiveBranchInfo() {
+  const supabase = createSupabaseServerClient();
   try {
-    const { data, error } = await createSupabaseServerClient()
+    const { data, error } = await supabase
       .from('empresas')
       .select('name')
       .eq('is_active', true)
@@ -103,10 +119,12 @@ export async function getActiveBranchInfo() {
       .single();
 
     if (error) {
-      if (error.code === 'PGRST116') { // No active branch found
-        const { data: firstBranch, error: firstBranchError } = await createSupabaseServerClient()
+      // Si no se encuentra ninguna activa (ej. PGRU116), busca la primera disponible
+      if (error.code === 'PGRST116') { 
+        const { data: firstBranch, error: firstBranchError } = await supabase
             .from('empresas')
             .select('name')
+            .order('id')
             .limit(1)
             .single();
 

@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmpresaForm } from "@/components/empresa/empresa-form";
 import { useToast } from "@/hooks/use-toast";
-import { getBranches, updateBranch, setActiveBranch, createBranch } from "./actions";
+import { getBranches, updateBranch, setActiveBranch, createBranch, deactivateBranch } from "./actions";
 
 export type Branch = {
   id: number;
@@ -91,9 +91,14 @@ export default function EmpresaPage() {
         try {
             const result = await getBranches();
             if (result.error) throw new Error(result.error);
-            setBranches(result.data || []);
-            const activeIndex = result.data?.findIndex(b => b.is_active) ?? -1;
-            setCurrentIndex(activeIndex !== -1 ? activeIndex : 0);
+            const fetchedBranches = result.data || [];
+            setBranches(fetchedBranches);
+            
+            if (fetchedBranches.length > 0) {
+              const activeIndex = fetchedBranches.findIndex(b => b.is_active);
+              setCurrentIndex(activeIndex !== -1 ? activeIndex : 0);
+            }
+
         } catch (e: any) {
             setError(e.message);
             setBranches([]);
@@ -106,12 +111,15 @@ export default function EmpresaPage() {
         fetchBranches();
     }, []);
 
-    const handleToggleActive = async (branchId: number) => {
-        const result = await setActiveBranch(branchId);
+    const handleToggleActive = async (branch: Branch) => {
+        const result = branch.is_active 
+            ? await deactivateBranch(branch.id)
+            : await setActiveBranch(branch.id);
+        
         if (result.error) {
             toast({ variant: 'destructive', title: 'Error', description: result.error });
         } else {
-            toast({ title: 'Éxito', description: 'Sucursal activada correctamente.' });
+            toast({ title: 'Éxito', description: `Sucursal ${branch.is_active ? 'desactivada' : 'activada'} correctamente.` });
             fetchBranches(); // Recargar datos para reflejar el cambio
         }
     };
@@ -246,11 +254,9 @@ export default function EmpresaPage() {
                             <CardDescription>{currentBranch.razon_social} | RUC: {currentBranch.ruc}</CardDescription>
                         </div>
                         <div className="flex items-center gap-2">
-                            {!currentBranch.is_active && (
-                                <Button variant="outline" onClick={() => handleToggleActive(currentBranch.id)}>
-                                    Activar Sucursal
-                                </Button>
-                            )}
+                            <Button variant="outline" onClick={() => handleToggleActive(currentBranch)}>
+                                {currentBranch.is_active ? 'Desactivar Sucursal' : 'Activar Sucursal'}
+                            </Button>
                             <Button variant="outline" onClick={() => handleEdit(currentBranch)}>
                                 <FilePenLine className="h-4 w-4 mr-2" />
                                 Editar
