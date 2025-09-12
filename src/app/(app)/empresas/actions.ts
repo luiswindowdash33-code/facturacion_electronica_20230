@@ -8,7 +8,6 @@ import { revalidatePath } from "next/cache";
 export async function getBranches() {
   const supabase = createSupabaseServerClient();
   try {
-    // Se cambia de RPC a un SELECT directo para evitar errores de coincidencia de tipos.
     const { data, error } = await supabase
       .from('empresas')
       .select('*')
@@ -21,6 +20,33 @@ export async function getBranches() {
     return { error: `Error al obtener las sucursales: ${error.message}` };
   }
 }
+
+// Crear una nueva sucursal
+export async function createBranch(branchData: any) {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { error } = await supabase.rpc('create_branch', {
+            p_name: branchData.name,
+            p_razon_social: branchData.razon_social,
+            p_ruc: branchData.ruc,
+            p_direccion: branchData.direccion,
+            p_district: branchData.district,
+            p_province: branchData.province,
+            p_department: branchData.department,
+            p_phone: branchData.phone,
+            p_email: branchData.email
+        });
+
+        if (error) throw error;
+        revalidatePath('/empresas');
+        return { success: true };
+
+    } catch (error: any) {
+        console.error('Error creating branch:', error);
+        return { error: `Error al crear la sucursal: ${error.message}` };
+    }
+}
+
 
 // Actualizar una sucursal
 export async function updateBranch(id: number, branchData: any) {

@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmpresaForm } from "@/components/empresa/empresa-form";
 import { useToast } from "@/hooks/use-toast";
-import { getBranches, updateBranch, setActiveBranch } from "./actions";
+import { getBranches, updateBranch, setActiveBranch, createBranch } from "./actions";
 
 export type Branch = {
   id: number;
@@ -83,6 +83,7 @@ export default function EmpresaPage() {
     
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
+    const [isCreating, setIsCreating] = useState(false);
 
     const fetchBranches = async () => {
         setLoading(true);
@@ -117,20 +118,36 @@ export default function EmpresaPage() {
 
     const handleEdit = (branch: Branch) => {
         setSelectedBranch(branch);
+        setIsCreating(false);
+        setIsModalOpen(true);
+    };
+
+    const handleCreate = () => {
+        setSelectedBranch(null);
+        setIsCreating(true);
         setIsModalOpen(true);
     };
     
     const handleSave = async (formData: Partial<Branch>) => {
-        if (!selectedBranch) return;
-
-        const result = await updateBranch(selectedBranch.id, formData);
-        if (result.error) {
-            toast({ variant: 'destructive', title: 'Error', description: result.error });
-        } else {
-            toast({ title: 'Éxito', description: 'Sucursal actualizada correctamente.' });
-            setIsModalOpen(false);
-            setSelectedBranch(null);
-            fetchBranches();
+        let result;
+        if (isCreating) {
+            result = await createBranch(formData);
+             if (result.error) {
+                toast({ variant: 'destructive', title: 'Error al Crear', description: result.error });
+            } else {
+                toast({ title: 'Éxito', description: 'Sucursal creada correctamente.' });
+                setIsModalOpen(false);
+                fetchBranches();
+            }
+        } else if (selectedBranch) {
+            result = await updateBranch(selectedBranch.id, formData);
+            if (result.error) {
+                toast({ variant: 'destructive', title: 'Error al Actualizar', description: result.error });
+            } else {
+                toast({ title: 'Éxito', description: 'Sucursal actualizada correctamente.' });
+                setIsModalOpen(false);
+                fetchBranches();
+            }
         }
     };
 
@@ -175,8 +192,11 @@ export default function EmpresaPage() {
             <div className="flex flex-col items-center justify-center h-[calc(100vh-200px)] text-center p-4">
                 <Building className="h-12 w-12 text-muted-foreground mb-4" />
                 <h2 className="text-xl font-semibold">No hay Sucursales Registradas</h2>
-                <p className="text-muted-foreground mt-2 max-w-md">Parece que aún no has creado ninguna sucursal. Contacta al soporte para agregar la primera.</p>
-                {/* Opcional: Agregar botón para crear si el rol es administrador */}
+                <p className="text-muted-foreground mt-2 max-w-md">Parece que aún no has creado ninguna sucursal. Haz clic para agregar la primera.</p>
+                <Button onClick={handleCreate} className="mt-6">
+                    <PlusCircle className="h-4 w-4 mr-2" />
+                    Crear Sucursal
+                </Button>
             </div>
         )
     }
@@ -186,9 +206,15 @@ export default function EmpresaPage() {
     return (
         <>
             <div className="flex flex-col gap-8 p-4 md:p-8">
-                <header>
-                    <h1 className="text-3xl font-bold tracking-tight">Gestión de Empresa</h1>
-                    <p className="text-muted-foreground">Información detallada de la empresa y sus sucursales.</p>
+                <header className="flex justify-between items-start">
+                    <div>
+                        <h1 className="text-3xl font-bold tracking-tight">Gestión de Empresa</h1>
+                        <p className="text-muted-foreground">Información detallada de la empresa y sus sucursales.</p>
+                    </div>
+                    <Button onClick={handleCreate}>
+                        <PlusCircle className="h-4 w-4 mr-2" />
+                        Nueva Sucursal
+                    </Button>
                 </header>
 
                 <Card key={currentBranch.id} className="shadow-lg">
@@ -245,7 +271,7 @@ export default function EmpresaPage() {
             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
                 <DialogContent className="sm:max-w-[650px]">
                     <DialogHeader>
-                        <DialogTitle>Editar Sucursal</DialogTitle>
+                        <DialogTitle>{isCreating ? 'Crear Nueva Sucursal' : 'Editar Sucursal'}</DialogTitle>
                     </DialogHeader>
                     <EmpresaForm
                         branch={selectedBranch}
