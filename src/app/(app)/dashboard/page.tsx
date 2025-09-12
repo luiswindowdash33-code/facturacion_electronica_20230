@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -94,7 +95,7 @@ export default function DashboardPage() {
                 bgColor="bg-blue-50"
               />
               <StatCard 
-                title="Ítems Vendidos (Hoy)"
+                title="Total de Productos Vendidos Hoy"
                 icon={ShoppingCart}
                 value={stats.totalItemsSold > 0 ? stats.totalItemsSold.toString() : '-'}
                 note="Total de unidades de productos"
