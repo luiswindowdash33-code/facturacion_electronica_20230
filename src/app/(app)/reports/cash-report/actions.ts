@@ -12,7 +12,7 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
     // 1. Get all invoices for the selected date range, including their totals and client names
     const { data: invoices, error: invoicesError } = await supabaseClient
       .from('FACTURACION SUNAT')
-      .select('id, fecha_emision, serie_correlativo, cliente_nombre, total')
+      .select('id, fecha_emision, serie_correlativo, cliente_nombre, total, tipo_comprobante, documento_afectado, motivo_nota')
       .gte('fecha_emision', startDate)
       .lte('fecha_emision', endDate)
       .order('fecha_emision', { ascending: true });
@@ -62,6 +62,16 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
             }
         }
     }
+    
+    // For credit notes, their negative total should be reflected in the summary.
+    // Since payment methods might not be stored for credit notes, we adjust the summary based on their total.
+    invoices.forEach(invoice => {
+        if (invoice.tipo_comprobante === '07') {
+           // We assume credit notes are paid in "Efectivo" for simplicity, as they reduce the cash total.
+           summary.Efectivo += invoice.total;
+        }
+    });
+
 
     // 4. Map payments to each invoice for the detailed view
     const detailedInvoices = invoices.map(invoice => {

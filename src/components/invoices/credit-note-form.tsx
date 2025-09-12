@@ -246,10 +246,10 @@ export function CreditNoteForm() {
               ubigueo: "150101", 
             },
           },
-          mtoOperGravadas: subTotal,
-          mtoIGV: igv,
-          totalImpuestos: igv,
-          mtoImpVenta: total,
+          mtoOperGravadas: -subTotal,
+          mtoIGV: -igv,
+          totalImpuestos: -igv,
+          mtoImpVenta: -total,
           details: affectedInvoice.items.map(item => {
             const itemSubTotal = item.total_linea;
             const itemIgv = itemSubTotal * 0.18;
@@ -260,12 +260,12 @@ export function CreditNoteForm() {
               cantidad: item.cantidad,
               unidad: "NIU",
               mtoValorUnitario: item.valor_unitario,
-              mtoValorVenta: itemSubTotal,
-              mtoBaseIgv: itemSubTotal,
+              mtoValorVenta: -itemSubTotal,
+              mtoBaseIgv: -itemSubTotal,
               porcentajeIgv: 18,
-              igv: itemIgv,
+              igv: -itemIgv,
               tipAfeIgv: 10,
-              totalImpuestos: itemIgv,
+              totalImpuestos: -itemIgv,
               mtoPrecioUnitario: precioUnitarioConIgv,
             };
           }),
@@ -540,18 +540,6 @@ export function CreditNoteForm() {
                         <Button type="submit" className="w-full" size="lg" disabled={!affectedInvoice || isLoading || pollingStatus !== 'idle'}>
                              {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Enviando...</> : 'Emitir Nota de Crédito'}
                         </Button>
-                        {lastSubmittedInvoice && (
-                            <Button 
-                                type="button" 
-                                variant="outline" 
-                                className="w-full" 
-                                size="lg"
-                                disabled={pollingStatus !== 'success'}
-                                onClick={() => printablePdfUrl && window.open(printablePdfUrl, '_blank')}
-                            >
-                              Imprimir
-                            </Button>
-                        )}
                     </div>
                 </div>
             </form>

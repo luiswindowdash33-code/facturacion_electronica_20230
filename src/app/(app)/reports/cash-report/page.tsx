@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Search, Loader2, AlertTriangle, CalendarIcon, DollarSign, CreditCard, Smartphone, ChevronDown } from "lucide-react";
+import { Search, Loader2, AlertTriangle, CalendarIcon, DollarSign, CreditCard, Smartphone, ChevronDown, FileMinus } from "lucide-react";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -36,6 +36,9 @@ interface DetailedInvoice {
   cliente_nombre: string;
   total: number;
   payments: PaymentDetail[];
+  tipo_comprobante: string;
+  documento_afectado?: string;
+  motivo_nota?: string;
 }
 
 const paymentMethodIcons: { [key: string]: React.ElementType } = {
@@ -116,7 +119,8 @@ export default function CashReportPage() {
   
   const formatCurrency = (amount: number | null | undefined) => {
     if (amount === null || amount === undefined) return 'S/ 0.00';
-    return `S/ ${amount.toFixed(2)}`;
+    // For credit notes, total is negative, but we display it as positive for clarity.
+    return `S/ ${Math.abs(amount).toFixed(2)}`;
   };
 
 
@@ -253,17 +257,18 @@ export default function CashReportPage() {
                 <TableBody>
                   {detailedInvoices.length > 0 ? (
                     detailedInvoices.map((invoice) => {
-                      const isCollapsible = invoice.payments.length > 1;
+                      const isCreditNote = invoice.tipo_comprobante === '07';
+                      const isCollapsible = isCreditNote || invoice.payments.length > 1;
                       const isOpen = openCollapsible === invoice.id;
 
                       return (
                         <React.Fragment key={invoice.id}>
                           <TableRow 
-                              className={cn(isOpen && "bg-muted/50", isCollapsible && "cursor-pointer")}
+                              className={cn(isOpen && "bg-muted/50", isCollapsible && "cursor-pointer", isCreditNote && "bg-red-50 hover:bg-red-100/60 data-[state=selected]:bg-red-100 text-red-900")}
                               onClick={() => isCollapsible && setOpenCollapsible(isOpen ? null : invoice.id)}
                           >
                               <TableCell className="py-2">
-                                {isCollapsible && (
+                                {isCollapsible ? (
                                   <Button 
                                       variant="ghost" 
                                       size="icon" 
@@ -271,10 +276,15 @@ export default function CashReportPage() {
                                   >
                                       <ChevronDown className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")}/>
                                   </Button>
+                                ) : (
+                                  <div className="w-8"></div>
                                 )}
                               </TableCell>
                               <TableCell className="py-2">{formatDate(invoice.fecha_emision)}</TableCell>
-                              <TableCell className="font-medium py-2">{invoice.serie_correlativo}</TableCell>
+                              <TableCell className="font-medium py-2 flex items-center gap-2">
+                                {isCreditNote && <FileMinus className="h-4 w-4 text-red-500" />}
+                                {invoice.serie_correlativo}
+                              </TableCell>
                               <TableCell className="py-2">{invoice.cliente_nombre}</TableCell>
                               <TableCell className="py-2">
                                 <div className="flex flex-wrap gap-1">
@@ -285,21 +295,40 @@ export default function CashReportPage() {
                                     ))}
                                 </div>
                               </TableCell>
-                              <TableCell className="text-right py-2">{formatCurrency(invoice.total)}</TableCell>
+                              <TableCell className={cn("text-right py-2 font-semibold", isCreditNote && "text-red-600")}>{formatCurrency(invoice.total)}</TableCell>
                           </TableRow>
                           {isCollapsible && isOpen && (
-                              <TableRow className="bg-muted/50">
+                              <TableRow className={cn("bg-muted/50", isCreditNote && "bg-red-50/50")}>
                                   <TableCell colSpan={6} className="p-0">
-                                  <div className="p-4 pl-16">
-                                      <h4 className="font-semibold mb-2">Desglose de Pagos:</h4>
-                                      <ul className="list-disc pl-5 space-y-1 text-sm text-muted-foreground">
-                                      {invoice.payments.map((p, index) => (
-                                          <li key={index}>
-                                          <span className="font-medium text-foreground capitalize">{p.method}:</span> {formatCurrency(p.amount)}
-                                          </li>
-                                      ))}
-                                      </ul>
-                                  </div>
+                                    <div className="p-4 pl-16 space-y-2">
+                                      {isCreditNote ? (
+                                        <>
+                                          {invoice.documento_afectado && (
+                                            <div className="text-sm">
+                                              <span className="font-semibold text-foreground">Documento Afectado:</span>
+                                              <span className="text-muted-foreground ml-2">{invoice.documento_afectado}</span>
+                                            </div>
+                                          )}
+                                          {invoice.motivo_nota && (
+                                            <div className="text-sm">
+                                              <span className="font-semibold text-foreground">Motivo:</span>
+                                              <span className="text-muted-foreground ml-2">{invoice.motivo_nota}</span>
+                                            </div>
+                                          )}
+                                        </>
+                                      ) : (
+                                        <>
+                                          <h4 className="font-semibold text-foreground">Desglose de Pagos:</h4>
+                                          <ul className="list-disc pl-5 space-y-1 text-sm text-muted-foreground">
+                                          {invoice.payments.map((p, index) => (
+                                              <li key={index}>
+                                              <span className="font-medium text-foreground capitalize">{p.method}:</span> {formatCurrency(p.amount)}
+                                              </li>
+                                          ))}
+                                          </ul>
+                                        </>
+                                      )}
+                                    </div>
                                   </TableCell>
                               </TableRow>
                           )}
