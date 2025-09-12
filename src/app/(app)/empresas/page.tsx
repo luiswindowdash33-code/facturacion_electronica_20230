@@ -4,147 +4,29 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { useState } from "react";
-import { Building, Mail, MapPin, Phone, FilePenLine, CheckCircle, ChevronLeft, ChevronRight } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Building, Mail, MapPin, Phone, FilePenLine, CheckCircle, ChevronLeft, ChevronRight, Loader2, AlertTriangle, PlusCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EmpresaForm } from "@/components/empresa/empresa-form";
+import { useToast } from "@/hooks/use-toast";
+import { getBranches, updateBranch, setActiveBranch } from "./actions";
 
-type Branch = {
-  id: string;
+export type Branch = {
+  id: number;
   name: string;
-  razonSocial: string;
+  razon_social: string;
   ruc: string;
   direccion: string;
-  distrito: string;
-  provincia: string;
-  departamento: string;
+  district: string;
+  province: string;
+  department: string;
   phone: string;
   email: string;
-  isActive: boolean;
+  is_active: boolean;
 };
 
-const branches: Branch[] = [
-  {
-    id: 'principal',
-    name: 'Sucursal Principal',
-    razonSocial: 'Mi Negocio S.A.C.',
-    ruc: '20123456789',
-    direccion: 'Av. Siempre Viva 123',
-    distrito: 'Springfield',
-    provincia: 'Springfield',
-    departamento: 'Desconocido',
-    phone: '987654321',
-    email: 'contacto@minegocio.com',
-    isActive: true,
-  },
-  {
-    id: 'secundaria',
-    name: 'Sucursal Secundaria',
-    razonSocial: 'Mi Negocio S.A.C.',
-    ruc: '20123456789',
-    direccion: 'Calle Falsa 456',
-    distrito: 'Shelbyville',
-    provincia: 'Springfield',
-    departamento: 'Desconocido',
-    phone: '987654322',
-    email: 'secundaria@minegocio.com',
-    isActive: false,
-  },
-];
-
-export default function EmpresaPage() {
-    const [branchData, setBranchData] = useState<Branch[]>(branches);
-    const [currentIndex, setCurrentIndex] = useState(0);
-
-    const handleToggleActive = (branchId: string) => {
-        setBranchData(currentBranches => 
-            currentBranches.map(branch => {
-                if (branch.id === branchId) {
-                    // Si es la sucursal clickeada, cambia su estado
-                    return { ...branch, isActive: !branch.isActive };
-                }
-                // Este es el comportamiento que desactiva las otras si la actual se activa.
-                // Si la que se está activando es la actual, desactiva las demás.
-                if (currentBranches.find(b => b.id === branchId)?.isActive === false) {
-                     return { ...branch, isActive: false };
-                }
-                return branch;
-            })
-        );
-    };
-
-    const handleNext = () => {
-        if (currentIndex < branchData.length - 1) {
-            setCurrentIndex(currentIndex + 1);
-        }
-    };
-
-    const handlePrev = () => {
-        if (currentIndex > 0) {
-            setCurrentIndex(currentIndex - 1);
-        }
-    };
-
-    const currentBranch = branchData[currentIndex];
-
-    return (
-        <div className="flex flex-col gap-8 p-4 md:p-8">
-            <header>
-                <h1 className="text-3xl font-bold tracking-tight">Gestión de Empresa</h1>
-                <p className="text-muted-foreground">Información detallada de la empresa y sus sucursales.</p>
-            </header>
-
-            <Card key={currentBranch.id} className="shadow-lg">
-                <CardHeader className="flex flex-row items-center justify-between">
-                    <div>
-                        <CardTitle className="flex items-center gap-2 text-2xl">
-                           <Building className="h-6 w-6 text-primary" /> {currentBranch.name}
-                           {currentBranch.isActive && (
-                                <Badge className="bg-green-500/20 text-green-700 border-green-500/20">
-                                    <CheckCircle className="h-4 w-4 mr-1"/>
-                                    Activa
-                                </Badge>
-                           )}
-                        </CardTitle>
-                        <CardDescription>{currentBranch.razonSocial} | RUC: {currentBranch.ruc}</CardDescription>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <Button variant="outline" onClick={() => handleToggleActive(currentBranch.id)}>
-                            {currentBranch.isActive ? "Desactivar" : "Activar Sucursal"}
-                        </Button>
-                        <Button variant="outline">
-                            <FilePenLine className="h-4 w-4 mr-2" />
-                            Editar
-                        </Button>
-                    </div>
-                </CardHeader>
-                <CardContent>
-                    <Separator className="my-4" />
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
-                        <InfoItem icon={MapPin} label="Dirección" value={currentBranch.direccion} />
-                        <InfoItem icon={MapPin} label="Distrito" value={currentBranch.distrito} />
-                        <InfoItem icon={MapPin} label="Provincia" value={currentBranch.provincia} />
-                        <InfoItem icon={MapPin} label="Departamento" value={currentBranch.departamento} />
-                        <InfoItem icon={Phone} label="Teléfono" value={currentBranch.phone} />
-                        <InfoItem icon={Mail} label="Correo Electrónico" value={currentBranch.email} />
-                    </div>
-                </CardContent>
-                <CardFooter className="flex items-center justify-between bg-muted/50 px-6 py-3 mt-6">
-                    <Button variant="ghost" onClick={handlePrev} disabled={currentIndex === 0}>
-                        <ChevronLeft className="h-4 w-4 mr-1" />
-                        Anterior
-                    </Button>
-                    <span className="text-sm text-muted-foreground">{currentIndex + 1} de {branchData.length}</span>
-                    <Button variant="ghost" onClick={handleNext} disabled={currentIndex === branchData.length - 1}>
-                        Siguiente
-                        <ChevronRight className="h-4 w-4 ml-1" />
-                    </Button>
-                </CardFooter>
-            </Card>
-        </div>
-    );
-}
-
-function InfoItem({ icon: Icon, label, value }: { icon: React.ElementType, label: string, value: string }) {
+function InfoItem({ icon: Icon, label, value }: { icon: React.ElementType, label: string, value: string | null }) {
     return (
         <div className="flex items-start gap-3">
             <Icon className="h-5 w-5 mt-1 text-muted-foreground flex-shrink-0" />
@@ -154,4 +36,224 @@ function InfoItem({ icon: Icon, label, value }: { icon: React.ElementType, label
             </div>
         </div>
     )
+}
+
+function EmpresaSkeleton() {
+    return (
+        <Card className="shadow-lg animate-pulse">
+            <CardHeader className="flex flex-row items-center justify-between">
+                <div className="space-y-2">
+                    <div className="h-7 w-48 bg-muted rounded"></div>
+                    <div className="h-4 w-64 bg-muted rounded"></div>
+                </div>
+                <div className="flex items-center gap-2">
+                    <div className="h-10 w-24 bg-muted rounded-md"></div>
+                    <div className="h-10 w-24 bg-muted rounded-md"></div>
+                </div>
+            </CardHeader>
+            <CardContent>
+                <Separator className="my-4" />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                    {Array(6).fill(0).map((_, i) => (
+                         <div key={i} className="flex items-start gap-3">
+                            <div className="h-5 w-5 bg-muted rounded-full mt-1"></div>
+                            <div className="space-y-2">
+                                <div className="h-4 w-20 bg-muted rounded"></div>
+                                <div className="h-4 w-32 bg-muted rounded"></div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </CardContent>
+            <CardFooter className="flex items-center justify-between bg-muted/50 px-6 py-3 mt-6">
+                 <div className="h-9 w-24 bg-muted/50 rounded-md"></div>
+                 <div className="h-4 w-16 bg-muted/50 rounded"></div>
+                 <div className="h-9 w-24 bg-muted/50 rounded-md"></div>
+            </CardFooter>
+        </Card>
+    )
+}
+
+export default function EmpresaPage() {
+    const { toast } = useToast();
+    const [branches, setBranches] = useState<Branch[]>([]);
+    const [currentIndex, setCurrentIndex] = useState(0);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
+
+    const fetchBranches = async () => {
+        setLoading(true);
+        setError(null);
+        try {
+            const result = await getBranches();
+            if (result.error) throw new Error(result.error);
+            setBranches(result.data || []);
+            const activeIndex = result.data?.findIndex(b => b.is_active) ?? -1;
+            setCurrentIndex(activeIndex !== -1 ? activeIndex : 0);
+        } catch (e: any) {
+            setError(e.message);
+            setBranches([]);
+        } finally {
+            setLoading(false);
+        }
+    };
+    
+    useEffect(() => {
+        fetchBranches();
+    }, []);
+
+    const handleToggleActive = async (branchId: number) => {
+        const result = await setActiveBranch(branchId);
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+        } else {
+            toast({ title: 'Éxito', description: 'Sucursal activada correctamente.' });
+            fetchBranches(); // Recargar datos para reflejar el cambio
+        }
+    };
+
+    const handleEdit = (branch: Branch) => {
+        setSelectedBranch(branch);
+        setIsModalOpen(true);
+    };
+    
+    const handleSave = async (formData: Partial<Branch>) => {
+        if (!selectedBranch) return;
+
+        const result = await updateBranch(selectedBranch.id, formData);
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+        } else {
+            toast({ title: 'Éxito', description: 'Sucursal actualizada correctamente.' });
+            setIsModalOpen(false);
+            setSelectedBranch(null);
+            fetchBranches();
+        }
+    };
+
+
+    const handleNext = () => {
+        if (currentIndex < branches.length - 1) {
+            setCurrentIndex(currentIndex + 1);
+        }
+    };
+
+    const handlePrev = () => {
+        if (currentIndex > 0) {
+            setCurrentIndex(currentIndex - 1);
+        }
+    };
+    
+    if (loading) {
+        return (
+             <div className="flex flex-col gap-8 p-4 md:p-8">
+                <header>
+                    <h1 className="text-3xl font-bold tracking-tight">Gestión de Empresa</h1>
+                    <p className="text-muted-foreground">Información detallada de la empresa y sus sucursales.</p>
+                </header>
+                <EmpresaSkeleton />
+            </div>
+        )
+    }
+
+    if (error) {
+        return (
+             <div className="flex flex-col items-center justify-center h-[calc(100vh-200px)] text-center p-4">
+                <AlertTriangle className="h-12 w-12 text-destructive mb-4" />
+                <h2 className="text-xl font-semibold text-destructive">Error al Cargar Sucursales</h2>
+                <p className="text-muted-foreground mt-2 max-w-md">{error}</p>
+                 <Button onClick={fetchBranches} className="mt-6">Volver a intentar</Button>
+            </div>
+        )
+    }
+
+    if (branches.length === 0) {
+        return (
+            <div className="flex flex-col items-center justify-center h-[calc(100vh-200px)] text-center p-4">
+                <Building className="h-12 w-12 text-muted-foreground mb-4" />
+                <h2 className="text-xl font-semibold">No hay Sucursales Registradas</h2>
+                <p className="text-muted-foreground mt-2 max-w-md">Parece que aún no has creado ninguna sucursal. Contacta al soporte para agregar la primera.</p>
+                {/* Opcional: Agregar botón para crear si el rol es administrador */}
+            </div>
+        )
+    }
+
+    const currentBranch = branches[currentIndex];
+
+    return (
+        <>
+            <div className="flex flex-col gap-8 p-4 md:p-8">
+                <header>
+                    <h1 className="text-3xl font-bold tracking-tight">Gestión de Empresa</h1>
+                    <p className="text-muted-foreground">Información detallada de la empresa y sus sucursales.</p>
+                </header>
+
+                <Card key={currentBranch.id} className="shadow-lg">
+                    <CardHeader className="flex flex-row items-center justify-between">
+                        <div>
+                            <CardTitle className="flex items-center gap-2 text-2xl">
+                            <Building className="h-6 w-6 text-primary" /> {currentBranch.name}
+                            {currentBranch.is_active && (
+                                    <Badge className="bg-green-500/20 text-green-700 border-green-500/20">
+                                        <CheckCircle className="h-4 w-4 mr-1"/>
+                                        Activa
+                                    </Badge>
+                            )}
+                            </CardTitle>
+                            <CardDescription>{currentBranch.razon_social} | RUC: {currentBranch.ruc}</CardDescription>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            {!currentBranch.is_active && (
+                                <Button variant="outline" onClick={() => handleToggleActive(currentBranch.id)}>
+                                    Activar Sucursal
+                                </Button>
+                            )}
+                            <Button variant="outline" onClick={() => handleEdit(currentBranch)}>
+                                <FilePenLine className="h-4 w-4 mr-2" />
+                                Editar
+                            </Button>
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <Separator className="my-4" />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                            <InfoItem icon={MapPin} label="Dirección" value={currentBranch.direccion} />
+                            <InfoItem icon={MapPin} label="Distrito" value={currentBranch.district} />
+                            <InfoItem icon={MapPin} label="Provincia" value={currentBranch.province} />
+                            <InfoItem icon={MapPin} label="Departamento" value={currentBranch.department} />
+                            <InfoItem icon={Phone} label="Teléfono" value={currentBranch.phone} />
+                            <InfoItem icon={Mail} label="Correo Electrónico" value={currentBranch.email} />
+                        </div>
+                    </CardContent>
+                    <CardFooter className="flex items-center justify-between bg-muted/50 px-6 py-3 mt-6">
+                        <Button variant="ghost" onClick={handlePrev} disabled={currentIndex === 0}>
+                            <ChevronLeft className="h-4 w-4 mr-1" />
+                            Anterior
+                        </Button>
+                        <span className="text-sm text-muted-foreground">{currentIndex + 1} de {branches.length}</span>
+                        <Button variant="ghost" onClick={handleNext} disabled={currentIndex === branches.length - 1}>
+                            Siguiente
+                            <ChevronRight className="h-4 w-4 ml-1" />
+                        </Button>
+                    </CardFooter>
+                </Card>
+            </div>
+            
+            <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+                <DialogContent className="sm:max-w-[650px]">
+                    <DialogHeader>
+                        <DialogTitle>Editar Sucursal</DialogTitle>
+                    </DialogHeader>
+                    <EmpresaForm
+                        branch={selectedBranch}
+                        onSave={handleSave}
+                        onCancel={() => setIsModalOpen(false)}
+                    />
+                </DialogContent>
+            </Dialog>
+        </>
+    );
 }

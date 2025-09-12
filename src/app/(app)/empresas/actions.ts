@@ -1,12 +1,70 @@
 
 'use server';
 
-import { supabaseClient } from '@/lib/supabaseClient';
+import { createSupabaseServerClient } from "@/lib/supabaseClient";
+import { revalidatePath } from "next/cache";
 
-// This function can be called from client components
+// Obtener todas las sucursales
+export async function getBranches() {
+  const supabase = createSupabaseServerClient();
+  try {
+    const { data, error } = await supabase.rpc('get_all_branches');
+    if (error) throw error;
+    return { data };
+  } catch (error: any) {
+    console.error('Error fetching branches:', error);
+    return { error: `Error al obtener las sucursales: ${error.message}` };
+  }
+}
+
+// Actualizar una sucursal
+export async function updateBranch(id: number, branchData: any) {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { error } = await supabase.rpc('update_branch', {
+            p_id: id,
+            p_name: branchData.name,
+            p_razon_social: branchData.razon_social,
+            p_ruc: branchData.ruc,
+            p_direccion: branchData.direccion,
+            p_district: branchData.district,
+            p_province: branchData.province,
+            p_department: branchData.department,
+            p_phone: branchData.phone,
+            p_email: branchData.email
+        });
+
+        if (error) throw error;
+        revalidatePath('/empresas');
+        return { success: true };
+
+    } catch (error: any) {
+        console.error('Error updating branch:', error);
+        return { error: `Error al actualizar la sucursal: ${error.message}` };
+    }
+}
+
+
+// Activar una sucursal (y desactivar las demás)
+export async function setActiveBranch(id: number) {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { error } = await supabase.rpc('set_active_branch', { p_branch_id: id });
+        if (error) throw error;
+        revalidatePath('/empresas');
+        revalidatePath('/dashboard');
+        return { success: true };
+    } catch (error: any) {
+        console.error('Error setting active branch:', error);
+        return { error: `Error al activar la sucursal: ${error.message}` };
+    }
+}
+
+
+// Sobrescribe la función anterior para asegurar que esté en el contexto correcto
 export async function getActiveBranchInfo() {
   try {
-    const { data, error } = await supabaseClient
+    const { data, error } = await createSupabaseServerClient()
       .from('empresas')
       .select('name')
       .eq('is_active', true)
@@ -14,8 +72,8 @@ export async function getActiveBranchInfo() {
       .single();
 
     if (error) {
-      if (error.code === 'PGRST116') {
-        const { data: firstBranch, error: firstBranchError } = await supabaseClient
+      if (error.code === 'PGRST116') { // No active branch found
+        const { data: firstBranch, error: firstBranchError } = await createSupabaseServerClient()
             .from('empresas')
             .select('name')
             .limit(1)
