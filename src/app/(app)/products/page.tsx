@@ -131,17 +131,15 @@ export default function ProductsPage() {
         </header>
         
         <Card>
-           <CardHeader>
-             <div className="flex items-center justify-between">
-              <Input 
-                placeholder="Buscar por código, descripción o categoría..." 
-                className="max-w-md"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between mb-6">
+                <Input 
+                  placeholder="Buscar por código, descripción o categoría..." 
+                  className="max-w-md"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
             </div>
-          </CardHeader>
-          <CardContent>
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
@@ -174,7 +172,7 @@ export default function ProductsPage() {
                   ) : filteredProducts.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} className="h-64 text-center">
-                        <h2 className="text-2xl font-semibold">
+                        <h2 className="text-xl font-semibold">
                           {searchTerm ? 'No se encontraron productos' : 'No hay productos registrados'}
                         </h2>
                         <p className="text-muted-foreground mt-2">
