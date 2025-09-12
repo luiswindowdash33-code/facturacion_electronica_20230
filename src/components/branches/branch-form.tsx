@@ -39,7 +39,7 @@ export function BranchForm({ branch, onSave, onCancel }: BranchFormProps) {
         name: branch.name || '',
         ruc: branch.ruc || '',
         razon_social: branch.razon_social || '',
-        address: branch.address || '',
+        address: branch.address || branch.direccion || '', // Handle both possibilities
         district: branch.district || '',
         province: branch.province || '',
         department: branch.department || '',

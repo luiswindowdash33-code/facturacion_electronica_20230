@@ -20,6 +20,11 @@ export async function getBranchById(id: number) {
     try {
         const { data, error } = await supabase.from('empresas').select('*').eq('id', id).single();
         if (error) throw error;
+        // Map 'direccion' to 'address' to match component expectation
+        if (data && data.direccion) {
+            data.address = data.direccion;
+            delete data.direccion;
+        }
         return { data };
     } catch (error: any) {
         return { error: error.message };
@@ -30,7 +35,18 @@ export async function updateBranch(id: number, branchData: any) {
   const supabase = createSupabaseServerClient();
   try {
     // We remove the id from the data to be updated, as it's not a column in the table
-    const { id: branchId, ...updateData } = branchData;
+    const { id: branchId, ...rest } = branchData;
+
+    // Map 'address' back to 'direccion' for Supabase
+    const updateData: { [key: string]: any } = {};
+    for (const key in rest) {
+        if (key === 'address') {
+            updateData['direccion'] = rest[key];
+        } else {
+            updateData[key] = rest[key];
+        }
+    }
+
     const { error } = await supabase.from('empresas').update(updateData).eq('id', id);
     if (error) throw error;
     revalidatePath('/branches');
