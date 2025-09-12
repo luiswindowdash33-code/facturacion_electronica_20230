@@ -16,7 +16,6 @@ import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { getCashReportByDateRange } from './actions';
 import { Badge } from '@/components/ui/badge';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import type { DateRange } from "react-day-picker";
 
 
@@ -37,7 +36,7 @@ interface DetailedInvoice {
   total: number;
   payments: PaymentDetail[];
   tipo_comprobante: string;
-  documento_afectado?: string;
+  documento_modificado?: string;
   motivo_nota?: string;
 }
 
@@ -303,10 +302,10 @@ export default function CashReportPage() {
                                     <div className="p-4 pl-16 space-y-2">
                                       {isCreditNote ? (
                                         <>
-                                          {invoice.documento_afectado && (
+                                          {invoice.documento_modificado && (
                                             <div className="text-sm">
                                               <span className="font-semibold text-foreground">Documento Afectado:</span>
-                                              <span className="text-muted-foreground ml-2">{invoice.documento_afectado}</span>
+                                              <span className="text-muted-foreground ml-2">{invoice.documento_modificado}</span>
                                             </div>
                                           )}
                                           {invoice.motivo_nota && (
