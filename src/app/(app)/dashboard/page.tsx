@@ -1,8 +1,72 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import { RecentInvoices } from '@/components/dashboard/recent-invoices';
 import { StatCard } from '@/components/dashboard/stat-card';
-import { DollarSign, Users, FileText, Activity } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { FileText, ShoppingCart, Star, Wallet, AlertTriangle } from 'lucide-react';
+import { getDashboardStats } from './actions';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+
+interface DashboardStats {
+  dailyInvoicesCount: number;
+  totalItemsSold: number;
+  topProduct: string;
+  topPaymentMethod: string;
+}
+
+function DashboardStatsSkeleton() {
+  return (
+    <>
+      <Skeleton className="h-28 w-full" />
+      <Skeleton className="h-28 w-full" />
+      <Skeleton className="h-28 w-full" />
+      <Skeleton className="h-28 w-full" />
+    </>
+  );
+}
+
+function ErrorCard({ message }: { message: string }) {
+  return (
+    <Card className="col-span-1 md:col-span-2 lg:col-span-4 bg-destructive/10 border-destructive text-destructive-foreground">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <AlertTriangle className="h-5 w-5" />
+          Error al Cargar Estadísticas
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="text-sm">{message}</p>
+        <p className="text-xs opacity-80 mt-2">Por favor, revise la consola del servidor para más detalles e intente recargar la página.</p>
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function DashboardPage() {
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function loadStats() {
+      setLoading(true);
+      setError(null);
+      try {
+        const result = await getDashboardStats();
+        if (result.error) {
+          throw new Error(result.error);
+        }
+        setStats(result.data);
+      } catch (e: any) {
+        setError(e.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadStats();
+  }, []);
+
   return (
     <main className="flex-1">
       <div className="flex flex-col gap-8 p-4 md:p-8">
@@ -15,30 +79,38 @@ export default function DashboardPage() {
           </p>
         </header>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <StatCard 
-            title="Ingresos Totales"
-            icon={DollarSign}
-            value="S/ 45,231.89"
-            note="+20.1% desde el mes pasado"
-          />
-          <StatCard 
-            title="Clientes Activos"
-            icon={Users}
-            value="+235"
-            note="+18.1% desde el mes pasado"
-          />
-          <StatCard 
-            title="Facturas Pendientes"
-            icon={FileText}
-            value="12"
-            note="+19% desde el mes pasado"
-          />
-          <StatCard 
-            title="Actividad Reciente"
-            icon={Activity}
-            value="+573"
-            note="+201 desde la última hora"
-          />
+          {loading ? (
+            <DashboardStatsSkeleton />
+          ) : error ? (
+            <ErrorCard message={error} />
+          ) : stats ? (
+            <>
+              <StatCard 
+                title="Comprobantes del Día"
+                icon={FileText}
+                value={stats.dailyInvoicesCount.toString()}
+                note="Facturas, boletas y N.C. de hoy"
+              />
+              <StatCard 
+                title="Ítems Vendidos (Hoy)"
+                icon={ShoppingCart}
+                value={stats.totalItemsSold.toString()}
+                note="Total de unidades de productos"
+              />
+              <StatCard 
+                title="Producto Más Vendido (Hoy)"
+                icon={Star}
+                value={stats.topProduct}
+                note="Producto con más unidades vendidas"
+              />
+              <StatCard 
+                title="Pago Más Usado (Hoy)"
+                icon={Wallet}
+                value={stats.topPaymentMethod}
+                note="Método de pago más frecuente"
+              />
+            </>
+          ) : null}
         </div>
         <RecentInvoices />
       </div>
