@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { FileText, ShoppingCart, Star, Wallet, AlertTriangle } from 'lucide-react';
 import { getDashboardStats } from './actions';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { getActiveBranchInfo } from '../branches/actions';
+import { getActiveBranchInfo } from '../empresas/actions';
 
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -79,7 +79,7 @@ export default function DashboardPage() {
 
         if (branchResult.error) {
            console.warn('Could not fetch active branch name:', branchResult.error);
-        } else {
+        } else if (branchResult.data) {
            setActiveBranchName(branchResult.data.activeBranchName);
         }
 
