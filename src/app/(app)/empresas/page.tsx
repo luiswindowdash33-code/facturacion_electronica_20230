@@ -7,7 +7,7 @@ import { Separator } from "@/components/ui/separator";
 import { Building, Mail, MapPin, Phone, FilePenLine, CheckCircle, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
-import { getActiveBranchInfo, getBranches } from "../branches/actions"; // Re-using actions
+import { getBranches } from "../branches/actions"; // Re-using actions from branches
 import { useToast } from "@/hooks/use-toast";
 
 export default function EmpresaPage() {
@@ -25,7 +25,8 @@ export default function EmpresaPage() {
         setCompany(null);
       } else {
         const activeCompany = data?.find(c => c.is_active);
-        setCompany(activeCompany || data?.[0] || null); // Show active, or first, or null
+        // If there's an active company, show it. Otherwise, show the first one in the list.
+        setCompany(activeCompany || data?.[0] || null);
       }
 
       setLoading(false);
@@ -54,7 +55,7 @@ export default function EmpresaPage() {
                 No hay empresas registradas
               </h3>
               <p className="text-sm text-muted-foreground">
-                Añada una empresa/sucursal para ver su información aquí.
+                Vaya a la sección de configuración para añadir una empresa.
               </p>
             </div>
           </div>
@@ -84,7 +85,8 @@ export default function EmpresaPage() {
                         <CardDescription>{company.razon_social} | RUC: {company.ruc}</CardDescription>
                     </div>
                      <div className="flex items-center gap-2">
-                        <Button variant="outline">
+                        {/* The edit button is currently disabled as the form is not ready */}
+                        <Button variant="outline" disabled>
                             <FilePenLine className="h-4 w-4 mr-2" />
                             Editar
                         </Button>
@@ -106,7 +108,7 @@ export default function EmpresaPage() {
     );
 }
 
-function InfoItem({ icon: Icon, label, value }: { icon: React.ElementType, label: string, value: string }) {
+function InfoItem({ icon: Icon, label, value }: { icon: React.ElementType, label: string, value: string | null }) {
     return (
         <div className="flex items-start gap-3">
             <Icon className="h-5 w-5 mt-1 text-muted-foreground flex-shrink-0" />
