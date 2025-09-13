@@ -26,23 +26,21 @@ export async function getClients() {
 export async function createClient(clientData: any) {
     const supabase = createSupabaseServerClient();
     try {
-        const { data, error } = await supabase.from('clients').insert([
-            { 
-                code: clientData.code,
-                num_doc: clientData.num_doc,
-                name: clientData.name,
-                email: clientData.email,
-                phone: clientData.phone,
-                address: clientData.address
-            }
-        ]).select();
+        const { error } = await supabase.rpc('create_client', {
+            p_code: clientData.code,
+            p_num_doc: clientData.num_doc,
+            p_name: clientData.name,
+            p_email: clientData.email,
+            p_phone: clientData.phone,
+            p_address: clientData.address
+        });
         
         if (error) throw error;
         revalidatePath('/clients');
-        return { data };
+        return { success: true };
 
     } catch (error: any) {
-        console.error('Error creating client:', error);
+        console.error('Error creating client via RPC:', error);
         return { error: `Error al crear el cliente: ${error.message}` };
     }
 }
@@ -50,21 +48,22 @@ export async function createClient(clientData: any) {
 export async function updateClient(id: number, clientData: any) {
     const supabase = createSupabaseServerClient();
     try {
-        const { data, error } = await supabase.from('clients').update({
-            code: clientData.code,
-            num_doc: clientData.num_doc,
-            name: clientData.name,
-            email: clientData.email,
-            phone: clientData.phone,
-            address: clientData.address
-        }).eq('id', id).select();
+        const { error } = await supabase.rpc('update_client', {
+            p_id: id,
+            p_code: clientData.code,
+            p_num_doc: clientData.num_doc,
+            p_name: clientData.name,
+            p_email: clientData.email,
+            p_phone: clientData.phone,
+            p_address: clientData.address
+        });
 
         if (error) throw error;
         revalidatePath('/clients');
-        return { data };
+        return { success: true };
 
     } catch (error: any) {
-        console.error('Error updating client:', error);
+        console.error('Error updating client via RPC:', error);
         return { error: `Error al actualizar el cliente: ${error.message}` };
     }
 }
@@ -72,12 +71,12 @@ export async function updateClient(id: number, clientData: any) {
 export async function deleteClient(id: number) {
     const supabase = createSupabaseServerClient();
     try {
-        const { error } = await supabase.from('clients').delete().eq('id', id);
+        const { error } = await supabase.rpc('delete_client', { p_id: id });
         if (error) throw error;
         revalidatePath('/clients');
         return { success: true };
     } catch (error: any) {
-        console.error('Error deleting client:', error);
+        console.error('Error deleting client via RPC:', error);
         return { error: `Error al eliminar el cliente: ${error.message}` };
     }
 }
