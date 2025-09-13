@@ -49,7 +49,10 @@ export default function ProductsPage() {
         .select('*')
         .order('id', { ascending: false });
       
-      if (supabaseError) throw new Error(supabaseError.message);
+      if (supabaseError) {
+        console.error('Supabase error:', supabaseError);
+        throw new Error(`Error: ${supabaseError.message}. Revisa los permisos (RLS) de la tabla.`);
+      }
       setProducts(data || []);
     } catch (e: any) {
       setError(e.message);
