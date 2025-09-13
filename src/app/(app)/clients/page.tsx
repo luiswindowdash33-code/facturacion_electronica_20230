@@ -125,6 +125,11 @@ export default function ClientsPage() {
     id: 'ID'
   }
 
+  const handleSearchColumnChange = (column: keyof Client) => {
+    setSearchColumn(column);
+    setSearchTerm('');
+  };
+
   return (
     <>
       <div className="flex flex-col gap-6 p-4 md:p-8">
@@ -169,11 +174,11 @@ export default function ClientsPage() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
-                    <DropdownMenuItem onSelect={() => setSearchColumn('name')}>Nombre</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setSearchColumn('num_doc')}>Num. Documento</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setSearchColumn('code')}>Código</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setSearchColumn('email')}>Correo</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setSearchColumn('phone')}>Teléfono</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => handleSearchColumnChange('name')}>Nombre</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => handleSearchColumnChange('num_doc')}>Num. Documento</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => handleSearchColumnChange('code')}>Código</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => handleSearchColumnChange('email')}>Correo</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => handleSearchColumnChange('phone')}>Teléfono</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
