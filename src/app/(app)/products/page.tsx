@@ -35,6 +35,7 @@ export default function ProductsPage() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [searchColumn, setSearchColumn] = useState<keyof Product>('description');
 
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -104,12 +105,11 @@ export default function ProductsPage() {
     if (!searchTerm) {
       return products;
     }
-    return products.filter(product =>
-      product.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      product.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (product.category && product.category.toLowerCase().includes(searchTerm.toLowerCase()))
-    );
-  }, [products, searchTerm]);
+    return products.filter(product => {
+      const value = product[searchColumn];
+      return String(value).toLowerCase().includes(searchTerm.toLowerCase());
+    });
+  }, [products, searchTerm, searchColumn]);
 
   const paginatedProducts = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
@@ -121,6 +121,15 @@ export default function ProductsPage() {
   const formatCurrency = (amount: number) => {
     return `S/ ${amount.toFixed(2)}`;
   };
+  
+  const searchColumnLabels: Record<keyof Product, string> = {
+    description: 'Descripción',
+    code: 'Código',
+    category: 'Categoría',
+    id: 'ID',
+    igv_type: 'Afectación IGV',
+    price: 'Precio',
+  }
 
   return (
     <>
@@ -152,13 +161,28 @@ export default function ProductsPage() {
         <Card>
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-6">
-              <Input 
-                placeholder="Buscar por descripción, código o categoría..." 
-                className="max-w-sm"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
               <div className="flex items-center gap-2">
+                <Input 
+                  placeholder="Buscar..." 
+                  className="max-w-sm"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline">
+                      {searchColumnLabels[searchColumn]} <ChevronDown className="ml-2 h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem onSelect={() => setSearchColumn('description')}>Descripción</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSearchColumn('code')}>Código</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSearchColumn('category')}>Categoría</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">Mostrar:</span>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="outline">
