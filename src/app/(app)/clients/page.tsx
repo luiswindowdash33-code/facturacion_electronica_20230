@@ -116,9 +116,9 @@ export default function ClientsPage() {
   const totalPages = Math.ceil(filteredClients.length / itemsPerPage);
   
   const searchColumnLabels: Record<keyof Client, string> = {
-    name: 'Razón Social',
-    num_doc: 'Num. Doc.',
-    code: 'Tipo Doc.',
+    name: 'Nombre',
+    num_doc: 'Num. Documento',
+    code: 'Tipo Documento',
     email: 'Correo',
     phone: 'Teléfono',
     address: 'Dirección',
@@ -169,9 +169,9 @@ export default function ClientsPage() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
-                    <DropdownMenuItem onSelect={() => setSearchColumn('name')}>Razón Social</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setSearchColumn('num_doc')}>Num. Doc.</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setSearchColumn('code')}>Tipo Doc.</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSearchColumn('name')}>Nombre</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSearchColumn('num_doc')}>Num. Documento</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSearchColumn('code')}>Tipo Documento</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
@@ -199,9 +199,9 @@ export default function ClientsPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>TIPO DOC.</TableHead>
-                    <TableHead>NUM. DOC.</TableHead>
-                    <TableHead>RAZÓN SOCIAL</TableHead>
-                    <TableHead>CORREO ELECTRÓNICO</TableHead>
+                    <TableHead>NUM. DOCUMENTO</TableHead>
+                    <TableHead>NOMBRE</TableHead>
+                    <TableHead>CORREO</TableHead>
                     <TableHead>TELÉFONO</TableHead>
                     <TableHead>DIRECCIÓN</TableHead>
                     <TableHead className="text-center">ACCIONES</TableHead>
@@ -328,3 +328,5 @@ export default function ClientsPage() {
     </>
   );
 }
+
+    
