@@ -118,7 +118,7 @@ export default function ClientsPage() {
   const searchColumnLabels: Record<keyof Client, string> = {
     name: 'Nombre',
     num_doc: 'Num. Documento',
-    code: 'Tipo Documento',
+    code: 'Código',
     email: 'Correo',
     phone: 'Teléfono',
     address: 'Dirección',
@@ -171,7 +171,7 @@ export default function ClientsPage() {
                   <DropdownMenuContent>
                     <DropdownMenuItem onSelect={() => setSearchColumn('name')}>Nombre</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setSearchColumn('num_doc')}>Num. Documento</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setSearchColumn('code')}>Tipo Documento</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSearchColumn('code')}>Código</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
@@ -198,7 +198,7 @@ export default function ClientsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>TIPO DOC.</TableHead>
+                    <TableHead>CÓDIGO</TableHead>
                     <TableHead>NUM. DOCUMENTO</TableHead>
                     <TableHead>NOMBRE</TableHead>
                     <TableHead>CORREO</TableHead>
@@ -328,5 +328,3 @@ export default function ClientsPage() {
     </>
   );
 }
-
-    
