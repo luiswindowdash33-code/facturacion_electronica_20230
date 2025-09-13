@@ -172,6 +172,8 @@ export default function ClientsPage() {
                     <DropdownMenuItem onSelect={() => setSearchColumn('name')}>Nombre</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setSearchColumn('num_doc')}>Num. Documento</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setSearchColumn('code')}>Código</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSearchColumn('email')}>Correo</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSearchColumn('phone')}>Teléfono</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
@@ -185,7 +187,7 @@ export default function ClientsPage() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
                     {[10, 20, 50].map(size => (
-                      <DropdownMenuItem key={size} onClick={() => setItemsPerPage(size)}>
+                      <DropdownMenuItem key={size} onSelect={() => setItemsPerPage(size)}>
                         {size}
                       </DropdownMenuItem>
                     ))}
