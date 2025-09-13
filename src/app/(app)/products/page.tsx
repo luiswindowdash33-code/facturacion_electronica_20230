@@ -12,7 +12,8 @@ import { Input } from "@/components/ui/input";
 import { FilePenLine, Loader2, PlusCircle, Trash2, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ProductForm } from "@/components/products/product-form";
-import { getProducts, createProduct, updateProduct, deleteProduct } from "./actions";
+import { createProduct, updateProduct, deleteProduct } from "./actions";
+import { supabaseClient } from "@/lib/supabaseClient";
 
 export type Product = {
   id: number;
@@ -43,9 +44,13 @@ export default function ProductsPage() {
     setLoading(true);
     setError(null);
     try {
-      const result = await getProducts();
-      if (result.error) throw new Error(result.error);
-      setProducts(result.data || []);
+      const { data, error: supabaseError } = await supabaseClient
+        .from('products')
+        .select('*')
+        .order('id', { ascending: false });
+      
+      if (supabaseError) throw new Error(supabaseError.message);
+      setProducts(data || []);
     } catch (e: any) {
       setError(e.message);
       setProducts([]);
@@ -79,7 +84,7 @@ export default function ProductsPage() {
     } else {
       toast({ title: 'Éxito', description: `Producto ${isCreating ? 'creado' : 'actualizado'} correctamente.` });
       setIsModalOpen(false);
-      await fetchProducts(); // AWAIT a la recarga de productos
+      await fetchProducts();
     }
   };
 
@@ -173,10 +178,10 @@ export default function ProductsPage() {
                     <TableRow>
                       <TableCell colSpan={6} className="h-64 text-center">
                         <h2 className="text-xl font-semibold">
-                          {searchTerm ? 'No se encontraron productos' : 'No hay productos registrados'}
+                          {products.length === 0 ? 'No hay productos registrados' : 'No se encontraron productos'}
                         </h2>
                         <p className="text-muted-foreground mt-2">
-                          {searchTerm ? 'Intenta con otra búsqueda.' : 'Haz clic en "Nuevo Producto" para agregar el primero.'}
+                          {products.length === 0 ? 'Haz clic en "Nuevo Producto" para agregar el primero.' : 'Intenta con otra búsqueda.'}
                         </p>
                       </TableCell>
                     </TableRow>
