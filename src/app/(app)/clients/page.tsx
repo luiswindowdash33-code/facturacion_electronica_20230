@@ -159,21 +159,22 @@ export default function ClientsPage() {
         
         <Card>
           <CardContent className="p-6">
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
+              <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto">
                 <Input 
                   placeholder="Buscar..." 
-                  className="max-w-sm"
+                  className="w-full sm:max-w-xs"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline">
-                      {searchColumnLabels[searchColumn]} <ChevronDown className="ml-2 h-4 w-4" />
+                    <Button variant="outline" className="w-full sm:w-auto justify-between">
+                      <span>{searchColumnLabels[searchColumn]}</span>
+                      <ChevronDown className="ml-2 h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent>
+                  <DropdownMenuContent align="start">
                     <DropdownMenuItem onSelect={() => handleSearchColumnChange('name')}>Nombre</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => handleSearchColumnChange('num_doc')}>Num. Documento</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => handleSearchColumnChange('code')}>Código</DropdownMenuItem>
@@ -182,7 +183,7 @@ export default function ClientsPage() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 w-full md:w-auto justify-end">
                 <span className="text-sm text-muted-foreground">Mostrar:</span>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
