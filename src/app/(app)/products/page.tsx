@@ -79,7 +79,7 @@ export default function ProductsPage() {
     } else {
       toast({ title: 'Éxito', description: `Producto ${isCreating ? 'creado' : 'actualizado'} correctamente.` });
       setIsModalOpen(false);
-      await fetchProducts();
+      await fetchProducts(); // AWAIT a la recarga de productos
     }
   };
 
