@@ -178,6 +178,7 @@ export default function ProductsPage() {
                     <DropdownMenuItem onSelect={() => setSearchColumn('description')}>Descripción</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setSearchColumn('code')}>Código</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setSearchColumn('category')}>Categoría</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSearchColumn('price')}>Precio</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
