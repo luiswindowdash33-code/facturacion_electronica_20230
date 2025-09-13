@@ -178,10 +178,10 @@ export default function ProductsPage() {
                     <TableRow>
                       <TableCell colSpan={6} className="h-64 text-center">
                         <h2 className="text-xl font-semibold">
-                          {products.length === 0 ? 'No hay productos registrados' : 'No se encontraron productos'}
+                          {searchTerm ? 'No se encontraron productos' : 'No hay productos registrados'}
                         </h2>
                         <p className="text-muted-foreground mt-2">
-                          {products.length === 0 ? 'Haz clic en "Nuevo Producto" para agregar el primero.' : 'Intenta con otra búsqueda.'}
+                          {searchTerm ? 'Intenta con otra búsqueda.' : 'Haz clic en "Nuevo Producto" para agregar el primero.'}
                         </p>
                       </TableCell>
                     </TableRow>
