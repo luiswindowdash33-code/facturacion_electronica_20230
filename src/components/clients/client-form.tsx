@@ -5,7 +5,6 @@ import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DialogFooter } from "../ui/dialog";
 import type { Client } from '@/app/(app)/clients/page';
 
@@ -17,7 +16,7 @@ interface ClientFormProps {
 
 export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const [formData, setFormData] = useState<Partial<Client>>({
-        code: 'RUC',
+        code: '',
         num_doc: '',
         name: '',
         email: '',
@@ -28,7 +27,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     useEffect(() => {
         if (client) {
             setFormData({
-                code: client.code || 'RUC',
+                code: client.code || '',
                 num_doc: client.num_doc || '',
                 name: client.name || '',
                 email: client.email || '',
@@ -37,7 +36,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
             });
         } else {
              setFormData({
-                code: 'RUC',
+                code: '',
                 num_doc: '',
                 name: '',
                 email: '',
@@ -52,10 +51,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         setFormData(prev => ({ ...prev, [id]: value }));
     };
 
-    const handleSelectChange = (value: string) => {
-        setFormData(prev => ({ ...prev, code: value }));
-    }
-
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         onSave(formData);
@@ -65,22 +60,12 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         <form onSubmit={handleSubmit}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4 max-h-[70vh] overflow-y-auto px-1">
                 <div className="space-y-2">
-                    <Label htmlFor="code">Tipo de Documento</Label>
-                    <Select value={formData.code} onValueChange={handleSelectChange} required>
-                        <SelectTrigger id="code-trigger">
-                            <SelectValue placeholder="Seleccionar tipo" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="RUC">RUC</SelectItem>
-                            <SelectItem value="DNI">DNI</SelectItem>
-                            <SelectItem value="Pasaporte">Pasaporte</SelectItem>
-                            <SelectItem value="Otros">Otros</SelectItem>
-                        </SelectContent>
-                    </Select>
+                    <Label htmlFor="code">Código</Label>
+                    <Input id="code" value={formData.code || ''} onChange={handleChange} placeholder="Ingrese código de cliente" required />
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="num_doc">Número de Documento</Label>
-                    <Input id="num_doc" value={formData.num_doc} onChange={handleChange} placeholder="Ingrese el número de documento" required />
+                    <Input id="num_doc" value={formData.num_doc} onChange={handleChange} placeholder="Ingrese RUC, DNI, etc." required />
                 </div>
                 <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="name">Razón Social o Nombre</Label>
