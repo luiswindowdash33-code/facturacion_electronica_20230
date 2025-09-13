@@ -3,13 +3,9 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Input } from "@/components/ui/input";
-import { FilePenLine, Loader2, PlusCircle, Trash2, AlertTriangle } from "lucide-react";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
+import { PlusCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ProductForm } from "@/components/products/product-form";
 import { createProduct, updateProduct, deleteProduct } from "./actions";
@@ -24,11 +20,6 @@ export type Product = {
   price: number;
 };
 
-const formatCurrency = (amount: number | null | undefined) => {
-    if (amount === null || amount === undefined) return 'S/ 0.00';
-    return `S/ ${amount.toFixed(2)}`;
-};
-
 export default function ProductsPage() {
   const { toast } = useToast();
   const [products, setProducts] = useState<Product[]>([]);
@@ -38,8 +29,7 @@ export default function ProductsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isCreating, setIsCreating] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
-
+  
   const fetchProducts = async () => {
     setLoading(true);
     setError(null);
@@ -101,16 +91,6 @@ export default function ProductsPage() {
     }
   };
 
-  const filteredProducts = useMemo(() => {
-    if (!searchTerm) return products;
-    const lowercasedTerm = searchTerm.toLowerCase();
-    return products.filter(product =>
-      (product.code && product.code.toLowerCase().includes(lowercasedTerm)) ||
-      (product.description && product.description.toLowerCase().includes(lowercasedTerm)) ||
-      (product.category && product.category.toLowerCase().includes(lowercasedTerm))
-    );
-  }, [products, searchTerm]);
-
   return (
     <>
       <div className="flex flex-col gap-6 p-4 md:p-8">
@@ -138,96 +118,8 @@ export default function ProductsPage() {
           </div>
         </header>
         
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between mb-6">
-                <Input 
-                  placeholder="Buscar por código, descripción o categoría..." 
-                  className="max-w-md"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
-            </div>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>CÓDIGO</TableHead>
-                  <TableHead>DESCRIPCIÓN</TableHead>
-                  <TableHead>CATEGORÍA</TableHead>
-                  <TableHead>AFECTACIÓN IGV</TableHead>
-                  <TableHead className="text-right">PRECIO</TableHead>
-                  <TableHead className="text-center">ACCIONES</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="h-64 text-center">
-                      <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
-                      <p className="mt-2 text-muted-foreground">Cargando productos...</p>
-                    </TableCell>
-                  </TableRow>
-                ) : error ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="h-64 text-center text-destructive">
-                      <AlertTriangle className="h-12 w-12 mx-auto mb-4" />
-                      <h2 className="text-xl font-semibold">Error al Cargar Productos</h2>
-                      <p className="text-muted-foreground mt-2 max-w-md mx-auto">{error}</p>
-                      <Button onClick={fetchProducts} className="mt-6">Volver a intentar</Button>
-                    </TableCell>
-                  </TableRow>
-                ) : filteredProducts.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="h-64 text-center">
-                      <h2 className="text-xl font-semibold">
-                        {searchTerm ? 'No se encontraron productos' : 'No hay productos registrados'}
-                      </h2>
-                      <p className="text-muted-foreground mt-2">
-                        {searchTerm ? 'Intenta con otra búsqueda.' : 'Haz clic en "Nuevo Producto" para agregar el primero.'}
-                      </p>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredProducts.map((product) => (
-                    <TableRow key={product.id}>
-                      <TableCell className="font-medium">{product.code}</TableCell>
-                      <TableCell>{product.description}</TableCell>
-                      <TableCell>{product.category}</TableCell>
-                      <TableCell>{product.igv_type}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(product.price)}</TableCell>
-                      <TableCell>
-                        <div className="flex gap-2 justify-center">
-                          <Button size="icon" variant="outline" onClick={() => handleEdit(product)}>
-                            <FilePenLine className="h-4 w-4" />
-                          </Button>
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button size="icon" variant="destructive">
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  Esta acción es permanente. Se eliminará el producto "{product.description}".
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => handleDelete(product.id)}>Eliminar</AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+        {/* The table has been removed as requested. We will rebuild it in the next step. */}
+
       </div>
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="sm:max-w-[650px]">
