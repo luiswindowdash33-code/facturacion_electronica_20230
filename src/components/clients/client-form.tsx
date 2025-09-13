@@ -67,7 +67,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 <div className="space-y-2">
                     <Label htmlFor="code">Tipo de Documento</Label>
                     <Select value={formData.code} onValueChange={handleSelectChange} required>
-                        <SelectTrigger id="code">
+                        <SelectTrigger id="code-trigger">
                             <SelectValue placeholder="Seleccionar tipo" />
                         </SelectTrigger>
                         <SelectContent>
@@ -106,5 +106,3 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         </form>
     );
 }
-
-    

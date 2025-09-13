@@ -81,5 +81,3 @@ export async function deleteClient(id: number) {
         return { error: `Error al eliminar el cliente: ${error.message}` };
     }
 }
-
-    
