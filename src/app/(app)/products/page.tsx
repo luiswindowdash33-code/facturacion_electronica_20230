@@ -14,7 +14,7 @@ import { ProductForm } from "@/components/products/product-form";
 import { createProduct, updateProduct, deleteProduct } from "./actions";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
+import { Pagination, PaginationContent, PaginationItem, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 
 export type Product = {
   id: number;
@@ -23,9 +23,6 @@ export type Product = {
   category: string;
   igv_type: string;
   price: number;
-  stock: number;
-  box_units: number | null;
-  box_price: number | null;
 };
 
 export default function ProductsPage() {
@@ -132,7 +129,6 @@ export default function ProductsPage() {
     id: 'ID',
     igv_type: 'Afectación IGV',
     price: 'Precio',
-    stock: 'Stock'
   }
 
   const handleSearchColumnChange = (column: keyof Product) => {
@@ -170,7 +166,7 @@ export default function ProductsPage() {
         <Card>
           <CardContent className="p-6">
             <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
-              <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto">
+               <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto">
                 <Input 
                   placeholder="Buscar..." 
                   className="w-full sm:max-w-xs"
@@ -202,7 +198,7 @@ export default function ProductsPage() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
                     {[10, 20, 50].map(size => (
-                      <DropdownMenuItem key={size} onClick={() => setItemsPerPage(size)}>
+                      <DropdownMenuItem key={size} onSelect={() => setItemsPerPage(size)}>
                         {size}
                       </DropdownMenuItem>
                     ))}
@@ -260,7 +256,7 @@ export default function ProductsPage() {
                       <TableCell>{product.code}</TableCell>
                       <TableCell className="font-medium">{product.description}</TableCell>
                       <TableCell>{product.category}</TableCell>
-                      <TableCell>{product.stock}</TableCell>
+                      <TableCell>{(product as any).stock ?? 'N/A'}</TableCell>
                       <TableCell>{formatCurrency(product.price)}</TableCell>
                       <TableCell>
                         <div className="flex gap-2 justify-center">

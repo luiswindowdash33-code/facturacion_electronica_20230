@@ -34,10 +34,7 @@ export async function createProduct(productData: any) {
             p_description: productData.description,
             p_category: productData.category,
             p_igv_type: productData.igv_type,
-            p_price: productData.price,
-            p_stock: productData.stock,
-            p_box_units: productData.box_units,
-            p_box_price: productData.box_price
+            p_price: productData.price
         });
 
         if (error) throw error;
@@ -59,10 +56,7 @@ export async function updateProduct(id: number, productData: any) {
             p_description: productData.description,
             p_category: productData.category,
             p_igv_type: productData.igv_type,
-            p_price: productData.price,
-            p_stock: productData.stock,
-            p_box_units: productData.box_units,
-            p_box_price: productData.box_price
+            p_price: productData.price
         });
 
         if (error) throw error;
