@@ -12,13 +12,19 @@ export async function getProducts() {
             .select('*')
             .order('id', { ascending: false });
 
-        if (error) throw error;
-        return { data };
+        if (error) {
+            // Log a más detalle en el servidor
+            console.error('Error fetching products from Supabase:', error);
+            // Retornar un error más amigable
+            return { data: [], error: `Error al obtener los productos: ${error.message}` };
+        }
+        return { data: data || [], error: null };
     } catch (error: any) {
-        console.error('Error fetching products:', error);
-        return { error: `Error al obtener los productos: ${error.message}` };
+        console.error('Catch block error fetching products:', error);
+        return { data: [], error: `Ocurrió un error inesperado en el servidor.` };
     }
 }
+
 
 export async function createProduct(productData: any) {
     const supabase = createSupabaseServerClient();
