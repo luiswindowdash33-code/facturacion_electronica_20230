@@ -1,49 +1,253 @@
+'use client';
 
+import { useState, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { PlusCircle, AlertTriangle } from "lucide-react";
-import { getProducts } from "./actions";
-import { ProductsTable } from "@/components/products/products-table";
 import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
+import { PlusCircle, FilePenLine, Trash2, Loader2, PackageSearch, AlertTriangle } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { ProductForm } from "@/components/products/product-form";
+import { createProduct, updateProduct, deleteProduct } from "./actions";
+import { supabaseClient } from "@/lib/supabaseClient";
 
-export const revalidate = 0;
+export type Product = {
+  id: number;
+  code: string;
+  description: string;
+  category: string;
+  igv_type: string;
+  price: number;
+};
 
-export default async function ProductsPage() {
-  const { data: initialProducts, error } = await getProducts();
+export default function ProductsPage() {
+  const { toast } = useToast();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+
+  const refreshProducts = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { data, error: supabaseError } = await supabaseClient
+        .from('products')
+        .select('*')
+        .order('id', { ascending: false });
+
+      if (supabaseError) {
+        throw new Error(`Error de Supabase: ${supabaseError.message}. Verifique los permisos RLS.`);
+      }
+      setProducts(data || []);
+    } catch (e: any) {
+      setError(e.message);
+      setProducts([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshProducts();
+  }, []);
+
+  const handleCreate = () => {
+    setSelectedProduct(null);
+    setIsCreating(true);
+    setIsModalOpen(true);
+  };
+
+  const handleEdit = (product: Product) => {
+    setSelectedProduct(product);
+    setIsCreating(false);
+    setIsModalOpen(true);
+  };
+  
+  const handleSave = async (formData: Partial<Product>) => {
+    const action = isCreating ? createProduct : (data: any) => updateProduct(selectedProduct!.id, data);
+    const result = await action(formData);
+    
+    if (result.error) {
+      toast({ variant: 'destructive', title: `Error al ${isCreating ? 'crear' : 'actualizar'}`, description: result.error });
+    } else {
+      toast({ title: 'Éxito', description: `Producto ${isCreating ? 'creado' : 'actualizado'} correctamente.` });
+      setIsModalOpen(false);
+      await refreshProducts();
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    const result = await deleteProduct(id);
+    if (result.error) {
+      toast({ variant: 'destructive', title: 'Error al Eliminar', description: result.error });
+    } else {
+      toast({ title: 'Éxito', description: 'Producto eliminado correctamente.' });
+      await refreshProducts();
+    }
+  };
+
+  const filteredProducts = useMemo(() => {
+    if (!searchTerm) {
+      return products;
+    }
+    return products.filter(product =>
+      product.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      product.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (product.category && product.category.toLowerCase().includes(searchTerm.toLowerCase()))
+    );
+  }, [products, searchTerm]);
+
+  const formatCurrency = (amount: number) => {
+    return `S/ ${amount.toFixed(2)}`;
+  };
 
   return (
-    <div className="flex flex-col gap-6 p-4 md:p-8">
-      <header>
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink href="/dashboard">Dashboard</BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>Productos</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-        <div className="flex items-start justify-between mt-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">Productos</h1>
-            <p className="text-muted-foreground">Gestiona el catálogo de productos y servicios.</p>
+    <>
+      <div className="flex flex-col gap-6 p-4 md:p-8">
+        <header>
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink href="/dashboard">Dashboard</BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage>Productos</BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+          <div className="flex items-start justify-between mt-4">
+            <div>
+              <h1 className="text-3xl font-bold tracking-tight">Productos</h1>
+              <p className="text-muted-foreground">Gestiona el catálogo de productos y servicios.</p>
+            </div>
+            <Button onClick={handleCreate}>
+              <PlusCircle className="h-4 w-4 mr-2"/>
+              Nuevo Producto
+            </Button>
           </div>
-        </div>
-      </header>
-      
-      {error ? (
-        <Card className="bg-destructive/10 border-destructive">
-          <CardContent className="p-6 flex flex-col items-center justify-center text-center text-destructive">
-            <AlertTriangle className="h-12 w-12 mb-4" />
-            <h2 className="text-xl font-semibold">Error al Cargar Productos</h2>
-            <p className="text-sm mt-2">{error}</p>
+        </header>
+        
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between mb-6">
+              <Input 
+                placeholder="Buscar por descripción, código o categoría..." 
+                className="max-w-sm"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>CÓDIGO</TableHead>
+                  <TableHead>DESCRIPCIÓN</TableHead>
+                  <TableHead>CATEGORÍA</TableHead>
+                  <TableHead>AFECTACIÓN IGV</TableHead>
+                  <TableHead>PRECIO</TableHead>
+                  <TableHead className="text-center">ACCIONES</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="h-48 text-center">
+                      <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+                      <p className="mt-2 text-muted-foreground">Cargando productos...</p>
+                    </TableCell>
+                  </TableRow>
+                ) : error ? (
+                   <TableRow>
+                    <TableCell colSpan={6} className="h-48 text-center text-destructive">
+                       <div className="flex flex-col items-center gap-2">
+                          <AlertTriangle className="h-8 w-8"/>
+                          <p className="font-semibold">Error al Cargar Productos</p>
+                          <p className="text-sm text-muted-foreground">{error}</p>
+                        </div>
+                    </TableCell>
+                  </TableRow>
+                ) : filteredProducts.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="h-48 text-center">
+                      <div className="flex flex-col items-center gap-2">
+                          <PackageSearch className="h-8 w-8 text-muted-foreground"/>
+                          <p className="font-semibold">
+                              {searchTerm ? "No se encontraron productos" : "No hay productos registrados"}
+                          </p>
+                          <p className="text-muted-foreground text-sm">
+                              {searchTerm ? "Pruebe con otros criterios de búsqueda." : "Haga clic en 'Nuevo Producto' para empezar."}
+                          </p>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredProducts.map((product) => (
+                    <TableRow key={product.id}>
+                      <TableCell>{product.code}</TableCell>
+                      <TableCell className="font-medium">{product.description}</TableCell>
+                      <TableCell>{product.category}</TableCell>
+                      <TableCell>{product.igv_type}</TableCell>
+                      <TableCell>{formatCurrency(product.price)}</TableCell>
+                      <TableCell>
+                        <div className="flex gap-2 justify-center">
+                          <Button size="icon" variant="outline" onClick={() => handleEdit(product)} className="text-green-600 border-green-600/50 hover:bg-green-50 hover:text-green-700">
+                            <FilePenLine className="h-4 w-4" />
+                          </Button>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button size="icon" variant="destructive">
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>¿Está seguro de eliminar?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  Esta acción es permanente. Se eliminará el producto "{product.description}".
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => handleDelete(product.id)}>Eliminar</AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
           </CardContent>
         </Card>
-      ) : (
-        <ProductsTable initialProducts={initialProducts} />
-      )}
-    </div>
+      </div>
+
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent className="sm:max-w-[650px]">
+          <DialogHeader>
+            <DialogTitle>{isCreating ? 'Nuevo Producto' : 'Editar Producto'}</DialogTitle>
+            <DialogDescription>
+                {isCreating ? 'Añade un nuevo producto a tu catálogo.' : 'Modifica la información del producto seleccionado.'}
+            </DialogDescription>
+          </DialogHeader>
+          <ProductForm
+            product={selectedProduct}
+            onSave={handleSave}
+            onCancel={() => setIsModalOpen(false)}
+           />
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
