@@ -23,6 +23,9 @@ export type Product = {
   category: string;
   igv_type: string;
   price: number;
+  stock: number;
+  box_units: number | null;
+  box_price: number | null;
 };
 
 export default function ProductsPage() {
@@ -122,13 +125,14 @@ export default function ProductsPage() {
     return `S/ ${amount.toFixed(2)}`;
   };
   
-  const searchColumnLabels: Record<keyof Product, string> = {
+  const searchColumnLabels: Record<keyof Omit<Product, 'box_units' | 'box_price'>, string> = {
     description: 'Descripción',
     code: 'Código',
     category: 'Categoría',
     id: 'ID',
     igv_type: 'Afectación IGV',
     price: 'Precio',
+    stock: 'Stock'
   }
 
   const handleSearchColumnChange = (column: keyof Product) => {
@@ -176,7 +180,7 @@ export default function ProductsPage() {
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="outline" className="w-full sm:w-auto justify-between">
-                      <span>{searchColumnLabels[searchColumn]}</span>
+                      <span>{searchColumnLabels[searchColumn as keyof typeof searchColumnLabels]}</span>
                       <ChevronDown className="ml-2 h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -213,7 +217,7 @@ export default function ProductsPage() {
                   <TableHead>CÓDIGO</TableHead>
                   <TableHead>DESCRIPCIÓN</TableHead>
                   <TableHead>CATEGORÍA</TableHead>
-                  <TableHead>AFECTACIÓN IGV</TableHead>
+                  <TableHead>STOCK</TableHead>
                   <TableHead>PRECIO</TableHead>
                   <TableHead className="text-center">ACCIONES</TableHead>
                 </TableRow>
@@ -256,7 +260,7 @@ export default function ProductsPage() {
                       <TableCell>{product.code}</TableCell>
                       <TableCell className="font-medium">{product.description}</TableCell>
                       <TableCell>{product.category}</TableCell>
-                      <TableCell>{product.igv_type}</TableCell>
+                      <TableCell>{product.stock}</TableCell>
                       <TableCell>{formatCurrency(product.price)}</TableCell>
                       <TableCell>
                         <div className="flex gap-2 justify-center">
