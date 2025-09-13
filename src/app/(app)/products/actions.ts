@@ -4,6 +4,22 @@
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
 
+export async function getProducts() {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { data, error } = await supabase
+            .from('products')
+            .select('*')
+            .order('id', { ascending: false });
+
+        if (error) throw error;
+        return { data };
+    } catch (error: any) {
+        console.error('Error fetching products:', error);
+        return { error: `Error al obtener los productos: ${error.message}` };
+    }
+}
+
 export async function createProduct(productData: any) {
     const supabase = createSupabaseServerClient();
     try {

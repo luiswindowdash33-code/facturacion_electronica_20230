@@ -12,8 +12,7 @@ import { Input } from "@/components/ui/input";
 import { PlusCircle, FilePenLine, Trash2, Loader2, AlertTriangle, PackageSearch } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ProductForm } from "@/components/products/product-form";
-import { createProduct, updateProduct, deleteProduct } from "./actions";
-import { supabaseClient } from "@/lib/supabaseClient";
+import { createProduct, updateProduct, deleteProduct, getProducts } from "./actions";
 
 export type Product = {
   id: number;
@@ -39,16 +38,12 @@ export default function ProductsPage() {
     setLoading(true);
     setError(null);
     try {
-      const { data, error: supabaseError } = await supabaseClient
-        .from('products')
-        .select('*')
-        .order('id', { ascending: false });
+      const result = await getProducts(); // Using the server action
       
-      if (supabaseError) {
-        console.error('Supabase error:', supabaseError);
-        throw new Error(`Error: ${supabaseError.message}. Revisa los permisos (RLS) de la tabla.`);
+      if (result.error) {
+        throw new Error(result.error);
       }
-      setProducts(data || []);
+      setProducts(result.data || []);
     } catch (e: any) {
       setError(e.message);
       setProducts([]);
@@ -82,7 +77,7 @@ export default function ProductsPage() {
     } else {
       toast({ title: 'Éxito', description: `Producto ${isCreating ? 'creado' : 'actualizado'} correctamente.` });
       setIsModalOpen(false);
-      await fetchProducts(); // Espera a que los productos se actualicen
+      await fetchProducts(); // Awaiting fetchProducts to ensure table refresh
     }
   };
 
@@ -92,15 +87,18 @@ export default function ProductsPage() {
       toast({ variant: 'destructive', title: 'Error al Eliminar', description: result.error });
     } else {
       toast({ title: 'Éxito', description: 'Producto eliminado correctamente.' });
-      await fetchProducts(); // Espera a que los productos se actualicen
+      await fetchProducts(); // Awaiting fetchProducts to ensure table refresh
     }
   };
 
   const filteredProducts = useMemo(() => {
+    if (!searchTerm) {
+      return products;
+    }
     return products.filter(product =>
       product.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
       product.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      product.category.toLowerCase().includes(searchTerm.toLowerCase())
+      (product.category && product.category.toLowerCase().includes(searchTerm.toLowerCase()))
     );
   }, [products, searchTerm]);
 
