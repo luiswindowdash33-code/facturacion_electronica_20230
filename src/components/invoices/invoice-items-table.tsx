@@ -10,7 +10,7 @@ export interface InvoiceItem {
     code: string;
     description: string;
     quantity: number;
-    unitPrice: number; // WITHOUT IGV
+    unitPrice: number; // WITH IGV
     igv_type: string;
 }
 
@@ -37,10 +37,7 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
             </TableHeader>
             <TableBody>
                 {items.map((item) => {
-                    const isGravado = item.igv_type.startsWith('Gravado');
-                    const totalLineWithTax = isGravado 
-                        ? (item.quantity * item.unitPrice) * 1.18 
-                        : item.quantity * item.unitPrice;
+                    const totalLineWithTax = item.quantity * item.unitPrice;
 
                     return (
                         <TableRow key={item.id}>

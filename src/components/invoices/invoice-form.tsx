@@ -88,12 +88,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
   
-  const total = items.reduce((acc, item) => {
-    const isGravado = item.igv_type.startsWith('Gravado');
-    const totalConIgv = isGravado ? (item.quantity * item.unitPrice) * 1.18 : item.quantity * item.unitPrice;
-    return acc + totalConIgv;
-  }, 0);
-
   const mtoOperGravadas = items
     .filter(item => item.igv_type.startsWith('Gravado'))
     .reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
@@ -107,6 +101,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     .reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
   
   const mtoIGV = mtoOperGravadas * 0.18;
+  const total = mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas + mtoIGV;
   const totalInWords = numberToWords(total);
 
 
@@ -283,13 +278,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     let salePricePerUnit: number;
     let quantity: number;
     let description = product.description;
+    let finalUnitPrice: number;
 
     if (selectionType === 'box' && product.box_price !== null && product.box_units !== null) {
-      salePricePerUnit = product.box_price;
+      finalUnitPrice = product.box_price;
       quantity = product.box_units;
       description = `${product.description} (CAJA X ${product.box_units})`;
     } else {
-      salePricePerUnit = product.price;
+      finalUnitPrice = product.price;
       quantity = 1;
     }
 
@@ -298,7 +294,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       code: product.code,
       description: description,
       quantity: quantity,
-      unitPrice: salePricePerUnit, // This is unit price WITHOUT tax
+      unitPrice: finalUnitPrice, 
       igv_type: product.igv_type, 
     };
 
@@ -360,8 +356,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const currentCorrelative = String(correlativo).padStart(8, '0');
-    const documentNumber = `${fullSerie}-${currentCorrelativo}`;
+    const currentCorrelative = String(correlative).padStart(8, '0');
+    const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
     const invoiceData = {
       ublVersion: "2.1",
@@ -404,10 +400,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       mtoImpVenta: total,
       details: items.map(item => {
         const isGravado = item.igv_type.startsWith('Gravado');
-        const mtoValorUnitario = item.unitPrice; // sin igv
-        const mtoValorVenta = mtoValorUnitario * item.quantity;
+        const baseValorUnitario = isGravado ? item.unitPrice / 1.18 : item.unitPrice;
+        const mtoValorVenta = baseValorUnitario * item.quantity;
         const lineIgv = isGravado ? mtoValorVenta * 0.18 : 0;
-        const mtoPrecioUnitario = isGravado ? mtoValorUnitario * 1.18 : mtoValorUnitario; // con igv
         
         let tipAfeIgv;
         if (item.igv_type.startsWith('Gravado')) tipAfeIgv = 10;
@@ -420,14 +415,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             unidad: "NIU",
             descripcion: item.description,
             cantidad: item.quantity,
-            mtoValorUnitario: mtoValorUnitario,
+            mtoValorUnitario: baseValorUnitario,
             mtoValorVenta: mtoValorVenta,
             mtoBaseIgv: isGravado ? mtoValorVenta : 0,
             porcentajeIgv: isGravado ? 18 : 0,
             igv: lineIgv,
             tipAfeIgv: tipAfeIgv, 
             totalImpuestos: lineIgv,
-            mtoPrecioUnitario: mtoPrecioUnitario,
+            mtoPrecioUnitario: item.unitPrice,
         };
       }),
       legends: [{ code: "1000", value: totalInWords }],
@@ -638,6 +633,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
           <Card>
             <CardContent className="p-6 space-y-2">
+              <div className="flex justify-between text-sm">
+                <span>Ope. Gravada:</span>
+                <span>S/ {mtoOperGravadas.toFixed(2)}</span>
+              </div>
               <div className="flex justify-between text-sm">
                 <span>IGV (18%):</span>
                 <span>S/ {mtoIGV.toFixed(2)}</span>
