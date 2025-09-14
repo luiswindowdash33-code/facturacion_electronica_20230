@@ -1,7 +1,31 @@
 
 'use server';
 
-import { supabaseClient } from '@/lib/supabaseClient';
+import { supabaseClient, createSupabaseServerClient } from '@/lib/supabaseClient';
+
+export async function getCorrelative(tipoDocCod: string, currentSeriePrefix: string, activeBranchId: string) {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { data, error } = await supabase
+            .from('series_correlativos')
+            .select('serie, correlativo_actual')
+            .eq('tipo_documento', tipoDocCod)
+            .eq('serie_prefijo', currentSeriePrefix)
+            .eq('sucursal_id', activeBranchId)
+            .single();
+
+        if (error && error.code !== 'PGRST116') {
+            throw new Error(`Error de Supabase: ${error.message}`);
+        }
+        
+        return { data };
+
+    } catch (error: any) {
+        console.error("Error en getCorrelative action:", error);
+        return { error: error.message };
+    }
+}
+
 
 export async function getInvoiceDetails(serieCorrelativo: string) {
   try {

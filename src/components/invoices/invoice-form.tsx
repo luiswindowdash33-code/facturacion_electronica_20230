@@ -24,6 +24,7 @@ import Image from 'next/image';
 import { TicketDialog } from './ticket-dialog';
 import { ProductSelectionModal } from './product-selection-modal';
 import type { Product } from '@/app/(app)/products/page';
+import { getCorrelative } from '@/app/(app)/invoices/actions';
 
 interface InvoiceFormProps {
   type: 'factura' | 'boleta';
@@ -117,21 +118,15 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     let nextCorr = 1;
 
     try {
-        const { data, error } = await supabaseClient
-            .from('series_correlativos')
-            .select('serie, correlativo_actual')
-            .eq('tipo_documento', tipoDocCod)
-            .eq('serie_prefijo', currentSeriePrefix)
-            .eq('sucursal_id', activeBranchId)
-            .single();
+        const result = await getCorrelative(tipoDocCod, currentSeriePrefix, activeBranchId);
 
-        if (error && error.code !== 'PGRST116') { 
-            throw new Error(error.message);
+        if (result.error) {
+            throw new Error(result.error);
         }
-
-        if (data) {
-            currentSerie = data.serie;
-            nextCorr = data.correlativo_actual + 1;
+        
+        if (result.data) {
+            currentSerie = result.data.serie;
+            nextCorr = result.data.correlativo_actual + 1;
         }
         
         setSeriePrefix(currentSeriePrefix);
@@ -139,7 +134,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         setCorrelative(nextCorr);
         
     } catch (error: any) {
-        console.error('Error fetching correlative:', error);
+        console.error('Error fetching correlative:', error.message);
         toast({ 
             variant: 'destructive', 
             title: 'Error de Conexión', 
@@ -398,9 +393,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       mtoOperExoneradas: mtoOperExoneradas,
       mtoOperInafectas: mtoOperInafectas,
       mtoIGV: mtoIGV,
-      totalImpuestos: mtoIGV,
       valorVenta: mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas,
       subTotal: total,
+      totalImpuestos: mtoIGV,
       mtoImpVenta: total,
       details: items.map(item => {
         const isGravado = item.igv_type.startsWith('Gravado');
