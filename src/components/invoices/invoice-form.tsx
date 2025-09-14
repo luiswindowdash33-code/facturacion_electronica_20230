@@ -333,22 +333,385 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const currentCorrelative = String(correlativode>¡Claro que sí! Es la mejor forma de asegurar que estamos en la misma página.
+    const currentCorrelative = String(correlative).padStart(8, '0');
+    const documentNumber = `${fullSerie}-${currentCorrelative}`;
+    
+    const invoiceData = {
+      ublVersion: "2.1",
+      tipoDoc: tipoDocCod,
+      serie: fullSerie,
+      correlativo: currentCorrelative,
+      fechaEmision: formattedDate,
+      formaPago: {
+        moneda: "PEN",
+        tipo: "Contado",
+      },
+      tipoMoneda: "PEN",
+      client: {
+        tipoDoc: clientDocType,
+        numDoc: clientDoc,
+        rznSocial: clientName,
+      },
+      company: {
+        ruc: companyData.ruc,
+        razonSocial: companyData.razonSocial,
+        nombreComercial: companyData.razonSocial,
+        sucursal_id: activeBranchId,
+        address: {
+          direccion: companyData.address,
+          provincia: companyData.province,
+          departamento: companyData.department,
+          distrito: companyData.district,
+          ubigueo: "150101", 
+        },
+      },
+      mtoOperGravadas: subTotal,
+      mtoIGV: igv,
+      totalImpuestos: igv,
+      valorVenta: subTotal,
+      subTotal: total,
+      mtoImpVenta: total,
+      details: items.map(item => ({
+        codProducto: item.code,
+        unidad: "NIU",
+        descripcion: item.description,
+        cantidad: item.quantity,
+        mtoValorUnitario: item.unitPrice,
+        mtoValorVenta: item.total,
+        mtoBaseIgv: item.total,
+        porcentajeIgv: 18,
+        igv: item.total * 0.18,
+        tipAfeIgv: 10,
+        totalImpuestos: item.total * 0.18,
+        mtoPrecioUnitario: item.unitPrice * 1.18,
+      })),
+      legends: [{ code: "1000", value: totalInWords }],
+      payments: selectedPayments.map(method => ({
+        moneda: "PEN",
+        monto: parseFloat(String(paymentAmounts[method])) || 0,
+        tipo: method,
+      })),
+    };
 
-He modificado el formulario de facturas para mostrarte cómo se vería la nueva sección para añadir productos.
+    try {
+      const API_URL = 'http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
+      const response = await fetch(API_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(invoiceData),
+      });
 
-**Qué he hecho:**
-1.  **Creé un componente visual temporal** llamado `product-select-new.tsx`. Este componente contiene la nueva lógica que discutimos: el buscador, los campos de cantidad y precio, el checkbox para la caja y el botón de "Añadir".
-2.  **Lo puse en el formulario de facturas.** Reemplacé el buscador antiguo por este nuevo componente para que puedas verlo en acción.
+      if (!response.ok) {
+        const errorBody = await response.text();
+        throw new Error(`Error en la API de n8n: ${response.status} - ${errorBody}`);
+      }
 
-**¿Qué verás ahora?**
+      const responseData = await response.json();
+      
+      await updateCorrelative(tipoDocCod, currentSeriePrefix, activeBranchId);
 
-Ve a "Comprobantes" -> "Crear Factura". En lugar del simple botón de búsqueda, verás una sección más completa:
-1.  Un **buscador de productos**.
-2.  Debajo, los campos para **Cantidad** y **Precio**.
-3.  Si seleccionas un producto que tiene precio por caja (como el "Dolo Aneurin" de nuestro ejemplo), aparecerá un **checkbox para "Vender como Caja"**.
-4.  Un botón de **"Añadir a la Venta"**.
+      setLastSubmittedInvoice({ 
+        serie_correlativo: documentNumber,
+        xml_request_base64: responseData.xml_request_base64 || null, 
+      });
+      
+      setPollingStatus('polling');
+      
+      setConfirmationData({
+        documentType: type === 'factura' ? 'Factura' : 'Boleta',
+        documentNumber: documentNumber,
+      });
 
-Juega con él: busca un producto, marca y desmarca el checkbox, y verás cómo los campos de cantidad y precio cambian solos. Esto es solo un "dibujo" interactivo. El botón "Añadir" aún no hace nada, es solo para que te hagas una idea del flujo.
+      setIsConfirmationModalOpen(true);
 
-Dime qué te parece esta nueva forma de trabajar. ¿Es más clara? ¿Es intuitiva para un vendedor?
+    } catch (error: any) {
+       console.error("Error al emitir comprobante:", error);
+       setPollingStatus('error');
+       toast({
+        variant: "destructive",
+        title: "Error Crítico al Emitir",
+        description: error.message || "No se pudo completar la operación.",
+      });
+    } finally {
+        setIsLoading(false);
+    }
+  };
+
+  const handleCloseConfirmationModal = () => {
+    setIsConfirmationModalOpen(false);
+    if(pollingStatus !== 'polling') {
+        handleFullReset();
+    }
+  };
+
+  return (
+    <>
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
+        <div className="md:col-span-2 space-y-6">
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex flex-col md:flex-row gap-4">
+                <div className="flex-1 space-y-2">
+                  <Label htmlFor="client-doc-type">Tipo de Documento</Label>
+                  <Select value={clientDocType} onValueChange={setClientDocType} disabled={isLoading || pollingStatus !== 'idle'}>
+                    <SelectTrigger id="client-doc-type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="6">RUC</SelectItem>
+                      <SelectItem value="1">DNI</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex-1 space-y-2">
+                  <Label htmlFor="client-doc">RUC/DNI Cliente</Label>
+                  <div className="flex gap-2">
+                    <Input id="client-doc" placeholder="Número de documento" value={clientDoc} onChange={(e) => setClientDoc(e.target.value)} disabled={isLoading || pollingStatus !== 'idle'}/>
+                    <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" disabled={isLoading || pollingStatus !== 'idle'}>
+                      <Search className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)} disabled={isLoading || pollingStatus !== 'idle'}>
+                      <PlusCircle className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+                <div className="flex-1 space-y-2">
+                  <Label htmlFor="client-name">Razón Social / Nombre</Label>
+                  <Input id="client-name" placeholder="Nombre del cliente" value={clientName} onChange={(e) => setClientName(e.target.value)} disabled={isLoading || pollingStatus !== 'idle'}/>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card>
+            <CardContent className="p-6">
+              <ProductSelectNew 
+                products={products}
+                onProductAdd={handleProductAdd}
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-6">
+              {items.length > 0 ? (
+                <InvoiceItemsTable items={items} onItemChange={handleItemChange} onItemDelete={handleItemDelete} />
+              ) : (
+                <div className="flex flex-col items-center justify-center text-center h-48 border-2 border-dashed rounded-lg">
+                  <Archive className="h-10 w-10 text-muted-foreground mb-4" />
+                  <p className="text-muted-foreground">Los productos que añada aparecerán aquí.</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="space-y-6">
+          <Card>
+            <CardContent className="p-6 space-y-4">
+              <div className="space-y-2">
+                <Label>Serie y Correlativo</Label>
+                <div className="flex gap-2">
+                  <Input value={serie ? `${seriePrefix}${serie}` : '...'} readOnly className="bg-muted/50"/>
+                  <Input value={correlative ? String(correlative).padStart(8, '0') : '...'} readOnly className="bg-muted/50"/>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="date">Fecha de Emisión</Label>
+                 <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant={"outline"}
+                      className={cn(
+                        "w-full justify-start text-left font-normal",
+                        !date && "text-muted-foreground"
+                      )}
+                      disabled={isLoading || pollingStatus !== 'idle'}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar
+                      mode="single"
+                      selected={date}
+                      onSelect={setDate}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="currency">Moneda</Label>
+                <Select defaultValue="PEN" disabled={isLoading || pollingStatus !== 'idle'}>
+                  <SelectTrigger id="currency">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="PEN">S/ (Sol)</SelectItem>
+                    <SelectItem value="USD">$ (Dólar)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card>
+            <CardContent className="p-6 space-y-4">
+               <div>
+                <Label>Métodos de Pago</Label>
+                <div className="grid grid-cols-2 gap-2 mt-2">
+                  {paymentMethods.map((method) => (
+                    <Button 
+                      type="button"
+                      key={method.id}
+                      variant={selectedPayments.includes(method.id) ? "secondary" : "outline"}
+                      onClick={() => handlePaymentMethodSelect(method.id)}
+                      className="h-auto p-2 flex flex-col gap-2"
+                      disabled={isLoading || pollingStatus !== 'idle'}
+                    >
+                      <Image src={method.source} alt={method.label} width={40} height={40} className="object-contain h-6"/>
+                      <span className="text-xs">{method.label}</span>
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              {selectedPayments.map((method) => (
+                <div key={method} className="space-y-2">
+                  <Label htmlFor={`payment-${method}`}>Monto {method}</Label>
+                  <Input id={`payment-${method}`} placeholder="0.00" value={paymentAmounts[method] || ''} onChange={(e) => handlePaymentAmountChange(method, e.target.value)} disabled={isLoading || pollingStatus !== 'idle'}/>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-6 space-y-2">
+              <div className="flex justify-between text-sm">
+                <span>Ope. Gravada:</span>
+                <span>S/ {subTotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span>IGV (18%):</span>
+                <span>S/ {igv.toFixed(2)}</span>
+              </div>
+              <div className="border-t my-2"></div>
+              <div className="flex justify-between font-bold text-base">
+                <span>Importe Total:</span>
+                <span>S/ {total.toFixed(2)}</span>
+              </div>
+               {selectedPayments.length > 1 && (
+                  <>
+                    <div className="flex justify-between text-sm text-muted-foreground pt-2">
+                        <span>Total Pagado:</span>
+                        <span>S/ {totalPaid.toFixed(2)}</span>
+                    </div>
+                     <div className={cn("flex justify-between text-sm font-semibold", difference > 0 ? 'text-amber-600' : 'text-green-600')}>
+                        <span>{difference > 0 ? 'Faltante:' : 'Vuelto:'}</span>
+                        <span>S/ {Math.abs(difference).toFixed(2)}</span>
+                    </div>
+                  </>
+              )}
+              <p className="text-xs text-muted-foreground text-center pt-2">SON: {totalInWords}</p>
+            </CardContent>
+          </Card>
+          <div className="space-y-2">
+            <Button type="submit" className="w-full" size="lg" disabled={isLoading || pollingStatus !== 'idle'}>
+              {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Procesando...</> : `Emitir ${type === 'factura' ? 'Factura' : 'Boleta'}`}
+            </Button>
+          </div>
+        </div>
+      </form>
+
+      <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Crear Nuevo Cliente</DialogTitle>
+          </DialogHeader>
+          <ClientForm client={null} onSave={() => {}} onCancel={() => setIsClientModalOpen(false)} />
+        </DialogContent>
+      </Dialog>
+      
+      {confirmationData && (
+        <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => {
+           if (!isOpen) {
+             handleCloseConfirmationModal();
+           }
+           setIsConfirmationModalOpen(isOpen);
+        }}>
+          <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
+            <DialogHeader className="items-center text-center">
+                <div className={cn("rounded-full p-3", 
+                    pollingStatus === 'success' ? 'bg-green-100' : 
+                    (pollingStatus === 'error' || pollingStatus === 'timeout') ? 'bg-red-100' : 'bg-blue-100'
+                )}>
+                  {pollingStatus === 'polling' && <Info className="h-8 w-8 text-blue-500" />}
+                  {pollingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}
+                  {(pollingStatus === 'error' || pollingStatus === 'timeout') && <AlertTriangle className="h-8 w-8 text-red-500" />}
+                </div>
+                <DialogTitle className="text-xl">{confirmationData.documentType} Emitida</DialogTitle>
+            </DialogHeader>
+             <div className="p-4 space-y-4 text-center">
+                 <p className="text-muted-foreground">
+                    {confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge>
+                 </p>
+                {pollingStatus === 'polling' && (
+                    <div className="flex items-center justify-center text-muted-foreground">
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        <span>Consultando estado SUNAT...</span>
+                    </div>
+                )}
+                {pollingStatus === 'success' && (
+                    <div className="flex flex-col items-center justify-center text-green-600 font-semibold">
+                        <CheckCircle className="mr-2 h-5 w-5 mb-1" />
+                        <span>¡Aceptado por SUNAT!</span>
+                    </div>
+                )}
+                {(pollingStatus === 'error' || pollingStatus === 'timeout') && (
+                    <div className="flex flex-col items-center justify-center text-red-600 font-semibold">
+                        <AlertTriangle className="mr-2 h-5 w-5 mb-1" />
+                        <span>Error en la consulta SUNAT.</span>
+                        <p className='text-xs text-muted-foreground font-normal'>El comprobante puede ser válido. Revise en la sección de consultas.</p>
+                    </div>
+                )}
+            </div>
+            <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
+                <Button 
+                    onClick={() => printablePdfUrl && window.open(printablePdfUrl, '_blank')} 
+                    disabled={pollingStatus !== 'success'}
+                    className="w-full"
+                >
+                    <FileText className="mr-2 h-4 w-4" />
+                    Imprimir A4
+                </Button>
+                <Button 
+                    variant="secondary" 
+                    onClick={() => setIsTicketModalOpen(true)}
+                    disabled={pollingStatus !== 'success' || !lastSubmittedInvoice?.xml_request_base64}
+                    className="w-full"
+                >
+                    <Receipt className="mr-2 h-4 w-4" />
+                    Imprimir Ticket
+                </Button>
+                <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">
+                  {pollingStatus === 'polling' ? 'Cerrar y Emitir Otro' : 'Finalizar y Emitir Otro'}
+                </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {isTicketModalOpen && lastSubmittedInvoice && (
+        <TicketDialog 
+          isOpen={isTicketModalOpen}
+          onClose={() => setIsTicketModalOpen(false)}
+          xmlBase64={lastSubmittedInvoice.xml_request_base64}
+        />
+      )}
+    </>
+  );
+}
