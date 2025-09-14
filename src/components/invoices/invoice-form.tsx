@@ -80,7 +80,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   
   const [selectedPayments, setSelectedPayments] = useState<string[]>(['Efectivo']);
-  const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: number | string }>({ Efectivo: '' });
+  const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: number | string }>({});
 
   const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null } | null>(null);
   const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
@@ -142,15 +142,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setIsClient(true);
     setTotalInWords(numberToWords(total));
 
-    // Si el total cambia, no reseteamos los montos, el usuario debe ajustarlos.
     if (total === 0) {
-      const newAmounts: { [key: string]: number | string } = {};
-      selectedPayments.forEach(method => {
-        newAmounts[method] = '';
-      });
-      setPaymentAmounts(newAmounts);
+      setPaymentAmounts({});
     }
-  }, [total, selectedPayments]);
+  }, [total]);
 
   const softReset = () => {
     setClientName('');
@@ -158,7 +153,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setItems([]);
     setDate(new Date());
     setSelectedPayments(['Efectivo']);
-    setPaymentAmounts({Efectivo: ''});
+    setPaymentAmounts({});
     setProductToAdd(null);
   };
 
@@ -269,16 +264,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
     
     // El precio de la BD (price) es el precio de venta CON IGV.
-    // Para los cálculos, necesitamos el valor unitario SIN IGV.
-    const priceWithIgv = selectionType === 'box' ? product.box_price : product.price;
-    const valueWithoutIgv = priceWithIgv / 1.18;
+    const isBox = selectionType === 'box' && product.box_price && product.box_units;
+    const priceWithIgv = isBox ? product.box_price : product.price;
 
     setProductToAdd({
         ...product,
         quantity: 1,
-        unitPrice: valueWithoutIgv, // Guardamos el valor SIN IGV
-        isBox: selectionType === 'box',
-        baseQuantity: selectionType === 'box' ? product.box_units : 1,
+        isBox: isBox,
+        baseQuantity: isBox ? product.box_units : 1,
         displayPrice: priceWithIgv // Precio CON IGV para mostrar
     });
 
@@ -312,15 +305,18 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     let quantityToAdd;
     let pricePerUnitWithoutIgv; // Este es el mtoValorUnitario
     let description;
+    
+    const priceWithIgv = productToAdd.displayPrice;
+    const priceWithoutIgv = priceWithIgv / 1.18;
 
     if (productToAdd.isBox) {
         quantityToAdd = productToAdd.baseQuantity * quantityMultiplier;
-        // El unitPrice del producto a añadir ya es el valor sin IGV
-        pricePerUnitWithoutIgv = productToAdd.unitPrice / productToAdd.baseQuantity; 
+        // El precio de la caja (sin igv) dividido por el nro de unidades
+        pricePerUnitWithoutIgv = priceWithoutIgv / productToAdd.baseQuantity;
         description = `${productToAdd.description} (CAJA X ${productToAdd.baseQuantity})`;
     } else {
         quantityToAdd = quantityMultiplier;
-        pricePerUnitWithoutIgv = productToAdd.unitPrice; // Ya es sin IGV
+        pricePerUnitWithoutIgv = priceWithoutIgv; // Ya es el precio unitario sin igv
         description = productToAdd.description;
     }
     
@@ -718,7 +714,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 type="submit" 
                 className="w-full" 
                 size="lg" 
-                disabled={isLoading || pollingStatus !== 'idle' || difference > 0 || total === 0 || items.length === 0}
+                disabled={isLoading || pollingStatus !== 'idle' || difference < 0 || total === 0 || items.length === 0}
             >
               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Procesando...</> : `Emitir ${type === 'factura' ? 'Factura' : 'Boleta'}`}
             </Button>
