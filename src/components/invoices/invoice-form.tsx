@@ -107,6 +107,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const fetchCorrelative = async () => {
     const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
     
+    let currentSerie = 1;
+    let nextCorrelative = 1;
+
     const { data, error } = await supabaseClient
         .from('series_correlativos')
         .select('serie, correlativo_actual')
@@ -114,9 +117,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         .eq('serie_prefijo', currentSeriePrefix)
         .eq('sucursal_id', activeBranchId)
         .single();
-
-    let currentSerie = 1;
-    let nextCorrelative = 1;
 
     if (error && error.code !== 'PGRST116') { 
         console.error('Error fetching correlative:', error);
@@ -264,21 +264,26 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     if (pollingStatus !== 'idle') {
         handleFullReset();
     }
-  
-    const isBox = selectionType === 'box' && product.box_price && product.box_units;
-    const quantity = isBox ? product.box_units! : 1;
-    
-    // El P.UNIT es el precio de venta unitario, directo del producto.
-    const unitSalePrice = product.price; 
-    
+
+    let unitSalePriceWithTax: number;
+    let quantity: number;
+    const uniqueIdPart: string = product.id.toString();
+
+    if (selectionType === 'box' && product.box_price && product.box_units) {
+        unitSalePriceWithTax = product.box_price / product.box_units;
+        quantity = product.box_units;
+    } else {
+        unitSalePriceWithTax = product.price;
+        quantity = 1;
+    }
 
     const newItem: InvoiceItem = {
-      id: product.id + (isBox ? '_box' : '_unit'),
+      id: `${uniqueIdPart}_${selectionType}`,
       code: product.code,
-      description: product.description + (isBox ? ` (CAJA X ${product.box_units})` : ''),
+      description: product.description + (selectionType === 'box' ? ` (CAJA X ${product.box_units})` : ''),
       quantity: quantity,
-      unitPriceWithTax: unitSalePrice, 
-      totalWithTax: quantity * unitSalePrice,
+      unitPriceWithTax: unitSalePriceWithTax, 
+      totalWithTax: quantity * unitSalePriceWithTax,
     };
   
     const existingItemIndex = items.findIndex(item => item.id === newItem.id);
