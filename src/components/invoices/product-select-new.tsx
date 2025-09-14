@@ -177,3 +177,5 @@ export function ProductSelectNew({ products, onProductAdd }: ProductSelectNewPro
     </div>
   );
 }
+
+    
