@@ -709,9 +709,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <DialogTitle className="text-xl">{confirmationData.documentType} Emitida</DialogTitle>
             </DialogHeader>
              <div className="p-4 space-y-4 text-center">
-                 <p className="text-muted-foreground">
+                 <div className="text-muted-foreground">
                     {confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge>
-                 </p>
+                 </div>
                 {pollingStatus === 'polling' && (
                     <div className="flex items-center justify-center text-muted-foreground">
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
