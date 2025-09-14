@@ -12,6 +12,7 @@ export interface InvoiceItem {
     quantity: number;
     unitPrice: number; // WITH IGV, for display
     totalWithTax: number;
+    igv_type: string;
 }
 
 interface InvoiceItemsTableProps {

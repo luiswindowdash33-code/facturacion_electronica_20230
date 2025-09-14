@@ -87,10 +87,15 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
 
-  const total = items.reduce((acc, item) => acc + item.totalWithTax, 0);
-  const subTotal = total / 1.18;
-  const igv = total - subTotal;
+  // Totales para la VISTA y el JSON
+  const mtoOperGravadas = items.filter(item => item.igv_type.startsWith('Gravado')).reduce((acc, item) => acc + (item.unitPrice / 1.18 * item.quantity), 0);
+  const mtoOperExoneradas = items.filter(item => item.igv_type.startsWith('Exonerado')).reduce((acc, item) => acc + (item.unitPrice * item.quantity), 0);
+  const mtoOperInafectas = items.filter(item => item.igv_type.startsWith('Inafecto')).reduce((acc, item) => acc + (item.unitPrice * item.quantity), 0);
+  
+  const mtoIGV = mtoOperGravadas * 0.18;
+  const total = mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas + mtoIGV;
   const totalInWords = numberToWords(total);
+
 
   const totalPaid = Object.values(paymentAmounts).reduce((acc, amount) => acc + (Number(amount) || 0), 0);
   const difference = total - totalPaid;
@@ -259,11 +264,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     if (pollingStatus !== 'idle') {
       handleFullReset();
     }
-  
+
     let salePricePerUnit: number;
     let quantity: number;
     let description = product.description;
-  
+    
     if (selectionType === 'box' && product.box_price !== null && product.box_units !== null) {
       salePricePerUnit = product.box_price;
       quantity = product.box_units;
@@ -278,8 +283,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       code: product.code,
       description: description,
       quantity: quantity,
-      unitPrice: salePricePerUnit,
+      unitPrice: salePricePerUnit, // Este es el precio de venta unitario CON IGV
       totalWithTax: quantity * salePricePerUnit,
+      igv_type: product.igv_type, // Guardamos el tipo de afectación
     };
   
     const existingItemIndex = items.findIndex(item => item.code === newItem.code && item.unitPrice === newItem.unitPrice);
@@ -349,6 +355,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const currentCorrelative = String(correlative).padStart(8, '0');
     const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
+    // https://docs.nube-fact.com/projects/api-v1-2/es/latest/invoice.html
     const invoiceData = {
       ublVersion: "2.1",
       tipoDoc: tipoDocCod,
@@ -378,32 +385,42 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           ubigueo: "150101", 
         },
       },
-      mtoOperGravadas: subTotal,
-      mtoIGV: igv,
-      totalImpuestos: igv,
-      valorVenta: subTotal,
-      subTotal: total,
+      mtoOperGravadas: mtoOperGravadas,
+      mtoOperExoneradas: mtoOperExoneradas,
+      mtoOperInafectas: mtoOperInafectas,
+      mtoIGV: mtoIGV,
+      totalImpuestos: mtoIGV,
+      valorVenta: mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas,
+      subTotal: total, // En NubeFact, subTotal es el importe total
       mtoImpVenta: total,
       details: items.map(item => {
-        const unitPriceWithTax = item.unitPrice;
-        const mtoValorUnitario = unitPriceWithTax / 1.18; // SIN IGV para el JSON
+        const isGravado = item.igv_type.startsWith('Gravado');
+        const mtoPrecioUnitario = item.unitPrice; // Precio de venta unitario CON IGV
         
-        const totalLineWithoutTax = item.quantity * mtoValorUnitario;
-        const lineIgv = totalLineWithoutTax * 0.18;
-
+        // mtoValorUnitario es el precio unitario SIN IGV
+        const mtoValorUnitario = isGravado ? (mtoPrecioUnitario / 1.18) : mtoPrecioUnitario;
+        const mtoValorVenta = mtoValorUnitario * item.quantity;
+        const lineIgv = isGravado ? mtoValorVenta * 0.18 : 0;
+        
+        let tipAfeIgv;
+        if (item.igv_type.startsWith('Gravado')) tipAfeIgv = 10;
+        else if (item.igv_type.startsWith('Exonerado')) tipAfeIgv = 20;
+        else if (item.igv_type.startsWith('Inafecto')) tipAfeIgv = 30;
+        else tipAfeIgv = 10; // Default a gravado
+        
         return {
             codProducto: item.code,
             unidad: "NIU",
             descripcion: item.description,
             cantidad: item.quantity,
             mtoValorUnitario: mtoValorUnitario,
-            mtoValorVenta: totalLineWithoutTax,
-            mtoBaseIgv: totalLineWithoutTax,
-            porcentajeIgv: 18,
+            mtoValorVenta: mtoValorVenta,
+            mtoBaseIgv: isGravado ? mtoValorVenta : 0,
+            porcentajeIgv: isGravado ? 18 : 0,
             igv: lineIgv,
-            tipAfeIgv: 10, 
+            tipAfeIgv: tipAfeIgv, 
             totalImpuestos: lineIgv,
-            mtoPrecioUnitario: unitPriceWithTax, // CON IGV para el JSON
+            mtoPrecioUnitario: mtoPrecioUnitario,
         };
       }),
       legends: [{ code: "1000", value: totalInWords }],
@@ -612,11 +629,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             <CardContent className="p-6 space-y-2">
               <div className="flex justify-between text-sm">
                 <span>Ope. Gravada:</span>
-                <span>S/ {subTotal.toFixed(2)}</span>
+                <span>S/ {mtoOperGravadas.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span>IGV (18%):</span>
-                <span>S/ {igv.toFixed(2)}</span>
+                <span>S/ {mtoIGV.toFixed(2)}</span>
               </div>
               <div className="border-t my-2"></div>
               <div className="flex justify-between font-bold text-base">
