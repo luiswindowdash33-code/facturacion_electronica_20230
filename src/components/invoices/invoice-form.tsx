@@ -24,6 +24,7 @@ import { Badge } from "../ui/badge";
 import { supabaseClient } from "@/lib/supabaseClient";
 import Image from 'next/image';
 import { TicketDialog } from './ticket-dialog';
+import { ProductSelectionModal } from './product-selection-modal';
 
 interface InvoiceFormProps {
   type: 'factura' | 'boleta';
@@ -61,8 +62,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const { toast } = useToast();
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
+  const [isProductModalOpen, setIsProductModalOpen] = useState(false);
+
   const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
   const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string} | null>(null);
+  
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [clientName, setClientName] = useState('');
   const [clientDoc, setClientDoc] = useState('');
@@ -83,6 +87,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
+  const [productToAdd, setProductToAdd] = useState<any>(null);
 
 
   const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
@@ -154,6 +159,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setDate(new Date());
     setSelectedPayments(['Efectivo']);
     setPaymentAmounts({Efectivo: ''});
+    setProductToAdd(null);
   };
 
   const handleFullReset = () => {
@@ -262,26 +268,28 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     return () => clearInterval(intervalId);
   }, [lastSubmittedInvoice, pollingStatus]);
   
-  const handleProductSelect = (product: any) => {
+  const handleProductSelect = (product: any, selectionType: 'unit' | 'box') => {
     if (pollingStatus !== 'idle') {
       handleFullReset();
     }
-    const existingItem = items.find(item => item.id === product.id);
-    if (existingItem) {
-      handleItemChange(existingItem.id, 'quantity', existingItem.quantity + 1);
-    } else {
-      setItems(prevItems => [
-        ...prevItems,
-        {
-          id: product.id,
-          code: product.code,
-          description: product.description,
-          quantity: 1,
-          unitPrice: product.price,
-          total: product.price,
-        }
-      ]);
+    
+    let quantity = 1;
+    let unitPrice = product.price;
+
+    if (selectionType === 'box' && product.box_units && product.box_price) {
+        quantity = product.box_units;
+        unitPrice = product.box_price / product.box_units;
     }
+    
+    setProductToAdd({
+        ...product,
+        quantity: 1, // Default to 1 unit or 1 box
+        unitPrice: selectionType === 'box' ? product.box_price : product.price,
+        isBox: selectionType === 'box',
+        baseQuantity: selectionType === 'box' ? product.box_units : 1
+    });
+
+    setIsProductModalOpen(false);
   };
   
   const handleItemChange = (id: string, field: keyof InvoiceItem, value: any) => {
@@ -302,6 +310,36 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleItemDelete = (id: string) => {
     setItems(prevItems => prevItems.filter(item => item.id !== id));
   };
+  
+  const handleAddProductToSale = () => {
+    if (!productToAdd) return;
+
+    const existingItem = items.find(item => item.id === productToAdd.id && item.unitPrice === (productToAdd.unitPrice / (productToAdd.isBox ? productToAdd.baseQuantity : 1)));
+
+    if (existingItem) {
+        // Update quantity of existing item
+        setItems(items.map(item => 
+            item.id === existingItem.id 
+            ? { ...item, quantity: item.quantity + (productToAdd.quantity * productToAdd.baseQuantity) } 
+            : item
+        ));
+    } else {
+        // Add new item
+        setItems(prevItems => [
+            ...prevItems,
+            {
+                id: productToAdd.id,
+                code: productToAdd.code,
+                description: `${productToAdd.description} ${productToAdd.isBox ? '(CAJA)' : ''}`,
+                quantity: productToAdd.quantity * productToAdd.baseQuantity,
+                unitPrice: productToAdd.unitPrice / (productToAdd.isBox ? productToAdd.baseQuantity : 1),
+                total: productToAdd.unitPrice * productToAdd.quantity,
+            }
+        ]);
+    }
+    setProductToAdd(null);
+  };
+
 
   const handleSearchClient = () => {
     if (pollingStatus !== 'idle') {
@@ -444,6 +482,61 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
   };
 
+  const renderProductSelector = () => {
+    if (type === 'factura') {
+      return (
+        <Card>
+          <CardContent className="p-6 space-y-4">
+            <Button type="button" variant="outline" className="w-full justify-center" onClick={() => setIsProductModalOpen(true)}>
+              <Search className="mr-2 h-4 w-4" />
+              Buscar y Añadir Producto
+            </Button>
+            {productToAdd && (
+              <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
+                 <div>
+                    <Label className="text-muted-foreground text-xs">Producto Seleccionado</Label>
+                    <p className="font-semibold">{productToAdd.description} {productToAdd.isBox && `(CAJA X ${productToAdd.baseQuantity})`}</p>
+                 </div>
+                 <div className="grid grid-cols-3 gap-4 items-end">
+                    <div className="space-y-2 col-span-1">
+                        <Label htmlFor="product-quantity">Cantidad</Label>
+                        <Input
+                            id="product-quantity"
+                            type="number"
+                            value={productToAdd.quantity}
+                            onChange={(e) => setProductToAdd({ ...productToAdd, quantity: parseInt(e.target.value) || 1 })}
+                            min="1"
+                        />
+                    </div>
+                    <div className="space-y-2 col-span-1">
+                        <Label>Precio</Label>
+                        <Input
+                            value={`S/ ${productToAdd.unitPrice.toFixed(2)}`}
+                            readOnly
+                            className="bg-muted/50"
+                        />
+                    </div>
+                    <Button type="button" onClick={handleAddProductToSale} className="col-span-1">
+                      <PlusCircle className="mr-2 h-4 w-4"/>
+                      Añadir
+                    </Button>
+                 </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      );
+    }
+    // Render original product selector for 'boleta'
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <ProductSelect onProductSelect={(product) => handleProductSelect(product, 'unit')} />
+        </CardContent>
+      </Card>
+    );
+  };
+
   return (
     <>
       <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
@@ -471,11 +564,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </CardContent>
           </Card>
           
-          <Card>
-            <CardContent className="p-6">
-              <ProductSelect onProductSelect={handleProductSelect} />
-            </CardContent>
-          </Card>
+          {renderProductSelector()}
 
           <Card>
             <CardContent className="p-6">
@@ -559,7 +648,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         className="h-auto p-3 flex flex-col gap-2"
                         disabled={isLoading || pollingStatus !== 'idle'}
                       >
-                        <div className={cn("relative", isLarge ? "w-28 h-10" : "w-20 h-8")}>
+                        <div className={cn("relative h-10", isLarge ? "w-28" : "w-20")}>
                           <Image 
                             src={method.source} 
                             alt={method.label} 
@@ -629,6 +718,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         </DialogContent>
       </Dialog>
       
+      {type === 'factura' && (
+          <ProductSelectionModal 
+            isOpen={isProductModalOpen}
+            onClose={() => setIsProductModalOpen(false)}
+            onProductSelect={handleProductSelect}
+          />
+      )}
+
       {confirmationData && (
         <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => {
            if (!isOpen) {
@@ -708,3 +805,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
