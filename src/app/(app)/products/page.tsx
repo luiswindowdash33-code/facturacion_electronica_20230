@@ -15,6 +15,7 @@ import { createProduct, updateProduct, deleteProduct } from "./actions";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Pagination, PaginationContent, PaginationItem, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
+import { cn } from "@/lib/utils";
 
 export type Product = {
   id: number;
@@ -23,6 +24,9 @@ export type Product = {
   category: string;
   igv_type: string;
   price: number;
+  stock: number | null;
+  box_units: number | null;
+  box_price: number | null;
 };
 
 export default function ProductsPage() {
@@ -129,6 +133,7 @@ export default function ProductsPage() {
     id: 'ID',
     igv_type: 'Afectación IGV',
     price: 'Precio',
+    stock: 'Stock',
   }
 
   const handleSearchColumnChange = (column: keyof Product) => {
@@ -213,6 +218,7 @@ export default function ProductsPage() {
                   <TableHead>CÓDIGO</TableHead>
                   <TableHead>DESCRIPCIÓN</TableHead>
                   <TableHead>CATEGORÍA</TableHead>
+                  <TableHead>STOCK</TableHead>
                   <TableHead>PRECIO</TableHead>
                   <TableHead className="text-center">ACCIONES</TableHead>
                 </TableRow>
@@ -220,14 +226,14 @@ export default function ProductsPage() {
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-48 text-center">
+                    <TableCell colSpan={6} className="h-48 text-center">
                       <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                       <p className="mt-2 text-muted-foreground">Cargando productos...</p>
                     </TableCell>
                   </TableRow>
                 ) : error ? (
                    <TableRow>
-                    <TableCell colSpan={5} className="h-48 text-center text-destructive">
+                    <TableCell colSpan={6} className="h-48 text-center text-destructive">
                        <div className="flex flex-col items-center gap-2">
                           <AlertTriangle className="h-8 w-8"/>
                           <p className="font-semibold">Error al Cargar Productos</p>
@@ -237,7 +243,7 @@ export default function ProductsPage() {
                   </TableRow>
                 ) : paginatedProducts.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-48 text-center">
+                    <TableCell colSpan={6} className="h-48 text-center">
                       <div className="flex flex-col items-center gap-2">
                           <PackageSearch className="h-8 w-8 text-muted-foreground"/>
                           <p className="font-semibold">
@@ -250,11 +256,19 @@ export default function ProductsPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  paginatedProducts.map((product) => (
-                    <TableRow key={product.id}>
+                  paginatedProducts.map((product) => {
+                    const isLowStock = product.stock !== null && product.stock <= 5;
+                    return(
+                    <TableRow key={product.id} className={cn(isLowStock && "bg-amber-50 hover:bg-amber-100/60")}>
                       <TableCell>{product.code}</TableCell>
                       <TableCell className="font-medium">{product.description}</TableCell>
                       <TableCell>{product.category}</TableCell>
+                      <TableCell>
+                        <div className={cn("flex items-center gap-2", isLowStock && "font-bold text-amber-600")}>
+                          {isLowStock && <AlertTriangle className="h-4 w-4" />}
+                          {product.stock ?? 'N/A'}
+                        </div>
+                      </TableCell>
                       <TableCell>{formatCurrency(product.price)}</TableCell>
                       <TableCell>
                         <div className="flex gap-2 justify-center">
@@ -283,7 +297,7 @@ export default function ProductsPage() {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))
+                  )})
                 )}
               </TableBody>
             </Table>
