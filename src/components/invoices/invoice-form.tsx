@@ -267,8 +267,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     let unitSalePriceWithTax: number;
     let quantity: number;
-    const uniqueIdPart: string = product.id.toString();
-
+    
     if (selectionType === 'box' && product.box_price && product.box_units) {
         unitSalePriceWithTax = product.box_price / product.box_units;
         quantity = product.box_units;
@@ -276,14 +275,18 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         unitSalePriceWithTax = product.price;
         quantity = 1;
     }
+    
+    // The internal unit price is now the sale price WITH TAX.
+    // The value without tax will be calculated on submit.
+    const unitPriceForTable = unitSalePriceWithTax;
 
     const newItem: InvoiceItem = {
-      id: `${uniqueIdPart}_${selectionType}`,
+      id: `${product.id}_${selectionType}`,
       code: product.code,
       description: product.description + (selectionType === 'box' ? ` (CAJA X ${product.box_units})` : ''),
       quantity: quantity,
-      unitPriceWithTax: unitSalePriceWithTax, 
-      totalWithTax: quantity * unitSalePriceWithTax,
+      unitPriceWithTax: unitPriceForTable, 
+      totalWithTax: quantity * unitPriceForTable,
     };
   
     const existingItemIndex = items.findIndex(item => item.id === newItem.id);
@@ -391,8 +394,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       subTotal: total,
       mtoImpVenta: total,
       details: items.map(item => {
-        const unitValueWithoutTax = item.unitPriceWithTax / 1.18;
-        const totalLineWithoutTax = item.quantity * unitValueWithoutTax;
+        // Calculate the unit value without tax from the unit price with tax
+        const mtoValorUnitario = item.unitPriceWithTax / 1.18;
+        const totalLineWithoutTax = item.quantity * mtoValorUnitario;
         const lineIgv = totalLineWithoutTax * 0.18;
 
         return {
@@ -400,7 +404,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             unidad: "NIU",
             descripcion: item.description,
             cantidad: item.quantity,
-            mtoValorUnitario: unitValueWithoutTax,
+            mtoValorUnitario: mtoValorUnitario,
             mtoValorVenta: totalLineWithoutTax,
             mtoBaseIgv: totalLineWithoutTax,
             porcentajeIgv: 18,
