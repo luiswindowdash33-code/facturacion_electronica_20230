@@ -265,28 +265,22 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         handleFullReset();
     }
 
-    let unitSalePriceWithTax: number;
-    let quantity: number;
+    const unitPriceWithTax = selectionType === 'box' && product.box_price && product.box_units 
+        ? product.box_price / product.box_units
+        : product.price;
+
+    const quantity = selectionType === 'box' && product.box_units ? product.box_units : 1;
     
-    if (selectionType === 'box' && product.box_price && product.box_units) {
-        unitSalePriceWithTax = product.box_price / product.box_units;
-        quantity = product.box_units;
-    } else {
-        unitSalePriceWithTax = product.price;
-        quantity = 1;
-    }
-    
-    // The internal unit price is now the sale price WITH TAX.
-    // The value without tax will be calculated on submit.
-    const unitPriceForTable = unitSalePriceWithTax;
+    // El precio unitario para el JSON (mtoValorUnitario) se calcula sin IGV
+    const unitPriceWithoutTax = unitPriceWithTax / 1.18;
 
     const newItem: InvoiceItem = {
       id: `${product.id}_${selectionType}`,
       code: product.code,
       description: product.description + (selectionType === 'box' ? ` (CAJA X ${product.box_units})` : ''),
       quantity: quantity,
-      unitPriceWithTax: unitPriceForTable, 
-      totalWithTax: quantity * unitPriceForTable,
+      unitPrice: unitPriceWithoutTax, // Precio unitario SIN IGV
+      totalWithTax: quantity * unitPriceWithTax, // Total CON IGV
     };
   
     const existingItemIndex = items.findIndex(item => item.id === newItem.id);
@@ -296,7 +290,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const newItems = [...prevItems];
         const existingItem = newItems[existingItemIndex];
         existingItem.quantity += newItem.quantity;
-        existingItem.totalWithTax = existingItem.quantity * existingItem.unitPriceWithTax;
+        const totalUnitPriceWithTax = (existingItem.unitPrice * 1.18);
+        existingItem.totalWithTax = existingItem.quantity * totalUnitPriceWithTax;
         return newItems;
       });
     } else {
@@ -311,9 +306,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setItems(prevItems => prevItems.map(item => {
       if (item.id === id) {
         const newItem = { ...item, [field]: value };
-        if (field === 'quantity' || field === 'unitPriceWithTax') {
+        if (field === 'quantity' || field === 'unitPrice') {
            const quantity = parseFloat(String(newItem.quantity) || '0');
-           const unitPriceWithTax = parseFloat(String(newItem.unitPriceWithTax) || '0');
+           // unitPrice is WITHOUT TAX, so we add it for the display total
+           const unitPriceWithTax = newItem.unitPrice * 1.18;
            newItem.totalWithTax = quantity * unitPriceWithTax;
         }
         return newItem;
@@ -394,10 +390,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       subTotal: total,
       mtoImpVenta: total,
       details: items.map(item => {
-        // Calculate the unit value without tax from the unit price with tax
-        const mtoValorUnitario = item.unitPriceWithTax / 1.18;
+        // unitPrice is already without tax
+        const mtoValorUnitario = item.unitPrice;
         const totalLineWithoutTax = item.quantity * mtoValorUnitario;
         const lineIgv = totalLineWithoutTax * 0.18;
+        const unitPriceWithTax = mtoValorUnitario * 1.18;
 
         return {
             codProducto: item.code,
@@ -411,7 +408,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             igv: lineIgv,
             tipAfeIgv: 10, 
             totalImpuestos: lineIgv,
-            mtoPrecioUnitario: item.unitPriceWithTax,
+            mtoPrecioUnitario: unitPriceWithTax,
         };
       }),
       legends: [{ code: "1000", value: totalInWords }],
