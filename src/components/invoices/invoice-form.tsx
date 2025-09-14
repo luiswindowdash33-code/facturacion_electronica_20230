@@ -23,6 +23,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import Image from 'next/image';
 import { TicketDialog } from './ticket-dialog';
 import { ProductSelectionModal } from './product-selection-modal';
+import type { Product } from '@/app/(app)/products/page';
 
 interface InvoiceFormProps {
   type: 'factura' | 'boleta';
@@ -87,10 +88,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
   const [productToAdd, setProductToAdd] = useState<any>(null);
 
-  // El total es la suma de los totales de línea (que ahora incluyen IGV)
   const total = items.reduce((acc, item) => acc + item.totalWithTax, 0);
-  const subTotal = total / 1.18; // Subtotal sin IGV (para enviar a SUNAT)
-  const igv = total - subTotal; // IGV (para enviar a SUNAT)
+  const subTotal = total / 1.18;
+  const igv = total - subTotal;
   const totalInWords = numberToWords(total);
 
   const totalPaid = Object.values(paymentAmounts).reduce((acc, amount) => acc + (Number(amount) || 0), 0);
@@ -118,7 +118,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     let currentSerie = 1;
     let nextCorrelative = 1;
 
-    if (error && error.code !== 'PGRST116') { // PGRST116 is "No rows returned"
+    if (error && error.code !== 'PGRST116') { 
         console.error('Error fetching correlative:', error);
         toast({ variant: 'destructive', title: 'Error', description: 'No se pudo obtener el correlativo.' });
         return;
@@ -126,7 +126,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     if (data) {
         currentSerie = data.serie;
-        nextCorrelative = data.correlativo_actual + 1;
+        nextCorrelativo = data.correlativo_actual + 1;
     }
     
     setSeriePrefix(currentSeriePrefix);
@@ -260,29 +260,28 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     return () => clearInterval(intervalId);
   }, [lastSubmittedInvoice, pollingStatus]);
   
-  const handleProductSelect = (product: any, selectionType: 'unit' | 'box') => {
+  const handleProductSelect = (product: Product, selectionType: 'unit' | 'box') => {
     if (pollingStatus !== 'idle') {
-      handleFullReset();
+        handleFullReset();
     }
-    
+  
     const isBox = selectionType === 'box' && product.box_price && product.box_units;
-    const baseQuantity = isBox ? product.box_units : 1;
+    const quantity = isBox ? product.box_units! : 1;
     
-    // El precio unitario de venta (P.UNIT) siempre se deriva del precio base del producto
-    // o del precio de caja dividido por las unidades. Este es el precio CON IGV.
-    const unitSalePriceWithTax = isBox 
-        ? (product.box_price / product.box_units)
-        : product.price;
+    // The unit price for display (P.UNIT) is always the single item sale price
+    const unitSalePrice = product.price; 
+    
+    const displayPrice = isBox ? product.box_price! : product.price;
 
     setProductToAdd({
         ...product,
         quantity: 1, 
         isBox: isBox,
-        baseQuantity: baseQuantity,
-        unitSalePriceWithTax: unitSalePriceWithTax, // Precio unitario de VENTA (con IGV)
-        displayPrice: isBox ? product.box_price : product.price,
+        baseQuantity: quantity,
+        unitSalePrice: unitSalePrice, // This is the price for one unit, with TAX
+        displayPrice: displayPrice,
     });
-
+    
     setIsProductModalOpen(false);
   };
   
@@ -316,8 +315,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       code: productToAdd.code,
       description: productToAdd.description + (productToAdd.isBox ? ` (CAJA X ${productToAdd.baseQuantity})` : ''),
       quantity: quantityToAdd,
-      unitPriceWithTax: productToAdd.unitSalePriceWithTax,
-      totalWithTax: quantityToAdd * productToAdd.unitSalePriceWithTax,
+      unitPriceWithTax: productToAdd.unitSalePrice, 
+      totalWithTax: quantityToAdd * productToAdd.unitSalePrice,
     };
   
     const existingItemIndex = items.findIndex(item => item.id === newItem.id);
@@ -366,8 +365,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const currentCorrelative = String(correlativo).padStart(8, '0');
-    const documentNumber = `${fullSerie}-${currentCorrelative}`;
+    const currentCorrelative = String(correlative).padStart(8, '0');
+    const documentNumber = `${fullSerie}-${currentCorrelativo}`;
     
     const invoiceData = {
       ublVersion: "2.1",
@@ -405,7 +404,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       subTotal: total,
       mtoImpVenta: total,
       details: items.map(item => {
-        // Para SUNAT, calculamos los valores sin IGV a partir del precio de venta
         const unitValueWithoutTax = item.unitPriceWithTax / 1.18;
         const totalLineWithoutTax = item.quantity * unitValueWithoutTax;
         const lineIgv = totalLineWithoutTax * 0.18;
@@ -420,9 +418,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             mtoBaseIgv: totalLineWithoutTax,
             porcentajeIgv: 18,
             igv: lineIgv,
-            tipAfeIgv: 10, // Gravado - Operación Onerosa
+            tipAfeIgv: 10, 
             totalImpuestos: lineIgv,
-            mtoPrecioUnitario: item.unitPriceWithTax, // Este es el precio de venta unitario CON IGV
+            mtoPrecioUnitario: item.unitPriceWithTax,
         };
       }),
       legends: [{ code: "1000", value: totalInWords }],
@@ -531,7 +529,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         </Card>
       );
     }
-    // Render original product selector for 'boleta'
     return (
       <Card>
         <CardContent className="p-6">
