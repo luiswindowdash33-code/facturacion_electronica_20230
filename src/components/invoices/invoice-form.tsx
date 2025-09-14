@@ -17,14 +17,14 @@ import { es } from "date-fns/locale";
 import { ClientForm } from "@/components/clients/client-form";
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
-import { clients, branchData } from "@/lib/data";
+import { branchData } from "@/lib/data";
 import { Badge } from "../ui/badge";
 import { supabaseClient } from "@/lib/supabaseClient";
 import Image from 'next/image';
 import { TicketDialog } from './ticket-dialog';
 import { ProductSelectionModal } from './product-selection-modal';
 import type { Product } from '@/app/(app)/products/page';
-import { getCorrelative } from '@/app/(app)/invoices/actions';
+import { getCorrelative, findClientByDoc } from '@/app/(app)/invoices/actions';
 
 interface InvoiceFormProps {
   type: 'factura' | 'boleta';
@@ -326,18 +326,24 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
   
 
-  const handleSearchClient = () => {
+  const handleSearchClient = async () => {
     if (pollingStatus !== 'idle') {
       handleFullReset();
     }
-    const foundClient = clients.find(c => c.doc === clientDoc);
-    if (foundClient) {
-      setClientName(foundClient.name);
-      setClientDocType(foundClient.type === 'RUC' ? '6' : '1');
-      toast({ title: 'Cliente encontrado', description: `Se ha cargado la información de ${foundClient.name}` });
-    } else {
+    if (!clientDoc) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Por favor, ingrese un número de documento.' });
+      return;
+    }
+    
+    const { data, error } = await findClientByDoc(clientDoc);
+
+    if (error || !data) {
       setClientName('');
-      toast({ variant: 'destructive', title: 'Cliente no encontrado', description: 'El RUC/DNI ingresado no está registrado.' });
+      toast({ variant: 'destructive', title: 'Cliente no encontrado', description: error || 'El RUC/DNI ingresado no está registrado.' });
+    } else {
+      setClientName(data.name);
+      setClientDocType(data.num_doc.length === 11 ? '6' : '1');
+      toast({ title: 'Cliente encontrado', description: `Se ha cargado la información de ${data.name}` });
     }
   };
   

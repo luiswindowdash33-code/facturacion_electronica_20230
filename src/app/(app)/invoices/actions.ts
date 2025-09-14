@@ -92,3 +92,29 @@ export async function findInvoices({ ruc, serieCorrelativo }: { ruc?: string; se
     return { error: `Ocurrió un error en el servidor: ${error.message}` };
   }
 }
+
+
+export async function findClientByDoc(numDoc: string) {
+    const supabase = createSupabaseServerClient();
+    try {
+        if (!numDoc) return { data: null, error: 'Se requiere un número de documento.' };
+
+        const { data, error } = await supabase
+            .from('clients')
+            .select('name, num_doc')
+            .eq('num_doc', numDoc)
+            .single();
+
+        if (error) {
+            if (error.code === 'PGRST116') { // No rows found
+                return { data: null, error: 'Cliente no encontrado en la base de datos.' };
+            }
+            console.error('Supabase error finding client:', error);
+            throw new Error(error.message);
+        }
+
+        return { data, error: null };
+    } catch (error: any) {
+        return { data: null, error: `Error del servidor: ${error.message}` };
+    }
+}
