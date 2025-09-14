@@ -16,7 +16,6 @@ import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { ClientForm } from "@/components/clients/client-form";
-import { ProductSelect } from "@/components/invoices/product-select";
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
 import { clients, branchData } from "@/lib/data";
@@ -142,18 +141,18 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   useEffect(() => {
     setIsClient(true);
     setTotalInWords(numberToWords(total));
-  }, [total]);
 
-  useEffect(() => {
     if (selectedPayments.length === 1 && total > 0) {
         const onlyPaymentMethod = selectedPayments[0];
-        setPaymentAmounts({ [onlyPaymentMethod]: total.toFixed(2) });
-    } else if (selectedPayments.length > 1) {
-        const newAmounts: { [key: string]: number | string } = {};
-        selectedPayments.forEach(p => newAmounts[p] = '');
-        setPaymentAmounts(newAmounts);
+        setPaymentAmounts({ [onlyPaymentMethod]: total > 0 ? total.toFixed(2) : '' });
+    } else {
+       const newAmounts = { ...paymentAmounts };
+       if(total === 0) {
+           Object.keys(newAmounts).forEach(k => newAmounts[k] = '');
+           setPaymentAmounts(newAmounts);
+       }
     }
-  }, [total, items]);
+  }, [total]);
 
   const softReset = () => {
     setClientName('');
@@ -280,7 +279,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     if (selectionType === 'box' && product.box_units && product.box_price) {
         quantity = product.box_units;
-        unitPrice = product.box_price / product.box_units;
+        unitPrice = product.box_price;
     }
     
     setProductToAdd({
@@ -316,13 +315,26 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleAddProductToSale = () => {
     if (!productToAdd) return;
 
-    const quantityToAdd = productToAdd.isBox ? productToAdd.baseQuantity * productToAdd.quantity : productToAdd.quantity;
-    const pricePerUnit = productToAdd.isBox ? (productToAdd.unitPrice / productToAdd.baseQuantity) : productToAdd.unitPrice;
+    const quantityMultiplier = Number(productToAdd.quantity) || 1;
+    
+    let quantityToAdd;
+    let pricePerUnit;
+    let description;
+
+    if (productToAdd.isBox) {
+        quantityToAdd = productToAdd.baseQuantity * quantityMultiplier;
+        pricePerUnit = productToAdd.unitPrice / productToAdd.baseQuantity;
+        description = `${productToAdd.description} (CAJA X ${productToAdd.baseQuantity})`;
+    } else {
+        quantityToAdd = quantityMultiplier;
+        pricePerUnit = productToAdd.unitPrice;
+        description = productToAdd.description;
+    }
     
     const newItem: InvoiceItem = {
         id: productToAdd.id + (productToAdd.isBox ? '_box' : '_unit'),
         code: productToAdd.code,
-        description: `${productToAdd.description} ${productToAdd.isBox ? `(CAJA X ${productToAdd.baseQuantity})` : ''}`,
+        description: description,
         quantity: quantityToAdd,
         unitPrice: pricePerUnit,
         total: quantityToAdd * pricePerUnit,
@@ -504,7 +516,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                  </div>
                  <div className="grid grid-cols-3 gap-4 items-end">
                     <div className="space-y-2 col-span-1">
-                        <Label htmlFor="product-quantity">Cantidad</Label>
+                        <Label htmlFor="product-quantity">Cantidad ({productToAdd.isBox ? 'Cajas' : 'Unid.'})</Label>
                         <Input
                             id="product-quantity"
                             type="number"
@@ -514,7 +526,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         />
                     </div>
                     <div className="space-y-2 col-span-1">
-                        <Label>Precio</Label>
+                        <Label>Precio ({productToAdd.isBox ? 'por Caja' : 'por Unid.'})</Label>
                         <Input
                             value={`S/ ${productToAdd.unitPrice.toFixed(2)}`}
                             readOnly
@@ -536,7 +548,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     return (
       <Card>
         <CardContent className="p-6">
-          <ProductSelect onProductSelect={(product) => handleProductSelect(product, 'unit')} />
         </CardContent>
       </Card>
     );
@@ -815,5 +826,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
