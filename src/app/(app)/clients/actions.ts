@@ -27,12 +27,12 @@ export async function createClient(clientData: any) {
     const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('create_client', {
+            p_address: clientData.address,
             p_code: clientData.code,
-            p_num_doc: clientData.num_doc,
-            p_name: clientData.name,
             p_email: clientData.email,
-            p_phone: clientData.phone,
-            p_address: clientData.address
+            p_name: clientData.name,
+            p_num_doc: clientData.num_doc,
+            p_phone: clientData.phone
         });
         
         if (error) throw error;
@@ -49,13 +49,13 @@ export async function updateClient(id: number, clientData: any) {
     const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('update_client', {
-            p_id: id,
+            p_address: clientData.address,
             p_code: clientData.code,
-            p_num_doc: clientData.num_doc,
-            p_name: clientData.name,
             p_email: clientData.email,
-            p_phone: clientData.phone,
-            p_address: clientData.address
+            p_id: id,
+            p_name: clientData.name,
+            p_num_doc: clientData.num_doc,
+            p_phone: clientData.phone
         });
 
         if (error) throw error;
