@@ -101,7 +101,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     .reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
   
   const mtoIGV = mtoOperGravadas * 0.18;
-  const total = mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas + mtoIGV;
+  const total = mtoOperGravadas * 1.18 + mtoOperExoneradas + mtoOperInafectas;
   const totalInWords = numberToWords(total);
 
 
@@ -114,9 +114,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const fetchCorrelative = async () => {
     const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
     
-    let currentSerie = 1;
-    let nextCorr = 1;
-
     try {
         const result = await getCorrelative(tipoDocCod, currentSeriePrefix, activeBranchId);
 
@@ -124,6 +121,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             throw new Error(result.error);
         }
         
+        let currentSerie = 1;
+        let nextCorr = 1;
         if (result.data) {
             currentSerie = result.data.serie;
             nextCorr = result.data.correlativo_actual + 1;
