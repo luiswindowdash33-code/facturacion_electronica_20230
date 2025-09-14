@@ -29,9 +29,9 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                     <TableHead className="w-[12%]">CANTIDAD</TableHead>
                     <TableHead className="w-[15%]">CÓDIGO</TableHead>
                     <TableHead>DESCRIPCIÓN</TableHead>
-                    <TableHead className="w-[15%]">P.UNIT</TableHead>
-                    <TableHead className="w-[12%]">TOTAL</TableHead>
-                    <TableHead className="w-[10%]">ACCIONES</TableHead>
+                    <TableHead className="w-[15%] text-right">P.UNIT</TableHead>
+                    <TableHead className="w-[12%] text-right">TOTAL</TableHead>
+                    <TableHead className="w-[10%] text-center">ACCIONES</TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
@@ -42,19 +42,14 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                                 type="number"
                                 value={item.quantity}
                                 onChange={(e) => onItemChange(item.id, 'quantity', parseInt(e.target.value))}
-                                className="h-8 w-full min-w-[70px]"
+                                className="h-8 w-full min-w-[70px] text-center"
                             />
                         </TableCell>
                         <TableCell className="py-1">{item.code}</TableCell>
                         <TableCell className="py-1">{item.description}</TableCell>
-                        <TableCell className="py-1">
-                             <Input
-                                type="number"
-                                step="0.01"
-                                value={typeof item.unitPrice === 'number' ? item.unitPrice.toFixed(2) : item.unitPrice}
-                                onChange={(e) => onItemChange(item.id, 'unitPrice', parseFloat(e.target.value))}
-                                className="h-8 w-full min-w-[80px]"
-                            />
+                        <TableCell className="py-1 text-right">
+                             {/* El P.UNIT que se muestra al usuario es CON IGV */}
+                             S/ {(item.unitPrice * 1.18).toFixed(2)}
                         </TableCell>
                         {/* El total que se muestra es el valor de venta CON IGV */}
                         <TableCell className="py-1 text-right">S/ {(item.total * 1.18).toFixed(2)}</TableCell>
