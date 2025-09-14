@@ -10,8 +10,8 @@ export interface InvoiceItem {
     code: string;
     description: string;
     quantity: number;
-    unitPrice: number; // WITH IGV, for display
-    totalWithTax: number;
+    unitPrice: number; // WITHOUT IGV
+    totalWithTax: number; // Not used for display, can be removed or kept for other logic
     igv_type: string;
 }
 
@@ -38,6 +38,10 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
             </TableHeader>
             <TableBody>
                 {items.map((item) => {
+                    const isGravado = item.igv_type.startsWith('Gravado');
+                    const unitPriceWithTax = isGravado ? item.unitPrice * 1.18 : item.unitPrice;
+                    const totalLineWithTax = item.quantity * unitPriceWithTax;
+
                     return (
                         <TableRow key={item.id}>
                             <TableCell className="py-1">
@@ -53,7 +57,7 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                             <TableCell className="py-1 text-right">
                                 {formatCurrency(item.unitPrice)}
                             </TableCell>
-                            <TableCell className="py-1 text-right">{formatCurrency(item.totalWithTax)}</TableCell>
+                            <TableCell className="py-1 text-right font-medium">{formatCurrency(totalLineWithTax)}</TableCell>
                             <TableCell className="py-1 text-center">
                                 <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)} className="h-8 w-8">
                                     <Trash2 className="h-4 w-4" />

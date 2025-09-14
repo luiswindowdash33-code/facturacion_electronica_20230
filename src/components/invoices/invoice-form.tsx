@@ -86,22 +86,21 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
-
-  const total = items.reduce((acc, item) => acc + item.totalWithTax, 0);
   
   const mtoOperGravadas = items
     .filter(item => item.igv_type.startsWith('Gravado'))
-    .reduce((acc, item) => acc + item.totalWithTax / 1.18, 0);
+    .reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
   
   const mtoOperExoneradas = items
     .filter(item => item.igv_type.startsWith('Exonerado'))
-    .reduce((acc, item) => acc + item.totalWithTax, 0);
+    .reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
     
   const mtoOperInafectas = items
     .filter(item => item.igv_type.startsWith('Inafecto'))
-    .reduce((acc, item) => acc + item.totalWithTax, 0);
+    .reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
 
   const mtoIGV = mtoOperGravadas * 0.18;
+  const total = mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas + mtoIGV;
   const totalInWords = numberToWords(total);
 
 
@@ -291,9 +290,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       code: product.code,
       description: description,
       quantity: quantity,
-      unitPrice: salePricePerUnit, // Este es el precio de venta unitario CON IGV
-      totalWithTax: quantity * salePricePerUnit,
-      igv_type: product.igv_type, // Guardamos el tipo de afectación
+      unitPrice: salePricePerUnit, // This is price WITHOUT IGV
+      totalWithTax: 0, // This will be calculated in the table component
+      igv_type: product.igv_type, 
     };
 
     const existingItemIndex = items.findIndex(item => item.code === newItem.code && item.unitPrice === newItem.unitPrice);
@@ -303,7 +302,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const newItems = [...prevItems];
         const existingItem = newItems[existingItemIndex];
         existingItem.quantity += newItem.quantity;
-        existingItem.totalWithTax = existingItem.quantity * existingItem.unitPrice;
         return newItems;
       });
     } else {
@@ -319,7 +317,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const newItem = { ...item, [field]: value };
         if (field === 'quantity' || field === 'unitPrice') {
            const quantity = parseFloat(String(newItem.quantity) || '0');
-           newItem.totalWithTax = quantity * newItem.unitPrice;
+           const unitPrice = parseFloat(String(newItem.unitPrice) || '0');
+           // The totalWithTax is now just for internal logic, table calculates its own view
         }
         return newItem;
       }
@@ -403,12 +402,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       mtoImpVenta: total,
       details: items.map(item => {
         const isGravado = item.igv_type.startsWith('Gravado');
-        const mtoPrecioUnitario = item.unitPrice; // Precio de venta unitario CON IGV
-        
-        // mtoValorUnitario es el precio unitario SIN IGV
-        const mtoValorUnitario = isGravado ? (mtoPrecioUnitario / 1.18) : mtoPrecioUnitario;
+        const mtoValorUnitario = item.unitPrice; // Price WITHOUT tax
         const mtoValorVenta = mtoValorUnitario * item.quantity;
         const lineIgv = isGravado ? mtoValorVenta * 0.18 : 0;
+        const mtoPrecioUnitario = isGravado ? mtoValorUnitario * 1.18 : mtoValorUnitario; // Price WITH tax
         
         let tipAfeIgv;
         if (item.igv_type.startsWith('Gravado')) tipAfeIgv = 10;
