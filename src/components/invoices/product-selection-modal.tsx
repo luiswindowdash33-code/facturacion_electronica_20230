@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -90,7 +89,7 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                 </div>
               ) : (
                 <Table>
-                  <TableHeader className="sticky top-0 bg-background z-10">
+                  <TableHeader className="sticky top-0 bg-muted/50 z-10">
                     <TableRow>
                       <TableHead>Descripción</TableHead>
                       <TableHead className="w-24 text-center">Stock</TableHead>
@@ -103,7 +102,7 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                       <TableRow 
                         key={product.id} 
                         onClick={() => setSelectedProduct(product)}
-                        className={cn("cursor-pointer", selectedProduct?.id === product.id && "bg-muted/80")}
+                        className={cn("cursor-pointer transition-colors", selectedProduct?.id === product.id && "bg-primary/10 hover:bg-primary/20")}
                       >
                         <TableCell className="font-medium">{product.description}</TableCell>
                         <TableCell className="text-center">{product.stock ?? '-'}</TableCell>
@@ -117,12 +116,14 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
             </div>
           </ScrollArea>
         </div>
-        <div className="p-6 border-t bg-background">
+        <div className="p-6 border-t bg-background flex items-center justify-between">
             {selectedProduct ? (
-                <div className="flex justify-between items-center">
+                <>
                     <div>
                         <p className="font-bold">{selectedProduct.description}</p>
-                        <p className="text-sm text-muted-foreground">Stock: {selectedProduct.stock ?? '-'}</p>
+                        <p className="text-sm text-muted-foreground">
+                            Stock: <span className="text-lg font-bold text-amber-600">{selectedProduct.stock ?? '-'}</span>
+                        </p>
                     </div>
                     <div className="flex gap-2">
                         <Button onClick={() => onProductSelect(selectedProduct, 'unit')}>
@@ -130,20 +131,19 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                         </Button>
                         <Button 
                             variant="secondary"
+                            className="bg-slate-900 text-white hover:bg-slate-700"
                             onClick={() => onProductSelect(selectedProduct, 'box')}
                             disabled={!selectedProduct.box_price}
                         >
                             Seleccionar por Caja ({formatCurrency(selectedProduct.box_price)})
                         </Button>
                     </div>
-                </div>
+                </>
             ) : (
-                <div className="text-center text-muted-foreground">Seleccione un producto de la lista.</div>
+                <div className="w-full text-center text-muted-foreground">Seleccione un producto de la lista.</div>
             )}
         </div>
       </DialogContent>
     </Dialog>
   );
 }
-
-    
