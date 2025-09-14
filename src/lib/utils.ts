@@ -72,6 +72,7 @@ export function numberToWords(num: number): string {
   }
 
   const getWords = (n: number) => {
+    if (n === 0) return "CERO";
     if (n < 10) return unidades(n);
     if (n < 100) return decenas(n);
     if (n < 1000) return centenas(n);
@@ -81,6 +82,10 @@ export function numberToWords(num: number): string {
   }
 
   let words = getWords(entero);
+  if (words === undefined) {
+    words = "CERO";
+  }
+  
   if(entero === 1) words = "UNO";
   else words = words.replace("UN ", "UNO ");
   
