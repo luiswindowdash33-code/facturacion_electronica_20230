@@ -80,7 +80,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   
   const [selectedPayments, setSelectedPayments] = useState<string[]>(['Efectivo']);
-  const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: number | string }>({});
+  const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: string }>({});
 
   const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null } | null>(null);
   const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
@@ -89,7 +89,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [productToAdd, setProductToAdd] = useState<any>(null);
 
 
-  const subTotal = items.reduce((acc, item) => acc + (item.total || 0), 0);
+  const subTotal = items.reduce((acc, item) => acc + (item.totalWithoutTax || 0), 0);
   const igv = subTotal * 0.18;
   const total = subTotal + igv;
 
@@ -143,6 +143,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setTotalInWords(numberToWords(total));
 
     if (selectedPayments.length === 1 && total > 0) {
+      // Don't set any default amount
       setPaymentAmounts({ [selectedPayments[0]]: '' });
     } else if (total === 0) {
       setPaymentAmounts({});
@@ -151,7 +152,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   }, [total]);
 
   useEffect(() => {
-    const newAmounts: { [key: string]: number | string } = {};
+    const newAmounts: { [key: string]: string } = {};
     selectedPayments.forEach(method => {
       newAmounts[method] = paymentAmounts[method] || '';
     });
@@ -270,13 +271,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const isBox = selectionType === 'box' && product.box_price && product.box_units;
     // Price from DB is sale price WITH IGV
     const salePriceWithIgv = isBox ? product.box_price : product.price;
+    const unitsPerSelection = isBox ? product.box_units : 1;
+    const unitSalePriceWithIgv = salePriceWithIgv / unitsPerSelection;
+
 
     setProductToAdd({
         ...product,
-        quantity: 1,
+        quantity: 1, // This is for number of boxes or units to add
         isBox: isBox,
-        baseQuantity: isBox ? product.box_units : 1,
-        displayPrice: salePriceWithIgv 
+        baseQuantity: unitsPerSelection, // units in one box/unit selection
+        displayPrice: salePriceWithIgv, // This is the price for the whole box if box is selected
+        unitSalePriceWithIgv: unitSalePriceWithIgv
     });
 
     setIsProductModalOpen(false);
@@ -289,7 +294,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         if (field === 'quantity' || field === 'unitPrice') {
            const quantity = parseFloat(String(newItem.quantity) || '0');
            const unitPrice = parseFloat(String(newItem.unitPrice) || '0'); // This is value without IGV
-           newItem.total = quantity * unitPrice; // Total is WITHOUT IGV
+           newItem.totalWithoutTax = quantity * unitPrice; 
         }
         return newItem;
       }
@@ -304,22 +309,22 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleAddProductToSale = () => {
     if (!productToAdd) return;
   
-    const salePriceWithIgv = productToAdd.isBox ? productToAdd.box_price : productToAdd.price;
-    const unitsPerSelection = productToAdd.isBox ? productToAdd.box_units : 1;
-    
-    // Calculate the base unit price (mtoValorUnitario) WITHOUT IGV.
-    const unitPriceWithoutIgv = (salePriceWithIgv / unitsPerSelection) / 1.18;
+    // This is the price for a single unit WITH IGV (e.g., S/ 0.50)
+    const unitSalePriceWithIgv = productToAdd.unitSalePriceWithIgv;
+  
+    // This is the value for a single unit WITHOUT IGV (for SUNAT)
+    const unitValueWithoutIgv = unitSalePriceWithIgv / 1.18;
   
     const quantityMultiplier = Number(productToAdd.quantity) || 1;
-    const quantityToAdd = unitsPerSelection * quantityMultiplier;
+    const quantityToAdd = productToAdd.baseQuantity * quantityMultiplier;
   
     const newItem: InvoiceItem = {
       id: productToAdd.id + (productToAdd.isBox ? '_box' : '_unit'),
       code: productToAdd.code,
-      description: productToAdd.description + (productToAdd.isBox ? ` (CAJA X ${unitsPerSelection})` : ''),
+      description: productToAdd.description + (productToAdd.isBox ? ` (CAJA X ${productToAdd.baseQuantity})` : ''),
       quantity: quantityToAdd,
-      unitPrice: unitPriceWithoutIgv, // Valor unitario SIN IGV
-      total: quantityToAdd * unitPriceWithoutIgv, // Total de línea SIN IGV
+      unitPrice: unitValueWithoutIgv, // Valor unitario SIN IGV
+      totalWithoutTax: quantityToAdd * unitValueWithoutIgv, // Total de línea SIN IGV
     };
   
     const existingItemIndex = items.findIndex(item => item.id === newItem.id);
@@ -329,7 +334,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const newItems = [...prevItems];
         const existingItem = newItems[existingItemIndex];
         existingItem.quantity += newItem.quantity;
-        existingItem.total = existingItem.quantity * existingItem.unitPrice; // Recalculate total
+        existingItem.totalWithoutTax = existingItem.quantity * existingItem.unitPrice; // Recalculate total
         return newItems;
       });
     } else {
@@ -414,12 +419,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             descripcion: item.description,
             cantidad: item.quantity,
             mtoValorUnitario: item.unitPrice, // Valor unitario SIN IGV
-            mtoValorVenta: item.total, // Total de línea SIN IGV
-            mtoBaseIgv: item.total, // Base imponible para IGV
+            mtoValorVenta: item.totalWithoutTax, // Total de línea SIN IGV
+            mtoBaseIgv: item.totalWithoutTax, // Base imponible para IGV
             porcentajeIgv: 18,
-            igv: item.total * 0.18,
+            igv: item.totalWithoutTax * 0.18,
             tipAfeIgv: 10,
-            totalImpuestos: item.total * 0.18,
+            totalImpuestos: item.totalWithoutTax * 0.18,
             mtoPrecioUnitario: mtoPrecioUnitario, // Precio de venta unitario CON IGV
         };
       }),
@@ -811,3 +816,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
