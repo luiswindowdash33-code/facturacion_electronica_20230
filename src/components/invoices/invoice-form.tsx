@@ -86,7 +86,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
-  const [productToAdd, setProductToAdd] = useState<any>(null);
 
   const total = items.reduce((acc, item) => acc + item.totalWithTax, 0);
   const subTotal = total / 1.18;
@@ -99,16 +98,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const tipoDocCod = type === 'factura' ? '01' : '03';
   const currentSeriePrefix = type === 'factura' ? 'F' : 'B';
 
-  useEffect(() => {
-    setDate(new Date());
-    setClientDocType(type === 'factura' ? '6' : '1');
-  }, [type]);
-  
   const fetchCorrelative = async () => {
     const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
     
     let currentSerie = 1;
-    let nextCorrelative = 1;
+    let nextCorr = 1;
 
     const { data, error } = await supabaseClient
         .from('series_correlativos')
@@ -126,15 +120,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     if (data) {
         currentSerie = data.serie;
-        nextCorrelative = data.correlativo_actual + 1;
+        nextCorr = data.correlativo_actual + 1;
     }
     
     setSeriePrefix(currentSeriePrefix);
     setSerie(String(currentSerie).padStart(3, '0'));
-    setCorrelative(nextCorrelative);
+    setCorrelative(nextCorr);
   };
   
   useEffect(() => {
+    setDate(new Date());
+    setClientDocType(type === 'factura' ? '6' : '1');
     fetchCorrelative();
   }, [type]);
 
@@ -163,7 +159,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setDate(new Date());
     setSelectedPayments(['Efectivo']);
     setPaymentAmounts({});
-    setProductToAdd(null);
   };
 
   const handleFullReset = () => {
@@ -264,28 +259,28 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     if (pollingStatus !== 'idle') {
         handleFullReset();
     }
-
-    // This is the sale price WITH TAX (what the customer sees)
-    const unitSalePrice = selectionType === 'box' && product.box_price && product.box_units
-        ? product.box_price / product.box_units
-        : product.price;
-
-    const quantity = selectionType === 'box' && product.box_units ? product.box_units : 1;
     
-    // The price for the JSON (mtoValorUnitario) is calculated WITHOUT TAX.
-    // The price for display (P.UNIT) is the sale price WITH TAX.
-    const unitPriceWithoutTax = unitSalePrice / 1.18;
+    let salePricePerUnit: number;
+    let quantity: number;
+    
+    if (selectionType === 'box' && product.box_price && product.box_units) {
+        salePricePerUnit = product.box_price / product.box_units;
+        quantity = product.box_units;
+    } else {
+        salePricePerUnit = product.price;
+        quantity = 1;
+    }
 
     const newItem: InvoiceItem = {
-      id: `${product.id}_${selectionType}`,
+      id: `${product.id}_${Date.now()}`, 
       code: product.code,
-      description: product.description + (selectionType === 'box' ? ` (CAJA X ${product.box_units})` : ''),
+      description: product.description + (selectionType === 'box' && product.box_units ? ` (CAJA X ${product.box_units})` : ''),
       quantity: quantity,
-      unitPrice: unitSalePrice, // PRICE WITH TAX FOR DISPLAY
-      totalWithTax: quantity * unitSalePrice, // TOTAL WITH TAX FOR DISPLAY
+      unitPrice: salePricePerUnit, // This is the final sale price PER UNIT (WITH TAX)
+      totalWithTax: quantity * salePricePerUnit,
     };
   
-    const existingItemIndex = items.findIndex(item => item.id === newItem.id);
+    const existingItemIndex = items.findIndex(item => item.code === newItem.code && item.unitPrice === newItem.unitPrice);
   
     if (existingItemIndex > -1) {
       setItems(prevItems => {
@@ -299,7 +294,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       setItems(prevItems => [...prevItems, newItem]);
     }
   
-    setProductToAdd(null);
     setIsProductModalOpen(false);
   };
   
@@ -350,7 +344,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const currentCorrelative = String(correlativo).padStart(8, '0');
+    const currentCorrelative = String(correlative).padStart(8, '0');
     const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
     const invoiceData = {
@@ -389,9 +383,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       subTotal: total,
       mtoImpVenta: total,
       details: items.map(item => {
-        // unitPrice is WITH tax, so we calculate the value without tax for the JSON.
         const unitPriceWithTax = item.unitPrice;
-        const mtoValorUnitario = unitPriceWithTax / 1.18; // SIN IGV
+        const mtoValorUnitario = unitPriceWithTax / 1.18; // SIN IGV para el JSON
         
         const totalLineWithoutTax = item.quantity * mtoValorUnitario;
         const lineIgv = totalLineWithoutTax * 0.18;
@@ -408,7 +401,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             igv: lineIgv,
             tipAfeIgv: 10, 
             totalImpuestos: lineIgv,
-            mtoPrecioUnitario: unitPriceWithTax,
+            mtoPrecioUnitario: unitPriceWithTax, // CON IGV para el JSON
         };
       }),
       legends: [{ code: "1000", value: totalInWords }],
@@ -472,27 +465,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
   };
 
-  const renderProductSelector = () => {
-    if (type === 'factura') {
-      return (
-        <Card>
-          <CardContent className="p-6 space-y-4">
-            <Button type="button" variant="outline" className="w-full justify-center" onClick={() => setIsProductModalOpen(true)}>
-              <Search className="mr-2 h-4 w-4" />
-              Buscar y Añadir Producto
-            </Button>
-          </CardContent>
-        </Card>
-      );
-    }
-    return (
-      <Card>
-        <CardContent className="p-6">
-        </CardContent>
-      </Card>
-    );
-  };
-
   return (
     <>
       <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
@@ -520,7 +492,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </CardContent>
           </Card>
           
-          {renderProductSelector()}
+          <Card>
+              <CardContent className="p-6 space-y-4">
+                <Button type="button" variant="outline" className="w-full justify-center" onClick={() => setIsProductModalOpen(true)}>
+                  <Search className="mr-2 h-4 w-4" />
+                  Buscar y Añadir Producto
+                </Button>
+              </CardContent>
+            </Card>
 
           <Card>
             <CardContent className="p-6">
@@ -679,13 +658,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         </DialogContent>
       </Dialog>
       
-      {type === 'factura' && (
-          <ProductSelectionModal 
-            isOpen={isProductModalOpen}
-            onClose={() => setIsProductModalOpen(false)}
-            onProductSelect={handleProductSelect}
-          />
-      )}
+      
+      <ProductSelectionModal 
+        isOpen={isProductModalOpen}
+        onClose={() => setIsProductModalOpen(false)}
+        onProductSelect={handleProductSelect}
+      />
+      
 
       {confirmationData && (
         <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => {
