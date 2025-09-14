@@ -126,7 +126,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     if (data) {
         currentSerie = data.serie;
-        nextCorrelativo = data.correlativo_actual + 1;
+        nextCorrelative = data.correlativo_actual + 1;
     }
     
     setSeriePrefix(currentSeriePrefix);
@@ -268,20 +268,34 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const isBox = selectionType === 'box' && product.box_price && product.box_units;
     const quantity = isBox ? product.box_units! : 1;
     
-    // The unit price for display (P.UNIT) is always the single item sale price
+    // El P.UNIT es el precio de venta unitario, directo del producto.
     const unitSalePrice = product.price; 
     
-    const displayPrice = isBox ? product.box_price! : product.price;
 
-    setProductToAdd({
-        ...product,
-        quantity: 1, 
-        isBox: isBox,
-        baseQuantity: quantity,
-        unitSalePrice: unitSalePrice, // This is the price for one unit, with TAX
-        displayPrice: displayPrice,
-    });
-    
+    const newItem: InvoiceItem = {
+      id: product.id + (isBox ? '_box' : '_unit'),
+      code: product.code,
+      description: product.description + (isBox ? ` (CAJA X ${product.box_units})` : ''),
+      quantity: quantity,
+      unitPriceWithTax: unitSalePrice, 
+      totalWithTax: quantity * unitSalePrice,
+    };
+  
+    const existingItemIndex = items.findIndex(item => item.id === newItem.id);
+  
+    if (existingItemIndex > -1) {
+      setItems(prevItems => {
+        const newItems = [...prevItems];
+        const existingItem = newItems[existingItemIndex];
+        existingItem.quantity += newItem.quantity;
+        existingItem.totalWithTax = existingItem.quantity * existingItem.unitPriceWithTax;
+        return newItems;
+      });
+    } else {
+      setItems(prevItems => [...prevItems, newItem]);
+    }
+  
+    setProductToAdd(null);
     setIsProductModalOpen(false);
   };
   
@@ -304,38 +318,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setItems(prevItems => prevItems.filter(item => item.id !== id));
   };
   
-  const handleAddProductToSale = () => {
-    if (!productToAdd) return;
-  
-    const quantityMultiplier = Number(productToAdd.quantity) || 1;
-    const quantityToAdd = productToAdd.baseQuantity * quantityMultiplier;
-
-    const newItem: InvoiceItem = {
-      id: productToAdd.id + (productToAdd.isBox ? '_box' : '_unit'),
-      code: productToAdd.code,
-      description: productToAdd.description + (productToAdd.isBox ? ` (CAJA X ${productToAdd.baseQuantity})` : ''),
-      quantity: quantityToAdd,
-      unitPriceWithTax: productToAdd.unitSalePrice, 
-      totalWithTax: quantityToAdd * productToAdd.unitSalePrice,
-    };
-  
-    const existingItemIndex = items.findIndex(item => item.id === newItem.id);
-  
-    if (existingItemIndex > -1) {
-      setItems(prevItems => {
-        const newItems = [...prevItems];
-        const existingItem = newItems[existingItemIndex];
-        existingItem.quantity += newItem.quantity;
-        existingItem.totalWithTax = existingItem.quantity * existingItem.unitPriceWithTax;
-        return newItems;
-      });
-    } else {
-      setItems(prevItems => [...prevItems, newItem]);
-    }
-  
-    setProductToAdd(null);
-  };
-
 
   const handleSearchClient = () => {
     if (pollingStatus !== 'idle') {
@@ -366,7 +348,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
     const currentCorrelative = String(correlative).padStart(8, '0');
-    const documentNumber = `${fullSerie}-${currentCorrelativo}`;
+    const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
     const invoiceData = {
       ublVersion: "2.1",
@@ -493,38 +475,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               <Search className="mr-2 h-4 w-4" />
               Buscar y Añadir Producto
             </Button>
-            {productToAdd && (
-              <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
-                 <div>
-                    <Label className="text-muted-foreground text-xs">Producto Seleccionado</Label>
-                    <p className="font-semibold">{productToAdd.description} {productToAdd.isBox && `(CAJA X ${productToAdd.baseQuantity})`}</p>
-                 </div>
-                 <div className="grid grid-cols-3 gap-4 items-end">
-                    <div className="space-y-2 col-span-1">
-                        <Label htmlFor="product-quantity">Cantidad ({productToAdd.isBox ? 'Cajas' : 'Unid.'})</Label>
-                        <Input
-                            id="product-quantity"
-                            type="number"
-                            value={productToAdd.quantity}
-                            onChange={(e) => setProductToAdd({ ...productToAdd, quantity: parseInt(e.target.value) || 1 })}
-                            min="1"
-                        />
-                    </div>
-                    <div className="space-y-2 col-span-1">
-                        <Label>Precio ({productToAdd.isBox ? 'por Caja' : 'por Unid.'})</Label>
-                        <Input
-                            value={`S/ ${productToAdd.displayPrice.toFixed(2)}`}
-                            readOnly
-                            className="bg-muted/50"
-                        />
-                    </div>
-                    <Button type="button" onClick={handleAddProductToSale} className="col-span-1">
-                      <PlusCircle className="mr-2 h-4 w-4"/>
-                      Añadir
-                    </Button>
-                 </div>
-              </div>
-            )}
           </CardContent>
         </Card>
       );
