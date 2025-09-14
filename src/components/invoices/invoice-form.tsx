@@ -16,7 +16,7 @@ import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { ClientForm } from "@/components/clients/client-form";
-import { ProductSelectNew } from "@/components/invoices/product-select-new";
+import { ProductSelect } from "@/components/invoices/product-select";
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
 import { clients, branchData } from "@/lib/data";
@@ -24,14 +24,6 @@ import { Badge } from "../ui/badge";
 import { supabaseClient } from "@/lib/supabaseClient";
 import Image from 'next/image';
 import { TicketDialog } from './ticket-dialog';
-
-const products = [
-    { id: 'P001', code: '73467', description: 'Maiores atque earum maxime rem non aperiam.', category: 'Lacteos', price: 90.00, box_units: 10, box_price: 85.00 },
-    { id: 'P002', code: '28175', description: 'Doloribus enim similique quia autem necessitatibus consectetur.', category: 'Bebidas', price: 60.00, box_units: null, box_price: null },
-    { id: 'P003', code: '42632', description: 'Debitis sit numquam voluptas omnis doloribus aut.', category: 'Limpieza', price: 60.00, box_units: 20, box_price: 110.00 },
-    { id: 'P004', code: '93783', description: 'Voluptatibus ullam dolorem qui cum impedit voluptatem.', category: 'Abarrotes', price: 90.00, box_units: null, box_price: null },
-    { id: 'P005', code: '41747', description: 'Quis non saepe dolor a ut veniam.', category: 'Carnes', price: 80.00, box_units: 5, box_price: 390.00 },
-];
 
 interface InvoiceFormProps {
   type: 'factura' | 'boleta';
@@ -269,21 +261,26 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     return () => clearInterval(intervalId);
   }, [lastSubmittedInvoice, pollingStatus]);
   
-  const handleProductAdd = (product: any, quantity: number, unitPrice: number) => {
+  const handleProductSelect = (product: any) => {
     if (pollingStatus !== 'idle') {
       handleFullReset();
     }
-    setItems(prevItems => [
-      ...prevItems,
-      {
-        id: product.id,
-        code: product.code,
-        description: product.description,
-        quantity: quantity,
-        unitPrice: unitPrice, 
-        total: quantity * unitPrice, 
-      }
-    ]);
+    const existingItem = items.find(item => item.id === product.id);
+    if (existingItem) {
+      handleItemChange(existingItem.id, 'quantity', existingItem.quantity + 1);
+    } else {
+      setItems(prevItems => [
+        ...prevItems,
+        {
+          id: product.id,
+          code: product.code,
+          description: product.description,
+          quantity: 1,
+          unitPrice: product.price,
+          total: product.price,
+        }
+      ]);
+    }
   };
   
   const handleItemChange = (id: string, field: keyof InvoiceItem, value: any) => {
@@ -333,7 +330,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const currentCorrelative = String(correlative).padStart(8, '0');
+    const currentCorrelative = String(correlativo).padStart(8, '0');
     const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
     const invoiceData = {
@@ -487,10 +484,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           
           <Card>
             <CardContent className="p-6">
-              <ProductSelectNew 
-                products={products}
-                onProductAdd={handleProductAdd}
-              />
+              <ProductSelect onProductSelect={handleProductSelect} />
             </CardContent>
           </Card>
 
@@ -715,5 +709,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
