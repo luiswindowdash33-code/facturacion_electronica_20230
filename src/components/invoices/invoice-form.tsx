@@ -142,10 +142,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setIsClient(true);
     setTotalInWords(numberToWords(total));
 
-    if (total === 0) {
+    if (selectedPayments.length === 1 && total > 0) {
+      setPaymentAmounts({ [selectedPayments[0]]: total.toFixed(2) });
+    } else if (total === 0) {
       setPaymentAmounts({});
     }
-  }, [total]);
+
+  }, [total, selectedPayments]);
 
   const softReset = () => {
     setClientName('');
@@ -184,9 +187,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setSelectedPayments(newSelection);
 
     const newAmounts: { [key: string]: number | string } = {};
-    newSelection.forEach(method => {
-      newAmounts[method] = paymentAmounts[method] || ''; // Mantener monto si ya existía
-    });
+    if (newSelection.length === 1) {
+        newAmounts[newSelection[0]] = total.toFixed(2);
+    } else {
+        newSelection.forEach(method => {
+            newAmounts[method] = paymentAmounts[method] || '';
+        });
+    }
 
     setPaymentAmounts(newAmounts);
   };
@@ -299,50 +306,42 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleAddProductToSale = () => {
     if (!productToAdd) return;
-
+  
+    // 1. Get the sale price WITH IGV from the selected product.
+    const salePriceWithIgv = productToAdd.isBox ? productToAdd.box_price : productToAdd.price;
+    const units = productToAdd.isBox ? productToAdd.box_units : 1;
+  
+    // 2. Calculate the base unit price (mtoValorUnitario) WITHOUT IGV.
+    const unitPriceWithoutIgv = (salePriceWithIgv / units) / 1.18;
+  
+    // 3. Determine the total quantity to add.
     const quantityMultiplier = Number(productToAdd.quantity) || 1;
-    
-    let quantityToAdd;
-    let pricePerUnitWithoutIgv; // Este es el mtoValorUnitario
-    let description;
-    
-    const priceWithIgv = productToAdd.displayPrice;
-    const priceWithoutIgv = priceWithIgv / 1.18;
-
-    if (productToAdd.isBox) {
-        quantityToAdd = productToAdd.baseQuantity * quantityMultiplier;
-        // El precio de la caja (sin igv) dividido por el nro de unidades
-        pricePerUnitWithoutIgv = priceWithoutIgv / productToAdd.baseQuantity;
-        description = `${productToAdd.description} (CAJA X ${productToAdd.baseQuantity})`;
-    } else {
-        quantityToAdd = quantityMultiplier;
-        pricePerUnitWithoutIgv = priceWithoutIgv; // Ya es el precio unitario sin igv
-        description = productToAdd.description;
-    }
-    
+    const quantityToAdd = units * quantityMultiplier;
+  
+    // 4. Create the new item for the invoice.
     const newItem: InvoiceItem = {
-        id: productToAdd.id + (productToAdd.isBox ? '_box' : '_unit'),
-        code: productToAdd.code,
-        description: description,
-        quantity: quantityToAdd,
-        unitPrice: pricePerUnitWithoutIgv, // Valor unitario SIN IGV
-        total: quantityToAdd * pricePerUnitWithoutIgv, // Total de línea SIN IGV
+      id: productToAdd.id + (productToAdd.isBox ? '_box' : '_unit'),
+      code: productToAdd.code,
+      description: productToAdd.description + (productToAdd.isBox ? ` (CAJA X ${units})` : ''),
+      quantity: quantityToAdd,
+      unitPrice: unitPriceWithoutIgv, // Valor unitario SIN IGV
+      total: quantityToAdd * unitPriceWithoutIgv, // Total de línea SIN IGV
     };
-    
+  
     const existingItemIndex = items.findIndex(item => item.id === newItem.id);
-
+  
     if (existingItemIndex > -1) {
-        setItems(prevItems => {
-            const newItems = [...prevItems];
-            const existingItem = newItems[existingItemIndex];
-            existingItem.quantity += newItem.quantity;
-            existingItem.total = existingItem.quantity * existingItem.unitPrice; // recalcular total sin igv
-            return newItems;
-        });
+      setItems(prevItems => {
+        const newItems = [...prevItems];
+        const existingItem = newItems[existingItemIndex];
+        existingItem.quantity += newItem.quantity;
+        existingItem.total = existingItem.quantity * existingItem.unitPrice; // Recalculate total
+        return newItems;
+      });
     } else {
-        setItems(prevItems => [...prevItems, newItem]);
+      setItems(prevItems => [...prevItems, newItem]);
     }
-
+  
     setProductToAdd(null);
   };
 

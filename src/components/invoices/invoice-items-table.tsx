@@ -52,7 +52,7 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                              S/ {(item.unitPrice * 1.18).toFixed(2)}
                         </TableCell>
                         {/* El total que se muestra es el valor de venta CON IGV */}
-                        <TableCell className="py-1 text-right">S/ {(item.total * 1.18).toFixed(2)}</TableCell>
+                        <TableCell className="py-1 text-right">S/ {((item.unitPrice * 1.18) * item.quantity).toFixed(2)}</TableCell>
                         <TableCell className="py-1 text-center">
                             <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)} className="h-8 w-8">
                                 <Trash2 className="h-4 w-4" />
