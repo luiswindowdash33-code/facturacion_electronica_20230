@@ -29,18 +29,16 @@ export async function getProducts() {
 export async function createProduct(productData: any) {
     const supabase = createSupabaseServerClient();
     try {
-        const { error } = await supabase.from('products').insert([
-            {
-                code: productData.code,
-                description: productData.description,
-                category: productData.category,
-                igv_type: productData.igv_type,
-                price: productData.price,
-                stock: productData.stock,
-                box_units: productData.box_units,
-                box_price: productData.box_price,
-            }
-        ]);
+        const { error } = await supabase.rpc('create_product', {
+            p_code: productData.code,
+            p_description: productData.description,
+            p_category: productData.category,
+            p_igv_type: productData.igv_type,
+            p_price: productData.price,
+            p_stock: productData.stock,
+            p_box_units: productData.box_units,
+            p_box_price: productData.box_price,
+        });
 
         if (error) throw error;
         revalidatePath('/products');
@@ -55,17 +53,17 @@ export async function createProduct(productData: any) {
 export async function updateProduct(id: number, productData: any) {
     const supabase = createSupabaseServerClient();
     try {
-        const { error } = await supabase.from('products').update({
-            code: productData.code,
-            description: productData.description,
-            category: productData.category,
-            igv_type: productData.igv_type,
-            price: productData.price,
-            stock: productData.stock,
-            box_units: productData.box_units,
-            box_price: productData.box_price,
-        }).eq('id', id);
-
+        const { error } = await supabase.rpc('update_product', {
+            p_id: id,
+            p_code: productData.code,
+            p_description: productData.description,
+            p_category: productData.category,
+            p_igv_type: productData.igv_type,
+            p_price: productData.price,
+            p_stock: productData.stock,
+            p_box_units: productData.box_units,
+            p_box_price: productData.box_price,
+        });
 
         if (error) throw error;
         revalidatePath('/products');
@@ -80,7 +78,7 @@ export async function updateProduct(id: number, productData: any) {
 export async function deleteProduct(id: number) {
     const supabase = createSupabaseServerClient();
     try {
-        const { error } = await supabase.from('products').delete().eq('id', id);
+        const { error } = await supabase.rpc('delete_product', { p_id: id });
         if (error) throw error;
         revalidatePath('/products');
         return { success: true };
