@@ -548,19 +548,29 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                <div>
                 <Label>Métodos de Pago</Label>
                 <div className="grid grid-cols-2 gap-2 mt-2">
-                  {paymentMethods.map((method) => (
-                    <Button 
-                      type="button"
-                      key={method.id}
-                      variant={selectedPayments.includes(method.id) ? "secondary" : "outline"}
-                      onClick={() => handlePaymentMethodSelect(method.id)}
-                      className="h-auto p-3 flex flex-col gap-2"
-                      disabled={isLoading || pollingStatus !== 'idle'}
-                    >
-                      <Image src={method.source} alt={method.label} width={80} height={32} className="object-contain h-8"/>
-                      <span className="text-xs">{method.label}</span>
-                    </Button>
-                  ))}
+                  {paymentMethods.map((method) => {
+                    const isLarge = ['Yape', 'Plin', 'Efectivo'].includes(method.id);
+                    return (
+                      <Button 
+                        type="button"
+                        key={method.id}
+                        variant={selectedPayments.includes(method.id) ? "secondary" : "outline"}
+                        onClick={() => handlePaymentMethodSelect(method.id)}
+                        className="h-auto p-3 flex flex-col gap-2"
+                        disabled={isLoading || pollingStatus !== 'idle'}
+                      >
+                        <div className={cn("relative", isLarge ? "w-28 h-10" : "w-20 h-8")}>
+                          <Image 
+                            src={method.source} 
+                            alt={method.label} 
+                            layout="fill" 
+                            objectFit="contain" 
+                          />
+                        </div>
+                        <span className="text-xs">{method.label}</span>
+                      </Button>
+                    );
+                  })}
                 </div>
               </div>
               {selectedPayments.map((method) => (
