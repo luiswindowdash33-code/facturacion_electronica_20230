@@ -52,12 +52,12 @@ export async function updateProduct(id: number, productData: any) {
     const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('update_product', {
+            p_id: id,
             p_box_price: productData.box_price,
             p_box_units: productData.box_units,
             p_category: productData.category,
             p_code: productData.code,
             p_description: productData.description,
-            p_id: id,
             p_igv_type: productData.igv_type,
             p_price: productData.price,
             p_stock: productData.stock
