@@ -554,10 +554,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                       key={method.id}
                       variant={selectedPayments.includes(method.id) ? "secondary" : "outline"}
                       onClick={() => handlePaymentMethodSelect(method.id)}
-                      className="h-auto p-2 flex flex-col gap-2"
+                      className="h-auto p-3 flex flex-col gap-2"
                       disabled={isLoading || pollingStatus !== 'idle'}
                     >
-                      <Image src={method.source} alt={method.label} width={40} height={40} className="object-contain h-6"/>
+                      <Image src={method.source} alt={method.label} width={80} height={32} className="object-contain h-8"/>
                       <span className="text-xs">{method.label}</span>
                     </Button>
                   ))}
@@ -698,4 +698,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
