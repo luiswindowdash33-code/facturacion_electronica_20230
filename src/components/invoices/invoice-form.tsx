@@ -257,26 +257,28 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleProductSelect = (product: Product, selectionType: 'unit' | 'box') => {
     if (pollingStatus !== 'idle') {
-        handleFullReset();
+      handleFullReset();
     }
-    
+  
     let salePricePerUnit: number;
     let quantity: number;
-    
-    if (selectionType === 'box' && product.box_price && product.box_units) {
-        salePricePerUnit = product.box_price / product.box_units;
-        quantity = product.box_units;
+    let description = product.description;
+  
+    if (selectionType === 'box' && product.box_price !== null && product.box_units !== null) {
+      salePricePerUnit = product.box_price;
+      quantity = product.box_units;
+      description += ` (CAJA X ${product.box_units})`;
     } else {
-        salePricePerUnit = product.price;
-        quantity = 1;
+      salePricePerUnit = product.price;
+      quantity = 1;
     }
-
+  
     const newItem: InvoiceItem = {
-      id: `${product.id}_${Date.now()}`, 
+      id: `${product.id}_${Date.now()}`,
       code: product.code,
-      description: product.description + (selectionType === 'box' && product.box_units ? ` (CAJA X ${product.box_units})` : ''),
+      description: description,
       quantity: quantity,
-      unitPrice: salePricePerUnit, // This is the final sale price PER UNIT (WITH TAX)
+      unitPrice: salePricePerUnit,
       totalWithTax: quantity * salePricePerUnit,
     };
   
