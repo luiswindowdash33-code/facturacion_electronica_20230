@@ -29,7 +29,6 @@ export async function getProducts() {
 export async function createProduct(productData: any) {
     const supabase = createSupabaseServerClient();
     try {
-        // Usar .insert() que es más flexible que RPC para cambios de columnas
         const { error } = await supabase.from('products').insert([
             {
                 code: productData.code,
@@ -56,7 +55,6 @@ export async function createProduct(productData: any) {
 export async function updateProduct(id: number, productData: any) {
     const supabase = createSupabaseServerClient();
     try {
-        // Usar .update() en lugar de RPC para evitar errores de caché de esquema
         const { error } = await supabase.from('products').update({
             code: productData.code,
             description: productData.description,
@@ -82,7 +80,7 @@ export async function updateProduct(id: number, productData: any) {
 export async function deleteProduct(id: number) {
     const supabase = createSupabaseServerClient();
     try {
-        const { error } = await supabase.rpc('delete_product', { p_id: id });
+        const { error } = await supabase.from('products').delete().eq('id', id);
         if (error) throw error;
         revalidatePath('/products');
         return { success: true };
