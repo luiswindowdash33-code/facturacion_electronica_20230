@@ -145,9 +145,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   }, [total]);
 
   useEffect(() => {
-    if (selectedPayments.length === 1) {
+    if (selectedPayments.length === 1 && total > 0) {
+        const onlyPaymentMethod = selectedPayments[0];
+        setPaymentAmounts({ [onlyPaymentMethod]: total.toFixed(2) });
+    } else if (selectedPayments.length > 1) {
         const newAmounts: { [key: string]: number | string } = {};
-        newAmounts[selectedPayments[0]] = '';
+        selectedPayments.forEach(p => newAmounts[p] = '');
         setPaymentAmounts(newAmounts);
     }
   }, [total, items]);
@@ -174,10 +177,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handlePaymentMethodSelect = (methodId: string) => {
     if (pollingStatus !== 'idle') handleFullReset();
 
-    const newSelection = selectedPayments.includes(methodId)
-        ? selectedPayments.filter(m => m !== methodId)
-        : [...selectedPayments, methodId];
-
+    let newSelection;
+    if (selectedPayments.includes(methodId)) {
+        newSelection = selectedPayments.filter(m => m !== methodId);
+    } else {
+        newSelection = [...selectedPayments, methodId];
+    }
+    
     if (newSelection.length === 0) {
       toast({ variant: 'destructive', title: 'Atención', description: 'Debe seleccionar al menos un método de pago.' });
       return;
@@ -185,20 +191,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     
     setSelectedPayments(newSelection);
 
-    setPaymentAmounts(prevAmounts => {
-        const newAmounts: { [key: string]: number | string } = {};
-        for(const method of newSelection) {
-            newAmounts[method] = prevAmounts[method] || '';
-        }
+    const newAmounts: { [key: string]: number | string } = {};
+    for (const method of newSelection) {
+      newAmounts[method] = paymentAmounts[method] || '';
+    }
 
-        if (newSelection.length === 1) {
-            newAmounts[newSelection[0]] = total > 0 ? total.toFixed(2) : '';
-        } else {
-             Object.keys(newAmounts).forEach(key => newAmounts[key] = '');
-        }
-        
-        return newAmounts;
-    });
+    if (newSelection.length === 1) {
+        newAmounts[newSelection[0]] = total > 0 ? total.toFixed(2) : '';
+    }
+
+    setPaymentAmounts(newAmounts);
   };
   
   const handlePaymentAmountChange = (methodId: string, amount: string) => {
@@ -314,29 +316,32 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleAddProductToSale = () => {
     if (!productToAdd) return;
 
-    const existingItem = items.find(item => item.id === productToAdd.id && item.unitPrice === (productToAdd.unitPrice / (productToAdd.isBox ? productToAdd.baseQuantity : 1)));
+    const quantityToAdd = productToAdd.isBox ? productToAdd.baseQuantity * productToAdd.quantity : productToAdd.quantity;
+    const pricePerUnit = productToAdd.isBox ? (productToAdd.unitPrice / productToAdd.baseQuantity) : productToAdd.unitPrice;
+    
+    const newItem: InvoiceItem = {
+        id: productToAdd.id + (productToAdd.isBox ? '_box' : '_unit'),
+        code: productToAdd.code,
+        description: `${productToAdd.description} ${productToAdd.isBox ? `(CAJA X ${productToAdd.baseQuantity})` : ''}`,
+        quantity: quantityToAdd,
+        unitPrice: pricePerUnit,
+        total: quantityToAdd * pricePerUnit,
+    };
+    
+    const existingItemIndex = items.findIndex(item => item.id === newItem.id);
 
-    if (existingItem) {
-        // Update quantity of existing item
-        setItems(items.map(item => 
-            item.id === existingItem.id 
-            ? { ...item, quantity: item.quantity + (productToAdd.quantity * productToAdd.baseQuantity) } 
-            : item
-        ));
+    if (existingItemIndex > -1) {
+        setItems(prevItems => {
+            const newItems = [...prevItems];
+            const existingItem = newItems[existingItemIndex];
+            existingItem.quantity += newItem.quantity;
+            existingItem.total = existingItem.quantity * existingItem.unitPrice;
+            return newItems;
+        });
     } else {
-        // Add new item
-        setItems(prevItems => [
-            ...prevItems,
-            {
-                id: productToAdd.id,
-                code: productToAdd.code,
-                description: `${productToAdd.description} ${productToAdd.isBox ? '(CAJA)' : ''}`,
-                quantity: productToAdd.quantity * productToAdd.baseQuantity,
-                unitPrice: productToAdd.unitPrice / (productToAdd.isBox ? productToAdd.baseQuantity : 1),
-                total: productToAdd.unitPrice * productToAdd.quantity,
-            }
-        ]);
+        setItems(prevItems => [...prevItems, newItem]);
     }
+
     setProductToAdd(null);
   };
 
@@ -686,7 +691,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <span>Importe Total:</span>
                 <span>S/ {total.toFixed(2)}</span>
               </div>
-               {selectedPayments.length > 1 && (
+               {isClient && total > 0 && (
                   <>
                     <div className="flex justify-between text-sm text-muted-foreground pt-2">
                         <span>Total Pagado:</span>
@@ -702,7 +707,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </CardContent>
           </Card>
           <div className="space-y-2">
-            <Button type="submit" className="w-full" size="lg" disabled={isLoading || pollingStatus !== 'idle'}>
+            <Button 
+                type="submit" 
+                className="w-full" 
+                size="lg" 
+                disabled={isLoading || pollingStatus !== 'idle' || difference > 0 || total === 0 || items.length === 0}
+            >
               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Procesando...</> : `Emitir ${type === 'factura' ? 'Factura' : 'Boleta'}`}
             </Button>
           </div>
