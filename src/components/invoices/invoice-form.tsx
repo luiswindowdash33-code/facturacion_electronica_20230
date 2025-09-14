@@ -290,8 +290,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       code: product.code,
       description: description,
       quantity: quantity,
-      unitPrice: salePricePerUnit, // This is price WITHOUT IGV
-      totalWithTax: 0, // This will be calculated in the table component
+      unitPrice: salePricePerUnit,
+      totalWithTax: 0,
       igv_type: product.igv_type, 
     };
 
@@ -314,13 +314,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleItemChange = (id: string, field: keyof InvoiceItem, value: any) => {
     setItems(prevItems => prevItems.map(item => {
       if (item.id === id) {
-        const newItem = { ...item, [field]: value };
-        if (field === 'quantity' || field === 'unitPrice') {
-           const quantity = parseFloat(String(newItem.quantity) || '0');
-           const unitPrice = parseFloat(String(newItem.unitPrice) || '0');
-           // The totalWithTax is now just for internal logic, table calculates its own view
-        }
-        return newItem;
+        return { ...item, [field]: value };
       }
       return item;
     }));
@@ -362,7 +356,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const currentCorrelative = String(correlative).padStart(8, '0');
     const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
-    // https://docs.nube-fact.com/projects/api-v1-2/es/latest/invoice.html
     const invoiceData = {
       ublVersion: "2.1",
       tipoDoc: tipoDocCod,
@@ -398,20 +391,20 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       mtoIGV: mtoIGV,
       totalImpuestos: mtoIGV,
       valorVenta: mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas,
-      subTotal: total, // En NubeFact, subTotal es el importe total
+      subTotal: total,
       mtoImpVenta: total,
       details: items.map(item => {
         const isGravado = item.igv_type.startsWith('Gravado');
-        const mtoValorUnitario = item.unitPrice; // Price WITHOUT tax
+        const mtoValorUnitario = item.unitPrice;
         const mtoValorVenta = mtoValorUnitario * item.quantity;
         const lineIgv = isGravado ? mtoValorVenta * 0.18 : 0;
-        const mtoPrecioUnitario = isGravado ? mtoValorUnitario * 1.18 : mtoValorUnitario; // Price WITH tax
+        const mtoPrecioUnitario = isGravado ? mtoValorUnitario * 1.18 : mtoValorUnitario;
         
         let tipAfeIgv;
         if (item.igv_type.startsWith('Gravado')) tipAfeIgv = 10;
         else if (item.igv_type.startsWith('Exonerado')) tipAfeIgv = 20;
         else if (item.igv_type.startsWith('Inafecto')) tipAfeIgv = 30;
-        else tipAfeIgv = 10; // Default a gravado
+        else tipAfeIgv = 10;
         
         return {
             codProducto: item.code,
@@ -598,13 +591,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <div className="grid grid-cols-2 gap-2 mt-2">
                   {paymentMethods.map((method) => {
                     const isLarge = ['Yape', 'Plin', 'Efectivo'].includes(method.id);
+                    const isSelected = selectedPayments.includes(method.id);
                     return (
                       <Button 
                         type="button"
                         key={method.id}
-                        variant={selectedPayments.includes(method.id) ? "secondary" : "outline"}
+                        variant="outline"
                         onClick={() => handlePaymentMethodSelect(method.id)}
-                        className="h-auto p-3 flex flex-col gap-2"
+                        className={cn(
+                          "h-auto p-3 flex flex-col gap-2 transition-all duration-200",
+                          isSelected && "border-primary ring-2 ring-primary bg-primary/10"
+                        )}
                         disabled={isLoading || pollingStatus !== 'idle'}
                       >
                         <div className={cn("relative h-10", isLarge ? "w-28" : "w-20")}>
