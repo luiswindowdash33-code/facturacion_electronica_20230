@@ -331,7 +331,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const currentCorrelative = String(correlativo).padStart(8, '0');
+    const currentCorrelative = String(correlative).padStart(8, '0');
     const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
     const invoiceData = {
@@ -451,7 +451,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           <Card>
             <CardContent className="p-6">
               <div className="flex flex-col md:flex-row gap-4">
-                 <div className="flex-1 space-y-2">
+                <div className="flex-1 space-y-2">
+                  <Label htmlFor="client-name">Razón Social / Nombre</Label>
+                  <Input id="client-name" placeholder="Nombre del cliente" value={clientName} onChange={(e) => setClientName(e.target.value)} disabled={isLoading || pollingStatus !== 'idle'}/>
+                </div>
+                <div className="flex-1 space-y-2">
                   <Label htmlFor="client-doc">{type === 'factura' ? 'RUC Cliente' : 'DNI Cliente'}</Label>
                   <div className="flex gap-2">
                     <Input id="client-doc" placeholder="Número de documento" value={clientDoc} onChange={(e) => setClientDoc(e.target.value)} disabled={isLoading || pollingStatus !== 'idle'}/>
@@ -462,10 +466,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                       <PlusCircle className="h-4 w-4" />
                     </Button>
                   </div>
-                </div>
-                <div className="flex-1 space-y-2">
-                  <Label htmlFor="client-name">Razón Social / Nombre</Label>
-                  <Input id="client-name" placeholder="Nombre del cliente" value={clientName} onChange={(e) => setClientName(e.target.value)} disabled={isLoading || pollingStatus !== 'idle'}/>
                 </div>
               </div>
             </CardContent>
@@ -698,3 +698,4 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
