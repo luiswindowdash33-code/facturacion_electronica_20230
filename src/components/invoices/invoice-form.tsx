@@ -275,17 +275,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       handleFullReset();
     }
     
-    let salePricePerUnit: number;
+    let salePriceWithoutTax: number;
     let quantity: number;
     let description = product.description;
-    let finalUnitPrice: number;
 
     if (selectionType === 'box' && product.box_price !== null && product.box_units !== null) {
-      finalUnitPrice = product.box_price;
+      salePriceWithoutTax = product.box_price;
       quantity = product.box_units;
       description = `${product.description} (CAJA X ${product.box_units})`;
     } else {
-      finalUnitPrice = product.price;
+      salePriceWithoutTax = product.price;
       quantity = 1;
     }
 
@@ -294,7 +293,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       code: product.code,
       description: description,
       quantity: quantity,
-      unitPrice: finalUnitPrice, 
+      unitPrice: salePriceWithoutTax, 
       igv_type: product.igv_type, 
     };
 
@@ -396,13 +395,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       mtoIGV: mtoIGV,
       valorVenta: mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas,
       subTotal: total,
-      totalImpuestos: mtoIGV,
       mtoImpVenta: total,
       details: items.map(item => {
         const isGravado = item.igv_type.startsWith('Gravado');
-        const baseValorUnitario = isGravado ? item.unitPrice / 1.18 : item.unitPrice;
-        const mtoValorVenta = baseValorUnitario * item.quantity;
+        const mtoValorUnitario = item.unitPrice; // This is already without IGV
+        const mtoValorVenta = mtoValorUnitario * item.quantity;
         const lineIgv = isGravado ? mtoValorVenta * 0.18 : 0;
+        const mtoPrecioUnitario = isGravado ? mtoValorUnitario * 1.18 : mtoValorUnitario;
         
         let tipAfeIgv;
         if (item.igv_type.startsWith('Gravado')) tipAfeIgv = 10;
@@ -415,14 +414,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             unidad: "NIU",
             descripcion: item.description,
             cantidad: item.quantity,
-            mtoValorUnitario: baseValorUnitario,
+            mtoValorUnitario: mtoValorUnitario,
             mtoValorVenta: mtoValorVenta,
             mtoBaseIgv: isGravado ? mtoValorVenta : 0,
             porcentajeIgv: isGravado ? 18 : 0,
             igv: lineIgv,
             tipAfeIgv: tipAfeIgv, 
             totalImpuestos: lineIgv,
-            mtoPrecioUnitario: item.unitPrice,
+            mtoPrecioUnitario: mtoPrecioUnitario,
         };
       }),
       legends: [{ code: "1000", value: totalInWords }],
@@ -604,7 +603,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         onClick={() => handlePaymentMethodSelect(method.id)}
                         className={cn(
                           "h-auto p-3 flex flex-col gap-2 transition-all duration-200 border-2",
-                          isSelected ? "border-primary ring-2 ring-primary/50 bg-primary/10" : "border-input"
+                          isSelected ? "border-primary ring-2 ring-primary/50" : "border-input"
                         )}
                         disabled={isLoading || pollingStatus !== 'idle'}
                       >

@@ -10,7 +10,7 @@ export interface InvoiceItem {
     code: string;
     description: string;
     quantity: number;
-    unitPrice: number; // WITH IGV
+    unitPrice: number; // WITHOUT IGV
     igv_type: string;
 }
 
@@ -37,7 +37,7 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
             </TableHeader>
             <TableBody>
                 {items.map((item) => {
-                    const totalLineWithTax = item.quantity * item.unitPrice;
+                    const totalLineWithoutTax = item.quantity * item.unitPrice;
 
                     return (
                         <TableRow key={item.id}>
@@ -54,7 +54,7 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                             <TableCell className="py-1 text-right">
                                 {formatCurrency(item.unitPrice)}
                             </TableCell>
-                            <TableCell className="py-1 text-right font-medium">{formatCurrency(totalLineWithTax)}</TableCell>
+                            <TableCell className="py-1 text-right font-medium">{formatCurrency(totalLineWithoutTax)}</TableCell>
                             <TableCell className="py-1 text-center">
                                 <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)} className="h-8 w-8">
                                     <Trash2 className="h-4 w-4" />
