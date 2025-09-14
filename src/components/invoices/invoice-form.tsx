@@ -88,8 +88,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
   
   // Suma de (cantidad * p.unit sin igv)
-  const valorVenta = items.reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
-  
   const mtoOperGravadas = items
     .filter(item => item.igv_type.startsWith('Gravado'))
     .reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
@@ -103,7 +101,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     .reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
 
   const mtoIGV = mtoOperGravadas * 0.18;
-  const total = valorVenta + mtoIGV;
+  const total = mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas + mtoIGV;
   const totalInWords = numberToWords(total);
 
 
@@ -128,7 +126,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         .single();
 
     if (error && error.code !== 'PGRST116') { 
-        console.error('Error fetching correlative:', error);
+        console.error('Error fetching correlative:', error.message);
         toast({ variant: 'destructive', title: 'Error', description: 'No se pudo obtener el correlativo.' });
         return;
     }
@@ -355,7 +353,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const currentCorrelative = String(correlativo).padStart(8, '0');
+    const currentCorrelative = String(correlative).padStart(8, '0');
     const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
     const invoiceData = {
@@ -394,7 +392,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       mtoOperInafectas: mtoOperInafectas,
       mtoIGV: mtoIGV,
       totalImpuestos: mtoIGV,
-      valorVenta: valorVenta,
+      valorVenta: mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas,
       subTotal: total,
       mtoImpVenta: total,
       details: items.map(item => {
@@ -426,7 +424,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         };
       }),
       legends: [{ code: "1000", value: totalInWords }],
-      // This is for internal use in Supabase, not for apisperu
       payments: selectedPayments.map(method => ({
         moneda: "PEN",
         monto: parseFloat(String(paymentAmounts[method])) || 0,
@@ -605,7 +602,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         onClick={() => handlePaymentMethodSelect(method.id)}
                         className={cn(
                           "h-auto p-3 flex flex-col gap-2 transition-all duration-200 border-2",
-                          isSelected ? "border-primary ring-2 ring-primary bg-primary/10" : "border-input"
+                          isSelected ? "border-primary ring-2 ring-primary/50 bg-primary/10" : "border-input"
                         )}
                         disabled={isLoading || pollingStatus !== 'idle'}
                       >
@@ -637,6 +634,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               <div className="flex justify-between text-sm">
                 <span>Ope. Gravada:</span>
                 <span>S/ {mtoOperGravadas.toFixed(2)}</span>
+              </div>
+               <div className="flex justify-between text-sm">
+                <span>Ope. Exonerada:</span>
+                <span>S/ {mtoOperExoneradas.toFixed(2)}</span>
+              </div>
+               <div className="flex justify-between text-sm">
+                <span>Ope. Inafecta:</span>
+                <span>S/ {mtoOperInafectas.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span>IGV (18%):</span>
