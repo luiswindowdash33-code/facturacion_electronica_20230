@@ -97,7 +97,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   useEffect(() => {
     setDate(new Date());
-  }, []);
+    setClientDocType(type === 'factura' ? '6' : '1');
+  }, [type]);
   
   const fetchCorrelative = async () => {
     const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
@@ -330,7 +331,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const currentCorrelative = String(correlative).padStart(8, '0');
+    const currentCorrelative = String(correlativo).padStart(8, '0');
     const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
     const invoiceData = {
@@ -450,20 +451,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           <Card>
             <CardContent className="p-6">
               <div className="flex flex-col md:flex-row gap-4">
-                <div className="flex-1 space-y-2">
-                  <Label htmlFor="client-doc-type">Tipo de Documento</Label>
-                  <Select value={clientDocType} onValueChange={setClientDocType} disabled={isLoading || pollingStatus !== 'idle'}>
-                    <SelectTrigger id="client-doc-type">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="6">RUC</SelectItem>
-                      <SelectItem value="1">DNI</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex-1 space-y-2">
-                  <Label htmlFor="client-doc">RUC/DNI Cliente</Label>
+                 <div className="flex-1 space-y-2">
+                  <Label htmlFor="client-doc">{type === 'factura' ? 'RUC Cliente' : 'DNI Cliente'}</Label>
                   <div className="flex gap-2">
                     <Input id="client-doc" placeholder="Número de documento" value={clientDoc} onChange={(e) => setClientDoc(e.target.value)} disabled={isLoading || pollingStatus !== 'idle'}/>
                     <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" disabled={isLoading || pollingStatus !== 'idle'}>
@@ -709,5 +698,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
