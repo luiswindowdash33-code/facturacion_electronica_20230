@@ -265,22 +265,24 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         handleFullReset();
     }
 
-    const unitPriceWithTax = selectionType === 'box' && product.box_price && product.box_units 
+    // This is the sale price WITH TAX (what the customer sees)
+    const unitSalePrice = selectionType === 'box' && product.box_price && product.box_units
         ? product.box_price / product.box_units
         : product.price;
 
     const quantity = selectionType === 'box' && product.box_units ? product.box_units : 1;
     
-    // El precio unitario para el JSON (mtoValorUnitario) se calcula sin IGV
-    const unitPriceWithoutTax = unitPriceWithTax / 1.18;
+    // The price for the JSON (mtoValorUnitario) is calculated WITHOUT TAX.
+    // The price for display (P.UNIT) is the sale price WITH TAX.
+    const unitPriceWithoutTax = unitSalePrice / 1.18;
 
     const newItem: InvoiceItem = {
       id: `${product.id}_${selectionType}`,
       code: product.code,
       description: product.description + (selectionType === 'box' ? ` (CAJA X ${product.box_units})` : ''),
       quantity: quantity,
-      unitPrice: unitPriceWithoutTax, // Precio unitario SIN IGV
-      totalWithTax: quantity * unitPriceWithTax, // Total CON IGV
+      unitPrice: unitSalePrice, // PRICE WITH TAX FOR DISPLAY
+      totalWithTax: quantity * unitSalePrice, // TOTAL WITH TAX FOR DISPLAY
     };
   
     const existingItemIndex = items.findIndex(item => item.id === newItem.id);
@@ -290,8 +292,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const newItems = [...prevItems];
         const existingItem = newItems[existingItemIndex];
         existingItem.quantity += newItem.quantity;
-        const totalUnitPriceWithTax = (existingItem.unitPrice * 1.18);
-        existingItem.totalWithTax = existingItem.quantity * totalUnitPriceWithTax;
+        existingItem.totalWithTax = existingItem.quantity * existingItem.unitPrice;
         return newItems;
       });
     } else {
@@ -308,9 +309,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const newItem = { ...item, [field]: value };
         if (field === 'quantity' || field === 'unitPrice') {
            const quantity = parseFloat(String(newItem.quantity) || '0');
-           // unitPrice is WITHOUT TAX, so we add it for the display total
-           const unitPriceWithTax = newItem.unitPrice * 1.18;
-           newItem.totalWithTax = quantity * unitPriceWithTax;
+           newItem.totalWithTax = quantity * newItem.unitPrice;
         }
         return newItem;
       }
@@ -351,7 +350,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const currentCorrelative = String(correlative).padStart(8, '0');
+    const currentCorrelative = String(correlativo).padStart(8, '0');
     const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
     const invoiceData = {
@@ -390,11 +389,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       subTotal: total,
       mtoImpVenta: total,
       details: items.map(item => {
-        // unitPrice is already without tax
-        const mtoValorUnitario = item.unitPrice;
+        // unitPrice is WITH tax, so we calculate the value without tax for the JSON.
+        const unitPriceWithTax = item.unitPrice;
+        const mtoValorUnitario = unitPriceWithTax / 1.18; // SIN IGV
+        
         const totalLineWithoutTax = item.quantity * mtoValorUnitario;
         const lineIgv = totalLineWithoutTax * 0.18;
-        const unitPriceWithTax = mtoValorUnitario * 1.18;
 
         return {
             codProducto: item.code,
