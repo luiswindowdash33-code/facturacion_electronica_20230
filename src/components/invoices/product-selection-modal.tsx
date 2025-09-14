@@ -89,7 +89,7 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                 </div>
               ) : (
                 <Table>
-                  <TableHeader className="sticky top-0 bg-muted/50 z-10">
+                  <TableHeader className="sticky top-0 bg-muted z-10">
                     <TableRow>
                       <TableHead>Descripción</TableHead>
                       <TableHead className="w-24 text-center">Stock</TableHead>
@@ -102,7 +102,7 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                       <TableRow 
                         key={product.id} 
                         onClick={() => setSelectedProduct(product)}
-                        className={cn("cursor-pointer transition-colors", selectedProduct?.id === product.id && "bg-primary/10 hover:bg-primary/20")}
+                        className={cn("cursor-pointer transition-colors", selectedProduct?.id === product.id && "bg-primary/20 hover:bg-primary/30")}
                       >
                         <TableCell className="font-medium">{product.description}</TableCell>
                         <TableCell className="text-center">{product.stock ?? '-'}</TableCell>
