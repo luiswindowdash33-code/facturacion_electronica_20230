@@ -87,9 +87,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
   
-  // Base imponible (Suma de (cantidad * p.unit sin igv))
+  // Suma de (cantidad * p.unit sin igv)
   const valorVenta = items.reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
-
+  
   const mtoOperGravadas = items
     .filter(item => item.igv_type.startsWith('Gravado'))
     .reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
@@ -368,7 +368,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       fecVencimiento: formattedDate,
       formaPago: {
         moneda: "PEN",
-        tipo: "Contado", // O "Credito"
+        tipo: "Contado",
       },
       tipoMoneda: "PEN",
       client: {
@@ -426,6 +426,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         };
       }),
       legends: [{ code: "1000", value: totalInWords }],
+      // This is for internal use in Supabase, not for apisperu
       payments: selectedPayments.map(method => ({
         moneda: "PEN",
         monto: parseFloat(String(paymentAmounts[method])) || 0,
