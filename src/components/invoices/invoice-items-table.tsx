@@ -11,13 +11,12 @@ export interface InvoiceItem {
     description: string;
     quantity: number;
     unitPrice: number; // WITHOUT IGV
-    totalWithTax: number; // Not used for display, can be removed or kept for other logic
     igv_type: string;
 }
 
 interface InvoiceItemsTableProps {
     items: InvoiceItem[];
-    onItemChange: (id: string, field: keyof InvoiceItem, value: any) => void;
+    onItemChange: (id: string, field: keyof Omit<InvoiceItem, 'totalWithTax'>, value: any) => void;
     onItemDelete: (id: string) => void;
 }
 
@@ -39,8 +38,9 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
             <TableBody>
                 {items.map((item) => {
                     const isGravado = item.igv_type.startsWith('Gravado');
-                    const unitPriceWithTax = isGravado ? item.unitPrice * 1.18 : item.unitPrice;
-                    const totalLineWithTax = item.quantity * unitPriceWithTax;
+                    const totalLineWithTax = isGravado 
+                        ? (item.quantity * item.unitPrice) * 1.18 
+                        : item.quantity * item.unitPrice;
 
                     return (
                         <TableRow key={item.id}>

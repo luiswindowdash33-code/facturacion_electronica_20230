@@ -87,6 +87,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
   
+  // Base imponible (Suma de (cantidad * p.unit sin igv))
+  const valorVenta = items.reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
+
   const mtoOperGravadas = items
     .filter(item => item.igv_type.startsWith('Gravado'))
     .reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
@@ -100,7 +103,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     .reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
 
   const mtoIGV = mtoOperGravadas * 0.18;
-  const total = mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas + mtoIGV;
+  const total = valorVenta + mtoIGV;
   const totalInWords = numberToWords(total);
 
 
@@ -290,8 +293,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       code: product.code,
       description: description,
       quantity: quantity,
-      unitPrice: salePricePerUnit,
-      totalWithTax: 0,
+      unitPrice: salePricePerUnit, // This is unit price WITHOUT tax
       igv_type: product.igv_type, 
     };
 
@@ -353,18 +355,20 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const currentCorrelative = String(correlative).padStart(8, '0');
+    const currentCorrelative = String(correlativo).padStart(8, '0');
     const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
     const invoiceData = {
       ublVersion: "2.1",
+      tipoOperacion: "0101",
       tipoDoc: tipoDocCod,
       serie: fullSerie,
       correlativo: currentCorrelative,
       fechaEmision: formattedDate,
+      fecVencimiento: formattedDate,
       formaPago: {
         moneda: "PEN",
-        tipo: "Contado",
+        tipo: "Contado", // O "Credito"
       },
       tipoMoneda: "PEN",
       client: {
@@ -390,15 +394,15 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       mtoOperInafectas: mtoOperInafectas,
       mtoIGV: mtoIGV,
       totalImpuestos: mtoIGV,
-      valorVenta: mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas,
+      valorVenta: valorVenta,
       subTotal: total,
       mtoImpVenta: total,
       details: items.map(item => {
         const isGravado = item.igv_type.startsWith('Gravado');
-        const mtoValorUnitario = item.unitPrice;
+        const mtoValorUnitario = item.unitPrice; // sin igv
         const mtoValorVenta = mtoValorUnitario * item.quantity;
         const lineIgv = isGravado ? mtoValorVenta * 0.18 : 0;
-        const mtoPrecioUnitario = isGravado ? mtoValorUnitario * 1.18 : mtoValorUnitario;
+        const mtoPrecioUnitario = isGravado ? mtoValorUnitario * 1.18 : mtoValorUnitario; // con igv
         
         let tipAfeIgv;
         if (item.igv_type.startsWith('Gravado')) tipAfeIgv = 10;
@@ -599,8 +603,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         variant="outline"
                         onClick={() => handlePaymentMethodSelect(method.id)}
                         className={cn(
-                          "h-auto p-3 flex flex-col gap-2 transition-all duration-200",
-                          isSelected && "border-primary ring-2 ring-primary bg-primary/10"
+                          "h-auto p-3 flex flex-col gap-2 transition-all duration-200 border-2",
+                          isSelected ? "border-primary ring-2 ring-primary bg-primary/10" : "border-input"
                         )}
                         disabled={isLoading || pollingStatus !== 'idle'}
                       >
