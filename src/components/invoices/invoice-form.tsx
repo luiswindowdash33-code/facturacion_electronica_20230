@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -89,9 +88,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [productToAdd, setProductToAdd] = useState<any>(null);
 
 
-  const subTotal = items.reduce((acc, item) => acc + (item.totalWithoutTax || 0), 0);
-  const igv = subTotal * 0.18;
-  const total = subTotal + igv;
+  // subTotal is now the sum of line totals (which include IGV)
+  const total = items.reduce((acc, item) => acc + (item.totalWithTax || 0), 0);
+  const subTotal = total / 1.18; // Back-calculate subtotal for display
+  const igv = total - subTotal; // Back-calculate IGV for display
 
   const totalPaid = Object.values(paymentAmounts).reduce((acc, amount) => acc + (Number(amount) || 0), 0);
   const difference = total - totalPaid;
@@ -142,8 +142,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setIsClient(true);
     setTotalInWords(numberToWords(total));
 
-    if (selectedPayments.length === 1 && total > 0) {
-      // Don't set any default amount
+    if (selectedPayments.length === 1) {
       setPaymentAmounts({ [selectedPayments[0]]: '' });
     } else if (total === 0) {
       setPaymentAmounts({});
@@ -269,18 +268,18 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
     
     const isBox = selectionType === 'box' && product.box_price && product.box_units;
-    // Price from DB is sale price WITH IGV
+    
     const salePriceWithIgv = isBox ? product.box_price : product.price;
     const unitsPerSelection = isBox ? product.box_units : 1;
+
     const unitSalePriceWithIgv = salePriceWithIgv / unitsPerSelection;
-
-
+    
     setProductToAdd({
         ...product,
-        quantity: 1, // This is for number of boxes or units to add
+        quantity: 1, 
         isBox: isBox,
-        baseQuantity: unitsPerSelection, // units in one box/unit selection
-        displayPrice: salePriceWithIgv, // This is the price for the whole box if box is selected
+        baseQuantity: unitsPerSelection, 
+        displayPrice: salePriceWithIgv,
         unitSalePriceWithIgv: unitSalePriceWithIgv
     });
 
@@ -291,10 +290,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setItems(prevItems => prevItems.map(item => {
       if (item.id === id) {
         const newItem = { ...item, [field]: value };
-        if (field === 'quantity' || field === 'unitPrice') {
+        if (field === 'quantity' || field === 'unitPriceWithTax') {
            const quantity = parseFloat(String(newItem.quantity) || '0');
-           const unitPrice = parseFloat(String(newItem.unitPrice) || '0'); // This is value without IGV
-           newItem.totalWithoutTax = quantity * unitPrice; 
+           const unitPriceWithTax = parseFloat(String(newItem.unitPriceWithTax) || '0');
+           newItem.totalWithTax = quantity * unitPriceWithTax;
         }
         return newItem;
       }
@@ -309,12 +308,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleAddProductToSale = () => {
     if (!productToAdd) return;
   
-    // This is the price for a single unit WITH IGV (e.g., S/ 0.50)
-    const unitSalePriceWithIgv = productToAdd.unitSalePriceWithIgv;
-  
-    // This is the value for a single unit WITHOUT IGV (for SUNAT)
-    const unitValueWithoutIgv = unitSalePriceWithIgv / 1.18;
-  
     const quantityMultiplier = Number(productToAdd.quantity) || 1;
     const quantityToAdd = productToAdd.baseQuantity * quantityMultiplier;
   
@@ -323,8 +316,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       code: productToAdd.code,
       description: productToAdd.description + (productToAdd.isBox ? ` (CAJA X ${productToAdd.baseQuantity})` : ''),
       quantity: quantityToAdd,
-      unitPrice: unitValueWithoutIgv, // Valor unitario SIN IGV
-      totalWithoutTax: quantityToAdd * unitValueWithoutIgv, // Total de línea SIN IGV
+      unitPriceWithTax: productToAdd.unitSalePriceWithIgv,
+      totalWithTax: quantityToAdd * productToAdd.unitSalePriceWithIgv,
     };
   
     const existingItemIndex = items.findIndex(item => item.id === newItem.id);
@@ -334,7 +327,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const newItems = [...prevItems];
         const existingItem = newItems[existingItemIndex];
         existingItem.quantity += newItem.quantity;
-        existingItem.totalWithoutTax = existingItem.quantity * existingItem.unitPrice; // Recalculate total
+        existingItem.totalWithTax = existingItem.quantity * existingItem.unitPriceWithTax; // Recalculate total
         return newItems;
       });
     } else {
@@ -412,20 +405,23 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       subTotal: total,
       mtoImpVenta: total,
       details: items.map(item => {
-        const mtoPrecioUnitario = item.unitPrice * 1.18;
+        const unitValueWithoutTax = item.unitPriceWithTax / 1.18;
+        const totalLineWithoutTax = item.quantity * unitValueWithoutTax;
+        const lineIgv = totalLineWithoutTax * 0.18;
+
         return {
             codProducto: item.code,
             unidad: "NIU",
             descripcion: item.description,
             cantidad: item.quantity,
-            mtoValorUnitario: item.unitPrice, // Valor unitario SIN IGV
-            mtoValorVenta: item.totalWithoutTax, // Total de línea SIN IGV
-            mtoBaseIgv: item.totalWithoutTax, // Base imponible para IGV
+            mtoValorUnitario: unitValueWithoutTax,
+            mtoValorVenta: totalLineWithoutTax,
+            mtoBaseIgv: totalLineWithoutTax,
             porcentajeIgv: 18,
-            igv: item.totalWithoutTax * 0.18,
-            tipAfeIgv: 10,
-            totalImpuestos: item.totalWithoutTax * 0.18,
-            mtoPrecioUnitario: mtoPrecioUnitario, // Precio de venta unitario CON IGV
+            igv: lineIgv,
+            tipAfeIgv: 10, // Gravado - Operación Onerosa
+            totalImpuestos: lineIgv,
+            mtoPrecioUnitario: item.unitPriceWithTax,
         };
       }),
       legends: [{ code: "1000", value: totalInWords }],
@@ -816,5 +812,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    

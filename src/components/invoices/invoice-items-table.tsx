@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Input } from "@/components/ui/input";
@@ -11,8 +10,8 @@ export interface InvoiceItem {
     code: string;
     description: string;
     quantity: number;
-    unitPrice: number; // Este es el valor unitario SIN IGV
-    totalWithoutTax: number; // Este es el total SIN IGV (quantity * unitPrice)
+    unitPriceWithTax: number;
+    totalWithTax: number;
 }
 
 interface InvoiceItemsTableProps {
@@ -38,11 +37,6 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
             </TableHeader>
             <TableBody>
                 {items.map((item) => {
-                    // P.UNIT is the final sale price PER UNIT, WITH IGV
-                    const unitSalePriceWithIgv = item.unitPrice * 1.18;
-                    // TOTAL is the final line price, WITH IGV
-                    const lineTotalWithIgv = item.totalWithoutTax * 1.18;
-
                     return (
                         <TableRow key={item.id}>
                             <TableCell className="py-1">
@@ -56,9 +50,9 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                             <TableCell className="py-1">{item.code}</TableCell>
                             <TableCell className="py-1">{item.description}</TableCell>
                             <TableCell className="py-1 text-right">
-                                {formatCurrency(unitSalePriceWithIgv)}
+                                {formatCurrency(item.unitPriceWithTax)}
                             </TableCell>
-                            <TableCell className="py-1 text-right">{formatCurrency(lineTotalWithIgv)}</TableCell>
+                            <TableCell className="py-1 text-right">{formatCurrency(item.totalWithTax)}</TableCell>
                             <TableCell className="py-1 text-center">
                                 <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)} className="h-8 w-8">
                                     <Trash2 className="h-4 w-4" />
@@ -71,5 +65,3 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
         </Table>
     );
 }
-
-    
