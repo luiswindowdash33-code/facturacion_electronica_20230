@@ -68,7 +68,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [clientName, setClientName] = useState('');
   const [clientDoc, setClientDoc] = useState('');
-  const [totalInWords, setTotalInWords] = useState('');
+  
   const [isClient, setIsClient] = useState(false);
   
   const [serie, setSerie] = useState<string>('');
@@ -87,11 +87,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
   const [productToAdd, setProductToAdd] = useState<any>(null);
 
-
-  // subTotal is now the sum of line totals (which include IGV)
-  const total = items.reduce((acc, item) => acc + (item.totalWithTax || 0), 0);
-  const subTotal = total / 1.18; // Back-calculate subtotal for display
-  const igv = total - subTotal; // Back-calculate IGV for display
+  // El total es la suma de los totales de línea (que ahora incluyen IGV)
+  const total = items.reduce((acc, item) => acc + item.totalWithTax, 0);
+  const subTotal = total / 1.18; // Subtotal sin IGV (para enviar a SUNAT)
+  const igv = total - subTotal; // IGV (para enviar a SUNAT)
+  const totalInWords = numberToWords(total);
 
   const totalPaid = Object.values(paymentAmounts).reduce((acc, amount) => acc + (Number(amount) || 0), 0);
   const difference = total - totalPaid;
@@ -140,15 +140,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
  useEffect(() => {
     setIsClient(true);
-    setTotalInWords(numberToWords(total));
-
-    if (selectedPayments.length === 1) {
+    if (selectedPayments.length === 1 && total > 0) {
       setPaymentAmounts({ [selectedPayments[0]]: '' });
     } else if (total === 0) {
       setPaymentAmounts({});
     }
 
-  }, [total]);
+  }, [total, selectedPayments]);
 
   useEffect(() => {
     const newAmounts: { [key: string]: string } = {};
@@ -268,19 +266,21 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
     
     const isBox = selectionType === 'box' && product.box_price && product.box_units;
+    const baseQuantity = isBox ? product.box_units : 1;
     
-    const salePriceWithIgv = isBox ? product.box_price : product.price;
-    const unitsPerSelection = isBox ? product.box_units : 1;
+    // El precio unitario de venta (P.UNIT) siempre se deriva del precio base del producto
+    // o del precio de caja dividido por las unidades. Este es el precio CON IGV.
+    const unitSalePriceWithTax = isBox 
+        ? (product.box_price / product.box_units)
+        : product.price;
 
-    const unitSalePriceWithIgv = salePriceWithIgv / unitsPerSelection;
-    
     setProductToAdd({
         ...product,
         quantity: 1, 
         isBox: isBox,
-        baseQuantity: unitsPerSelection, 
-        displayPrice: salePriceWithIgv,
-        unitSalePriceWithIgv: unitSalePriceWithIgv
+        baseQuantity: baseQuantity,
+        unitSalePriceWithTax: unitSalePriceWithTax, // Precio unitario de VENTA (con IGV)
+        displayPrice: isBox ? product.box_price : product.price,
     });
 
     setIsProductModalOpen(false);
@@ -310,14 +310,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
     const quantityMultiplier = Number(productToAdd.quantity) || 1;
     const quantityToAdd = productToAdd.baseQuantity * quantityMultiplier;
-  
+
     const newItem: InvoiceItem = {
       id: productToAdd.id + (productToAdd.isBox ? '_box' : '_unit'),
       code: productToAdd.code,
       description: productToAdd.description + (productToAdd.isBox ? ` (CAJA X ${productToAdd.baseQuantity})` : ''),
       quantity: quantityToAdd,
-      unitPriceWithTax: productToAdd.unitSalePriceWithIgv,
-      totalWithTax: quantityToAdd * productToAdd.unitSalePriceWithIgv,
+      unitPriceWithTax: productToAdd.unitSalePriceWithTax,
+      totalWithTax: quantityToAdd * productToAdd.unitSalePriceWithTax,
     };
   
     const existingItemIndex = items.findIndex(item => item.id === newItem.id);
@@ -327,7 +327,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const newItems = [...prevItems];
         const existingItem = newItems[existingItemIndex];
         existingItem.quantity += newItem.quantity;
-        existingItem.totalWithTax = existingItem.quantity * existingItem.unitPriceWithTax; // Recalculate total
+        existingItem.totalWithTax = existingItem.quantity * existingItem.unitPriceWithTax;
         return newItems;
       });
     } else {
@@ -405,6 +405,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       subTotal: total,
       mtoImpVenta: total,
       details: items.map(item => {
+        // Para SUNAT, calculamos los valores sin IGV a partir del precio de venta
         const unitValueWithoutTax = item.unitPriceWithTax / 1.18;
         const totalLineWithoutTax = item.quantity * unitValueWithoutTax;
         const lineIgv = totalLineWithoutTax * 0.18;
@@ -421,7 +422,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             igv: lineIgv,
             tipAfeIgv: 10, // Gravado - Operación Onerosa
             totalImpuestos: lineIgv,
-            mtoPrecioUnitario: item.unitPriceWithTax,
+            mtoPrecioUnitario: item.unitPriceWithTax, // Este es el precio de venta unitario CON IGV
         };
       }),
       legends: [{ code: "1000", value: totalInWords }],
