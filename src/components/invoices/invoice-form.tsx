@@ -87,7 +87,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
   
-  // Suma de (cantidad * p.unit sin igv)
   const mtoOperGravadas = items
     .filter(item => item.igv_type.startsWith('Gravado'))
     .reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
@@ -117,28 +116,36 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     let currentSerie = 1;
     let nextCorr = 1;
 
-    const { data, error } = await supabaseClient
-        .from('series_correlativos')
-        .select('serie, correlativo_actual')
-        .eq('tipo_documento', tipoDocCod)
-        .eq('serie_prefijo', currentSeriePrefix)
-        .eq('sucursal_id', activeBranchId)
-        .single();
+    try {
+        const { data, error } = await supabaseClient
+            .from('series_correlativos')
+            .select('serie, correlativo_actual')
+            .eq('tipo_documento', tipoDocCod)
+            .eq('serie_prefijo', currentSeriePrefix)
+            .eq('sucursal_id', activeBranchId)
+            .single();
 
-    if (error && error.code !== 'PGRST116') { 
-        console.error('Error fetching correlative:', error.message);
-        toast({ variant: 'destructive', title: 'Error', description: 'No se pudo obtener el correlativo.' });
-        return;
-    }
+        if (error && error.code !== 'PGRST116') { 
+            throw new Error(error.message);
+        }
 
-    if (data) {
-        currentSerie = data.serie;
-        nextCorr = data.correlativo_actual + 1;
+        if (data) {
+            currentSerie = data.serie;
+            nextCorr = data.correlativo_actual + 1;
+        }
+        
+        setSeriePrefix(currentSeriePrefix);
+        setSerie(String(currentSerie).padStart(3, '0'));
+        setCorrelative(nextCorr);
+        
+    } catch (error: any) {
+        console.error('Error fetching correlative:', error);
+        toast({ 
+            variant: 'destructive', 
+            title: 'Error de Conexión', 
+            description: `No se pudo obtener el correlativo: ${error.message}` 
+        });
     }
-    
-    setSeriePrefix(currentSeriePrefix);
-    setSerie(String(currentSerie).padStart(3, '0'));
-    setCorrelative(nextCorr);
   };
   
   useEffect(() => {
