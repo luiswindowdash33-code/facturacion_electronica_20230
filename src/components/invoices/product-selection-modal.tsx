@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Loader2, PackageSearch } from 'lucide-react';
-import { supabaseClient } from '@/lib/supabaseClient';
+import { getProducts } from '@/app/(app)/products/actions';
 import type { Product } from '@/app/(app)/products/page';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -33,9 +33,9 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
         setSelectedProduct(null);
         setSearchTerm('');
         try {
-          const { data, error } = await supabaseClient.from('products').select('*').order('description', { ascending: true });
-          if (error) throw error;
-          setProducts(data || []);
+          const result = await getProducts();
+          if (result.error) throw new Error(result.error);
+          setProducts(result.data || []);
         } catch (error: any) {
           toast({ variant: 'destructive', title: 'Error', description: `No se pudieron cargar los productos: ${error.message}` });
         } finally {

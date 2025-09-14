@@ -88,6 +88,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
   
+  const total = items.reduce((acc, item) => {
+    const isGravado = item.igv_type.startsWith('Gravado');
+    const totalConIgv = isGravado ? (item.quantity * item.unitPrice) * 1.18 : item.quantity * item.unitPrice;
+    return acc + totalConIgv;
+  }, 0);
+
   const mtoOperGravadas = items
     .filter(item => item.igv_type.startsWith('Gravado'))
     .reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
@@ -99,9 +105,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const mtoOperInafectas = items
     .filter(item => item.igv_type.startsWith('Inafecto'))
     .reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
-
+  
   const mtoIGV = mtoOperGravadas * 0.18;
-  const total = mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas + mtoIGV;
   const totalInWords = numberToWords(total);
 
 
@@ -355,8 +360,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const currentCorrelative = String(correlative).padStart(8, '0');
-    const documentNumber = `${fullSerie}-${currentCorrelative}`;
+    const currentCorrelative = String(correlativo).padStart(8, '0');
+    const documentNumber = `${fullSerie}-${currentCorrelativo}`;
     
     const invoiceData = {
       ublVersion: "2.1",
@@ -633,18 +638,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
           <Card>
             <CardContent className="p-6 space-y-2">
-              <div className="flex justify-between text-sm">
-                <span>Ope. Gravada:</span>
-                <span>S/ {mtoOperGravadas.toFixed(2)}</span>
-              </div>
-               <div className="flex justify-between text-sm">
-                <span>Ope. Exonerada:</span>
-                <span>S/ {mtoOperExoneradas.toFixed(2)}</span>
-              </div>
-               <div className="flex justify-between text-sm">
-                <span>Ope. Inafecta:</span>
-                <span>S/ {mtoOperInafectas.toFixed(2)}</span>
-              </div>
               <div className="flex justify-between text-sm">
                 <span>IGV (18%):</span>
                 <span>S/ {mtoIGV.toFixed(2)}</span>
