@@ -87,13 +87,21 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
 
-  // Totales para la VISTA y el JSON
-  const mtoOperGravadas = items.filter(item => item.igv_type.startsWith('Gravado')).reduce((acc, item) => acc + (item.unitPrice / 1.18 * item.quantity), 0);
-  const mtoOperExoneradas = items.filter(item => item.igv_type.startsWith('Exonerado')).reduce((acc, item) => acc + (item.unitPrice * item.quantity), 0);
-  const mtoOperInafectas = items.filter(item => item.igv_type.startsWith('Inafecto')).reduce((acc, item) => acc + (item.unitPrice * item.quantity), 0);
+  const total = items.reduce((acc, item) => acc + item.totalWithTax, 0);
   
+  const mtoOperGravadas = items
+    .filter(item => item.igv_type.startsWith('Gravado'))
+    .reduce((acc, item) => acc + item.totalWithTax / 1.18, 0);
+  
+  const mtoOperExoneradas = items
+    .filter(item => item.igv_type.startsWith('Exonerado'))
+    .reduce((acc, item) => acc + item.totalWithTax, 0);
+    
+  const mtoOperInafectas = items
+    .filter(item => item.igv_type.startsWith('Inafecto'))
+    .reduce((acc, item) => acc + item.totalWithTax, 0);
+
   const mtoIGV = mtoOperGravadas * 0.18;
-  const total = mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas + mtoIGV;
   const totalInWords = numberToWords(total);
 
 
@@ -264,20 +272,20 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     if (pollingStatus !== 'idle') {
       handleFullReset();
     }
-
+    
     let salePricePerUnit: number;
     let quantity: number;
     let description = product.description;
-    
+
     if (selectionType === 'box' && product.box_price !== null && product.box_units !== null) {
       salePricePerUnit = product.box_price;
       quantity = product.box_units;
-      description += ` (CAJA X ${product.box_units})`;
+      description = `${product.description} (CAJA X ${product.box_units})`;
     } else {
       salePricePerUnit = product.price;
       quantity = 1;
     }
-  
+
     const newItem: InvoiceItem = {
       id: `${product.id}_${Date.now()}`,
       code: product.code,
@@ -287,9 +295,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       totalWithTax: quantity * salePricePerUnit,
       igv_type: product.igv_type, // Guardamos el tipo de afectación
     };
-  
+
     const existingItemIndex = items.findIndex(item => item.code === newItem.code && item.unitPrice === newItem.unitPrice);
-  
+
     if (existingItemIndex > -1) {
       setItems(prevItems => {
         const newItems = [...prevItems];
