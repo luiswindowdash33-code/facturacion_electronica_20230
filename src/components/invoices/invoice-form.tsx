@@ -143,12 +143,20 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setTotalInWords(numberToWords(total));
 
     if (selectedPayments.length === 1 && total > 0) {
-      setPaymentAmounts({ [selectedPayments[0]]: total.toFixed(2) });
+      setPaymentAmounts({ [selectedPayments[0]]: '' });
     } else if (total === 0) {
       setPaymentAmounts({});
     }
 
-  }, [total, selectedPayments]);
+  }, [total]);
+
+  useEffect(() => {
+    const newAmounts: { [key: string]: number | string } = {};
+    selectedPayments.forEach(method => {
+      newAmounts[method] = paymentAmounts[method] || '';
+    });
+    setPaymentAmounts(newAmounts);
+  }, [selectedPayments]);
 
   const softReset = () => {
     setClientName('');
@@ -185,17 +193,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
     
     setSelectedPayments(newSelection);
-
-    const newAmounts: { [key: string]: number | string } = {};
-    if (newSelection.length === 1) {
-        newAmounts[newSelection[0]] = total.toFixed(2);
-    } else {
-        newSelection.forEach(method => {
-            newAmounts[method] = paymentAmounts[method] || '';
-        });
-    }
-
-    setPaymentAmounts(newAmounts);
   };
   
   const handlePaymentAmountChange = (methodId: string, amount: string) => {
@@ -270,16 +267,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       handleFullReset();
     }
     
-    // El precio de la BD (price) es el precio de venta CON IGV.
     const isBox = selectionType === 'box' && product.box_price && product.box_units;
-    const priceWithIgv = isBox ? product.box_price : product.price;
+    // Price from DB is sale price WITH IGV
+    const salePriceWithIgv = isBox ? product.box_price : product.price;
 
     setProductToAdd({
         ...product,
         quantity: 1,
         isBox: isBox,
         baseQuantity: isBox ? product.box_units : 1,
-        displayPrice: priceWithIgv // Precio CON IGV para mostrar
+        displayPrice: salePriceWithIgv 
     });
 
     setIsProductModalOpen(false);
@@ -291,8 +288,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const newItem = { ...item, [field]: value };
         if (field === 'quantity' || field === 'unitPrice') {
            const quantity = parseFloat(String(newItem.quantity) || '0');
-           const unitPrice = parseFloat(String(newItem.unitPrice) || '0'); // Este es valor sin IGV
-           newItem.total = quantity * unitPrice; // El total es SIN IGV
+           const unitPrice = parseFloat(String(newItem.unitPrice) || '0'); // This is value without IGV
+           newItem.total = quantity * unitPrice; // Total is WITHOUT IGV
         }
         return newItem;
       }
@@ -307,22 +304,19 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleAddProductToSale = () => {
     if (!productToAdd) return;
   
-    // 1. Get the sale price WITH IGV from the selected product.
     const salePriceWithIgv = productToAdd.isBox ? productToAdd.box_price : productToAdd.price;
-    const units = productToAdd.isBox ? productToAdd.box_units : 1;
+    const unitsPerSelection = productToAdd.isBox ? productToAdd.box_units : 1;
+    
+    // Calculate the base unit price (mtoValorUnitario) WITHOUT IGV.
+    const unitPriceWithoutIgv = (salePriceWithIgv / unitsPerSelection) / 1.18;
   
-    // 2. Calculate the base unit price (mtoValorUnitario) WITHOUT IGV.
-    const unitPriceWithoutIgv = (salePriceWithIgv / units) / 1.18;
-  
-    // 3. Determine the total quantity to add.
     const quantityMultiplier = Number(productToAdd.quantity) || 1;
-    const quantityToAdd = units * quantityMultiplier;
+    const quantityToAdd = unitsPerSelection * quantityMultiplier;
   
-    // 4. Create the new item for the invoice.
     const newItem: InvoiceItem = {
       id: productToAdd.id + (productToAdd.isBox ? '_box' : '_unit'),
       code: productToAdd.code,
-      description: productToAdd.description + (productToAdd.isBox ? ` (CAJA X ${units})` : ''),
+      description: productToAdd.description + (productToAdd.isBox ? ` (CAJA X ${unitsPerSelection})` : ''),
       quantity: quantityToAdd,
       unitPrice: unitPriceWithoutIgv, // Valor unitario SIN IGV
       total: quantityToAdd * unitPriceWithoutIgv, // Total de línea SIN IGV
@@ -374,7 +368,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const currentCorrelative = String(correlative).padStart(8, '0');
+    const currentCorrelative = String(correlativo).padStart(8, '0');
     const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
     const invoiceData = {
@@ -713,7 +707,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 type="submit" 
                 className="w-full" 
                 size="lg" 
-                disabled={isLoading || pollingStatus !== 'idle' || difference < 0 || total === 0 || items.length === 0}
+                disabled={isLoading || pollingStatus !== 'idle' || total === 0 || items.length === 0 || totalPaid < total}
             >
               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Procesando...</> : `Emitir ${type === 'factura' ? 'Factura' : 'Boleta'}`}
             </Button>

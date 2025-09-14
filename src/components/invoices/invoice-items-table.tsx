@@ -48,7 +48,7 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                         <TableCell className="py-1">{item.code}</TableCell>
                         <TableCell className="py-1">{item.description}</TableCell>
                         <TableCell className="py-1 text-right">
-                             {/* El P.UNIT que se muestra al usuario es SIN IGV */}
+                             {/* P.UNIT es el valor SIN IGV */}
                              S/ {item.unitPrice.toFixed(2)}
                         </TableCell>
                         {/* El total que se muestra es el valor de venta CON IGV */}
