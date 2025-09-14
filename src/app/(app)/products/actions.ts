@@ -13,9 +13,7 @@ export async function getProducts() {
             .order('id', { ascending: false });
 
         if (error) {
-            // Log a más detalle en el servidor
             console.error('Error fetching products from Supabase:', error);
-            // Retornar un error más amigable
             return { data: [], error: `Error al obtener los productos: ${error.message}` };
         }
         return { data: data || [], error: null };
