@@ -660,9 +660,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                     </div>
                      <div className={cn(
                         "flex justify-between text-sm font-semibold", 
-                        isPaymentSufficient ? 'text-green-600' : 'text-red-600'
+                        difference > 0.001 ? 'text-red-600' : 'text-green-600'
                      )}>
-                        <span>{difference > 0 ? 'Faltante:' : 'Vuelto:'}</span>
+                        <span>{difference > 0.001 ? 'Faltante:' : (difference < -0.001 ? 'Vuelto:' : 'Faltante:')}</span>
                         <span>S/ {Math.abs(difference).toFixed(2)}</span>
                     </div>
                   </>
