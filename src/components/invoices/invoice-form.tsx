@@ -490,6 +490,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
   };
   
+  // Use a small epsilon for floating point comparisons
   const isPaymentSufficient = total > 0 && difference <= 0.001;
 
   return (
