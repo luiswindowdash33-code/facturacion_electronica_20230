@@ -435,7 +435,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       payments: selectedPayments.map(method => ({
         moneda: "PEN",
         monto: parseFloat(String(paymentAmounts[method] || totalPaid)) || 0,
-        tipo: method,
+        tipo: method.toLowerCase(),
       })),
     };
 
@@ -658,12 +658,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         <span>Total Pagado:</span>
                         <span>S/ {totalPaid.toFixed(2)}</span>
                     </div>
-                     <div className={cn(
-                        "flex justify-between text-sm font-semibold",
-                         Math.round(difference * 100) > 0 ? "text-red-600" : "text-green-600"
-                     )}>
-                        <span>{difference > 0 ? 'Faltante:' : 'Vuelto:'}</span>
-                        <span>S/ {Math.abs(difference).toFixed(2)}</span>
+                    <div
+                      className={cn('flex justify-between text-sm font-semibold', {
+                        'text-red-600': Math.round(difference * 100) > 0,
+                        'text-green-600': Math.round(difference * 100) <= 0,
+                      })}
+                    >
+                      <span>{difference > 0 ? 'Faltante:' : 'Vuelto:'}</span>
+                      <span>S/ {Math.abs(difference).toFixed(2)}</span>
                     </div>
                   </>
               )}
