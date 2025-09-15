@@ -111,7 +111,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const tipoDocCod = type === 'factura' ? '01' : '03';
   const currentSeriePrefix = type === 'factura' ? 'F' : 'B';
   
-  const isPaymentSufficient = total > 0 && difference <= 0;
+  const isPaymentSufficient = total > 0 && difference <= 0.005;
 
   const fetchCorrelative = async () => {
     const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
@@ -434,7 +434,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       legends: [{ code: "1000", value: totalInWords }],
       payments: selectedPayments.map(method => ({
         moneda: "PEN",
-        monto: parseFloat(String(paymentAmounts[method] || totalPaid)) || 0,
+        monto_pago: parseFloat(String(paymentAmounts[method] || totalPaid)) || 0,
         metodo_pago: method,
       })),
     };
@@ -660,11 +660,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                     </div>
                     <div
                       className={cn('flex justify-between text-sm font-semibold', {
-                        'text-red-500': difference > 0,
-                        'text-green-500': difference <= 0,
+                        'text-red-600': difference > 0.005,
+                        'text-green-600': difference <= 0.005,
                       })}
                     >
-                      <span>{difference > 0 ? 'Faltante:' : 'Vuelto:'}</span>
+                      <span>{difference > 0.005 ? 'Faltante:' : 'Vuelto:'}</span>
                       <span>S/ {Math.abs(difference).toFixed(2)}</span>
                     </div>
                   </>
