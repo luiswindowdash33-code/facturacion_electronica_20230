@@ -434,7 +434,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       legends: [{ code: "1000", value: totalInWords }],
       payments: selectedPayments.map(method => ({
         moneda: "PEN",
-        monto: parseFloat(String(paymentAmounts[method])) || 0,
+        monto: parseFloat(String(paymentAmounts[method] || totalPaid)) || 0,
         tipo: method,
       })),
     };
