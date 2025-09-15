@@ -490,7 +490,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
   };
   
-  const isPaymentSufficient = total > 0 && Math.round(totalPaid * 100) >= Math.round(total * 100);
+  const isPaymentSufficient = total > 0 && difference <= 0.001;
 
   return (
     <>
@@ -658,8 +658,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         <span>Total Pagado:</span>
                         <span>S/ {totalPaid.toFixed(2)}</span>
                     </div>
-                     <div className={cn("flex justify-between text-sm font-semibold", 
-                        difference < 0.001 ? 'text-green-600' : 'text-red-600'
+                     <div className={cn(
+                        "flex justify-between text-sm font-semibold", 
+                        isPaymentSufficient ? 'text-green-600' : 'text-red-600'
                      )}>
                         <span>{difference > 0 ? 'Faltante:' : 'Vuelto:'}</span>
                         <span>S/ {Math.abs(difference).toFixed(2)}</span>
