@@ -489,6 +489,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         handleFullReset();
     }
   };
+  
+  const isPaymentSufficient = total > 0 && Math.round(totalPaid * 100) >= Math.round(total * 100);
 
   return (
     <>
@@ -657,7 +659,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         <span>S/ {totalPaid.toFixed(2)}</span>
                     </div>
                      <div className={cn("flex justify-between text-sm font-semibold", 
-                        difference > 0 ? 'text-red-600' : 'text-green-600'
+                        difference < 0.001 ? 'text-green-600' : 'text-red-600'
                      )}>
                         <span>{difference > 0 ? 'Faltante:' : 'Vuelto:'}</span>
                         <span>S/ {Math.abs(difference).toFixed(2)}</span>
@@ -672,7 +674,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 type="submit" 
                 className="w-full" 
                 size="lg" 
-                disabled={isLoading || pollingStatus !== 'idle' || total === 0 || items.length === 0 || totalPaid < total}
+                disabled={isLoading || pollingStatus !== 'idle' || items.length === 0 || !isPaymentSufficient}
             >
               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Procesando...</> : `Emitir ${type === 'factura' ? 'Factura' : 'Boleta'}`}
             </Button>
