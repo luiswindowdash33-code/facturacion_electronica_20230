@@ -111,8 +111,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const tipoDocCod = type === 'factura' ? '01' : '03';
   const currentSeriePrefix = type === 'factura' ? 'F' : 'B';
   
-  // Use a small epsilon for floating point comparisons to avoid precision issues
-  const isPaymentSufficient = total > 0 && difference < 0.001;
+  const isPaymentSufficient = total > 0 && Math.round(difference * 100) <= 0;
 
   const fetchCorrelative = async () => {
     const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
@@ -661,9 +660,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                     </div>
                      <div className={cn(
                         "flex justify-between text-sm font-semibold",
-                        difference > 0.001 ? "text-red-600" : "text-green-600"
+                         Math.round(difference * 100) > 0 ? "text-red-600" : "text-green-600"
                      )}>
-                        <span>{difference > 0.001 ? 'Faltante:' : (difference < -0.001 ? 'Vuelto:' : 'Faltante:')}</span>
+                        <span>{difference > 0 ? 'Faltante:' : 'Vuelto:'}</span>
                         <span>S/ {Math.abs(difference).toFixed(2)}</span>
                     </div>
                   </>
