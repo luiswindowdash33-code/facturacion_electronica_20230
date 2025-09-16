@@ -23,6 +23,7 @@ export async function getInventoryMovements(filters: { productId?: number, dateR
             `)
             .order('created_at', { ascending: false });
 
+        // This filtering is now handled on the client-side, but keeping it here for potential future use.
         if (filters.productId) {
             query = query.eq('product_id', filters.productId);
         }

@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -7,15 +6,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Loader2, AlertTriangle, History, ArrowDown, ArrowUp, ShoppingCart, FileText, Package, ChevronDown } from "lucide-react";
+import { Loader2, AlertTriangle, History, ArrowDown, ArrowUp, ShoppingCart, FileText, Package, CalendarIcon, Search } from "lucide-react";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
-import { getInventoryMovements, getProductsForFilter } from './actions';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { getInventoryMovements } from './actions';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import type { Product } from '../../products/page';
+import type { DateRange } from "react-day-picker";
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
 
 interface Movement {
     id: number;
@@ -40,30 +41,24 @@ const movementTypeConfig = {
 
 
 export default function InventoryMovementsPage() {
-    const [movements, setMovements] = useState<Movement[]>([]);
-    const [products, setProducts] = useState<Pick<Product, 'id' | 'description' | 'code'>[]>([]);
+    const [allMovements, setAllMovements] = useState<Movement[]>([]);
+    const [filteredMovements, setFilteredMovements] = useState<Movement[]>([]);
     
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
+    const [dateRange, setDateRange] = useState<DateRange | undefined>();
 
     const fetchData = async () => {
         setLoading(true);
         setError(null);
         try {
-            const [movementsResult, productsResult] = await Promise.all([
-                getInventoryMovements({}),
-                getProductsForFilter()
-            ]);
-
+            const movementsResult = await getInventoryMovements({});
             if (movementsResult.error) throw new Error(movementsResult.error);
-            setMovements(movementsResult.data || []);
-            
-            if (productsResult.error) throw new Error(productsResult.error);
-            setProducts(productsResult.data || []);
-
+            const movements = movementsResult.data || [];
+            setAllMovements(movements);
+            setFilteredMovements(movements); // Initially show all
         } catch (e: any) {
             setError(e.message);
         } finally {
@@ -75,21 +70,28 @@ export default function InventoryMovementsPage() {
         fetchData();
     }, []);
 
-    const filteredMovements = useMemo(() => {
-        return movements.filter(m => {
-            const productMatch = selectedProduct ? m.products?.id === selectedProduct.id : true;
-            const searchMatch = searchTerm ? 
+    const handleFilter = () => {
+        let movements = [...allMovements];
+        
+        // Filter by Date Range
+        if (dateRange?.from && dateRange?.to) {
+            movements = movements.filter(m => {
+                const movementDate = new Date(m.created_at);
+                return movementDate >= dateRange.from! && movementDate <= dateRange.to!;
+            });
+        }
+        
+        // Filter by Search Term
+        if (searchTerm) {
+            movements = movements.filter(m => 
                 m.products?.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
                 m.products?.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                m.related_invoice.toLowerCase().includes(searchTerm.toLowerCase())
-                : true;
-            return productMatch && searchMatch;
-        });
-    }, [movements, selectedProduct, searchTerm]);
+                (m.related_invoice && m.related_invoice.toLowerCase().includes(searchTerm.toLowerCase()))
+            );
+        }
 
-    const handleProductFilterChange = (product: Product | null) => {
-        setSelectedProduct(product);
-    }
+        setFilteredMovements(movements);
+    };
     
     const formatDate = (dateString: string | null) => {
         if (!dateString) return 'N/A';
@@ -103,7 +105,7 @@ export default function InventoryMovementsPage() {
                     <BreadcrumbList>
                         <BreadcrumbItem><BreadcrumbLink href="/dashboard">Dashboard</BreadcrumbLink></BreadcrumbItem>
                         <BreadcrumbSeparator />
-                        <BreadcrumbItem><BreadcrumbLink href="/reports">Inventario</BreadcrumbLink></BreadcrumbItem>
+                        <BreadcrumbItem><BreadcrumbPage>Inventario</BreadcrumbPage></BreadcrumbItem>
                         <BreadcrumbSeparator />
                         <BreadcrumbItem><BreadcrumbPage>Movimientos (Kardex)</BreadcrumbPage></BreadcrumbItem>
                     </BreadcrumbList>
@@ -114,32 +116,62 @@ export default function InventoryMovementsPage() {
 
             <Card>
                 <CardContent className="p-6">
-                    <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
-                        <Input 
-                            placeholder="Buscar por producto, código o documento..."
-                            className="w-full md:max-w-sm"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="outline" className="w-full md:w-auto min-w-[200px] justify-between">
-                                    <span>{selectedProduct ? selectedProduct.description : 'Todos los productos'}</span>
-                                    <ChevronDown className="ml-2 h-4 w-4" />
+                    <div className="flex flex-col md:flex-row items-end gap-4">
+                        <div className="flex-1 w-full space-y-2">
+                           <Label>Buscar</Label>
+                            <Input 
+                                placeholder="Buscar por producto, código o documento..."
+                                className="w-full"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                            />
+                        </div>
+                         <div className="flex-1 w-full space-y-2">
+                            <Label htmlFor="date">Rango de Fechas</Label>
+                            <Popover>
+                                <PopoverTrigger asChild>
+                                <Button
+                                    id="date"
+                                    variant={"outline"}
+                                    className={cn(
+                                    "w-full justify-start text-left font-normal",
+                                    !dateRange && "text-muted-foreground"
+                                    )}
+                                >
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {dateRange?.from ? (
+                                    dateRange.to ? (
+                                        <>
+                                        {format(dateRange.from, "dd/MM/y")} - {format(dateRange.to, "dd/MM/y")}
+                                        </>
+                                    ) : (
+                                        format(dateRange.from, "dd/MM/y")
+                                    )
+                                    ) : (
+                                    <span>Seleccionar rango</span>
+                                    )}
                                 </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent className="w-[--radix-dropdown-menu-trigger-width]" align="end">
-                                <DropdownMenuItem onSelect={() => handleProductFilterChange(null)}>Todos los productos</DropdownMenuItem>
-                                {products.map(p => (
-                                    <DropdownMenuItem key={p.id} onSelect={() => handleProductFilterChange(p as Product)}>
-                                        {p.description}
-                                    </DropdownMenuItem>
-                                ))}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0" align="start">
+                                <Calendar
+                                    initialFocus
+                                    mode="range"
+                                    defaultMonth={dateRange?.from}
+                                    selected={dateRange}
+                                    onSelect={setDateRange}
+                                    locale={es}
+                                    numberOfMonths={2}
+                                />
+                                </PopoverContent>
+                            </Popover>
+                        </div>
+                        <Button className="w-full md:w-auto" onClick={handleFilter}>
+                          <Search className="mr-2 h-4 w-4" />
+                          Filtrar
+                        </Button>
                     </div>
 
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto mt-6">
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -176,7 +208,7 @@ export default function InventoryMovementsPage() {
                                                 <History className="h-8 w-8 text-muted-foreground"/>
                                                 <p className="font-semibold">No se encontraron movimientos</p>
                                                 <p className="text-muted-foreground text-sm">
-                                                    {selectedProduct || searchTerm ? "Pruebe con otros filtros." : "Aún no se han registrado movimientos de stock."}
+                                                    {searchTerm || dateRange ? "Pruebe con otros filtros." : "Aún no se han registrado movimientos de stock."}
                                                 </p>
                                             </div>
                                         </TableCell>
