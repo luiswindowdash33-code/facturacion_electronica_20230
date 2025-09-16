@@ -452,7 +452,7 @@ export function CreditNoteForm() {
                                 <Label>Serie y Correlativo</Label>
                                 <div className="flex gap-2">
                                     <Input value={fullCreditNoteSerie || '...'} readOnly className="bg-muted/50" />
-                                    <Input value={creditNoteCorrelative !== null ? String(creditNoteCorrelativo).padStart(8, '0') : '...'} readOnly className="bg-muted/50" />
+                                    <Input value={creditNoteCorrelative !== null ? String(creditNoteCorrelative).padStart(8, '0') : '...'} readOnly className="bg-muted/50" />
                                 </div>
                             </div>
                             <div className="space-y-2">
@@ -621,3 +621,5 @@ export function CreditNoteForm() {
         </>
     );
 }
+
+    
