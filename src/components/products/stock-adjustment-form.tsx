@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -23,12 +24,13 @@ export function StockAdjustmentForm({ product, onCancel, onSuccess }: StockAdjus
     const [quantity, setQuantity] = useState('');
     const [movementType, setMovementType] = useState<'compra' | 'ajuste'>('compra');
     const [reason, setReason] = useState('');
+    const [newCost, setNewCost] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!product || !quantity || !movementType) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Por favor, complete todos los campos.' });
+            toast({ variant: 'destructive', title: 'Error', description: 'Por favor, complete todos los campos requeridos.' });
             return;
         }
 
@@ -38,13 +40,18 @@ export function StockAdjustmentForm({ product, onCancel, onSuccess }: StockAdjus
             return;
         }
 
-        // Si es una compra, nos aseguramos que la cantidad siempre sea positiva.
         if (movementType === 'compra' && numericQuantity < 0) {
             numericQuantity = Math.abs(numericQuantity);
         }
 
+        const numericCost = newCost ? parseFloat(newCost) : null;
+        if (newCost && (isNaN(numericCost) || numericCost < 0)) {
+            toast({ variant: 'destructive', title: 'Error', description: 'El costo debe ser un número positivo.' });
+            return;
+        }
+
         setIsSubmitting(true);
-        const result = await adjustStock(product.id, numericQuantity, movementType, reason);
+        const result = await adjustStock(product.id, numericQuantity, movementType, reason, numericCost);
         setIsSubmitting(false);
 
         if (result.error) {
@@ -91,6 +98,20 @@ export function StockAdjustmentForm({ product, onCancel, onSuccess }: StockAdjus
                         />
                     </div>
                  </div>
+
+                {movementType === 'compra' && (
+                    <div className="space-y-2">
+                        <Label htmlFor="newCost">Nuevo Costo Unitario (S/) (Opcional)</Label>
+                        <Input 
+                            id="newCost" 
+                            type="number"
+                            step="0.01"
+                            value={newCost}
+                            onChange={(e) => setNewCost(e.target.value)}
+                            placeholder={`Costo actual: S/ ${product.costo_unitario?.toFixed(2) ?? '0.00'}`}
+                        />
+                    </div>
+                )}
 
                 <div className="space-y-2">
                     <Label htmlFor="reason">Razón / Motivo (Opcional)</Label>

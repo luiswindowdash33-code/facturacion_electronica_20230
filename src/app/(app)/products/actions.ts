@@ -34,9 +34,7 @@ export async function createProduct(productData: any) {
             p_code: productData.code,
             p_description: productData.description,
             p_igv_type: productData.igv_type,
-            p_price: productData.price,
-            p_costo_unitario: productData.costo_unitario,
-            p_stock: productData.stock
+            p_price: productData.price
         });
 
         if (error) throw error;
@@ -60,9 +58,7 @@ export async function updateProduct(id: number, productData: any) {
             p_code: productData.code,
             p_description: productData.description,
             p_igv_type: productData.igv_type,
-            p_price: productData.price,
-            p_costo_unitario: productData.costo_unitario,
-            p_stock: productData.stock
+            p_price: productData.price
         });
 
         if (error) throw error;
@@ -88,14 +84,15 @@ export async function deleteProduct(id: number) {
     }
 }
 
-export async function adjustStock(productId: number, quantity: number, movementType: 'compra' | 'ajuste', reason: string) {
+export async function adjustStock(productId: number, quantity: number, movementType: 'compra' | 'ajuste', reason: string, newCost: number | null) {
     const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('adjust_product_stock', {
             p_product_id: productId,
             p_quantity: quantity,
             p_movement_type: movementType,
-            p_reason: reason
+            p_reason: reason,
+            p_new_cost: newCost
         });
         if (error) throw error;
         revalidatePath('/products');
