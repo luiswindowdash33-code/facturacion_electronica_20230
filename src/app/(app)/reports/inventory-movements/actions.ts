@@ -10,26 +10,26 @@ export async function getInventoryMovements(filters: { productId?: number, dateR
             .from('inventory_movements')
             .select(`
                 id,
-                movement_date,
+                created_at,
                 quantity,
                 stock_after_movement,
                 type,
-                reason,
+                related_invoice,
                 products (
                     id,
                     code,
                     description
                 )
             `)
-            .order('movement_date', { ascending: false });
+            .order('created_at', { ascending: false });
 
         if (filters.productId) {
             query = query.eq('product_id', filters.productId);
         }
 
         if (filters.dateRange?.from && filters.dateRange?.to) {
-            query = query.gte('movement_date', filters.dateRange.from.toISOString())
-                         .lte('movement_date', filters.dateRange.to.toISOString());
+            query = query.gte('created_at', filters.dateRange.from.toISOString())
+                         .lte('created_at', filters.dateRange.to.toISOString());
         }
 
         const { data, error } = await query;
