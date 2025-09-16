@@ -22,7 +22,7 @@ interface Movement {
     created_at: string;
     quantity: number;
     stock_after_movement: number;
-    type: 'venta' | 'compra' | 'ajuste' | 'devolucion';
+    movement_type: 'venta' | 'compra' | 'ajuste' | 'devolucion';
     related_invoice: string;
     products: {
         id: number;
@@ -183,7 +183,7 @@ export default function InventoryMovementsPage() {
                                     </TableRow>
                                 ) : (
                                     filteredMovements.map((movement) => {
-                                        const config = movementTypeConfig[movement.type] || { label: movement.type, icon: FileText, color: "text-gray-500", badge: "bg-gray-100" };
+                                        const config = movementTypeConfig[movement.movement_type] || { label: movement.movement_type, icon: FileText, color: "text-gray-500", badge: "bg-gray-100" };
                                         const isOutgoing = movement.quantity < 0;
                                         return (
                                             <TableRow key={movement.id}>

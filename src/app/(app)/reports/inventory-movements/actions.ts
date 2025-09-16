@@ -13,7 +13,7 @@ export async function getInventoryMovements(filters: { productId?: number, dateR
                 created_at,
                 quantity,
                 stock_after_movement,
-                type,
+                movement_type,
                 related_invoice,
                 products (
                     id,
