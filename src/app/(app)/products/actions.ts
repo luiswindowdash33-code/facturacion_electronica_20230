@@ -35,6 +35,7 @@ export async function createProduct(productData: any) {
             p_description: productData.description,
             p_igv_type: productData.igv_type,
             p_price: productData.price,
+            p_costo_unitario: productData.costo_unitario,
             p_stock: productData.stock
         });
 
@@ -60,6 +61,7 @@ export async function updateProduct(id: number, productData: any) {
             p_description: productData.description,
             p_igv_type: productData.igv_type,
             p_price: productData.price,
+            p_costo_unitario: productData.costo_unitario,
             p_stock: productData.stock
         });
 

@@ -24,6 +24,7 @@ export type Product = {
   category: string;
   igv_type: string;
   price: number;
+  costo_unitario: number | null;
   stock: number | null;
   box_units: number | null;
   box_price: number | null;
@@ -128,7 +129,7 @@ export default function ProductsPage() {
     return `S/ ${amount.toFixed(2)}`;
   };
   
-  const searchColumnLabels: Record<keyof Omit<Product, 'box_units' | 'box_price'>, string> = {
+  const searchColumnLabels: Record<keyof Omit<Product, 'box_units' | 'box_price' | 'costo_unitario'>, string> = {
     description: 'Descripción',
     code: 'Código',
     category: 'Categoría',

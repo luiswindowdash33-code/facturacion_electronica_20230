@@ -24,6 +24,7 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
         category: '',
         igv_type: 'Gravado - Operación Onerosa',
         price: '' as number | '',
+        costo_unitario: '' as number | '',
         stock: '' as number | '',
         box_units: '' as number | '',
         box_price: '' as number | '',
@@ -37,6 +38,7 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
                 category: product.category || '',
                 igv_type: product.igv_type || 'Gravado - Operación Onerosa',
                 price: product.price ?? '',
+                costo_unitario: product.costo_unitario ?? '',
                 stock: product.stock ?? '',
                 box_units: product.box_units ?? '',
                 box_price: product.box_price ?? '',
@@ -48,6 +50,7 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
                 category: '',
                 igv_type: 'Gravado - Operación Onerosa',
                 price: '',
+                costo_unitario: '',
                 stock: '',
                 box_units: '',
                 box_price: '',
@@ -69,6 +72,7 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
         onSave({
             ...formData,
             price: parseFloat(String(formData.price)) || 0,
+            costo_unitario: parseFloat(String(formData.costo_unitario)) || 0,
             stock: formData.stock === '' ? null : parseInt(String(formData.stock), 10),
             box_units: formData.box_units === '' ? null : parseInt(String(formData.box_units), 10),
             box_price: formData.box_price === '' ? null : parseFloat(String(formData.box_price)),
@@ -99,7 +103,7 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                      <div className="space-y-2">
-                        <Label htmlFor="price">Precio Unitario (S/)</Label>
+                        <Label htmlFor="price">Precio de Venta (S/)</Label>
                         <Input 
                             id="price" 
                             type="number" 
@@ -110,6 +114,18 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
                         />
                     </div>
                     <div className="space-y-2">
+                        <Label htmlFor="costo_unitario">Costo Unitario (S/)</Label>
+                        <Input 
+                            id="costo_unitario" 
+                            type="number" 
+                            step="0.01" 
+                            value={formData.costo_unitario} 
+                            onChange={handleChange} 
+                        />
+                    </div>
+                </div>
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                     <div className="space-y-2">
                         <Label htmlFor="stock">Stock Actual (Unidades)</Label>
                         <Input 
                             id="stock" 
