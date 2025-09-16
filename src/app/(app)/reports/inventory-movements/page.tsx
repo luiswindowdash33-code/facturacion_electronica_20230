@@ -17,6 +17,7 @@ import type { Product } from '../../products/page';
 import type { DateRange } from "react-day-picker";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
+import { Label } from '@/components/ui/label';
 
 interface Movement {
     id: number;
