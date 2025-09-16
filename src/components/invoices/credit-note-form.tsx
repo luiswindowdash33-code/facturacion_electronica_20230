@@ -246,10 +246,10 @@ export function CreditNoteForm() {
               ubigueo: "150101", 
             },
           },
-          mtoOperGravadas: -subTotal,
-          mtoIGV: -igv,
-          totalImpuestos: -igv,
-          mtoImpVenta: -total,
+          mtoOperGravadas: subTotal,
+          mtoIGV: igv,
+          totalImpuestos: igv,
+          mtoImpVenta: total,
           details: affectedInvoice.items.map(item => {
             const itemSubTotal = item.total_linea;
             const itemIgv = itemSubTotal * 0.18;
@@ -257,15 +257,15 @@ export function CreditNoteForm() {
             return {
               codProducto: item.codigo_producto,
               descripcion: item.descripcion_producto,
-              cantidad: -item.cantidad,
+              cantidad: item.cantidad,
               unidad: "NIU",
               mtoValorUnitario: item.valor_unitario,
-              mtoValorVenta: -itemSubTotal,
-              mtoBaseIgv: -itemSubTotal,
+              mtoValorVenta: itemSubTotal,
+              mtoBaseIgv: itemSubTotal,
               porcentajeIgv: 18,
-              igv: -itemIgv,
+              igv: itemIgv,
               tipAfeIgv: 10,
-              totalImpuestos: -itemIgv,
+              totalImpuestos: itemIgv,
               mtoPrecioUnitario: precioUnitarioConIgv,
             };
           }),
@@ -621,5 +621,7 @@ export function CreditNoteForm() {
         </>
     );
 }
+
+    
 
     
