@@ -19,11 +19,11 @@ import type { Product } from '../../products/page';
 
 interface Movement {
     id: number;
-    movement_date: string;
+    created_at: string;
     quantity: number;
     stock_after_movement: number;
     type: 'venta' | 'compra' | 'ajuste' | 'devolucion';
-    reason: string;
+    related_invoice: string;
     products: {
         id: number;
         code: string;
@@ -81,7 +81,7 @@ export default function InventoryMovementsPage() {
             const searchMatch = searchTerm ? 
                 m.products?.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
                 m.products?.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                m.reason.toLowerCase().includes(searchTerm.toLowerCase())
+                m.related_invoice.toLowerCase().includes(searchTerm.toLowerCase())
                 : true;
             return productMatch && searchMatch;
         });
@@ -187,7 +187,7 @@ export default function InventoryMovementsPage() {
                                         const isOutgoing = movement.quantity < 0;
                                         return (
                                             <TableRow key={movement.id}>
-                                                <TableCell>{formatDate(movement.movement_date)}</TableCell>
+                                                <TableCell>{formatDate(movement.created_at)}</TableCell>
                                                 <TableCell>
                                                     <div className="font-medium">{movement.products?.description || 'N/A'}</div>
                                                     <div className="text-xs text-muted-foreground">{movement.products?.code || ''}</div>
@@ -198,7 +198,7 @@ export default function InventoryMovementsPage() {
                                                         {config.label}
                                                     </Badge>
                                                 </TableCell>
-                                                <TableCell>{movement.reason}</TableCell>
+                                                <TableCell>{movement.related_invoice}</TableCell>
                                                 <TableCell className={cn("text-center font-bold", isOutgoing ? "text-red-600" : "text-green-600")}>
                                                     {movement.quantity}
                                                 </TableCell>
