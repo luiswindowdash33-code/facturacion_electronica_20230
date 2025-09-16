@@ -108,4 +108,3 @@ export function StockAdjustmentForm({ product, onCancel, onSuccess }: StockAdjus
         </form>
     );
 }
-

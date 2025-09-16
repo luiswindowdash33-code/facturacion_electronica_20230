@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Loader2, AlertTriangle, History, ArrowDown, ArrowUp, ShoppingCart, FileText, Package, CalendarIcon, Search } from "lucide-react";
+import { Loader2, AlertTriangle, History, ArrowDown, ArrowUp, ShoppingCart, FileText, Package, CalendarIcon, Search, SlidersHorizontal } from "lucide-react";
 import { format, startOfDay, endOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -36,7 +36,7 @@ interface Movement {
 const movementTypeConfig = {
     venta: { label: "Venta", icon: ShoppingCart, color: "text-red-500", badge: "bg-red-100 text-red-800" },
     compra: { label: "Compra", icon: ArrowDown, color: "text-green-500", badge: "bg-green-100 text-green-800" },
-    ajuste: { label: "Ajuste", icon: Package, color: "text-blue-500", badge: "bg-blue-100 text-blue-800" },
+    ajuste: { label: "Ajuste", icon: SlidersHorizontal, color: "text-blue-500", badge: "bg-blue-100 text-blue-800" },
     devolucion: { label: "Devolución", icon: ArrowUp, color: "text-yellow-500", badge: "bg-yellow-100 text-yellow-800" },
 }
 
@@ -237,7 +237,7 @@ export default function InventoryMovementsPage() {
                                                 </TableCell>
                                                 <TableCell>{movement.related_invoice}</TableCell>
                                                 <TableCell className={cn("text-center font-bold", isOutgoing ? "text-red-600" : "text-green-600")}>
-                                                    {movement.quantity}
+                                                    {movement.quantity > 0 && '+'}{movement.quantity}
                                                 </TableCell>
                                                 <TableCell className="text-center font-medium">{movement.stock_after_movement}</TableCell>
                                             </TableRow>
