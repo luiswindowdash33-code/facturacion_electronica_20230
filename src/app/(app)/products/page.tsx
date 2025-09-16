@@ -8,14 +8,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { PlusCircle, FilePenLine, Trash2, Loader2, PackageSearch, AlertTriangle, ChevronDown } from "lucide-react";
+import { PlusCircle, FilePenLine, Trash2, Loader2, PackageSearch, AlertTriangle, ChevronDown, SlidersHorizontal } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ProductForm } from "@/components/products/product-form";
-import { createProduct, updateProduct, deleteProduct } from "./actions";
-import { supabaseClient } from "@/lib/supabaseClient";
+import { createProduct, updateProduct, deleteProduct, getProducts } from "./actions";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Pagination, PaginationContent, PaginationItem, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import { cn } from "@/lib/utils";
+import { StockAdjustmentForm } from "@/components/products/stock-adjustment-form";
 
 export type Product = {
   id: number;
@@ -36,6 +36,7 @@ export default function ProductsPage() {
   const [error, setError] = useState<string | null>(null);
   
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isAdjustmentModalOpen, setIsAdjustmentModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -48,13 +49,9 @@ export default function ProductsPage() {
     setLoading(true);
     setError(null);
     try {
-      const { data, error: supabaseError } = await supabaseClient
-        .from('products')
-        .select('*')
-        .order('id', { ascending: false });
-
-      if (supabaseError) {
-        throw new Error(`Error de Supabase: ${supabaseError.message}. Verifique los permisos RLS.`);
+      const { data, error: fetchError } = await getProducts();
+      if (fetchError) {
+        throw new Error(fetchError);
       }
       setProducts(data || []);
     } catch (e: any) {
@@ -80,6 +77,11 @@ export default function ProductsPage() {
     setIsCreating(false);
     setIsModalOpen(true);
   };
+
+  const handleOpenAdjustment = (product: Product) => {
+    setSelectedProduct(product);
+    setIsAdjustmentModalOpen(true);
+  }
   
   const handleSave = async (formData: Partial<Product>) => {
     const action = isCreating ? createProduct : (data: any) => updateProduct(selectedProduct!.id, data);
@@ -272,6 +274,9 @@ export default function ProductsPage() {
                       <TableCell>{formatCurrency(product.price)}</TableCell>
                       <TableCell>
                         <div className="flex gap-2 justify-center">
+                           <Button size="icon" variant="outline" onClick={() => handleOpenAdjustment(product)} className="text-blue-600 border-blue-600/50 hover:bg-blue-50 hover:text-blue-700">
+                                <SlidersHorizontal className="h-4 w-4" />
+                            </Button>
                           <Button size="icon" variant="outline" onClick={() => handleEdit(product)} className="text-green-600 border-green-600/50 hover:bg-green-50 hover:text-green-700">
                             <FilePenLine className="h-4 w-4" />
                           </Button>
@@ -344,6 +349,25 @@ export default function ProductsPage() {
             onSave={handleSave}
             onCancel={() => setIsModalOpen(false)}
            />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isAdjustmentModalOpen} onOpenChange={setIsAdjustmentModalOpen}>
+        <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Ajustar Stock</DialogTitle>
+              <DialogDescription>
+                Registre una entrada (compra) o salida (ajuste) de inventario para el producto seleccionado.
+              </DialogDescription>
+            </DialogHeader>
+            <StockAdjustmentForm
+                product={selectedProduct}
+                onCancel={() => setIsAdjustmentModalOpen(false)}
+                onSuccess={() => {
+                  setIsAdjustmentModalOpen(false);
+                  refreshProducts();
+                }}
+            />
         </DialogContent>
       </Dialog>
     </>

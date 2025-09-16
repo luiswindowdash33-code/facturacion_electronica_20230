@@ -85,3 +85,22 @@ export async function deleteProduct(id: number) {
         return { error: `Error al eliminar el producto: ${error.message}` };
     }
 }
+
+export async function adjustStock(productId: number, quantity: number, movementType: 'compra' | 'ajuste', reason: string) {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { error } = await supabase.rpc('adjust_product_stock', {
+            p_product_id: productId,
+            p_quantity: quantity,
+            p_movement_type: movementType,
+            p_reason: reason
+        });
+        if (error) throw error;
+        revalidatePath('/products');
+        revalidatePath('/reports/inventory-movements');
+        return { success: true };
+    } catch (error: any) {
+        console.error('Error adjusting stock:', error);
+        return { error: `Error al ajustar el stock: ${error.message}` };
+    }
+}
