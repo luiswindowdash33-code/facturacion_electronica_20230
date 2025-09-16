@@ -13,6 +13,7 @@ import {
   AreaChart,
   Warehouse,
   History,
+  DollarSign,
 } from 'lucide-react';
 
 export type SubNavLink = {
@@ -48,6 +49,7 @@ export const NAV_LINKS: NavLink[] = [
     icon: Warehouse,
     subLinks: [
       { href: '/reports/inventory-movements', label: 'Movimientos (Kardex)', icon: History },
+      { href: '/reports/inventory-report', label: 'Reporte Valorizado', icon: DollarSign },
     ]
   },
   { href: '/clients', label: 'Clientes', icon: Users },
