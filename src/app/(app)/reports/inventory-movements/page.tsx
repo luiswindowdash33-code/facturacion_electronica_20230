@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Loader2, AlertTriangle, History, ArrowDown, ArrowUp, ShoppingCart, FileText, Package, CalendarIcon, Search } from "lucide-react";
-import { format } from 'date-fns';
+import { format, startOfDay, endOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { getInventoryMovements } from './actions';
@@ -75,10 +75,14 @@ export default function InventoryMovementsPage() {
         let movements = [...allMovements];
         
         // Filter by Date Range
-        if (dateRange?.from && dateRange?.to) {
+        if (dateRange?.from) {
+            const startDate = startOfDay(dateRange.from);
+            // Si no hay fecha 'to', usa el final del día de 'from'
+            const endDate = dateRange.to ? endOfDay(dateRange.to) : endOfDay(dateRange.from);
+
             movements = movements.filter(m => {
                 const movementDate = new Date(m.created_at);
-                return movementDate >= dateRange.from! && movementDate <= dateRange.to!;
+                return movementDate >= startDate && movementDate <= endDate;
             });
         }
         
