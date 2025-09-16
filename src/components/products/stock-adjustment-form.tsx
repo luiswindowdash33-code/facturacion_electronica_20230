@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -33,10 +32,15 @@ export function StockAdjustmentForm({ product, onCancel, onSuccess }: StockAdjus
             return;
         }
 
-        const numericQuantity = parseInt(quantity, 10);
+        let numericQuantity = parseInt(quantity, 10);
         if (isNaN(numericQuantity) || numericQuantity === 0) {
             toast({ variant: 'destructive', title: 'Error', description: 'La cantidad debe ser un número diferente de cero.' });
             return;
+        }
+
+        // Si es una compra, nos aseguramos que la cantidad siempre sea positiva.
+        if (movementType === 'compra' && numericQuantity < 0) {
+            numericQuantity = Math.abs(numericQuantity);
         }
 
         setIsSubmitting(true);
@@ -82,7 +86,7 @@ export function StockAdjustmentForm({ product, onCancel, onSuccess }: StockAdjus
                             type="number"
                             value={quantity}
                             onChange={(e) => setQuantity(e.target.value)}
-                            placeholder="+50, -10..."
+                            placeholder={movementType === 'compra' ? 'Ej: 50' : 'Ej: 50 o -10'}
                             required
                         />
                     </div>
