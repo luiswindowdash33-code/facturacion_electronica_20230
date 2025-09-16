@@ -1,0 +1,6 @@
+# supabase/config.toml
+
+# Este es el ID de tu proyecto de Supabase. Se puede encontrar en la URL del dashboard de tu proyecto.
+# ej: https://app.supabase.com/project/<project_id>
+# Para vincular tu proyecto local con tu proyecto de Supabase, ejecuta `supabase link --project-ref <project-id>`
+project_id = "anwtbacaozvwcoidircn"
