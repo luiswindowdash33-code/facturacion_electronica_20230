@@ -25,7 +25,7 @@ export async function getSalesReport(dateRange: { from: Date; to: Date }) {
             .select(`
                 product_id,
                 quantity,
-                costo_unitario_at_movement,
+                costo_unitario,
                 movement_type,
                 products (description)
             `)
@@ -84,7 +84,7 @@ export async function getSalesReport(dateRange: { from: Date; to: Date }) {
                 }
                 
                 const quantity = Math.abs(movement.quantity);
-                const cost = movement.costo_unitario_at_movement || 0;
+                const cost = movement.costo_unitario || 0;
                 
                 if (movement.movement_type === 'venta') {
                     productAnalysis[movement.product_id].totalCost += quantity * cost;
