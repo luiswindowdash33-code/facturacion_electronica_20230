@@ -12,6 +12,7 @@ import { es } from 'date-fns/locale';
 import { Bar, BarChart, Line, LineChart, Tooltip, Legend, XAxis, YAxis, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { getDashboardData } from './actions';
+import { cn } from '@/lib/utils';
 
 const formatCurrency = (value: number) => `S/ ${value.toLocaleString('es-PE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 const formatPercentage = (value: number) => `${value.toFixed(1)}%`;
@@ -30,7 +31,8 @@ function KpiCard({
     icon: Icon, 
     formatFn = (v: number) => v.toString(),
     comparisonValue,
-    comparisonLabel = "vs período anterior"
+    comparisonLabel = "vs período anterior",
+    iconColor = "text-muted-foreground"
 }: { 
     title: string, 
     value: number, 
@@ -38,6 +40,7 @@ function KpiCard({
     formatFn?: (v: number) => string,
     comparisonValue?: number,
     comparisonLabel?: string,
+    iconColor?: string,
 }) {
     const hasComparison = typeof comparisonValue === 'number' && !isNaN(comparisonValue);
     const isPositive = hasComparison && comparisonValue >= 0;
@@ -48,7 +51,7 @@ function KpiCard({
         <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">{title}</CardTitle>
-                <Icon className="h-6 w-6 text-muted-foreground" />
+                <Icon className={cn("h-6 w-6", iconColor)} />
             </CardHeader>
             <CardContent>
                 <div className="text-2xl font-bold">{formatFn(value)}</div>
@@ -233,10 +236,10 @@ export default function DashboardProPage() {
             {data && !isLoading && (
                 <div className="space-y-6">
                     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                        <KpiCard title="Ventas Totales (sin IGV)" value={data.kpis.totalSales} icon={DollarSign} formatFn={formatCurrency} comparisonValue={data.kpis.totalSales_comparison} />
-                        <KpiCard title="Ganancia Bruta" value={data.kpis.grossProfit} icon={TrendingUp} formatFn={formatCurrency} comparisonValue={data.kpis.grossProfit_comparison} />
-                        <KpiCard title="Costo de Mercadería (CMV)" value={data.kpis.cogs} icon={Coins} formatFn={formatCurrency} comparisonValue={data.kpis.cogs_comparison} />
-                        <KpiCard title="Margen de Ganancia" value={data.kpis.profitMargin} icon={Percent} formatFn={formatPercentage} comparisonValue={data.kpis.profitMargin_comparison} comparisonLabel="pts. vs período anterior" />
+                        <KpiCard title="Ventas Totales (sin IGV)" value={data.kpis.totalSales} icon={DollarSign} formatFn={formatCurrency} comparisonValue={data.kpis.totalSales_comparison} iconColor="text-violet-600" />
+                        <KpiCard title="Ganancia Bruta" value={data.kpis.grossProfit} icon={TrendingUp} formatFn={formatCurrency} comparisonValue={data.kpis.grossProfit_comparison} iconColor="text-green-600" />
+                        <KpiCard title="Costo de Mercadería (CMV)" value={data.kpis.cogs} icon={Coins} formatFn={formatCurrency} comparisonValue={data.kpis.cogs_comparison} iconColor="text-amber-600" />
+                        <KpiCard title="Margen de Ganancia" value={data.kpis.profitMargin} icon={Percent} formatFn={formatPercentage} comparisonValue={data.kpis.profitMargin_comparison} comparisonLabel="pts. vs período anterior" iconColor="text-blue-600" />
                     </div>
                     
                     <SalesTrendChart />
