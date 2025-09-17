@@ -28,13 +28,13 @@ export async function createProduct(productData: any) {
     const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('create_product', {
-            p_box_price: productData.box_price,
-            p_box_units: productData.box_units,
-            p_category: productData.category,
             p_code: productData.code,
             p_description: productData.description,
-            p_igv_type: productData.igv_type,
             p_price: productData.price,
+            p_igv_type: productData.igv_type,
+            p_category: productData.category,
+            p_box_price: productData.box_price,
+            p_box_units: productData.box_units,
             p_costo_unitario: 0, // Se inicializa en 0
             p_stock: 0 // Se inicializa en 0
         });
@@ -122,15 +122,15 @@ export async function downloadExcelTemplate() {
 }
 
 type ProductRow = {
-    code: string;
-    description: string;
+    código: string;
+    descripción: string;
     costo_unitario: number;
     cantidad: number;
-    price: number;
-    igv_type: string;
-    category: string | null;
-    box_price: number | null;
-    box_units: number | null;
+    precio: number;
+    afectacion_igv: string;
+    categoria: string | null;
+    precio_caja: number | null;
+    unidades_caja: number | null;
 }
 
 export async function bulkCreateOrUpdateProducts(products: ProductRow[]) {
@@ -145,11 +145,11 @@ export async function bulkCreateOrUpdateProducts(products: ProductRow[]) {
             const { data: existingProduct, error: findError } = await supabase
                 .from('products')
                 .select('id, code')
-                .eq('code', product.code)
+                .eq('code', product.código)
                 .single();
 
             if (findError && findError.code !== 'PGRST116') {
-                throw new Error(`Buscando producto ${product.code}: ${findError.message}`);
+                throw new Error(`Buscando producto ${product.código}: ${findError.message}`);
             }
 
             if (existingProduct) {
@@ -163,52 +163,51 @@ export async function bulkCreateOrUpdateProducts(products: ProductRow[]) {
                 });
 
                 if (adjustError) {
-                    throw new Error(`Ajustando stock para ${product.code}: ${adjustError.message}`);
+                    throw new Error(`Ajustando stock para ${product.código}: ${adjustError.message}`);
                 }
                 updatedCount++;
             } else {
                 // 2.B. Product is new -> Create product via RPC, then adjust stock
                  const { error: createError } = await supabase.rpc('create_product', {
-                    p_code: product.code,
-                    p_description: product.description,
-                    p_price: product.price,
-                    p_igv_type: product.igv_type,
-                    p_category: product.category,
-                    p_box_price: product.box_price,
-                    p_box_units: product.box_units,
-                    p_costo_unitario: 0,
-                    p_stock: 0
+                    p_code: product.código,
+                    p_description: product.descripción,
+                    p_price: product.precio,
+                    p_igv_type: product.afectacion_igv,
+                    p_category: product.categoria,
+                    p_box_price: product.precio_caja,
+                    p_box_units: product.unidades_caja,
+                    p_costo_unitario: product.costo_unitario, // Se establece el costo inicial
+                    p_stock: product.cantidad // Se establece el stock inicial
                 });
 
                 if (createError) {
-                    throw new Error(`Creando producto ${product.code}: ${createError.message}`);
+                    throw new Error(`Creando producto ${product.código}: ${createError.message}`);
                 }
                 
-                // We need to fetch the newly created product to get its ID
+                // We need to fetch the newly created product to get its ID for the Kardex
                  const { data: newProduct, error: fetchNewError } = await supabase
                     .from('products')
                     .select('id')
-                    .eq('code', product.code)
+                    .eq('code', product.código)
                     .single();
 
                 if (fetchNewError || !newProduct) {
-                    throw new Error(`No se pudo obtener el ID del nuevo producto ${product.code}.`);
+                    throw new Error(`No se pudo obtener el ID del nuevo producto ${product.código}.`);
                 }
 
 
-                // Adjust stock for the new product
+                // Add to Kardex
                 const { error: adjustNewError } = await supabase.rpc('adjust_product_stock', {
                     p_product_id: newProduct.id,
-                    p_quantity: product.cantidad,
+                    p_quantity: 0, // La cantidad ya se estableció, solo registramos el movimiento
                     p_movement_type: 'compra',
-                    p_reason: 'Carga Masiva Excel',
-                    p_new_cost: product.costo_unitario
+                    p_reason: 'Carga Masiva Excel (Creación)',
+                    p_new_cost: null // El costo ya se estableció
                 });
 
                 if (adjustNewError) {
-                    // Attempt to clean up the created product if stock adjustment fails
-                    await supabase.from('products').delete().eq('id', newProduct.id);
-                    throw new Error(`Ajustando stock para nuevo producto ${product.code}: ${adjustNewError.message}`);
+                    // This is not ideal, but we log it. The product was created.
+                    console.error(`Error al registrar en Kardex para nuevo producto ${product.código}: ${adjustNewError.message}`);
                 }
                 createdCount++;
             }

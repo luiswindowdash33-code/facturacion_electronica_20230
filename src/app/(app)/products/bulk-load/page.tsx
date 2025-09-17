@@ -70,24 +70,24 @@ export default function BulkLoadPage() {
             const json = xlsx.utils.sheet_to_json(worksheet);
             
             // Validate and parse data
-            const productsToUpload = json.map((row: any) => {
+            const productsToUpload = json.map((row: any, index: number) => {
                 const requiredFields = ['código', 'descripción', 'costo_unitario', 'cantidad', 'precio', 'afectacion_igv'];
                 for(const field of requiredFields) {
-                    if (row[field] === undefined || row[field] === null || row[field] === '') {
-                         throw new Error(`La fila con código '${row['código'] || 'N/A'}' tiene el campo requerido '${field}' vacío.`);
+                    if (row[field] === undefined || row[field] === null || String(row[field]).trim() === '') {
+                         throw new Error(`Fila ${index + 2}: El campo requerido '${field}' está vacío.`);
                     }
                 }
                 
                 return {
-                    code: String(row['código']),
-                    description: String(row['descripción']),
+                    código: String(row['código']),
+                    descripción: String(row['descripción']),
                     costo_unitario: Number(row['costo_unitario']),
                     cantidad: Number(row['cantidad']),
-                    price: Number(row['precio']),
-                    igv_type: String(row['afectacion_igv']),
-                    category: row['categoria'] ? String(row['categoria']) : null,
-                    box_price: row['precio_caja'] ? Number(row['precio_caja']) : null,
-                    box_units: row['unidades_caja'] ? Number(row['unidades_caja']) : null,
+                    precio: Number(row['precio']),
+                    afectacion_igv: String(row['afectacion_igv']),
+                    categoria: row['categoria'] ? String(row['categoria']) : null,
+                    precio_caja: row['precio_caja'] ? Number(row['precio_caja']) : null,
+                    unidades_caja: row['unidades_caja'] ? Number(row['unidades_caja']) : null,
                 };
             });
 
