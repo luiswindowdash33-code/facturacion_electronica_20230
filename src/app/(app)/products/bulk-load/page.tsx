@@ -5,7 +5,7 @@ import { useState, useRef } from 'react';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Download, Upload, Loader2, FileCheck, AlertTriangle, FileX, CheckCircle, PlusCircle, RefreshCw } from 'lucide-react';
+import { Download, Upload, Loader2, FileCheck, AlertTriangle, FileX, CheckCircle, RefreshCw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { downloadExcelTemplate, bulkCreateOrUpdateProducts } from '../actions';
 import * as xlsx from 'xlsx';
@@ -71,20 +71,23 @@ export default function BulkLoadPage() {
             
             // Validate and parse data
             const productsToUpload = json.map((row: any) => {
-                // Basic validation
-                if (!row.code || !row.description || row.costo_unitario == null || row.cantidad == null || row.price == null || !row.igv_type) {
-                    throw new Error(`La fila con código '${row.code || 'N/A'}' tiene campos requeridos vacíos.`);
+                const requiredFields = ['código', 'descripción', 'costo_unitario', 'cantidad', 'precio', 'afectacion_igv'];
+                for(const field of requiredFields) {
+                    if (row[field] === undefined || row[field] === null || row[field] === '') {
+                         throw new Error(`La fila con código '${row['código'] || 'N/A'}' tiene el campo requerido '${field}' vacío.`);
+                    }
                 }
+                
                 return {
-                    code: String(row.code),
-                    description: String(row.description),
-                    costo_unitario: Number(row.costo_unitario),
-                    cantidad: Number(row.cantidad),
-                    price: Number(row.price),
-                    igv_type: String(row.igv_type),
-                    category: row.category ? String(row.category) : null,
-                    box_price: row.box_price ? Number(row.box_price) : null,
-                    box_units: row.unidades_caja ? Number(row.unidades_caja) : null,
+                    code: String(row['código']),
+                    description: String(row['descripción']),
+                    costo_unitario: Number(row['costo_unitario']),
+                    cantidad: Number(row['cantidad']),
+                    price: Number(row['precio']),
+                    igv_type: String(row['afectacion_igv']),
+                    category: row['categoria'] ? String(row['categoria']) : null,
+                    box_price: row['precio_caja'] ? Number(row['precio_caja']) : null,
+                    box_units: row['unidades_caja'] ? Number(row['unidades_caja']) : null,
                 };
             });
 

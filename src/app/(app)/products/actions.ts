@@ -34,7 +34,9 @@ export async function createProduct(productData: any) {
             p_code: productData.code,
             p_description: productData.description,
             p_igv_type: productData.igv_type,
-            p_price: productData.price
+            p_price: productData.price,
+            p_costo_unitario: 0, // Se inicializa en 0
+            p_stock: 0 // Se inicializa en 0
         });
 
         if (error) throw error;
@@ -59,6 +61,7 @@ export async function updateProduct(id: number, productData: any) {
             p_description: productData.description,
             p_igv_type: productData.igv_type,
             p_price: productData.price
+            // costo_unitario y stock no se actualizan aquí
         });
 
         if (error) throw error;
@@ -108,8 +111,8 @@ export async function adjustStock(productId: number, quantity: number, movementT
 export async function downloadExcelTemplate() {
     const xlsx = await import('xlsx');
     const headers = [
-        "code", "description", "costo_unitario", "cantidad", 
-        "price", "igv_type", "category", "box_price", "box_units"
+        "código", "descripción", "costo_unitario", "cantidad", 
+        "precio", "afectacion_igv", "categoria", "precio_caja", "unidades_caja"
     ];
     const ws = xlsx.utils.aoa_to_sheet([headers]);
     const wb = xlsx.utils.book_new();
