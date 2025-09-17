@@ -39,7 +39,7 @@ function KpiCard({
     comparisonValue?: number,
     comparisonLabel?: string,
 }) {
-    const hasComparison = typeof comparisonValue === 'number';
+    const hasComparison = typeof comparisonValue === 'number' && !isNaN(comparisonValue);
     const isPositive = hasComparison && comparisonValue >= 0;
     const isNeutral = hasComparison && comparisonValue === 0;
     const TrendIcon = isPositive ? TrendingUp : TrendingDown;
@@ -53,12 +53,12 @@ function KpiCard({
             <CardContent>
                 <div className="text-2xl font-bold">{formatFn(value)}</div>
                  {hasComparison && (
-                    <div className="flex items-center text-xs text-muted-foreground">
+                    <div className="flex items-center text-xs text-muted-foreground mt-1">
                         <span className={`flex items-center gap-1 font-semibold ${isNeutral ? 'text-muted-foreground' : isPositive ? 'text-green-600' : 'text-red-600'}`}>
                             {isNeutral ? <Minus className="h-4 w-4" /> : <TrendIcon className="h-4 w-4" />}
                             {comparisonValue.toFixed(1)}%
                         </span>
-                        <span className="ml-2">{comparisonLabel}</span>
+                        <span className="ml-2 truncate">{comparisonLabel}</span>
                     </div>
                 )}
             </CardContent>
@@ -143,7 +143,7 @@ function SalesTrendChart() {
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     </div>
                 ) : (
-                    <ResponsiveContainer width="100%" height={300}>
+                    <ChartContainer config={{}} className="h-[300px] w-full">
                         <LineChart accessibilityLayer data={data} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
                             <CartesianGrid vertical={false} />
                             <XAxis 
@@ -159,7 +159,7 @@ function SalesTrendChart() {
                             <Line dataKey="Ventas" type="monotone" stroke="var(--color-chart-2)" strokeWidth={2} dot={false} />
                             <Line dataKey="Ganancia" type="monotone" stroke="var(--color-chart-1)" strokeWidth={2} dot={false} />
                         </LineChart>
-                    </ResponsiveContainer>
+                    </ChartContainer>
                 )}
             </CardContent>
         </Card>
@@ -237,7 +237,7 @@ export default function DashboardProPage() {
                         <KpiCard title="Ventas Totales (sin IGV)" value={data.kpis.totalSales} icon={DollarSign} formatFn={formatCurrency} comparisonValue={data.kpis.totalSales_comparison} />
                         <KpiCard title="Ganancia Bruta" value={data.kpis.grossProfit} icon={TrendingUp} formatFn={formatCurrency} comparisonValue={data.kpis.grossProfit_comparison} />
                         <KpiCard title="Costo de Mercadería (CMV)" value={data.kpis.cogs} icon={Coins} formatFn={formatCurrency} comparisonValue={data.kpis.cogs_comparison} />
-                        <KpiCard title="Margen de Ganancia" value={data.kpis.profitMargin} icon={Percent} formatFn={formatPercentage} comparisonValue={data.kpis.profitMargin_comparison}/>
+                        <KpiCard title="Margen de Ganancia" value={data.kpis.profitMargin} icon={Percent} formatFn={formatPercentage} comparisonValue={data.kpis.profitMargin_comparison} comparisonLabel="pts. vs período anterior" />
                     </div>
                     
                     <SalesTrendChart />
@@ -249,15 +249,15 @@ export default function DashboardProPage() {
                                 <CardDescription>Desglose de ingresos por categoría de producto.</CardDescription>
                             </CardHeader>
                              <CardContent>
-                                <ResponsiveContainer width="100%" height={250}>
+                                <ChartContainer config={{}} className="h-[250px] w-full">
                                      <BarChart accessibilityLayer data={data.charts.byCategory} layout="vertical" margin={{ left: 20, right: 20, top: 5, bottom: 5 }}>
                                         <CartesianGrid horizontal={false} />
                                         <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={100} className="text-xs" />
                                         <XAxis type="number" dataKey="value" hide />
-                                        <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatCurrency(value as number)} />} />
+                                        <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatCurrency(value as number)} hideIndicator />} />
                                         <Bar dataKey="value" fill="var(--color-chart-2)" radius={4} />
                                     </BarChart>
-                                 </ResponsiveContainer>
+                                 </ChartContainer>
                             </CardContent>
                         </Card>
                         <Card>
@@ -266,15 +266,15 @@ export default function DashboardProPage() {
                                 <CardDescription>Productos que generan la mayor ganancia bruta en soles.</CardDescription>
                             </CardHeader>
                              <CardContent>
-                                <ResponsiveContainer width="100%" height={250}>
+                                <ChartContainer config={{}} className="h-[250px] w-full">
                                       <BarChart accessibilityLayer data={data.charts.mostProfitable} layout="vertical" margin={{ left: 20, right: 20, top: 5, bottom: 5 }}>
                                         <CartesianGrid horizontal={false} />
                                         <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} className="text-xs" />
                                         <XAxis type="number" dataKey="Ganancia" hide />
-                                        <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatCurrency(value as number)} />} />
+                                        <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatCurrency(value as number)} hideIndicator />} />
                                         <Bar dataKey="Ganancia" fill="var(--color-chart-1)" radius={4} />
                                     </BarChart>
-                                </ResponsiveContainer>
+                                </ChartContainer>
                             </CardContent>
                         </Card>
                     </div>
@@ -283,5 +283,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
-    
