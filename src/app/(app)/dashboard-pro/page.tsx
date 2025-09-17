@@ -5,12 +5,10 @@ import * as React from 'react';
 import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
-import { Search, Loader2, AlertTriangle, CalendarIcon, TrendingUp, Coins, Percent, DollarSign } from "lucide-react";
-import { format, subDays, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Loader2, AlertTriangle, TrendingUp, Coins, Percent, DollarSign } from "lucide-react";
+import { format, subDays, startOfMonth, endOfMonth, startOfYear, endOfYear, startOfWeek, endOfWeek, subMonths } from "date-fns";
 import { es } from 'date-fns/locale';
-import { cn } from "@/lib/utils";
 import type { DateRange } from "react-day-picker";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, Tooltip, Legend, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
@@ -18,6 +16,13 @@ import { getDashboardData } from './actions';
 
 const formatCurrency = (value: number) => `S/ ${value.toLocaleString('es-PE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 const formatPercentage = (value: number) => `${value.toFixed(1)}%`;
+
+const dateRanges: { [key: string]: { label: string, range: () => { from: Date, to: Date } } } = {
+    'last_7_days': { label: 'Últimos 7 días', range: () => ({ from: subDays(new Date(), 6), to: new Date() }) },
+    'last_30_days': { label: 'Últimos 30 días', range: () => ({ from: subDays(new Date(), 29), to: new Date() }) },
+    'this_month': { label: 'Este Mes', range: () => ({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) }) },
+    'last_month': { label: 'Mes Pasado', range: () => ({ from: startOfMonth(subMonths(new Date(), 1)), to: endOfMonth(subMonths(new Date(), 1)) }) },
+};
 
 function KpiCard({ title, value, icon: Icon, formatFn = (v: number) => v.toString() }: { title: string, value: number, icon: React.ElementType, formatFn?: (v: number) => string }) {
     return (
@@ -33,39 +38,51 @@ function KpiCard({ title, value, icon: Icon, formatFn = (v: number) => v.toStrin
     );
 }
 
-function SalesTrendChart({ allChartData }: { allChartData: any[] }) {
+function SalesTrendChart() {
     const [timeRange, setTimeRange] = useState<'30d' | 'this_month' | 'this_year'>('30d');
+    const [data, setData] = useState<any[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
 
-    const filteredData = React.useMemo(() => {
-        const now = new Date();
-        if (timeRange === 'this_month') {
-            const start = startOfMonth(now);
-            return allChartData.filter(d => new Date(d.fullDate) >= start);
+    const fetchData = async (rangeType: '30d' | 'this_month' | 'this_year') => {
+        setIsLoading(true);
+        let dateRange: { from: Date, to: Date };
+        if (rangeType === 'this_month') {
+            dateRange = { from: startOfMonth(new Date()), to: new Date() };
+        } else if (rangeType === 'this_year') {
+            dateRange = { from: startOfYear(new Date()), to: new Date() };
+        } else {
+            dateRange = { from: subDays(new Date(), 29), to: new Date() };
         }
-        if (timeRange === 'this_year') {
-            const start = startOfYear(now);
+
+        const result = await getDashboardData(dateRange);
+        
+        let chartData = result.charts.trend;
+
+        if (rangeType === 'this_year') {
             const monthlyData: { [key: string]: { Ventas: number, Ganancia: number } } = {};
-            allChartData.forEach(d => {
-                const date = new Date(d.fullDate);
-                if (date >= start) {
-                    const month = format(date, 'MMM', { locale: es });
-                    if (!monthlyData[month]) {
-                        monthlyData[month] = { Ventas: 0, Ganancia: 0 };
-                    }
-                    monthlyData[month].Ventas += d.Ventas;
-                    monthlyData[month].Ganancia += d.Ganancia;
+            chartData.forEach(d => {
+                const month = format(new Date(d.fullDate), 'MMM', { locale: es });
+                if (!monthlyData[month]) {
+                    monthlyData[month] = { Ventas: 0, Ganancia: 0 };
                 }
+                monthlyData[month].Ventas += d.Ventas;
+                monthlyData[month].Ganancia += d.Ganancia;
             });
-            return Object.entries(monthlyData).map(([name, values]) => ({
+             chartData = Object.entries(monthlyData).map(([name, values]) => ({
                 date: name.charAt(0).toUpperCase() + name.slice(1),
                 ...values
             }));
         }
-        // Default to last 30 days from original data
-        return allChartData.slice(-30);
-    }, [allChartData, timeRange]);
+        
+        setData(chartData);
+        setIsLoading(false);
+    };
 
-    const tickInterval = Math.max(1, Math.floor(filteredData.length / 7));
+    useEffect(() => {
+        fetchData(timeRange);
+    }, [timeRange]);
+
+    const tickInterval = Math.max(1, Math.floor(data.length / 7));
 
     return (
         <Card>
@@ -81,62 +98,53 @@ function SalesTrendChart({ allChartData }: { allChartData: any[] }) {
                 </div>
             </CardHeader>
             <CardContent>
-                <ChartContainer config={{}} className="h-[300px] w-full">
-                    <LineChart accessibilityLayer data={filteredData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
-                        <CartesianGrid vertical={false} />
-                        <XAxis 
-                            dataKey="date" 
-                            tickLine={false} 
-                            axisLine={false} 
-                            tickMargin={8}
-                            interval={timeRange !== 'this_year' ? tickInterval : 0}
-                        />
-                        <YAxis tickFormatter={(value) => `S/${value / 1000}k`} />
-                        <Tooltip content={<ChartTooltipContent indicator="dot" formatter={(value) => formatCurrency(value as number)} />} />
-                        <Legend />
-                        <Line dataKey="Ventas" type="monotone" stroke="var(--color-chart-2)" strokeWidth={2} dot={false} />
-                        <Line dataKey="Ganancia" type="monotone" stroke="var(--color-chart-1)" strokeWidth={2} dot={false} />
-                    </LineChart>
-                </ChartContainer>
+                {isLoading ? (
+                     <div className="flex items-center justify-center h-[300px]">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    </div>
+                ) : (
+                    <ChartContainer config={{}} className="h-[300px] w-full">
+                        <LineChart accessibilityLayer data={data} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+                            <CartesianGrid vertical={false} />
+                            <XAxis 
+                                dataKey="date" 
+                                tickLine={false} 
+                                axisLine={false} 
+                                tickMargin={8}
+                                interval={timeRange !== 'this_year' ? tickInterval : 0}
+                            />
+                            <YAxis tickFormatter={(value) => `S/${value / 1000}k`} />
+                            <Tooltip content={<ChartTooltipContent indicator="dot" formatter={(value) => formatCurrency(value as number)} />} />
+                            <Legend />
+                            <Line dataKey="Ventas" type="monotone" stroke="var(--color-chart-2)" strokeWidth={2} dot={false} />
+                            <Line dataKey="Ganancia" type="monotone" stroke="var(--color-chart-1)" strokeWidth={2} dot={false} />
+                        </LineChart>
+                    </ChartContainer>
+                )}
             </CardContent>
         </Card>
     );
 }
 
-
 export default function DashboardProPage() {
-    const [date, setDate] = useState<DateRange | undefined>({ 
-        from: subDays(new Date(), 29), 
-        to: new Date() 
-    });
+    const [period, setPeriod] = useState<string>('last_30_days');
     const [data, setData] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const handleGenerateReport = async (range?: DateRange) => {
-        const dateRange = range || date;
-        if (!dateRange?.from || !dateRange?.to) {
-            setError("Por favor, seleccione un rango de fechas válido.");
-            return;
-        }
+    const handleGenerateReport = async (newPeriod: string) => {
+        const rangeGenerator = dateRanges[newPeriod];
+        if (!rangeGenerator) return;
+
+        const dateRange = rangeGenerator.range();
+        
         setIsLoading(true);
         setError(null);
         setData(null);
+
         try {
-            // Siempre pedimos los datos de todo el año para el gráfico de tendencias.
-            const trendRange = { from: startOfYear(new Date()), to: endOfYear(new Date()) };
-            const result = await getDashboardData({ from: dateRange.from, to: dateRange.to });
-            const trendResult = await getDashboardData(trendRange);
-
-            setData({
-                kpis: result.kpis,
-                charts: {
-                    trend: trendResult.charts.trend, // Usamos los datos de todo el año para el gráfico de tendencias
-                    byCategory: result.charts.byCategory,
-                    mostProfitable: result.charts.mostProfitable,
-                }
-            });
-
+            const result = await getDashboardData(dateRange);
+            setData(result);
         } catch (e: any) {
             setError(e.message || "Ocurrió un error al generar el dashboard.");
         } finally {
@@ -145,17 +153,8 @@ export default function DashboardProPage() {
     };
     
     useEffect(() => {
-        handleGenerateReport();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-    
-    const handleDateChange = (newDate: DateRange | undefined) => {
-        setDate(newDate);
-        if(newDate?.from && newDate?.to) {
-            handleGenerateReport(newDate);
-        }
-    }
-
+        handleGenerateReport(period);
+    }, [period]);
 
     return (
         <div className="flex flex-col gap-6 p-4 md:p-8">
@@ -164,25 +163,17 @@ export default function DashboardProPage() {
                     <h1 className="text-3xl font-bold tracking-tight">Dashboard de Negocio</h1>
                     <p className="text-muted-foreground">Análisis de ventas, rentabilidad y tendencias.</p>
                 </div>
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                    <Popover>
-                        <PopoverTrigger asChild>
-                            <Button
-                                id="date"
-                                variant={"outline"}
-                                className={cn("w-full sm:w-[260px] justify-start text-left font-normal", !date && "text-muted-foreground")}
-                            >
-                                <CalendarIcon className="mr-2 h-4 w-4" />
-                                {date?.from ? (date.to ? (<>{format(date.from, "dd LLL, y", { locale: es })} - {format(date.to, "dd LLL, y", { locale: es })}</>) : (format(date.from, "dd LLL, y", { locale: es }))) : (<span>Seleccionar rango</span>)}
-                            </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="end">
-                            <Calendar initialFocus mode="range" defaultMonth={date?.from} selected={date} onSelect={handleDateChange} numberOfMonths={2} locale={es} />
-                        </PopoverContent>
-                    </Popover>
-                    <Button className="w-full sm:w-auto" onClick={() => handleGenerateReport()} disabled={isLoading}>
-                        {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-                    </Button>
+                 <div className="w-full sm:w-auto">
+                    <Select value={period} onValueChange={setPeriod}>
+                        <SelectTrigger className="w-full sm:w-[180px]">
+                            <SelectValue placeholder="Seleccionar período" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {Object.entries(dateRanges).map(([key, { label }]) => (
+                                <SelectItem key={key} value={key}>{label}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                 </div>
             </header>
 
@@ -209,7 +200,7 @@ export default function DashboardProPage() {
                         <KpiCard title="Margen de Ganancia" value={data.kpis.profitMargin} icon={Percent} formatFn={formatPercentage} />
                     </div>
                     
-                    <SalesTrendChart allChartData={data.charts.trend} />
+                    <SalesTrendChart />
                     
                      <div className="grid gap-6 md:grid-cols-2">
                          <Card>
