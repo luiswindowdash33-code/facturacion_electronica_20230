@@ -12,7 +12,7 @@ import { format, subDays, startOfMonth, endOfMonth, startOfYear, endOfYear } fro
 import { es } from 'date-fns/locale';
 import { cn } from "@/lib/utils";
 import type { DateRange } from "react-day-picker";
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Line, LineChart, Tooltip, Legend, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { getDashboardData } from './actions';
 
@@ -33,19 +33,19 @@ function KpiCard({ title, value, icon: Icon, formatFn = (v: number) => v.toStrin
     );
 }
 
-function SalesTrendChart({ chartData }: { chartData: any[] }) {
+function SalesTrendChart({ allChartData }: { allChartData: any[] }) {
     const [timeRange, setTimeRange] = useState<'30d' | 'this_month' | 'this_year'>('30d');
 
     const filteredData = React.useMemo(() => {
         const now = new Date();
         if (timeRange === 'this_month') {
             const start = startOfMonth(now);
-            return chartData.filter(d => new Date(d.fullDate) >= start);
+            return allChartData.filter(d => new Date(d.fullDate) >= start);
         }
         if (timeRange === 'this_year') {
             const start = startOfYear(now);
             const monthlyData: { [key: string]: { Ventas: number, Ganancia: number } } = {};
-            chartData.forEach(d => {
+            allChartData.forEach(d => {
                 const date = new Date(d.fullDate);
                 if (date >= start) {
                     const month = format(date, 'MMM', { locale: es });
@@ -62,10 +62,10 @@ function SalesTrendChart({ chartData }: { chartData: any[] }) {
             }));
         }
         // Default to last 30 days from original data
-        return chartData;
-    }, [chartData, timeRange]);
+        return allChartData.slice(-30);
+    }, [allChartData, timeRange]);
 
-    const tickInterval = Math.max(1, Math.floor(filteredData.length / 10));
+    const tickInterval = Math.max(1, Math.floor(filteredData.length / 7));
 
     return (
         <Card>
@@ -75,7 +75,7 @@ function SalesTrendChart({ chartData }: { chartData: any[] }) {
                     <CardDescription>Evolución de ingresos y rentabilidad.</CardDescription>
                 </div>
                 <div className="flex gap-2">
-                     <Button size="sm" variant={timeRange === '30d' ? 'default' : 'outline'} onClick={() => setTimeRange('30d')}>Últimos 30 días</Button>
+                    <Button size="sm" variant={timeRange === '30d' ? 'default' : 'outline'} onClick={() => setTimeRange('30d')}>Últimos 30 días</Button>
                     <Button size="sm" variant={timeRange === 'this_month' ? 'default' : 'outline'} onClick={() => setTimeRange('this_month')}>Este Mes</Button>
                     <Button size="sm" variant={timeRange === 'this_year' ? 'default' : 'outline'} onClick={() => setTimeRange('this_year')}>Este Año</Button>
                 </div>
@@ -123,8 +123,20 @@ export default function DashboardProPage() {
         setError(null);
         setData(null);
         try {
+            // Siempre pedimos los datos de todo el año para el gráfico de tendencias.
+            const trendRange = { from: startOfYear(new Date()), to: endOfYear(new Date()) };
             const result = await getDashboardData({ from: dateRange.from, to: dateRange.to });
-            setData(result);
+            const trendResult = await getDashboardData(trendRange);
+
+            setData({
+                kpis: result.kpis,
+                charts: {
+                    trend: trendResult.charts.trend, // Usamos los datos de todo el año para el gráfico de tendencias
+                    byCategory: result.charts.byCategory,
+                    mostProfitable: result.charts.mostProfitable,
+                }
+            });
+
         } catch (e: any) {
             setError(e.message || "Ocurrió un error al generar el dashboard.");
         } finally {
@@ -197,7 +209,7 @@ export default function DashboardProPage() {
                         <KpiCard title="Margen de Ganancia" value={data.kpis.profitMargin} icon={Percent} formatFn={formatPercentage} />
                     </div>
                     
-                    <SalesTrendChart chartData={data.charts.trend} />
+                    <SalesTrendChart allChartData={data.charts.trend} />
                     
                      <div className="grid gap-6 md:grid-cols-2">
                          <Card>
@@ -240,3 +252,5 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+    
