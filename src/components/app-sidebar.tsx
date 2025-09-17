@@ -111,7 +111,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
                   <SidebarMenuItem key={link.href}>
                     <SidebarMenuButton
                       asChild
-                      isActive={pathname.startsWith(link.href)}
+                      isActive={pathname === link.href}
                       onClick={handleLinkClick}
                     >
                       <Link href={link.href}>
