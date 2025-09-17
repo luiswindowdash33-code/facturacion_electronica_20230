@@ -20,12 +20,16 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }) {
 
     const invoiceSerials = [...new Set(movements?.map(m => m.related_invoice).filter(Boolean) as string[])];
     
-    const { data: invoiceItems, error: invoiceItemsError } = await supabase
-        .from('DETALLE_PRODUCTOS')
-        .select('serie_correlativo_factura, total_linea, cantidad')
-        .in('serie_correlativo_factura', invoiceSerials);
+    let allInvoiceItems: any[] = [];
+    if (invoiceSerials.length > 0) {
+        const { data: invoiceItems, error: invoiceItemsError } = await supabase
+            .from('DETALLE_PRODUCTOS')
+            .select('serie_correlativo_factura, total_linea, cantidad')
+            .in('serie_correlativo_factura', invoiceSerials);
 
-    if (invoiceItemsError) throw new Error(`Error al obtener detalles de facturas: ${invoiceItemsError.message}`);
+        if (invoiceItemsError) throw new Error(`Error al obtener detalles de facturas: ${invoiceItemsError.message}`);
+        allInvoiceItems = invoiceItems;
+    }
     
     // -- Lógica de cálculo --
     const productAnalysis: { [key: number]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number } } = {};
@@ -50,20 +54,19 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }) {
         if (movement.movement_type === 'venta') {
             productAnalysis[productId].totalCost += quantity * costAtTimeOfSale;
             productAnalysis[productId].totalSold += quantity;
+            
+            const invoiceItem = allInvoiceItems.find(i => i.serie_correlativo_factura === movement.related_invoice);
+            if (invoiceItem) {
+                 productAnalysis[productId].totalRevenue += invoiceItem.total_linea;
+            }
+
         } else if (movement.movement_type === 'devolucion') {
             productAnalysis[productId].totalCost -= quantity * costAtTimeOfSale;
             productAnalysis[productId].totalSold -= quantity;
-        }
-    }
-    
-    if(invoiceItems) {
-        for (const item of invoiceItems) {
-            const movement = movements?.find(m => m.related_invoice === item.serie_correlativo_factura);
-            if (movement && movement.product_id) {
-                const productId = movement.product_id;
-                if(productAnalysis[productId]) {
-                    productAnalysis[productId].totalRevenue += item.total_linea;
-                }
+
+            const invoiceItem = allInvoiceItems.find(i => i.serie_correlativo_factura === movement.related_invoice);
+            if (invoiceItem) {
+                 productAnalysis[productId].totalRevenue -= invoiceItem.total_linea;
             }
         }
     }
@@ -91,7 +94,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }) {
         if(movement.movement_type === 'venta') {
             const day = format(new Date(movement.created_at), 'yyyy-MM-dd');
             if (salesByDay[day]) {
-                const invoiceItem = invoiceItems?.find(i => i.serie_correlativo_factura === movement.related_invoice);
+                const invoiceItem = allInvoiceItems.find(i => i.serie_correlativo_factura === movement.related_invoice);
                 const saleAmount = invoiceItem?.total_linea || 0;
                 const costAmount = (movement.costo_unitario_al_momento || 0) * Math.abs(movement.quantity);
                 salesByDay[day].sales += saleAmount;
@@ -100,6 +103,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }) {
         }
     }
     const trendChartData = Object.entries(salesByDay).map(([date, values]) => ({
+        fullDate: date,
         date: format(new Date(date), 'dd MMM'),
         Ventas: values.sales,
         Ganancia: values.profit

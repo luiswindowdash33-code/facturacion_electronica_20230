@@ -8,11 +8,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Search, Loader2, AlertTriangle, CalendarIcon, TrendingUp, Coins, Percent, DollarSign } from "lucide-react";
-import { format, subDays } from "date-fns";
+import { format, subDays, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
 import { es } from 'date-fns/locale';
 import { cn } from "@/lib/utils";
 import type { DateRange } from "react-day-picker";
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { getDashboardData } from './actions';
 
@@ -33,6 +33,77 @@ function KpiCard({ title, value, icon: Icon, formatFn = (v: number) => v.toStrin
     );
 }
 
+function SalesTrendChart({ chartData }: { chartData: any[] }) {
+    const [timeRange, setTimeRange] = useState<'30d' | 'this_month' | 'this_year'>('30d');
+
+    const filteredData = React.useMemo(() => {
+        const now = new Date();
+        if (timeRange === 'this_month') {
+            const start = startOfMonth(now);
+            return chartData.filter(d => new Date(d.fullDate) >= start);
+        }
+        if (timeRange === 'this_year') {
+            const start = startOfYear(now);
+            const monthlyData: { [key: string]: { Ventas: number, Ganancia: number } } = {};
+            chartData.forEach(d => {
+                const date = new Date(d.fullDate);
+                if (date >= start) {
+                    const month = format(date, 'MMM', { locale: es });
+                    if (!monthlyData[month]) {
+                        monthlyData[month] = { Ventas: 0, Ganancia: 0 };
+                    }
+                    monthlyData[month].Ventas += d.Ventas;
+                    monthlyData[month].Ganancia += d.Ganancia;
+                }
+            });
+            return Object.entries(monthlyData).map(([name, values]) => ({
+                date: name.charAt(0).toUpperCase() + name.slice(1),
+                ...values
+            }));
+        }
+        // Default to last 30 days from original data
+        return chartData;
+    }, [chartData, timeRange]);
+
+    const tickInterval = Math.max(1, Math.floor(filteredData.length / 10));
+
+    return (
+        <Card>
+            <CardHeader className="flex-row items-center justify-between">
+                <div>
+                    <CardTitle>Tendencia de Ventas y Ganancias</CardTitle>
+                    <CardDescription>Evolución de ingresos y rentabilidad.</CardDescription>
+                </div>
+                <div className="flex gap-2">
+                     <Button size="sm" variant={timeRange === '30d' ? 'default' : 'outline'} onClick={() => setTimeRange('30d')}>Últimos 30 días</Button>
+                    <Button size="sm" variant={timeRange === 'this_month' ? 'default' : 'outline'} onClick={() => setTimeRange('this_month')}>Este Mes</Button>
+                    <Button size="sm" variant={timeRange === 'this_year' ? 'default' : 'outline'} onClick={() => setTimeRange('this_year')}>Este Año</Button>
+                </div>
+            </CardHeader>
+            <CardContent>
+                <ChartContainer config={{}} className="h-[300px] w-full">
+                    <LineChart accessibilityLayer data={filteredData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+                        <CartesianGrid vertical={false} />
+                        <XAxis 
+                            dataKey="date" 
+                            tickLine={false} 
+                            axisLine={false} 
+                            tickMargin={8}
+                            interval={timeRange !== 'this_year' ? tickInterval : 0}
+                        />
+                        <YAxis tickFormatter={(value) => `S/${value / 1000}k`} />
+                        <Tooltip content={<ChartTooltipContent indicator="dot" formatter={(value) => formatCurrency(value as number)} />} />
+                        <Legend />
+                        <Line dataKey="Ventas" type="monotone" stroke="var(--color-chart-2)" strokeWidth={2} dot={false} />
+                        <Line dataKey="Ganancia" type="monotone" stroke="var(--color-chart-1)" strokeWidth={2} dot={false} />
+                    </LineChart>
+                </ChartContainer>
+            </CardContent>
+        </Card>
+    );
+}
+
+
 export default function DashboardProPage() {
     const [date, setDate] = useState<DateRange | undefined>({ 
         from: subDays(new Date(), 29), 
@@ -42,8 +113,9 @@ export default function DashboardProPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const handleGenerateReport = async () => {
-        if (!date?.from || !date?.to) {
+    const handleGenerateReport = async (range?: DateRange) => {
+        const dateRange = range || date;
+        if (!dateRange?.from || !dateRange?.to) {
             setError("Por favor, seleccione un rango de fechas válido.");
             return;
         }
@@ -51,7 +123,7 @@ export default function DashboardProPage() {
         setError(null);
         setData(null);
         try {
-            const result = await getDashboardData({ from: date.from, to: date.to });
+            const result = await getDashboardData({ from: dateRange.from, to: dateRange.to });
             setData(result);
         } catch (e: any) {
             setError(e.message || "Ocurrió un error al generar el dashboard.");
@@ -62,7 +134,16 @@ export default function DashboardProPage() {
     
     useEffect(() => {
         handleGenerateReport();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+    
+    const handleDateChange = (newDate: DateRange | undefined) => {
+        setDate(newDate);
+        if(newDate?.from && newDate?.to) {
+            handleGenerateReport(newDate);
+        }
+    }
+
 
     return (
         <div className="flex flex-col gap-6 p-4 md:p-8">
@@ -84,10 +165,10 @@ export default function DashboardProPage() {
                             </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0" align="end">
-                            <Calendar initialFocus mode="range" defaultMonth={date?.from} selected={date} onSelect={setDate} numberOfMonths={2} locale={es} />
+                            <Calendar initialFocus mode="range" defaultMonth={date?.from} selected={date} onSelect={handleDateChange} numberOfMonths={2} locale={es} />
                         </PopoverContent>
                     </Popover>
-                    <Button className="w-full sm:w-auto" onClick={handleGenerateReport} disabled={isLoading}>
+                    <Button className="w-full sm:w-auto" onClick={() => handleGenerateReport()} disabled={isLoading}>
                         {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                     </Button>
                 </div>
@@ -115,24 +196,9 @@ export default function DashboardProPage() {
                         <KpiCard title="Costo de Mercadería (CMV)" value={data.kpis.cogs} icon={Coins} formatFn={formatCurrency} />
                         <KpiCard title="Margen de Ganancia" value={data.kpis.profitMargin} icon={Percent} formatFn={formatPercentage} />
                     </div>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Tendencia de Ventas y Ganancias</CardTitle>
-                            <CardDescription>Evolución de ingresos y rentabilidad en el período seleccionado.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <ChartContainer config={{}} className="h-[300px] w-full">
-                                <LineChart accessibilityLayer data={data.charts.trend} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
-                                    <CartesianGrid vertical={false} />
-                                    <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={(value) => value} />
-                                    <YAxis tickFormatter={(value) => `S/${value/1000}k`} />
-                                    <Tooltip content={<ChartTooltipContent indicator="dot" formatter={(value) => formatCurrency(value as number)} />} />
-                                    <Line dataKey="Ventas" type="monotone" stroke="var(--color-chart-2)" strokeWidth={2} dot={false} />
-                                    <Line dataKey="Ganancia" type="monotone" stroke="var(--color-chart-1)" strokeWidth={2} dot={false} />
-                                </LineChart>
-                            </ChartContainer>
-                        </CardContent>
-                    </Card>
+                    
+                    <SalesTrendChart chartData={data.charts.trend} />
+                    
                      <div className="grid gap-6 md:grid-cols-2">
                          <Card>
                             <CardHeader>
