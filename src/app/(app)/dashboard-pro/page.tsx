@@ -90,7 +90,7 @@ function SalesTrendChart() {
         }
 
         try {
-          const result = await getDashboardData(dateRange);
+          const result = await getDashboardData(dateRange, 5, 5, 5);
         
           let chartData = result.charts.trend;
 
@@ -306,9 +306,13 @@ export default function DashboardProPage() {
                         <Card>
                             <Tabs defaultValue="lowStock" className="w-full">
                                 <CardHeader className="flex-row items-start justify-between gap-4">
-                                    <TabsList>
-                                        <TabsTrigger value="lowStock">Bajo Stock</TabsTrigger>
-                                        <TabsTrigger value="noMovement">Sin Movimiento</TabsTrigger>
+                                     <TabsList className="bg-slate-900 rounded-lg">
+                                        <TabsTrigger value="lowStock" className="text-white data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none rounded-md">
+                                            Bajo Stock
+                                        </TabsTrigger>
+                                        <TabsTrigger value="noMovement" className="text-white data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none rounded-md">
+                                            Sin Movimiento
+                                        </TabsTrigger>
                                     </TabsList>
                                 </CardHeader>
                                 <TabsContent value="lowStock">
@@ -381,7 +385,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
-    
-
-    
