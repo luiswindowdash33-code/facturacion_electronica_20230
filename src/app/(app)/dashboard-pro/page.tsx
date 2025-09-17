@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus } from "lucide-react";
 import { format, subDays, startOfMonth, endOfMonth, startOfYear, endOfYear, startOfWeek, endOfWeek, subMonths } from "date-fns";
 import { es } from 'date-fns/locale';
-import { Bar, BarChart, CartesianGrid, Line, LineChart, Tooltip, Legend, XAxis, YAxis, ResponsiveContainer } from 'recharts';
+import { Bar, BarChart, Line, LineChart, Tooltip, Legend, XAxis, YAxis, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { getDashboardData } from './actions';
 
@@ -53,12 +53,12 @@ function KpiCard({
             <CardContent>
                 <div className="text-2xl font-bold">{formatFn(value)}</div>
                  {hasComparison && (
-                    <div className="flex items-center text-xs text-muted-foreground mt-1">
+                    <div className="flex items-center text-sm mt-2">
                         <span className={`flex items-center gap-1 font-semibold ${isNeutral ? 'text-muted-foreground' : isPositive ? 'text-green-600' : 'text-red-600'}`}>
                             {isNeutral ? <Minus className="h-4 w-4" /> : <TrendIcon className="h-4 w-4" />}
                             {comparisonValue.toFixed(1)}%
                         </span>
-                        <span className="ml-2 truncate">{comparisonLabel}</span>
+                        <span className="ml-2 text-orange-500 truncate">{comparisonLabel}</span>
                     </div>
                 )}
             </CardContent>
@@ -98,7 +98,6 @@ function SalesTrendChart() {
                   monthlyData[month].Ganancia += d.Ganancia;
               });
               
-              // Ensure order of months is correct
               const monthOrder = Array.from({length: 12}, (_, i) => format(new Date(2000, i, 1), 'MMM', {locale: es}));
               
               chartData = monthOrder
