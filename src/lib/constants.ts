@@ -32,7 +32,8 @@ export type NavLink = {
 };
 
 export const NAV_LINKS: NavLink[] = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/dashboard', label: 'Resumen', icon: FileText },
+  { href: '/dashboard-pro', label: 'Dashboard', icon: LayoutDashboard },
   { 
     href: '/invoices', 
     label: 'Comprobantes', 
@@ -50,7 +51,6 @@ export const NAV_LINKS: NavLink[] = [
     icon: AreaChart,
     subLinks: [
       { href: '/reports/cash-report', label: 'Reporte de Caja', icon: DollarSign },
-      { href: '/reports/sales-report', label: 'Reporte de Ventas', icon: TrendingUp },
       { href: '/reports/inventory-movements', label: 'Kardex de Inventario', icon: History },
       { href: '/reports/inventory-report', label: 'Inventario Valorizado', icon: Warehouse },
     ]
