@@ -56,12 +56,12 @@ function KpiCard({
             <CardContent>
                 <div className="text-2xl font-bold">{formatFn(value)}</div>
                  {hasComparison && (
-                    <div className="flex items-center text-sm mt-2">
+                    <div className="flex items-center text-xs mt-2">
                         <span className={`flex items-center gap-1 font-semibold ${isNeutral ? 'text-muted-foreground' : isPositive ? 'text-green-600' : 'text-red-600'}`}>
-                            {isNeutral ? <Minus className="h-4 w-4" /> : <TrendIcon className="h-4 w-4" />}
+                            {isNeutral ? <Minus className="h-3 w-3" /> : <TrendIcon className="h-3 w-3" />}
                             {comparisonValue.toFixed(1)}%
                         </span>
-                        <span className="ml-2 text-orange-500 truncate">{comparisonLabel}</span>
+                        <span className="ml-2 text-muted-foreground truncate">{comparisonLabel}</span>
                     </div>
                 )}
             </CardContent>
@@ -238,7 +238,7 @@ export default function DashboardProPage() {
                     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                         <KpiCard title="Ventas Totales (sin IGV)" value={data.kpis.totalSales} icon={DollarSign} formatFn={formatCurrency} comparisonValue={data.kpis.totalSales_comparison} iconColor="text-violet-600" />
                         <KpiCard title="Ganancia Bruta" value={data.kpis.grossProfit} icon={TrendingUp} formatFn={formatCurrency} comparisonValue={data.kpis.grossProfit_comparison} iconColor="text-green-600" />
-                        <KpiCard title="Costo de Mercadería (CMV)" value={data.kpis.cogs} icon={Coins} formatFn={formatCurrency} comparisonValue={data.kpis.cogs_comparison} iconColor="text-amber-600" />
+                        <KpiCard title="Costo de Mercadería (CMV)" value={data.kpis.cogs} icon={Coins} formatFn={formatCurrency} iconColor="text-amber-600" />
                         <KpiCard title="Margen de Ganancia" value={data.kpis.profitMargin} icon={Percent} formatFn={formatPercentage} comparisonValue={data.kpis.profitMargin_comparison} comparisonLabel="pts. vs período anterior" iconColor="text-blue-600" />
                     </div>
                     
@@ -285,3 +285,6 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+
+    
