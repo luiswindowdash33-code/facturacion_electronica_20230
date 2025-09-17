@@ -170,11 +170,12 @@ function SalesTrendChart() {
 
 export default function DashboardProPage() {
     const [period, setPeriod] = useState<string>('last_30_days');
+    const [topN, setTopN] = useState<number>(5);
     const [data, setData] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const handleGenerateReport = async (newPeriod: string) => {
+    const handleGenerateReport = async (newPeriod: string, newTopN: number) => {
         const rangeGenerator = dateRanges[newPeriod];
         if (!rangeGenerator) return;
 
@@ -185,7 +186,7 @@ export default function DashboardProPage() {
         setData(null);
 
         try {
-            const result = await getDashboardData(dateRange);
+            const result = await getDashboardData(dateRange, newTopN);
             setData(result);
         } catch (e: any) {
             setError(e.message || "Ocurrió un error al generar el dashboard.");
@@ -195,8 +196,8 @@ export default function DashboardProPage() {
     };
     
     useEffect(() => {
-        handleGenerateReport(period);
-    }, [period]);
+        handleGenerateReport(period, topN);
+    }, [period, topN]);
 
     return (
         <div className="flex flex-col gap-6 p-4 md:p-8">
@@ -263,9 +264,22 @@ export default function DashboardProPage() {
                             </CardContent>
                         </Card>
                         <Card>
-                            <CardHeader>
-                                <CardTitle>Top 5 Productos Más Rentables</CardTitle>
-                                <CardDescription>Productos que generan la mayor ganancia bruta en soles.</CardDescription>
+                            <CardHeader className="flex-row items-center justify-between">
+                                <div>
+                                    <CardTitle>Top {topN} Productos Más Rentables</CardTitle>
+                                    <CardDescription>Productos que generan la mayor ganancia bruta en soles.</CardDescription>
+                                </div>
+                                <div className="w-[100px]">
+                                    <Select value={String(topN)} onValueChange={(val) => setTopN(Number(val))}>
+                                        <SelectTrigger>
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="5">Top 5</SelectItem>
+                                            <SelectItem value="10">Top 10</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                             </CardHeader>
                              <CardContent>
                                 <ChartContainer config={{}} className="h-[250px] w-full">
@@ -285,6 +299,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
-
-    

@@ -88,7 +88,7 @@ function calculateComparison(current: number, previous: number): number {
 }
 
 
-export async function getDashboardData(dateRange: { from: Date; to: Date }) {
+export async function getDashboardData(dateRange: { from: Date; to: Date }, topN: number = 5) {
     const supabase = createSupabaseServerClient();
     
     // --- 1. DATOS DEL PERIODO ACTUAL ---
@@ -153,7 +153,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }) {
 
     const mostProfitableProducts = [...currentPeriodData.products]
         .sort((a, b) => b.grossProfit - a.grossProfit)
-        .slice(0, 5)
+        .slice(0, topN)
         .filter(p => p.grossProfit > 0)
         .map(p => ({ name: p.description, Ganancia: p.grossProfit }));
 
@@ -166,5 +166,3 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }) {
         }
     };
 }
-
-    
