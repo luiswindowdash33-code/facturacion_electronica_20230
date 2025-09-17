@@ -14,6 +14,7 @@ import {
   Warehouse,
   History,
   DollarSign,
+  Upload,
 } from 'lucide-react';
 
 export type SubNavLink = {
@@ -52,8 +53,16 @@ export const NAV_LINKS: NavLink[] = [
       { href: '/reports/inventory-report', label: 'Reporte Valorizado', icon: DollarSign },
     ]
   },
+  { 
+    href: '/products', 
+    label: 'Productos', 
+    icon: Box,
+    subLinks: [
+        { href: '/products', label: 'Catálogo de Productos', icon: Box },
+        { href: '/products/bulk-load', label: 'Carga Masiva', icon: Upload },
+    ]
+  },
   { href: '/clients', label: 'Clientes', icon: Users },
-  { href: '/products', label: 'Productos', icon: Box },
   { href: '/empresas', label: 'Empresa', icon: Briefcase },
   { href: '/users', label: 'Usuarios', icon: UserCog },
 ];

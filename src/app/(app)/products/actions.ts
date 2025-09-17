@@ -97,9 +97,128 @@ export async function adjustStock(productId: number, quantity: number, movementT
         if (error) throw error;
         revalidatePath('/products');
         revalidatePath('/reports/inventory-movements');
+        revalidatePath('/reports/inventory-report');
         return { success: true };
     } catch (error: any) {
         console.error('Error adjusting stock:', error);
         return { error: `Error al ajustar el stock: ${error.message}` };
     }
+}
+
+export async function downloadExcelTemplate() {
+    const xlsx = await import('xlsx');
+    const headers = [
+        "code", "description", "costo_unitario", "cantidad", 
+        "price", "igv_type", "category", "box_price", "box_units"
+    ];
+    const ws = xlsx.utils.aoa_to_sheet([headers]);
+    const wb = xlsx.utils.book_new();
+    xlsx.utils.book_append_sheet(wb, ws, "Plantilla");
+    const buf = xlsx.write(wb, { type: "buffer", bookType: "xlsx" });
+    return Buffer.from(buf).toString('base64');
+}
+
+type ProductRow = {
+    code: string;
+    description: string;
+    costo_unitario: number;
+    cantidad: number;
+    price: number;
+    igv_type: string;
+    category: string | null;
+    box_price: number | null;
+    box_units: number | null;
+}
+
+export async function bulkCreateOrUpdateProducts(products: ProductRow[]) {
+    const supabase = createSupabaseServerClient();
+    let createdCount = 0;
+    let updatedCount = 0;
+    const errors: string[] = [];
+
+    for (const product of products) {
+        try {
+            // 1. Check if product exists by code
+            const { data: existingProduct, error: findError } = await supabase
+                .from('products')
+                .select('id, code')
+                .eq('code', product.code)
+                .single();
+
+            if (findError && findError.code !== 'PGRST116') {
+                throw new Error(`Buscando producto ${product.code}: ${findError.message}`);
+            }
+
+            if (existingProduct) {
+                // 2.A. Product exists -> Adjust stock (compra)
+                const { error: adjustError } = await supabase.rpc('adjust_product_stock', {
+                    p_product_id: existingProduct.id,
+                    p_quantity: product.cantidad,
+                    p_movement_type: 'compra',
+                    p_reason: 'Carga Masiva Excel',
+                    p_new_cost: product.costo_unitario
+                });
+
+                if (adjustError) {
+                    throw new Error(`Ajustando stock para ${product.code}: ${adjustError.message}`);
+                }
+                updatedCount++;
+            } else {
+                // 2.B. Product is new -> Create product, then adjust stock
+                const { data: newProductData, error: createError } = await supabase
+                    .from('products')
+                    .insert({
+                        code: product.code,
+                        description: product.description,
+                        price: product.price,
+                        igv_type: product.igv_type,
+                        category: product.category,
+                        box_price: product.box_price,
+                        box_units: product.box_units,
+                        costo_unitario: 0, // Will be set by adjust_product_stock
+                        stock: 0
+                    })
+                    .select('id')
+                    .single();
+
+                if (createError) {
+                    throw new Error(`Creando producto ${product.code}: ${createError.message}`);
+                }
+
+                if (!newProductData) {
+                    throw new Error(`No se pudo obtener el ID del nuevo producto ${product.code}.`);
+                }
+
+                // Adjust stock for the new product
+                const { error: adjustNewError } = await supabase.rpc('adjust_product_stock', {
+                    p_product_id: newProductData.id,
+                    p_quantity: product.cantidad,
+                    p_movement_type: 'compra',
+                    p_reason: 'Carga Masiva Excel',
+                    p_new_cost: product.costo_unitario
+                });
+
+                if (adjustNewError) {
+                    // Attempt to clean up the created product if stock adjustment fails
+                    await supabase.from('products').delete().eq('id', newProductData.id);
+                    throw new Error(`Ajustando stock para nuevo producto ${product.code}: ${adjustNewError.message}`);
+                }
+                createdCount++;
+            }
+
+        } catch (e: any) {
+            errors.push(e.message);
+        }
+    }
+
+    revalidatePath('/products');
+    revalidatePath('/reports/inventory-movements');
+    revalidatePath('/reports/inventory-report');
+
+    return {
+        createdCount,
+        updatedCount,
+        errors,
+        totalCount: products.length
+    };
 }
