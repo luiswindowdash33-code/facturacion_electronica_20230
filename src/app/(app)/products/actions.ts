@@ -167,34 +167,38 @@ export async function bulkCreateOrUpdateProducts(products: ProductRow[]) {
                 }
                 updatedCount++;
             } else {
-                // 2.B. Product is new -> Create product, then adjust stock
-                const { data: newProductData, error: createError } = await supabase
-                    .from('products')
-                    .insert({
-                        code: product.code,
-                        description: product.description,
-                        price: product.price,
-                        igv_type: product.igv_type,
-                        category: product.category,
-                        box_price: product.box_price,
-                        box_units: product.box_units,
-                        costo_unitario: 0, // Will be set by adjust_product_stock
-                        stock: 0
-                    })
-                    .select('id')
-                    .single();
+                // 2.B. Product is new -> Create product via RPC, then adjust stock
+                 const { error: createError } = await supabase.rpc('create_product', {
+                    p_code: product.code,
+                    p_description: product.description,
+                    p_price: product.price,
+                    p_igv_type: product.igv_type,
+                    p_category: product.category,
+                    p_box_price: product.box_price,
+                    p_box_units: product.box_units,
+                    p_costo_unitario: 0,
+                    p_stock: 0
+                });
 
                 if (createError) {
                     throw new Error(`Creando producto ${product.code}: ${createError.message}`);
                 }
+                
+                // We need to fetch the newly created product to get its ID
+                 const { data: newProduct, error: fetchNewError } = await supabase
+                    .from('products')
+                    .select('id')
+                    .eq('code', product.code)
+                    .single();
 
-                if (!newProductData) {
+                if (fetchNewError || !newProduct) {
                     throw new Error(`No se pudo obtener el ID del nuevo producto ${product.code}.`);
                 }
 
+
                 // Adjust stock for the new product
                 const { error: adjustNewError } = await supabase.rpc('adjust_product_stock', {
-                    p_product_id: newProductData.id,
+                    p_product_id: newProduct.id,
                     p_quantity: product.cantidad,
                     p_movement_type: 'compra',
                     p_reason: 'Carga Masiva Excel',
@@ -203,7 +207,7 @@ export async function bulkCreateOrUpdateProducts(products: ProductRow[]) {
 
                 if (adjustNewError) {
                     // Attempt to clean up the created product if stock adjustment fails
-                    await supabase.from('products').delete().eq('id', newProductData.id);
+                    await supabase.from('products').delete().eq('id', newProduct.id);
                     throw new Error(`Ajustando stock para nuevo producto ${product.code}: ${adjustNewError.message}`);
                 }
                 createdCount++;
