@@ -12,7 +12,7 @@ import { format, subDays } from "date-fns";
 import { es } from 'date-fns/locale';
 import { cn } from "@/lib/utils";
 import type { DateRange } from "react-day-picker";
-import { Bar, BarChart, Line, LineChart, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { getDashboardData } from './actions';
 
@@ -126,7 +126,7 @@ export default function DashboardProPage() {
                                     <CartesianGrid vertical={false} />
                                     <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={(value) => value} />
                                     <YAxis tickFormatter={(value) => `S/${value/1000}k`} />
-                                    <Tooltip content={<ChartTooltipContent indicator="dot" formatter={(value, name) => ({ name, value: formatCurrency(value as number) })} />} />
+                                    <Tooltip content={<ChartTooltipContent indicator="dot" formatter={(value) => formatCurrency(value as number)} />} />
                                     <Line dataKey="Ventas" type="monotone" stroke="var(--color-chart-2)" strokeWidth={2} dot={false} />
                                     <Line dataKey="Ganancia" type="monotone" stroke="var(--color-chart-1)" strokeWidth={2} dot={false} />
                                 </LineChart>
