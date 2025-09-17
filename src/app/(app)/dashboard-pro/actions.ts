@@ -2,14 +2,12 @@
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
-import { startOfDay, endOfDay, subDays, format, eachDayOfInterval } from 'date-fns';
+import { startOfDay, endOfDay, subDays, format, eachDayOfInterval, differenceInDays } from 'date-fns';
 
-export async function getDashboardData(dateRange: { from: Date; to: Date }) {
-    const supabase = createSupabaseServerClient();
+async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: Date }) {
     const startDate = startOfDay(dateRange.from).toISOString();
     const endDate = endOfDay(dateRange.to).toISOString();
     
-    // --- 1. DATOS DEL PERIODO ACTUAL ---
     const { data: movements, error: movementsError } = await supabase
         .from('inventory_movements')
         .select('product_id, quantity, costo_unitario_al_momento, movement_type, related_invoice, created_at, products(description, category)')
@@ -31,7 +29,6 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }) {
         allInvoiceItems = invoiceItems;
     }
     
-    // -- Lógica de cálculo --
     const productAnalysis: { [key: number]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number } } = {};
 
     for (const movement of (movements || [])) {
@@ -50,23 +47,17 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }) {
 
         const quantity = Math.abs(movement.quantity);
         const costAtTimeOfSale = movement.costo_unitario_al_momento || 0;
+        const isSale = movement.movement_type === 'venta';
+        const isReturn = movement.movement_type === 'devolucion';
 
-        if (movement.movement_type === 'venta') {
-            productAnalysis[productId].totalCost += quantity * costAtTimeOfSale;
-            productAnalysis[productId].totalSold += quantity;
+        if (isSale || isReturn) {
+            const sign = isSale ? 1 : -1;
+            productAnalysis[productId].totalCost += sign * quantity * costAtTimeOfSale;
+            productAnalysis[productId].totalSold += sign * quantity;
             
             const invoiceItem = allInvoiceItems.find(i => i.serie_correlativo_factura === movement.related_invoice);
             if (invoiceItem) {
-                 productAnalysis[productId].totalRevenue += invoiceItem.total_linea;
-            }
-
-        } else if (movement.movement_type === 'devolucion') {
-            productAnalysis[productId].totalCost -= quantity * costAtTimeOfSale;
-            productAnalysis[productId].totalSold -= quantity;
-
-            const invoiceItem = allInvoiceItems.find(i => i.serie_correlativo_factura === movement.related_invoice);
-            if (invoiceItem) {
-                 productAnalysis[productId].totalRevenue -= invoiceItem.total_linea;
+                 productAnalysis[productId].totalRevenue += sign * invoiceItem.total_linea;
             }
         }
     }
@@ -76,13 +67,54 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }) {
         grossProfit: data.totalRevenue - data.totalCost,
     }));
     
-    // --- 2. KPIS ---
     const totalSales = processedProducts.reduce((sum, p) => sum + p.totalRevenue, 0);
     const cogs = processedProducts.reduce((sum, p) => sum + p.totalCost, 0);
     const grossProfit = totalSales - cogs;
     const profitMargin = totalSales > 0 ? (grossProfit / totalSales) * 100 : 0;
     
-    // --- 3. GRÁFICOS DE TENDENCIA (VENTAS Y GANANCIAS) ---
+    return {
+        products: processedProducts,
+        kpis: { totalSales, cogs, grossProfit, profitMargin },
+        movements,
+        allInvoiceItems,
+    };
+}
+
+function calculateComparison(current: number, previous: number): number {
+    if (previous === 0) {
+        return current > 0 ? 100.0 : 0; // If previous is 0, any increase is "infinite" but we show 100%
+    }
+    return ((current - previous) / previous) * 100;
+}
+
+
+export async function getDashboardData(dateRange: { from: Date; to: Date }) {
+    const supabase = createSupabaseServerClient();
+    
+    // --- 1. DATOS DEL PERIODO ACTUAL ---
+    const currentPeriodData = await fetchAndProcessData(supabase, dateRange);
+
+    // --- 2. DATOS DEL PERIODO ANTERIOR PARA COMPARACIÓN ---
+    const daysDifference = differenceInDays(dateRange.to, dateRange.from) + 1;
+    const previousDateRange = {
+        from: subDays(dateRange.from, daysDifference),
+        to: subDays(dateRange.to, daysDifference),
+    };
+    const previousPeriodData = await fetchAndProcessData(supabase, previousDateRange);
+    
+    // --- 3. KPIS CON COMPARACIÓN ---
+    const kpis = {
+        totalSales: currentPeriodData.kpis.totalSales,
+        cogs: currentPeriodData.kpis.cogs,
+        grossProfit: currentPeriodData.kpis.grossProfit,
+        profitMargin: currentPeriodData.kpis.profitMargin,
+        totalSales_comparison: calculateComparison(currentPeriodData.kpis.totalSales, previousPeriodData.kpis.totalSales),
+        cogs_comparison: calculateComparison(currentPeriodData.kpis.cogs, previousPeriodData.kpis.cogs),
+        grossProfit_comparison: calculateComparison(currentPeriodData.kpis.grossProfit, previousPeriodData.kpis.grossProfit),
+        profitMargin_comparison: currentPeriodData.kpis.profitMargin - previousPeriodData.kpis.profitMargin, // For margin, we show absolute difference
+    };
+    
+    // --- 4. GRÁFICOS DE TENDENCIA (VENTAS Y GANANCIAS) ---
     const salesByDay: { [key: string]: { sales: number, profit: number } } = {};
     const dateInterval = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
     dateInterval.forEach(day => {
@@ -90,11 +122,11 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }) {
         salesByDay[formattedDay] = { sales: 0, profit: 0 };
     });
 
-    for (const movement of (movements || [])) {
+    for (const movement of (currentPeriodData.movements || [])) {
         if(movement.movement_type === 'venta') {
             const day = format(new Date(movement.created_at), 'yyyy-MM-dd');
             if (salesByDay[day]) {
-                const invoiceItem = allInvoiceItems.find(i => i.serie_correlativo_factura === movement.related_invoice);
+                const invoiceItem = currentPeriodData.allInvoiceItems.find(i => i.serie_correlativo_factura === movement.related_invoice);
                 const saleAmount = invoiceItem?.total_linea || 0;
                 const costAmount = (movement.costo_unitario_al_momento || 0) * Math.abs(movement.quantity);
                 salesByDay[day].sales += saleAmount;
@@ -109,9 +141,9 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }) {
         Ganancia: values.profit
     }));
     
-    // --- 4. GRÁFICOS DE DESGLOSE ---
+    // --- 5. GRÁFICOS DE DESGLOSE ---
     const salesByCategory: { [key: string]: number } = {};
-    processedProducts.forEach(p => {
+    currentPeriodData.products.forEach(p => {
         salesByCategory[p.category] = (salesByCategory[p.category] || 0) + p.totalRevenue;
     });
     const categoryChartData = Object.entries(salesByCategory)
@@ -119,14 +151,14 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }) {
         .sort((a,b) => b.value - a.value)
         .slice(0, 5);
 
-    const mostProfitableProducts = [...processedProducts]
+    const mostProfitableProducts = [...currentPeriodData.products]
         .sort((a, b) => b.grossProfit - a.grossProfit)
         .slice(0, 5)
         .filter(p => p.grossProfit > 0)
         .map(p => ({ name: p.description, Ganancia: p.grossProfit }));
 
     return { 
-        kpis: { totalSales, cogs, grossProfit, profitMargin },
+        kpis: kpis,
         charts: {
             trend: trendChartData,
             byCategory: categoryChartData,
@@ -134,3 +166,5 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }) {
         }
     };
 }
+
+    

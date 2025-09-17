@@ -6,11 +6,10 @@ import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, AlertTriangle, TrendingUp, Coins, Percent, DollarSign } from "lucide-react";
+import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus } from "lucide-react";
 import { format, subDays, startOfMonth, endOfMonth, startOfYear, endOfYear, startOfWeek, endOfWeek, subMonths } from "date-fns";
 import { es } from 'date-fns/locale';
-import type { DateRange } from "react-day-picker";
-import { Bar, BarChart, CartesianGrid, Line, LineChart, Tooltip, Legend, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Line, LineChart, Tooltip, Legend, XAxis, YAxis, ResponsiveContainer } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { getDashboardData } from './actions';
 
@@ -20,30 +19,59 @@ const formatPercentage = (value: number) => `${value.toFixed(1)}%`;
 const dateRanges: { [key: string]: { label: string, range: () => { from: Date, to: Date } } } = {
     'last_7_days': { label: 'Últimos 7 días', range: () => ({ from: subDays(new Date(), 6), to: new Date() }) },
     'last_30_days': { label: 'Últimos 30 días', range: () => ({ from: subDays(new Date(), 29), to: new Date() }) },
-    'this_month': { label: 'Este Mes', range: () => ({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) }) },
+    'this_month': { label: 'Este Mes', range: () => ({ from: startOfMonth(new Date()), to: new Date() }) },
     'last_month': { label: 'Mes Pasado', range: () => ({ from: startOfMonth(subMonths(new Date(), 1)), to: endOfMonth(subMonths(new Date(), 1)) }) },
+    'this_year': { label: 'Este Año', range: () => ({ from: startOfYear(new Date()), to: new Date() }) },
 };
 
-function KpiCard({ title, value, icon: Icon, formatFn = (v: number) => v.toString() }: { title: string, value: number, icon: React.ElementType, formatFn?: (v: number) => string }) {
+function KpiCard({ 
+    title, 
+    value, 
+    icon: Icon, 
+    formatFn = (v: number) => v.toString(),
+    comparisonValue,
+    comparisonLabel = "vs período anterior"
+}: { 
+    title: string, 
+    value: number, 
+    icon: React.ElementType, 
+    formatFn?: (v: number) => string,
+    comparisonValue?: number,
+    comparisonLabel?: string,
+}) {
+    const hasComparison = typeof comparisonValue === 'number';
+    const isPositive = hasComparison && comparisonValue >= 0;
+    const isNeutral = hasComparison && comparisonValue === 0;
+    const TrendIcon = isPositive ? TrendingUp : TrendingDown;
+
     return (
         <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">{title}</CardTitle>
-                <Icon className="h-4 w-4 text-muted-foreground" />
+                <Icon className="h-6 w-6 text-muted-foreground" />
             </CardHeader>
             <CardContent>
                 <div className="text-2xl font-bold">{formatFn(value)}</div>
+                 {hasComparison && (
+                    <div className="flex items-center text-xs text-muted-foreground">
+                        <span className={`flex items-center gap-1 font-semibold ${isNeutral ? 'text-muted-foreground' : isPositive ? 'text-green-600' : 'text-red-600'}`}>
+                            {isNeutral ? <Minus className="h-4 w-4" /> : <TrendIcon className="h-4 w-4" />}
+                            {comparisonValue.toFixed(1)}%
+                        </span>
+                        <span className="ml-2">{comparisonLabel}</span>
+                    </div>
+                )}
             </CardContent>
         </Card>
     );
 }
 
 function SalesTrendChart() {
-    const [timeRange, setTimeRange] = useState<'30d' | 'this_month' | 'this_year'>('30d');
+    const [timeRange, setTimeRange] = useState<'last_30_days' | 'this_month' | 'this_year'>('last_30_days');
     const [data, setData] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    const fetchData = async (rangeType: '30d' | 'this_month' | 'this_year') => {
+    const fetchData = async (rangeType: 'last_30_days' | 'this_month' | 'this_year') => {
         setIsLoading(true);
         let dateRange: { from: Date, to: Date };
         if (rangeType === 'this_month') {
@@ -54,35 +82,47 @@ function SalesTrendChart() {
             dateRange = { from: subDays(new Date(), 29), to: new Date() };
         }
 
-        const result = await getDashboardData(dateRange);
+        try {
+          const result = await getDashboardData(dateRange);
         
-        let chartData = result.charts.trend;
+          let chartData = result.charts.trend;
 
-        if (rangeType === 'this_year') {
-            const monthlyData: { [key: string]: { Ventas: number, Ganancia: number } } = {};
-            chartData.forEach(d => {
-                const month = format(new Date(d.fullDate), 'MMM', { locale: es });
-                if (!monthlyData[month]) {
-                    monthlyData[month] = { Ventas: 0, Ganancia: 0 };
-                }
-                monthlyData[month].Ventas += d.Ventas;
-                monthlyData[month].Ganancia += d.Ganancia;
-            });
-             chartData = Object.entries(monthlyData).map(([name, values]) => ({
-                date: name.charAt(0).toUpperCase() + name.slice(1),
-                ...values
-            }));
+          if (rangeType === 'this_year') {
+              const monthlyData: { [key: string]: { Ventas: number, Ganancia: number } } = {};
+              chartData.forEach(d => {
+                  const month = format(new Date(d.fullDate), 'MMM', { locale: es });
+                  if (!monthlyData[month]) {
+                      monthlyData[month] = { Ventas: 0, Ganancia: 0 };
+                  }
+                  monthlyData[month].Ventas += d.Ventas;
+                  monthlyData[month].Ganancia += d.Ganancia;
+              });
+              
+              // Ensure order of months is correct
+              const monthOrder = Array.from({length: 12}, (_, i) => format(new Date(2000, i, 1), 'MMM', {locale: es}));
+              
+              chartData = monthOrder
+                  .filter(month => monthlyData[month] !== undefined)
+                  .map(month => ({
+                      date: month.charAt(0).toUpperCase() + month.slice(1),
+                      ...monthlyData[month]
+                  }));
+          }
+          
+          setData(chartData);
+        } catch (e) {
+          console.error("Error fetching trend data:", e);
+          setData([]);
+        } finally {
+          setIsLoading(false);
         }
-        
-        setData(chartData);
-        setIsLoading(false);
     };
 
     useEffect(() => {
         fetchData(timeRange);
     }, [timeRange]);
 
-    const tickInterval = Math.max(1, Math.floor(data.length / 7));
+    const tickInterval = data.length > 10 ? Math.floor(data.length / 7) : 0;
 
     return (
         <Card>
@@ -92,7 +132,7 @@ function SalesTrendChart() {
                     <CardDescription>Evolución de ingresos y rentabilidad.</CardDescription>
                 </div>
                 <div className="flex gap-2">
-                    <Button size="sm" variant={timeRange === '30d' ? 'default' : 'outline'} onClick={() => setTimeRange('30d')}>Últimos 30 días</Button>
+                    <Button size="sm" variant={timeRange === 'last_30_days' ? 'default' : 'outline'} onClick={() => setTimeRange('last_30_days')}>Últimos 30 días</Button>
                     <Button size="sm" variant={timeRange === 'this_month' ? 'default' : 'outline'} onClick={() => setTimeRange('this_month')}>Este Mes</Button>
                     <Button size="sm" variant={timeRange === 'this_year' ? 'default' : 'outline'} onClick={() => setTimeRange('this_year')}>Este Año</Button>
                 </div>
@@ -103,7 +143,7 @@ function SalesTrendChart() {
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     </div>
                 ) : (
-                    <ChartContainer config={{}} className="h-[300px] w-full">
+                    <ResponsiveContainer width="100%" height={300}>
                         <LineChart accessibilityLayer data={data} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
                             <CartesianGrid vertical={false} />
                             <XAxis 
@@ -111,7 +151,7 @@ function SalesTrendChart() {
                                 tickLine={false} 
                                 axisLine={false} 
                                 tickMargin={8}
-                                interval={timeRange !== 'this_year' ? tickInterval : 0}
+                                interval={tickInterval}
                             />
                             <YAxis tickFormatter={(value) => `S/${value / 1000}k`} />
                             <Tooltip content={<ChartTooltipContent indicator="dot" formatter={(value) => formatCurrency(value as number)} />} />
@@ -119,7 +159,7 @@ function SalesTrendChart() {
                             <Line dataKey="Ventas" type="monotone" stroke="var(--color-chart-2)" strokeWidth={2} dot={false} />
                             <Line dataKey="Ganancia" type="monotone" stroke="var(--color-chart-1)" strokeWidth={2} dot={false} />
                         </LineChart>
-                    </ChartContainer>
+                    </ResponsiveContainer>
                 )}
             </CardContent>
         </Card>
@@ -194,10 +234,10 @@ export default function DashboardProPage() {
             {data && !isLoading && (
                 <div className="space-y-6">
                     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                        <KpiCard title="Ventas Totales (sin IGV)" value={data.kpis.totalSales} icon={DollarSign} formatFn={formatCurrency} />
-                        <KpiCard title="Ganancia Bruta" value={data.kpis.grossProfit} icon={TrendingUp} formatFn={formatCurrency} />
-                        <KpiCard title="Costo de Mercadería (CMV)" value={data.kpis.cogs} icon={Coins} formatFn={formatCurrency} />
-                        <KpiCard title="Margen de Ganancia" value={data.kpis.profitMargin} icon={Percent} formatFn={formatPercentage} />
+                        <KpiCard title="Ventas Totales (sin IGV)" value={data.kpis.totalSales} icon={DollarSign} formatFn={formatCurrency} comparisonValue={data.kpis.totalSales_comparison} />
+                        <KpiCard title="Ganancia Bruta" value={data.kpis.grossProfit} icon={TrendingUp} formatFn={formatCurrency} comparisonValue={data.kpis.grossProfit_comparison} />
+                        <KpiCard title="Costo de Mercadería (CMV)" value={data.kpis.cogs} icon={Coins} formatFn={formatCurrency} comparisonValue={data.kpis.cogs_comparison} />
+                        <KpiCard title="Margen de Ganancia" value={data.kpis.profitMargin} icon={Percent} formatFn={formatPercentage} comparisonValue={data.kpis.profitMargin_comparison}/>
                     </div>
                     
                     <SalesTrendChart />
@@ -209,7 +249,7 @@ export default function DashboardProPage() {
                                 <CardDescription>Desglose de ingresos por categoría de producto.</CardDescription>
                             </CardHeader>
                              <CardContent>
-                                 <ChartContainer config={{}} className="h-[250px] w-full">
+                                <ResponsiveContainer width="100%" height={250}>
                                      <BarChart accessibilityLayer data={data.charts.byCategory} layout="vertical" margin={{ left: 20, right: 20, top: 5, bottom: 5 }}>
                                         <CartesianGrid horizontal={false} />
                                         <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={100} className="text-xs" />
@@ -217,7 +257,7 @@ export default function DashboardProPage() {
                                         <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatCurrency(value as number)} />} />
                                         <Bar dataKey="value" fill="var(--color-chart-2)" radius={4} />
                                     </BarChart>
-                                 </ChartContainer>
+                                 </ResponsiveContainer>
                             </CardContent>
                         </Card>
                         <Card>
@@ -226,7 +266,7 @@ export default function DashboardProPage() {
                                 <CardDescription>Productos que generan la mayor ganancia bruta en soles.</CardDescription>
                             </CardHeader>
                              <CardContent>
-                                 <ChartContainer config={{}} className="h-[250px] w-full">
+                                <ResponsiveContainer width="100%" height={250}>
                                       <BarChart accessibilityLayer data={data.charts.mostProfitable} layout="vertical" margin={{ left: 20, right: 20, top: 5, bottom: 5 }}>
                                         <CartesianGrid horizontal={false} />
                                         <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} className="text-xs" />
@@ -234,7 +274,7 @@ export default function DashboardProPage() {
                                         <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatCurrency(value as number)} />} />
                                         <Bar dataKey="Ganancia" fill="var(--color-chart-1)" radius={4} />
                                     </BarChart>
-                                </ChartContainer>
+                                </ResponsiveContainer>
                             </CardContent>
                         </Card>
                     </div>
