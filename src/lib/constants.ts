@@ -15,6 +15,7 @@ import {
   History,
   DollarSign,
   Upload,
+  TrendingUp,
 } from 'lucide-react';
 
 export type SubNavLink = {
@@ -43,14 +44,15 @@ export const NAV_LINKS: NavLink[] = [
       { href: '/invoices/consultas', label: 'Consultas', icon: Search },
     ]
   },
-  { href: '/reports/cash-report', label: 'Reporte de Caja', icon: AreaChart },
    { 
     href: '/reports', 
-    label: 'Inventario', 
-    icon: Warehouse,
+    label: 'Reportes', 
+    icon: AreaChart,
     subLinks: [
-      { href: '/reports/inventory-movements', label: 'Movimientos (Kardex)', icon: History },
-      { href: '/reports/inventory-report', label: 'Reporte Valorizado', icon: DollarSign },
+      { href: '/reports/cash-report', label: 'Reporte de Caja', icon: DollarSign },
+      { href: '/reports/sales-report', label: 'Reporte de Ventas', icon: TrendingUp },
+      { href: '/reports/inventory-movements', label: 'Kardex de Inventario', icon: History },
+      { href: '/reports/inventory-report', label: 'Inventario Valorizado', icon: Warehouse },
     ]
   },
   { 
