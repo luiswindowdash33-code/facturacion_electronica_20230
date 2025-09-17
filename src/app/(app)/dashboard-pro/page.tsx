@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse } from "lucide-react";
 import { format, subDays, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
 import { es } from 'date-fns/locale';
@@ -23,9 +24,10 @@ const dateRanges: { [key: string]: { label: string, range: () => { from: Date, t
     'last_7_days': { label: 'Últimos 7 días', range: () => ({ from: subDays(new Date(), 6), to: new Date() }) },
     'last_30_days': { label: 'Últimos 30 días', range: () => ({ from: subDays(new Date(), 29), to: new Date() }) },
     'this_month': { label: 'Este Mes', range: () => ({ from: startOfMonth(new Date()), to: new Date() }) },
-    'last_month': { label: 'Mes Pasado', range: () => ({ from: startOfMonth(subDays(new Date(), 1)), to: endOfMonth(subDays(new Date(), 1)) }) },
+    'last_month': { label: 'Mes Pasado', range: () => ({ from: startOfMonth(subDays(startOfMonth(new Date()), 1)), to: endOfMonth(subDays(startOfMonth(new Date()), 1)) }) },
     'this_year': { label: 'Este Año', range: () => ({ from: startOfYear(new Date()), to: new Date() }) },
 };
+
 
 function KpiCard({ 
     title, 
@@ -259,7 +261,7 @@ export default function DashboardProPage() {
                                 <CardDescription>Top 5 categorías por ingresos.</CardDescription>
                             </CardHeader>
                              <CardContent>
-                                <ChartContainer config={{}} className="h-[250px] w-full">
+                                <ChartContainer config={{}} className="h-[300px] w-full">
                                      <BarChart accessibilityLayer data={data.charts.byCategory} layout="vertical" margin={{ left: 20, right: 20, top: 5, bottom: 5 }}>
                                         <CartesianGrid horizontal={false} />
                                         <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={100} className="text-xs" />
@@ -290,7 +292,7 @@ export default function DashboardProPage() {
                                 </div>
                             </CardHeader>
                              <CardContent>
-                                <ChartContainer config={{}} className="h-[250px] w-full">
+                                <ChartContainer config={{}} className="h-[300px] w-full">
                                       <BarChart accessibilityLayer data={data.charts.mostProfitable} layout="vertical" margin={{ left: 20, right: 20, top: 5, bottom: 5 }}>
                                         <CartesianGrid horizontal={false} />
                                         <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} className="text-xs" />
@@ -302,68 +304,76 @@ export default function DashboardProPage() {
                             </CardContent>
                         </Card>
                         <Card>
-                            <CardHeader className="flex-row items-center justify-between">
-                                <div>
-                                    <CardTitle>Top {lowStockN} con Bajo Stock</CardTitle>
-                                    <CardDescription>Productos que necesitan reposición.</CardDescription>
-                                </div>
-                                <div className="w-[100px]">
-                                    <Select value={String(lowStockN)} onValueChange={(val) => setLowStockN(Number(val))}>
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="5">Top 5</SelectItem>
-                                            <SelectItem value="10">Top 10</SelectItem>
-                                            <SelectItem value="15">Top 15</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            </CardHeader>
-                             <CardContent>
-                                <ChartContainer config={{}} className="h-[250px] w-full">
-                                      <BarChart accessibilityLayer data={data.charts.lowStock} layout="vertical" margin={{ left: 20, right: 20, top: 5, bottom: 5 }}>
-                                        <CartesianGrid horizontal={false} />
-                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} className="text-xs" />
-                                        <XAxis type="number" dataKey="Stock" hide />
-                                        <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatUnits(value as number)} hideIndicator />} />
-                                        <Bar dataKey="Stock" fill="var(--color-chart-4)" radius={4} />
-                                    </BarChart>
-                                </ChartContainer>
-                            </CardContent>
-                        </Card>
-                    </div>
-                     <div className="grid gap-6">
-                        <Card>
-                            <CardHeader className="flex-row items-center justify-between">
-                                <div>
-                                    <CardTitle>Top {noMovementN} Productos Sin Movimiento</CardTitle>
-                                    <CardDescription>Productos sin ventas ni compras en los últimos 30 días.</CardDescription>
-                                </div>
-                                <div className="w-[100px]">
-                                    <Select value={String(noMovementN)} onValueChange={(val) => setNoMovementN(Number(val))}>
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="5">Top 5</SelectItem>
-                                            <SelectItem value="10">Top 10</SelectItem>
-                                            <SelectItem value="15">Top 15</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            </CardHeader>
-                             <CardContent>
-                                <ChartContainer config={{}} className="h-[250px] w-full">
-                                      <BarChart accessibilityLayer data={data.charts.noMovement} layout="vertical" margin={{ left: 20, right: 20, top: 5, bottom: 5 }}>
-                                        <CartesianGrid horizontal={false} />
-                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} className="text-xs" />
-                                        <XAxis type="number" dataKey="value" hide />
-                                        <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent label="Stock Actual" formatter={(value) => formatUnits(value as number)} hideIndicator />} />
-                                        <Bar dataKey="value" name="Stock" fill="var(--color-chart-5)" radius={4} />
-                                    </BarChart>
-                                </ChartContainer>
-                            </CardContent>
+                            <Tabs defaultValue="lowStock" className="w-full">
+                                <CardHeader className="flex-row items-start justify-between gap-4">
+                                    <TabsList>
+                                        <TabsTrigger value="lowStock">Bajo Stock</TabsTrigger>
+                                        <TabsTrigger value="noMovement">Sin Movimiento</TabsTrigger>
+                                    </TabsList>
+                                </CardHeader>
+                                <TabsContent value="lowStock">
+                                    <div className="flex items-center justify-between px-6 pb-4">
+                                        <div>
+                                            <CardTitle>Top {lowStockN} con Bajo Stock</CardTitle>
+                                            <CardDescription>Productos que necesitan reposición.</CardDescription>
+                                        </div>
+                                        <div className="w-[100px]">
+                                            <Select value={String(lowStockN)} onValueChange={(val) => setLowStockN(Number(val))}>
+                                                <SelectTrigger>
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="5">Top 5</SelectItem>
+                                                    <SelectItem value="10">Top 10</SelectItem>
+                                                    <SelectItem value="15">Top 15</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                    </div>
+                                    <CardContent>
+                                        <ChartContainer config={{}} className="h-[250px] w-full">
+                                            <BarChart accessibilityLayer data={data.charts.lowStock} layout="vertical" margin={{ left: 20, right: 20, top: 5, bottom: 5 }}>
+                                                <CartesianGrid horizontal={false} />
+                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} className="text-xs" />
+                                                <XAxis type="number" dataKey="Stock" hide />
+                                                <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatUnits(value as number)} hideIndicator />} />
+                                                <Bar dataKey="Stock" fill="var(--color-chart-4)" radius={4} />
+                                            </BarChart>
+                                        </ChartContainer>
+                                    </CardContent>
+                                </TabsContent>
+                                <TabsContent value="noMovement">
+                                     <div className="flex items-center justify-between px-6 pb-4">
+                                        <div>
+                                            <CardTitle>Top {noMovementN} Sin Movimiento</CardTitle>
+                                            <CardDescription>Productos sin ventas en últimos 30 días.</CardDescription>
+                                        </div>
+                                        <div className="w-[100px]">
+                                            <Select value={String(noMovementN)} onValueChange={(val) => setNoMovementN(Number(val))}>
+                                                <SelectTrigger>
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="5">Top 5</SelectItem>
+                                                    <SelectItem value="10">Top 10</SelectItem>
+                                                    <SelectItem value="15">Top 15</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                    </div>
+                                     <CardContent>
+                                        <ChartContainer config={{}} className="h-[250px] w-full">
+                                            <BarChart accessibilityLayer data={data.charts.noMovement} layout="vertical" margin={{ left: 20, right: 20, top: 5, bottom: 5 }}>
+                                                <CartesianGrid horizontal={false} />
+                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} className="text-xs" />
+                                                <XAxis type="number" dataKey="value" hide />
+                                                <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent label="Stock Actual" formatter={(value) => formatUnits(value as number)} hideIndicator />} />
+                                                <Bar dataKey="value" name="Stock" fill="var(--color-chart-5)" radius={4} />
+                                            </BarChart>
+                                        </ChartContainer>
+                                    </CardContent>
+                                </TabsContent>
+                            </Tabs>
                         </Card>
                     </div>
                 </div>
@@ -371,5 +381,7 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+    
 
     

@@ -22,7 +22,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     if (invoiceSerials.length > 0) {
         const { data: invoiceItems, error: invoiceItemsError } = await supabase
             .from('DETALLE_PRODUCTOS')
-            .select('serie_correlativo_factura, total_linea, cantidad')
+            .select('serie_correlativo_factura, total_linea, cantidad, descripcion_producto')
             .in('serie_correlativo_factura', invoiceSerials);
 
         if (invoiceItemsError) throw new Error(`Error al obtener detalles de facturas: ${invoiceItemsError.message}`);
@@ -55,7 +55,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             productAnalysis[productId].totalCost += sign * quantity * costAtTimeOfSale;
             productAnalysis[productId].totalSold += sign * quantity;
             
-            const invoiceItem = allInvoiceItems.find(i => i.serie_correlativo_factura === movement.related_invoice);
+            const invoiceItem = allInvoiceItems.find(i => i.serie_correlativo_factura === movement.related_invoice && i.descripcion_producto === movement.products?.description);
             if (invoiceItem) {
                  productAnalysis[productId].totalRevenue += sign * invoiceItem.total_linea;
             }
@@ -68,13 +68,12 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     }));
     
     const totalSales = processedProducts.reduce((sum, p) => sum + p.totalRevenue, 0);
-    const cogs = processedProducts.reduce((sum, p) => sum + p.totalCost, 0);
-    const grossProfit = totalSales - cogs;
+    const grossProfit = totalSales > 0 ? processedProducts.reduce((sum, p) => sum + p.grossProfit, 0) : 0;
     const profitMargin = totalSales > 0 ? (grossProfit / totalSales) * 100 : 0;
     
     return {
         products: processedProducts,
-        kpis: { totalSales, cogs, grossProfit, profitMargin },
+        kpis: { totalSales, grossProfit, profitMargin },
         movements,
         allInvoiceItems,
     };
@@ -84,7 +83,7 @@ function calculateComparison(current: number, previous: number): number {
     if (previous === 0) {
         return current > 0 ? 100.0 : 0; // If previous is 0, any increase is "infinite" but we show 100%
     }
-    return ((current - previous) / previous) * 100;
+    return ((current - previous) / Math.abs(previous)) * 100;
 }
 
 
@@ -121,12 +120,13 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, topN
     });
 
     for (const movement of (currentPeriodData.movements || [])) {
-        if(movement.movement_type === 'venta') {
+        if(movement.movement_type === 'venta' || movement.movement_type === 'devolucion') {
             const day = format(new Date(movement.created_at), 'yyyy-MM-dd');
             if (salesByDay[day]) {
-                const invoiceItem = currentPeriodData.allInvoiceItems.find(i => i.serie_correlativo_factura === movement.related_invoice);
-                const saleAmount = invoiceItem?.total_linea || 0;
-                const costAmount = (movement.costo_unitario_al_momento || 0) * Math.abs(movement.quantity);
+                const sign = movement.movement_type === 'venta' ? 1 : -1;
+                const invoiceItem = currentPeriodData.allInvoiceItems.find(i => i.serie_correlativo_factura === movement.related_invoice && i.descripcion_producto === movement.products?.description);
+                const saleAmount = (invoiceItem?.total_linea || 0) * sign;
+                const costAmount = (movement.costo_unitario_al_momento || 0) * Math.abs(movement.quantity) * sign;
                 salesByDay[day].sales += saleAmount;
                 salesByDay[day].profit += (saleAmount - costAmount);
             }
@@ -134,7 +134,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, topN
     }
     const trendChartData = Object.entries(salesByDay).map(([date, values]) => ({
         fullDate: date,
-        date: format(new Date(date), 'dd MMM'),
+        date: format(new Date(`${date}T00:00:00`), 'dd MMM'),
         Ventas: values.sales,
         Ganancia: values.profit
     }));
