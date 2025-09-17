@@ -175,9 +175,7 @@ export async function bulkCreateOrUpdateProducts(products: ProductRow[]) {
                     p_igv_type: product.igv_type,
                     p_category: product.category,
                     p_box_price: product.box_price,
-                    p_box_units: product.box_units,
-                    p_costo_unitario: 0,
-                    p_stock: 0
+                    p_box_units: product.box_units
                 });
 
                 if (createError) {
