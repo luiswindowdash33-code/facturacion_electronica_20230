@@ -4,14 +4,6 @@
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
 import { startOfDay, endOfDay } from 'date-fns';
 
-interface SaleDetail {
-    product_id: number;
-    description: string;
-    quantity: number;
-    sale_price_total: number; // Total de venta de la línea (precio * cantidad)
-    cost_at_time_of_sale: number;
-}
-
 export async function getSalesReport(dateRange: { from: Date; to: Date }) {
     const supabase = createSupabaseServerClient();
     const startDate = startOfDay(dateRange.from).toISOString();
@@ -19,7 +11,7 @@ export async function getSalesReport(dateRange: { from: Date; to: Date }) {
 
     try {
         // 1. Obtener todos los movimientos de 'venta' y 'devolucion' en el rango de fechas.
-        // Incluye el costo unitario en ese momento.
+        // Ahora sí podemos obtener el costo histórico correcto desde la nueva columna.
         const { data: movements, error: movementsError } = await supabase
             .from('inventory_movements')
             .select(`
@@ -27,6 +19,7 @@ export async function getSalesReport(dateRange: { from: Date; to: Date }) {
                 quantity,
                 costo_unitario_al_momento,
                 movement_type,
+                related_invoice,
                 products (description)
             `)
             .gte('created_at', startDate)
@@ -45,54 +38,61 @@ export async function getSalesReport(dateRange: { from: Date; to: Date }) {
             }};
         }
 
+        const invoiceSerials = movements.map(m => m.related_invoice).filter(Boolean) as string[];
+
         // 2. Obtener los precios de venta de los detalles de factura.
         const { data: invoiceItems, error: invoiceItemsError } = await supabase
             .from('DETALLE_PRODUCTOS')
-            .select('products (id), cantidad, total_linea')
-            .in('serie_correlativo_factura', (await supabase
-                .from('FACTURACION SUNAT')
-                .select('serie_correlativo')
-                .gte('fecha_emision', startDate)
-                .lte('fecha_emision', endDate)).data?.map(i => i.serie_correlativo) || []);
+            .select('serie_correlativo_factura, codigo_producto, total_linea, cantidad')
+            .in('serie_correlativo_factura', invoiceSerials);
                 
         if (invoiceItemsError) {
             console.error('Error fetching invoice items:', invoiceItemsError);
             throw new Error(`Error al obtener detalles de facturas: ${invoiceItemsError.message}`);
         }
 
-        // 3. Procesar los datos
+        // 3. Procesar y cruzar los datos
         const productAnalysis: { [key: number]: { description: string, totalSold: number, totalRevenue: number, totalCost: number } } = {};
 
-        for (const item of invoiceItems) {
-            if (item.products?.id) {
-                const productId = item.products.id;
-                 if (!productAnalysis[productId]) {
-                    productAnalysis[productId] = { description: '', totalSold: 0, totalRevenue: 0, totalCost: 0 };
-                }
-                productAnalysis[productId].totalSold += item.cantidad;
-                productAnalysis[productId].totalRevenue += item.total_linea; // total_linea es valor venta (sin IGV)
+        for (const movement of movements) {
+            if (!movement.product_id || !movement.products) continue;
+
+            const productId = movement.product_id;
+            
+            if (!productAnalysis[productId]) {
+                productAnalysis[productId] = { 
+                    description: movement.products.description, 
+                    totalSold: 0, 
+                    totalRevenue: 0, 
+                    totalCost: 0 
+                };
+            }
+
+            const quantity = Math.abs(movement.quantity);
+            const costAtTimeOfSale = movement.costo_unitario_al_momento || 0;
+
+            if (movement.movement_type === 'venta') {
+                productAnalysis[productId].totalCost += quantity * costAtTimeOfSale;
+                productAnalysis[productId].totalSold += quantity;
+            } else if (movement.movement_type === 'devolucion') {
+                productAnalysis[productId].totalCost -= quantity * costAtTimeOfSale;
+                productAnalysis[productId].totalSold -= quantity;
             }
         }
         
-        for (const movement of movements) {
-            if (movement.product_id && movement.products) {
-                 if (!productAnalysis[movement.product_id]) {
-                    // This might happen for manual adjustments, but should be rare for sales.
-                     productAnalysis[movement.product_id] = { description: movement.products.description, totalSold: 0, totalRevenue: 0, totalCost: 0 };
-                } else {
-                     productAnalysis[movement.product_id].description = movement.products.description;
-                }
-                
-                const quantity = Math.abs(movement.quantity);
-                const cost = movement.costo_unitario_al_momento || 0;
-                
-                if (movement.movement_type === 'venta') {
-                    productAnalysis[movement.product_id].totalCost += quantity * cost;
-                } else if (movement.movement_type === 'devolucion') {
-                    productAnalysis[movement.product_id].totalCost -= quantity * cost;
+        if(invoiceItems) {
+            for (const item of invoiceItems) {
+                // We need to find the product ID from the product code
+                const movement = movements.find(m => m.related_invoice === item.serie_correlativo_factura);
+                if (movement && movement.product_id) {
+                    const productId = movement.product_id;
+                    if(productAnalysis[productId]) {
+                        productAnalysis[productId].totalRevenue += item.total_linea; // total_linea es valor venta (sin IGV)
+                    }
                 }
             }
         }
+        
         
         const processedProducts = Object.entries(productAnalysis).map(([id, data]) => ({
             productId: Number(id),
@@ -114,10 +114,10 @@ export async function getSalesReport(dateRange: { from: Date; to: Date }) {
         const sortedByProfit = [...processedProducts].sort((a, b) => b.grossProfit - a.grossProfit);
         const sortedByRotation = [...processedProducts].sort((a, b) => b.totalSold - a.totalSold);
 
-        const mostProfitable = sortedByProfit.slice(0, 5).map(p => ({ name: p.description, Ganancia: p.grossProfit }));
-        const leastProfitable = sortedByProfit.slice(-5).reverse().map(p => ({ name: p.description, Ganancia: p.grossProfit }));
-        const mostRotated = sortedByRotation.slice(0, 5).map(p => ({ name: p.description, Unidades: p.totalSold }));
-        const leastRotated = sortedByRotation.slice(-5).reverse().map(p => ({ name: p.description, Unidades: p.totalSold }));
+        const mostProfitable = sortedByProfit.slice(0, 5).filter(p => p.grossProfit > 0).map(p => ({ name: p.description, Ganancia: p.grossProfit }));
+        const leastProfitable = sortedByProfit.filter(p => p.grossProfit < sortedByProfit[0].grossProfit).slice(-5).reverse().map(p => ({ name: p.description, Ganancia: p.grossProfit }));
+        const mostRotated = sortedByRotation.slice(0, 5).filter(p => p.totalSold > 0).map(p => ({ name: p.description, Unidades: p.totalSold }));
+        const leastRotated = sortedByRotation.filter(p => p.totalSold > 0 && p.totalSold < sortedByRotation[0].totalSold).slice(-5).reverse().map(p => ({ name: p.description, Unidades: p.totalSold }));
 
 
         return { data: {
