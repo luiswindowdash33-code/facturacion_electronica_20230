@@ -8,53 +8,59 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from "@/components/ui/badge";
-import { FilePenLine, Loader2, Trash2 } from "lucide-react";
+import { FilePenLine, Loader2, Trash2, ShieldOff } from "lucide-react";
 import { UserForm } from "@/components/users/user-form";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { createUser, updateUser, deleteUser as deleteUserAction } from "./actions";
+import type { Branch } from "../empresas/page";
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 export default function UsersPage() {
   const [users, setUsers] = useState<any[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const { toast } = useToast();
 
-  const fetchUsers = async () => {
+  const fetchData = async () => {
     setLoading(true);
-    const { data, error } = await supabaseClient.from('users').select('*').order('id');
-    if (error) {
-        toast({ variant: 'destructive', title: 'Error', description: `No se pudieron cargar los usuarios: ${error.message}` });
-        setUsers([]);
-    } else {
-        setUsers(data || []);
+    try {
+        const userPromise = supabaseClient.from('users').select(`
+            *,
+            empresas (
+                id,
+                name
+            )
+        `).order('id');
+        
+        const branchPromise = supabaseClient.from('empresas').select('*');
+
+        const [userResult, branchResult] = await Promise.all([userPromise, branchPromise]);
+
+        if (userResult.error) throw new Error(`Usuarios: ${userResult.error.message}`);
+        setUsers(userResult.data || []);
+        
+        if (branchResult.error) throw new Error(`Sucursales: ${branchResult.error.message}`);
+        setBranches(branchResult.data || []);
+
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Error', description: `No se pudieron cargar los datos: ${error.message}` });
+    } finally {
+        setLoading(false);
     }
-    setLoading(false);
-    return data || [];
   };
   
   useEffect(() => {
-    const initializeUserSession = async () => {
-        const userList = await fetchUsers();
-        if (typeof window !== 'undefined') {
-            let activeUser = null;
-            const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
-
-            if (storedUser) {
-                activeUser = JSON.parse(storedUser);
-            } else if (userList.length > 0) {
-                activeUser = userList[0];
-                localStorage.setItem(ACTIVE_USER_STORAGE_KEY, JSON.stringify(activeUser));
-            }
-            setCurrentUser(activeUser);
-        }
-    };
-    initializeUserSession();
+    const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+    if (storedUser) {
+        setCurrentUser(JSON.parse(storedUser));
+    }
+    fetchData();
   }, []);
 
 
@@ -71,27 +77,21 @@ export default function UsersPage() {
   const handleSaveUser = async (userData: any) => {
     let result;
     if (selectedUser?.id) {
-        // UPDATE LOGIC (using server action)
         result = await updateUser(selectedUser.id, userData);
         if (result.error) {
             toast({ variant: 'destructive', title: 'Error al Actualizar', description: `Error: ${result.error}` });
         } else {
             toast({ title: 'Éxito', description: 'Usuario actualizado correctamente.' });
-            fetchUsers();
+            fetchData();
             handleCloseModal();
         }
     } else {
-        // CREATE LOGIC (using server action)
         result = await createUser(userData);
         if (result.error) {
             toast({ variant: 'destructive', title: 'Error al Crear', description: `Error: ${result.error}` });
         } else {
             toast({ title: 'Éxito', description: 'Usuario creado correctamente.' });
-            const userList = await fetchUsers();
-            if (userList.length === 1) {
-                localStorage.setItem(ACTIVE_USER_STORAGE_KEY, JSON.stringify(userList[0]));
-                setCurrentUser(userList[0]);
-            }
+            fetchData();
             handleCloseModal();
         }
     }
@@ -103,7 +103,7 @@ export default function UsersPage() {
           toast({ variant: 'destructive', title: 'Error', description: `No se pudo eliminar el usuario: ${result.error}` });
       } else {
           toast({ title: 'Éxito', description: 'Usuario eliminado.' });
-          fetchUsers();
+          fetchData();
       }
   }
   
@@ -127,7 +127,7 @@ export default function UsersPage() {
           <div className="flex items-center justify-between mt-4">
             <div>
                 <h1 className="text-3xl font-bold tracking-tight">Usuarios</h1>
-                <p className="text-muted-foreground">Gestión de usuarios y roles del sistema.</p>
+                <p className="text-muted-foreground">Gestión de usuarios, roles y asignación de tiendas.</p>
             </div>
              <Button onClick={() => handleOpenModal()} disabled={!canPerformActions && users.length > 0}>Nuevo Usuario</Button>
           </div>
@@ -141,19 +141,20 @@ export default function UsersPage() {
                   <TableHead>NOMBRE</TableHead>
                   <TableHead>USUARIO</TableHead>
                   <TableHead>ROL</TableHead>
+                  <TableHead>TIENDA ASIGNADA</TableHead>
                   <TableHead>ACCIONES</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
                     <TableRow>
-                        <TableCell colSpan={4} className="h-24 text-center">
+                        <TableCell colSpan={5} className="h-24 text-center">
                             <Loader2 className="mx-auto h-6 w-6 animate-spin" />
                         </TableCell>
                     </TableRow>
                 ) : users.length === 0 ? (
                     <TableRow>
-                        <TableCell colSpan={4} className="h-48 text-center">
+                        <TableCell colSpan={5} className="h-48 text-center">
                            <h3 className="text-xl font-semibold">¡Bienvenido a FacturaPro!</h3>
                            <p className="text-muted-foreground mt-2">No hay usuarios registrados. Haga clic en "Nuevo Usuario" para crear su cuenta de administrador.</p>
                         </TableCell>
@@ -167,6 +168,13 @@ export default function UsersPage() {
                         <Badge variant={user.role === 'Administrador' ? 'default' : 'secondary'}>
                             {user.role}
                         </Badge>
+                        </TableCell>
+                         <TableCell>
+                          {user.empresas?.name ? (
+                            <Badge variant="outline">{user.empresas.name}</Badge>
+                          ) : (
+                             <Badge variant="destructive">Sin Asignar</Badge>
+                          )}
                         </TableCell>
                         <TableCell>
                         <div className="flex gap-2">
@@ -212,6 +220,7 @@ export default function UsersPage() {
             onSave={handleSaveUser} 
             onCancel={handleCloseModal}
             isFirstUser={users.length === 0}
+            branches={branches}
           />
         </DialogContent>
       </Dialog>

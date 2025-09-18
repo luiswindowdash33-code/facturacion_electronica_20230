@@ -49,7 +49,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
   const handleLogout = () => {
     localStorage.removeItem(ACTIVE_USER_STORAGE_KEY);
     if (onLinkClick) onLinkClick();
-    router.push('/users');
+    router.push('/login');
   };
 
   const handleLinkClick = () => {

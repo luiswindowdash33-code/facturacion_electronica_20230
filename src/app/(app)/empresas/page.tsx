@@ -5,12 +5,12 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useState, useEffect } from "react";
-import { Building, Mail, MapPin, Phone, FilePenLine, CheckCircle, ChevronLeft, ChevronRight, Loader2, AlertTriangle, PlusCircle } from "lucide-react";
+import { Building, Mail, MapPin, Phone, FilePenLine, CheckCircle, ChevronLeft, ChevronRight, Loader2, AlertTriangle, PlusCircle, ShieldOff } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmpresaForm } from "@/components/empresa/empresa-form";
 import { useToast } from "@/hooks/use-toast";
-import { getBranches, updateBranch, setActiveBranch, createBranch, deactivateBranch } from "./actions";
+import { getBranches, updateBranch, createBranch } from "./actions";
 
 export type Branch = {
   id: number;
@@ -23,7 +23,6 @@ export type Branch = {
   department: string;
   phone: string;
   email: string;
-  is_active: boolean;
 };
 
 function InfoItem({ icon: Icon, label, value }: { icon: React.ElementType, label: string, value: string | null }) {
@@ -46,10 +45,7 @@ function EmpresaSkeleton() {
                     <div className="h-7 w-48 bg-muted rounded"></div>
                     <div className="h-4 w-64 bg-muted rounded"></div>
                 </div>
-                <div className="flex items-center gap-2">
-                    <div className="h-10 w-24 bg-muted rounded-md"></div>
-                    <div className="h-10 w-24 bg-muted rounded-md"></div>
-                </div>
+                <div className="h-10 w-24 bg-muted rounded-md"></div>
             </CardHeader>
             <CardContent>
                 <Separator className="my-4" />
@@ -95,8 +91,7 @@ export default function EmpresaPage() {
             setBranches(fetchedBranches);
             
             if (fetchedBranches.length > 0) {
-              const activeIndex = fetchedBranches.findIndex(b => b.is_active);
-              setCurrentIndex(activeIndex !== -1 ? activeIndex : 0);
+              setCurrentIndex(0);
             }
 
         } catch (e: any) {
@@ -110,19 +105,6 @@ export default function EmpresaPage() {
     useEffect(() => {
         fetchBranches();
     }, []);
-
-    const handleToggleActive = async (branch: Branch) => {
-        const result = branch.is_active 
-            ? await deactivateBranch(branch.id)
-            : await setActiveBranch(branch.id);
-        
-        if (result.error) {
-            toast({ variant: 'destructive', title: 'Error', description: result.error });
-        } else {
-            toast({ title: 'Éxito', description: `Sucursal ${branch.is_active ? 'desactivada' : 'activada'} correctamente.` });
-            fetchBranches(); // Recargar datos para reflejar el cambio
-        }
-    };
 
     const handleEdit = (branch: Branch) => {
         setSelectedBranch(branch);
@@ -143,7 +125,7 @@ export default function EmpresaPage() {
              if (result.error) {
                 toast({ variant: 'destructive', title: 'Error al Crear', description: result.error });
             } else {
-                toast({ title: 'Éxito', description: 'Sucursal creada correctamente.' });
+                toast({ title: 'Éxito', description: 'Tienda creada correctamente.' });
                 setIsModalOpen(false);
                 fetchBranches();
             }
@@ -152,13 +134,12 @@ export default function EmpresaPage() {
             if (result.error) {
                 toast({ variant: 'destructive', title: 'Error al Actualizar', description: result.error });
             } else {
-                toast({ title: 'Éxito', description: 'Sucursal actualizada correctamente.' });
+                toast({ title: 'Éxito', description: 'Tienda actualizada correctamente.' });
                 setIsModalOpen(false);
                 fetchBranches();
             }
         }
     };
-
 
     const handleNext = () => {
         if (currentIndex < branches.length - 1) {
@@ -176,8 +157,8 @@ export default function EmpresaPage() {
         return (
              <div className="flex flex-col gap-8 p-4 md:p-8">
                 <header>
-                    <h1 className="text-3xl font-bold tracking-tight">Gestión de Empresa</h1>
-                    <p className="text-muted-foreground">Información detallada de la empresa y sus sucursales.</p>
+                    <h1 className="text-3xl font-bold tracking-tight">Gestión de Tiendas</h1>
+                    <p className="text-muted-foreground">Información detallada de la empresa y sus tiendas.</p>
                 </header>
                 <EmpresaSkeleton />
             </div>
@@ -188,7 +169,7 @@ export default function EmpresaPage() {
         return (
              <div className="flex flex-col items-center justify-center h-[calc(100vh-200px)] text-center p-4">
                 <AlertTriangle className="h-12 w-12 text-destructive mb-4" />
-                <h2 className="text-xl font-semibold text-destructive">Error al Cargar Sucursales</h2>
+                <h2 className="text-xl font-semibold text-destructive">Error al Cargar Tiendas</h2>
                 <p className="text-muted-foreground mt-2 max-w-md">{error}</p>
                  <Button onClick={fetchBranches} className="mt-6">Volver a intentar</Button>
             </div>
@@ -200,17 +181,17 @@ export default function EmpresaPage() {
             <>
             <div className="flex flex-col items-center justify-center h-[calc(100vh-200px)] text-center p-4">
                 <Building className="h-12 w-12 text-muted-foreground mb-4" />
-                <h2 className="text-xl font-semibold">No hay Sucursales Registradas</h2>
-                <p className="text-muted-foreground mt-2 max-w-md">Parece que aún no has creado ninguna sucursal. Haz clic para agregar la primera.</p>
+                <h2 className="text-xl font-semibold">No hay Tiendas Registradas</h2>
+                <p className="text-muted-foreground mt-2 max-w-md">Parece que aún no has creado ninguna tienda. Haz clic para agregar la primera.</p>
                 <Button onClick={handleCreate} className="mt-6">
                     <PlusCircle className="h-4 w-4 mr-2" />
-                    Crear Sucursal
+                    Crear Tienda
                 </Button>
             </div>
             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
                 <DialogContent className="sm:max-w-[650px]">
                     <DialogHeader>
-                        <DialogTitle>{isCreating ? 'Crear Nueva Sucursal' : 'Editar Sucursal'}</DialogTitle>
+                        <DialogTitle>{isCreating ? 'Crear Nueva Tienda' : 'Editar Tienda'}</DialogTitle>
                     </DialogHeader>
                     <EmpresaForm
                         branch={selectedBranch}
@@ -230,12 +211,12 @@ export default function EmpresaPage() {
             <div className="flex flex-col gap-8 p-4 md:p-8">
                 <header className="flex justify-between items-start">
                     <div>
-                        <h1 className="text-3xl font-bold tracking-tight">Gestión de Empresa</h1>
-                        <p className="text-muted-foreground">Información detallada de la empresa y sus sucursales.</p>
+                        <h1 className="text-3xl font-bold tracking-tight">Gestión de Tiendas</h1>
+                        <p className="text-muted-foreground">Información detallada de la empresa y sus tiendas.</p>
                     </div>
                     <Button onClick={handleCreate}>
                         <PlusCircle className="h-4 w-4 mr-2" />
-                        Nueva Sucursal
+                        Nueva Tienda
                     </Button>
                 </header>
 
@@ -243,23 +224,11 @@ export default function EmpresaPage() {
                     <CardHeader className="flex flex-row items-center justify-between">
                         <div>
                             <CardTitle className="flex items-center gap-2 text-2xl">
-                            <Building className="h-6 w-6 text-primary" /> {currentBranch.name}
-                            {currentBranch.is_active && (
-                                    <Badge className="bg-green-500/20 text-green-700 border-green-500/20">
-                                        <CheckCircle className="h-4 w-4 mr-1"/>
-                                        Activa
-                                    </Badge>
-                            )}
+                                <Building className="h-6 w-6 text-primary" /> {currentBranch.name}
                             </CardTitle>
                             <CardDescription>{currentBranch.razon_social} | RUC: {currentBranch.ruc}</CardDescription>
                         </div>
                         <div className="flex items-center gap-2">
-                            <Button 
-                                variant={currentBranch.is_active ? 'destructive' : 'default'} 
-                                onClick={() => handleToggleActive(currentBranch)}
-                            >
-                                {currentBranch.is_active ? 'Desactivar Sucursal' : 'Activar Sucursal'}
-                            </Button>
                             <Button variant="outline" onClick={() => handleEdit(currentBranch)}>
                                 <FilePenLine className="h-4 w-4 mr-2" />
                                 Editar
@@ -294,7 +263,7 @@ export default function EmpresaPage() {
             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
                 <DialogContent className="sm:max-w-[650px]">
                     <DialogHeader>
-                        <DialogTitle>{isCreating ? 'Crear Nueva Sucursal' : 'Editar Sucursal'}</DialogTitle>
+                        <DialogTitle>{isCreating ? 'Crear Nueva Tienda' : 'Editar Tienda'}</DialogTitle>
                     </DialogHeader>
                     <EmpresaForm
                         branch={selectedBranch}
