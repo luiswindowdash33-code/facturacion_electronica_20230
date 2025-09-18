@@ -254,7 +254,10 @@ export default function EmpresaPage() {
                             <CardDescription>{currentBranch.razon_social} | RUC: {currentBranch.ruc}</CardDescription>
                         </div>
                         <div className="flex items-center gap-2">
-                            <Button variant="outline" onClick={() => handleToggleActive(currentBranch)}>
+                            <Button 
+                                variant={currentBranch.is_active ? 'destructive' : 'default'} 
+                                onClick={() => handleToggleActive(currentBranch)}
+                            >
                                 {currentBranch.is_active ? 'Desactivar Sucursal' : 'Activar Sucursal'}
                             </Button>
                             <Button variant="outline" onClick={() => handleEdit(currentBranch)}>
