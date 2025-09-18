@@ -14,11 +14,16 @@ import { Bar, BarChart, Line, LineChart, Tooltip, Legend, XAxis, YAxis, Responsi
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { getDashboardData } from './actions';
 import { cn } from '@/lib/utils';
+import { useIsMobile } from '@/hooks/use-mobile';
+
 
 const formatCurrency = (value: number) => `S/ ${value.toLocaleString('es-PE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 const formatPercentage = (value: number) => `${value.toFixed(1)}%`;
 const formatUnits = (value: number) => `${value.toLocaleString('es-PE')} und.`;
-
+const truncateText = (text: string, maxLength: number) => {
+    if (text.length <= maxLength) return text;
+    return `${text.substring(0, maxLength)}...`;
+}
 
 const dateRanges: { [key: string]: { label: string, range: () => { from: Date, to: Date } } } = {
     'last_7_days': { label: 'Últimos 7 días', range: () => ({ from: subDays(new Date(), 6), to: new Date() }) },
@@ -74,6 +79,7 @@ function KpiCard({
 }
 
 function SalesTrendChart() {
+    const isMobile = useIsMobile();
     const [timeRange, setTimeRange] = useState<'last_30_days' | 'this_month' | 'this_year'>('last_30_days');
     const [data, setData] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -128,16 +134,18 @@ function SalesTrendChart() {
         fetchData(timeRange);
     }, [timeRange]);
 
-    const tickInterval = data.length > 10 ? Math.floor(data.length / 7) : 0;
+    const tickInterval = isMobile 
+        ? Math.floor(data.length / 4) 
+        : (data.length > 10 ? Math.floor(data.length / 7) : 0);
 
     return (
         <Card>
-            <CardHeader className="flex-row items-center justify-between">
+            <CardHeader className="flex-col md:flex-row items-start md:items-center justify-between gap-4">
                 <div>
                     <CardTitle>Tendencia de Ventas y Ganancias</CardTitle>
                     <CardDescription>Evolución de ingresos y rentabilidad.</CardDescription>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 flex-wrap">
                     <Button size="sm" variant={timeRange === 'last_30_days' ? 'default' : 'outline'} onClick={() => setTimeRange('last_30_days')}>Últimos 30 días</Button>
                     <Button size="sm" variant={timeRange === 'this_month' ? 'default' : 'outline'} onClick={() => setTimeRange('this_month')}>Este Mes</Button>
                     <Button size="sm" variant={timeRange === 'this_year' ? 'default' : 'outline'} onClick={() => setTimeRange('this_year')}>Este Año</Button>
@@ -150,7 +158,7 @@ function SalesTrendChart() {
                     </div>
                 ) : (
                     <ChartContainer config={{}} className="h-[300px] w-full">
-                        <LineChart accessibilityLayer data={data} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+                        <LineChart accessibilityLayer data={data} margin={{ top: 5, right: isMobile ? 0 : 10, left: isMobile ? -20 : 10, bottom: 5 }}>
                             <CartesianGrid vertical={false} />
                             <XAxis 
                                 dataKey="date" 
@@ -158,8 +166,9 @@ function SalesTrendChart() {
                                 axisLine={false} 
                                 tickMargin={8}
                                 interval={tickInterval}
+                                tick={{ fontSize: 12 }}
                             />
-                            <YAxis tickFormatter={(value) => `S/${value / 1000}k`} />
+                            <YAxis hide={isMobile} tickFormatter={(value) => `S/${value / 1000}k`} tick={{ fontSize: 12 }} />
                             <Tooltip content={<ChartTooltipContent indicator="dot" formatter={(value) => formatCurrency(value as number)} />} />
                             <Legend />
                             <Line dataKey="Ventas" type="monotone" stroke="var(--color-chart-2)" strokeWidth={2} dot={false} />
@@ -174,6 +183,7 @@ function SalesTrendChart() {
 
 
 export default function DashboardProPage() {
+    const isMobile = useIsMobile();
     const [period, setPeriod] = useState<string>('last_30_days');
     const [topN, setTopN] = useState<number>(5);
     const [lowStockN, setLowStockN] = useState<number>(5);
@@ -195,6 +205,13 @@ export default function DashboardProPage() {
 
         try {
             const result = await getDashboardData(dateRange, topN, lowStockN, noMovementN);
+            
+            if (isMobile) {
+                result.charts.byCategory.forEach((d: {name: string}) => d.name = truncateText(d.name, 12));
+                result.charts.mostProfitable.forEach((d: {name: string}) => d.name = truncateText(d.name, 12));
+                result.charts.lowStock.forEach((d: {name: string}) => d.name = truncateText(d.name, 12));
+                result.charts.noMovement.forEach((d: {name: string}) => d.name = truncateText(d.name, 12));
+            }
             setData(result);
         } catch (e: any) {
             setError(e.message || "Ocurrió un error al generar el dashboard.");
@@ -206,7 +223,7 @@ export default function DashboardProPage() {
     useEffect(() => {
         handleGenerateReport(period);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [period, topN, lowStockN, noMovementN]);
+    }, [period, topN, lowStockN, noMovementN, isMobile]);
 
     return (
         <div className="flex flex-col gap-6 p-4 md:p-8">
@@ -262,9 +279,9 @@ export default function DashboardProPage() {
                             </CardHeader>
                              <CardContent>
                                 <ChartContainer config={{}} className="h-[300px] w-full">
-                                     <BarChart accessibilityLayer data={data.charts.byCategory} layout="vertical" margin={{ left: 20, right: 20, top: 5, bottom: 5 }}>
+                                     <BarChart accessibilityLayer data={data.charts.byCategory} layout="vertical" margin={{ left: isMobile ? 0 : 20, right: 30, top: 5, bottom: 5 }}>
                                         <CartesianGrid horizontal={false} />
-                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={100} className="text-xs" />
+                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={isMobile ? 80 : 100} tick={{ fontSize: 12 }} />
                                         <XAxis type="number" dataKey="value" hide />
                                         <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatCurrency(value as number)} hideIndicator />} />
                                         <Bar dataKey="value" fill="var(--color-chart-2)" radius={4} />
@@ -278,7 +295,7 @@ export default function DashboardProPage() {
                                     <CardTitle>Top {topN} Productos Más Rentables</CardTitle>
                                     <CardDescription>Productos que generan más ganancia.</CardDescription>
                                 </div>
-                                <div className="w-[100px]">
+                                <div className="w-[100px] shrink-0">
                                     <Select value={String(topN)} onValueChange={(val) => setTopN(Number(val))}>
                                         <SelectTrigger>
                                             <SelectValue />
@@ -293,9 +310,9 @@ export default function DashboardProPage() {
                             </CardHeader>
                              <CardContent>
                                 <ChartContainer config={{}} className="h-[300px] w-full">
-                                      <BarChart accessibilityLayer data={data.charts.mostProfitable} layout="vertical" margin={{ left: 20, right: 20, top: 5, bottom: 5 }}>
+                                      <BarChart accessibilityLayer data={data.charts.mostProfitable} layout="vertical" margin={{ left: isMobile ? 0 : 20, right: 30, top: 5, bottom: 5 }}>
                                         <CartesianGrid horizontal={false} />
-                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} className="text-xs" />
+                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={isMobile ? 80 : 120} tick={{ fontSize: 12 }} />
                                         <XAxis type="number" dataKey="Ganancia" hide />
                                         <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatCurrency(value as number)} hideIndicator />} />
                                         <Bar dataKey="Ganancia" fill="var(--color-chart-1)" radius={4} />
@@ -316,12 +333,12 @@ export default function DashboardProPage() {
                                     </TabsList>
                                 </CardHeader>
                                 <TabsContent value="lowStock">
-                                    <div className="flex items-center justify-between px-6 pb-4">
+                                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 px-6 pb-4">
                                         <div>
                                             <CardTitle>Top {lowStockN} con Bajo Stock</CardTitle>
                                             <CardDescription>Productos que necesitan reposición.</CardDescription>
                                         </div>
-                                        <div className="w-[100px]">
+                                        <div className="w-[100px] shrink-0">
                                             <Select value={String(lowStockN)} onValueChange={(val) => setLowStockN(Number(val))}>
                                                 <SelectTrigger>
                                                     <SelectValue />
@@ -336,9 +353,9 @@ export default function DashboardProPage() {
                                     </div>
                                     <CardContent>
                                         <ChartContainer config={{}} className="h-[250px] w-full">
-                                            <BarChart accessibilityLayer data={data.charts.lowStock} layout="vertical" margin={{ left: 20, right: 20, top: 5, bottom: 5 }}>
+                                            <BarChart accessibilityLayer data={data.charts.lowStock} layout="vertical" margin={{ left: isMobile ? 0 : 20, right: 30, top: 5, bottom: 5 }}>
                                                 <CartesianGrid horizontal={false} />
-                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} className="text-xs" />
+                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={isMobile ? 80 : 120} tick={{ fontSize: 12 }} />
                                                 <XAxis type="number" dataKey="Stock" hide />
                                                 <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatUnits(value as number)} hideIndicator />} />
                                                 <Bar dataKey="Stock" fill="var(--color-chart-4)" radius={4} />
@@ -347,12 +364,12 @@ export default function DashboardProPage() {
                                     </CardContent>
                                 </TabsContent>
                                 <TabsContent value="noMovement">
-                                     <div className="flex items-center justify-between px-6 pb-4">
+                                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 px-6 pb-4">
                                         <div>
                                             <CardTitle>Top {noMovementN} Sin Movimiento</CardTitle>
                                             <CardDescription>Productos sin ventas en últimos 30 días.</CardDescription>
                                         </div>
-                                        <div className="w-[100px]">
+                                        <div className="w-[100px] shrink-0">
                                             <Select value={String(noMovementN)} onValueChange={(val) => setNoMovementN(Number(val))}>
                                                 <SelectTrigger>
                                                     <SelectValue />
@@ -367,9 +384,9 @@ export default function DashboardProPage() {
                                     </div>
                                      <CardContent>
                                         <ChartContainer config={{}} className="h-[250px] w-full">
-                                            <BarChart accessibilityLayer data={data.charts.noMovement} layout="vertical" margin={{ left: 20, right: 20, top: 5, bottom: 5 }}>
+                                            <BarChart accessibilityLayer data={data.charts.noMovement} layout="vertical" margin={{ left: isMobile ? 0 : 20, right: 30, top: 5, bottom: 5 }}>
                                                 <CartesianGrid horizontal={false} />
-                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} className="text-xs" />
+                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={isMobile ? 80 : 120} tick={{ fontSize: 12 }} />
                                                 <XAxis type="number" dataKey="value" hide />
                                                 <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent label="Stock Actual" formatter={(value) => formatUnits(value as number)} hideIndicator />} />
                                                 <Bar dataKey="value" name="Stock" fill="var(--color-chart-5)" radius={4} />
@@ -385,3 +402,5 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+    
