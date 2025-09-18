@@ -80,8 +80,28 @@ export async function updateBranch(id: number, branchData: any) {
 export async function setActiveBranch(id: number) {
     const supabase = createSupabaseServerClient();
     try {
-        const { error } = await supabase.rpc('set_active_branch', { p_branch_id: id });
-        if (error) throw error;
+        // Paso 1: Desactivar cualquier otra sucursal que esté activa.
+        const { error: deactivateError } = await supabase
+            .from('empresas')
+            .update({ is_active: false })
+            .eq('is_active', true);
+
+        if (deactivateError) {
+            console.error('Error deactivating old branch:', deactivateError);
+            throw new Error(`Error al desactivar la sucursal anterior: ${deactivateError.message}`);
+        }
+
+        // Paso 2: Activar la nueva sucursal seleccionada.
+        const { error: activateError } = await supabase
+            .from('empresas')
+            .update({ is_active: true })
+            .eq('id', id);
+
+        if (activateError) {
+            console.error('Error activating new branch:', activateError);
+            throw new Error(`Error al activar la nueva sucursal: ${activateError.message}`);
+        }
+
         revalidatePath('/empresas');
         revalidatePath('/dashboard');
         return { success: true };
