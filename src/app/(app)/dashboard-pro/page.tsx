@@ -271,18 +271,35 @@ export default function DashboardProPage() {
                     
                     <SalesTrendChart />
                     
-                     <div className="grid gap-6 lg:grid-cols-3">
+                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                          <Card>
                             <CardHeader>
                                 <CardTitle>Ventas por Categoría</CardTitle>
                                 <CardDescription>Top 5 categorías por ingresos.</CardDescription>
                             </CardHeader>
-                             <CardContent>
-                                <ChartContainer config={{}} className="h-[300px] w-full">
-                                     <BarChart accessibilityLayer data={data.charts.byCategory} layout="vertical" margin={{ left: isMobile ? 0 : 20, right: 30, top: 5, bottom: 5 }}>
-                                        <CartesianGrid horizontal={false} />
-                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={isMobile ? 80 : 100} tick={{ fontSize: 12 }} />
-                                        <XAxis type="number" dataKey="value" hide />
+                             <CardContent className="pl-0">
+                                <ChartContainer config={{}} className="h-[350px] w-full">
+                                     <BarChart 
+                                        accessibilityLayer 
+                                        data={data.charts.byCategory} 
+                                        layout={isMobile ? "horizontal" : "vertical"} 
+                                        margin={isMobile 
+                                            ? { top: 5, right: 20, left: 10, bottom: 30 } 
+                                            : { top: 5, right: 30, left: 20, bottom: 5 }
+                                        }
+                                     >
+                                        <CartesianGrid strokeDasharray="3 3" vertical={isMobile} horizontal={!isMobile} />
+                                        {isMobile ? (
+                                            <>
+                                                <XAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} angle={-45} textAnchor="end" interval={0} tick={{ fontSize: 12 }} />
+                                                <YAxis type="number" hide={true} />
+                                            </>
+                                        ) : (
+                                            <>
+                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={100} tick={{ fontSize: 12 }} />
+                                                <XAxis type="number" dataKey="value" hide />
+                                            </>
+                                        )}
                                         <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatCurrency(value as number)} hideIndicator />} />
                                         <Bar dataKey="value" fill="var(--color-chart-2)" radius={4} />
                                     </BarChart>
@@ -290,12 +307,12 @@ export default function DashboardProPage() {
                             </CardContent>
                         </Card>
                         <Card>
-                            <CardHeader className="flex-row items-center justify-between">
+                             <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                                 <div>
-                                    <CardTitle>Top {topN} Productos Más Rentables</CardTitle>
+                                    <CardTitle>Top {topN} Productos Rentables</CardTitle>
                                     <CardDescription>Productos que generan más ganancia.</CardDescription>
                                 </div>
-                                <div className="w-[100px] shrink-0">
+                                <div className="w-full sm:w-[120px] shrink-0">
                                     <Select value={String(topN)} onValueChange={(val) => setTopN(Number(val))}>
                                         <SelectTrigger>
                                             <SelectValue />
@@ -308,12 +325,29 @@ export default function DashboardProPage() {
                                     </Select>
                                 </div>
                             </CardHeader>
-                             <CardContent>
-                                <ChartContainer config={{}} className="h-[300px] w-full">
-                                      <BarChart accessibilityLayer data={data.charts.mostProfitable} layout="vertical" margin={{ left: isMobile ? 0 : 20, right: 30, top: 5, bottom: 5 }}>
-                                        <CartesianGrid horizontal={false} />
-                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={isMobile ? 80 : 120} tick={{ fontSize: 12 }} />
-                                        <XAxis type="number" dataKey="Ganancia" hide />
+                             <CardContent className="pl-0">
+                                <ChartContainer config={{}} className="h-[350px] w-full">
+                                      <BarChart 
+                                        accessibilityLayer 
+                                        data={data.charts.mostProfitable} 
+                                        layout={isMobile ? "horizontal" : "vertical"} 
+                                        margin={isMobile 
+                                            ? { top: 5, right: 20, left: 10, bottom: 30 } 
+                                            : { top: 5, right: 30, left: 20, bottom: 5 }
+                                        }
+                                      >
+                                        <CartesianGrid strokeDasharray="3 3" vertical={isMobile} horizontal={!isMobile} />
+                                         {isMobile ? (
+                                            <>
+                                                <XAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} angle={-45} textAnchor="end" interval={0} tick={{ fontSize: 12 }} />
+                                                <YAxis type="number" dataKey="Ganancia" hide={true} />
+                                            </>
+                                        ) : (
+                                            <>
+                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} />
+                                                <XAxis type="number" dataKey="Ganancia" hide />
+                                            </>
+                                        )}
                                         <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatCurrency(value as number)} hideIndicator />} />
                                         <Bar dataKey="Ganancia" fill="var(--color-chart-1)" radius={4} />
                                     </BarChart>
@@ -333,12 +367,12 @@ export default function DashboardProPage() {
                                     </TabsList>
                                 </CardHeader>
                                 <TabsContent value="lowStock">
-                                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 px-6 pb-4">
+                                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 px-6 pb-4">
                                         <div>
                                             <CardTitle>Top {lowStockN} con Bajo Stock</CardTitle>
                                             <CardDescription>Productos que necesitan reposición.</CardDescription>
                                         </div>
-                                        <div className="w-[100px] shrink-0">
+                                         <div className="w-full sm:w-[120px] shrink-0">
                                             <Select value={String(lowStockN)} onValueChange={(val) => setLowStockN(Number(val))}>
                                                 <SelectTrigger>
                                                     <SelectValue />
@@ -351,12 +385,29 @@ export default function DashboardProPage() {
                                             </Select>
                                         </div>
                                     </div>
-                                    <CardContent>
+                                    <CardContent className="pl-0">
                                         <ChartContainer config={{}} className="h-[250px] w-full">
-                                            <BarChart accessibilityLayer data={data.charts.lowStock} layout="vertical" margin={{ left: isMobile ? 0 : 20, right: 30, top: 5, bottom: 5 }}>
-                                                <CartesianGrid horizontal={false} />
-                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={isMobile ? 80 : 120} tick={{ fontSize: 12 }} />
-                                                <XAxis type="number" dataKey="Stock" hide />
+                                            <BarChart 
+                                              accessibilityLayer 
+                                              data={data.charts.lowStock} 
+                                              layout={isMobile ? "horizontal" : "vertical"} 
+                                              margin={isMobile 
+                                                  ? { top: 5, right: 20, left: 10, bottom: 30 } 
+                                                  : { top: 5, right: 30, left: 20, bottom: 5 }
+                                              }
+                                            >
+                                                <CartesianGrid strokeDasharray="3 3" vertical={isMobile} horizontal={!isMobile} />
+                                                 {isMobile ? (
+                                                    <>
+                                                        <XAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} angle={-45} textAnchor="end" interval={0} tick={{ fontSize: 12 }} />
+                                                        <YAxis type="number" dataKey="Stock" hide={true} />
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} />
+                                                        <XAxis type="number" dataKey="Stock" hide />
+                                                    </>
+                                                )}
                                                 <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatUnits(value as number)} hideIndicator />} />
                                                 <Bar dataKey="Stock" fill="var(--color-chart-4)" radius={4} />
                                             </BarChart>
@@ -369,7 +420,7 @@ export default function DashboardProPage() {
                                             <CardTitle>Top {noMovementN} Sin Movimiento</CardTitle>
                                             <CardDescription>Productos sin ventas en últimos 30 días.</CardDescription>
                                         </div>
-                                        <div className="w-[100px] shrink-0">
+                                         <div className="w-full sm:w-[120px] shrink-0">
                                             <Select value={String(noMovementN)} onValueChange={(val) => setNoMovementN(Number(val))}>
                                                 <SelectTrigger>
                                                     <SelectValue />
@@ -382,12 +433,29 @@ export default function DashboardProPage() {
                                             </Select>
                                         </div>
                                     </div>
-                                     <CardContent>
+                                     <CardContent className="pl-0">
                                         <ChartContainer config={{}} className="h-[250px] w-full">
-                                            <BarChart accessibilityLayer data={data.charts.noMovement} layout="vertical" margin={{ left: isMobile ? 0 : 20, right: 30, top: 5, bottom: 5 }}>
-                                                <CartesianGrid horizontal={false} />
-                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={isMobile ? 80 : 120} tick={{ fontSize: 12 }} />
-                                                <XAxis type="number" dataKey="value" hide />
+                                            <BarChart 
+                                              accessibilityLayer 
+                                              data={data.charts.noMovement} 
+                                              layout={isMobile ? "horizontal" : "vertical"} 
+                                              margin={isMobile 
+                                                  ? { top: 5, right: 20, left: 10, bottom: 30 } 
+                                                  : { top: 5, right: 30, left: 20, bottom: 5 }
+                                              }
+                                            >
+                                                <CartesianGrid strokeDasharray="3 3" vertical={isMobile} horizontal={!isMobile} />
+                                                 {isMobile ? (
+                                                    <>
+                                                        <XAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} angle={-45} textAnchor="end" interval={0} tick={{ fontSize: 12 }} />
+                                                        <YAxis type="number" dataKey="value" hide={true} />
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} />
+                                                        <XAxis type="number" dataKey="value" hide />
+                                                    </>
+                                                )}
                                                 <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent label="Stock Actual" formatter={(value) => formatUnits(value as number)} hideIndicator />} />
                                                 <Bar dataKey="value" name="Stock" fill="var(--color-chart-5)" radius={4} />
                                             </BarChart>
