@@ -20,14 +20,19 @@ interface UserFormProps {
 
 export function UserForm({ user, onSave, onCancel, isFirstUser = false, branches }: UserFormProps) {
   const { toast } = useToast();
+  
+  // Initialize state directly from props.
+  // Use a key on the component in the parent if you need to reset it.
   const [formData, setFormData] = useState({
-    name: '',
-    username: '',
-    role: 'Colaborador', 
+    name: user?.name || '',
+    username: user?.username || '',
+    role: user ? user.role : (isFirstUser ? 'Administrador' : 'Colaborador'),
     password: '',
-    tienda_id: '' as string | number,
+    tienda_id: user?.tienda_id || '',
   });
 
+  // useEffect to sync state when `user` prop changes.
+  // This is crucial for when the same form component instance is used for "create" then "edit".
   useEffect(() => {
     if (user) {
       setFormData({
@@ -46,7 +51,7 @@ export function UserForm({ user, onSave, onCancel, isFirstUser = false, branches
         tienda_id: '',
       });
     }
-  }, [user, isFirstUser, branches]);
+  }, [user, isFirstUser]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { id, value } = e.target;
