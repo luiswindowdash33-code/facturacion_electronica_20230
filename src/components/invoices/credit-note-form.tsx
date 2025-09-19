@@ -94,19 +94,19 @@ export function CreditNoteForm() {
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
 
-    const fetchCorrelative = async (affectedDocPrefix: 'F' | 'B') => {
+    const fetchCorrelative = async (affectedDocType: 'factura' | 'boleta') => {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         const user = storedUser ? JSON.parse(storedUser) : null;
         const activeBranchId = user?.tienda_id || localStorage.getItem('activeBranchId');
-        const branchSeriePrefix = user?.empresas?.serie_prefijo || '';
+        const branchSeriePrefijo = user?.empresas?.serie_prefijo || '';
 
-        if (!activeBranchId) {
-            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo identificar la tienda del usuario.' });
+        if (!activeBranchId || !branchSeriePrefijo) {
+            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo identificar la tienda o el prefijo del usuario.' });
             return;
         }
 
-        const baseDocPrefix = affectedDocPrefix === 'F' ? 'FF' : 'BF'; // O la lógica que prefieras
-        const finalSeriePrefix = `${baseDocPrefix}${branchSeriePrefix}`;
+        const baseDocPrefix = affectedDocType === 'factura' ? 'FF' : 'BF';
+        const finalSeriePrefix = `${baseDocPrefix}${branchSeriePrefijo}`;
 
         try {
             const { data, error } = await getCreditNoteCorrelative(tipoDocCod, finalSeriePrefix, activeBranchId);
@@ -123,7 +123,7 @@ export function CreditNoteForm() {
             
             setCreditNoteSeriePrefix(finalSeriePrefix);
             setCreditNoteSerie(String(currentSerie).padStart(2, '0'));
-            setCreditNoteCorrelative(nextCorrelativo);
+            setCreditNoteCorrelative(nextCorrelative);
 
         } catch(e: any) {
             toast({ variant: 'destructive', title: 'Error', description: 'No se pudo obtener el correlativo de la Nota de Crédito.' });
@@ -131,8 +131,7 @@ export function CreditNoteForm() {
     };
 
     useEffect(() => {
-        const newPrefix = affectedDocType === 'factura' ? 'F' : 'B';
-        fetchCorrelative(newPrefix);
+        fetchCorrelative(affectedDocType as 'factura' | 'boleta');
         setAffectedInvoice(null);
         setSearchValues({ serie: '', correlativo: '' });
     }, [affectedDocType]);
@@ -216,8 +215,7 @@ export function CreditNoteForm() {
         setPrintablePdfUrl(null);
         setConfirmationData(null);
         setIsTicketModalOpen(false);
-        const prefix = affectedDocType === 'factura' ? 'F' : 'B';
-        fetchCorrelative(prefix);
+        fetchCorrelative(affectedDocType as 'factura' | 'boleta');
     };
 
     const handleSubmit = async (event: React.FormEvent) => {
@@ -425,7 +423,7 @@ export function CreditNoteForm() {
                             <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 items-end">
                                 <div className="space-y-2 lg:col-span-1">
                                     <Label htmlFor="affected-doc-type">Tipo Doc.</Label>
-                                    <Select value={affectedDocType} onValueChange={setAffectedDocType} disabled={isLoading || pollingStatus !== 'idle'}>
+                                    <Select value={affectedDocType} onValueChange={(value) => setAffectedDocType(value as 'factura' | 'boleta')} disabled={isLoading || pollingStatus !== 'idle'}>
                                         <SelectTrigger id="affected-doc-type">
                                             <SelectValue />
                                         </SelectTrigger>
@@ -486,7 +484,7 @@ export function CreditNoteForm() {
                                 <Label>Serie y Correlativo</Label>
                                 <div className="flex gap-2">
                                     <Input value={fullCreditNoteSerie || '...'} readOnly className="bg-muted/50" />
-                                    <Input value={creditNoteCorrelative !== null ? String(creditNoteCorrelative).padStart(8, '0') : '...'} readOnly className="bg-muted/50" />
+                                    <Input value={creditNoteCorrelative !== null ? String(creditNoteCorrelativo).padStart(8, '0') : '...'} readOnly className="bg-muted/50" />
                                 </div>
                             </div>
                             <div className="space-y-2">
