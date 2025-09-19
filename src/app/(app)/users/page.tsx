@@ -30,23 +30,29 @@ export default function UsersPage() {
   const fetchData = async () => {
     setLoading(true);
     try {
-        const userPromise = supabaseClient.from('users').select(`
-            *,
-            empresas (
-                id,
-                name
-            )
-        `).order('id');
-        
+        const userPromise = supabaseClient.from('users').select('*').order('id');
         const branchPromise = supabaseClient.from('empresas').select('*');
 
         const [userResult, branchResult] = await Promise.all([userPromise, branchPromise]);
 
         if (userResult.error) throw new Error(`Usuarios: ${userResult.error.message}`);
-        setUsers(userResult.data || []);
-        
         if (branchResult.error) throw new Error(`Sucursales: ${branchResult.error.message}`);
-        setBranches(branchResult.data || []);
+        
+        const fetchedUsers = userResult.data || [];
+        const fetchedBranches = branchResult.data || [];
+        
+        setBranches(fetchedBranches);
+
+        // Manually join the data
+        const usersWithBranch = fetchedUsers.map(user => {
+            const branch = fetchedBranches.find(b => b.id === user.tienda_id);
+            return {
+                ...user,
+                empresas: branch ? { name: branch.name, id: branch.id } : null
+            };
+        });
+
+        setUsers(usersWithBranch);
 
     } catch (error: any) {
         toast({ variant: 'destructive', title: 'Error', description: `No se pudieron cargar los datos: ${error.message}` });
