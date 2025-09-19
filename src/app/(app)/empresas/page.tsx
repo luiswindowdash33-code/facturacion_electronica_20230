@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useState, useEffect } from "react";
-import { Building, Mail, MapPin, Phone, FilePenLine, CheckCircle, ChevronLeft, ChevronRight, Loader2, AlertTriangle, PlusCircle, ShieldOff } from "lucide-react";
+import { Building, Mail, MapPin, Phone, FilePenLine, CheckCircle, ChevronLeft, ChevronRight, Loader2, AlertTriangle, PlusCircle, ShieldOff, Fingerprint } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmpresaForm } from "@/components/empresa/empresa-form";
@@ -23,6 +23,7 @@ export type Branch = {
   department: string;
   phone: string;
   email: string;
+  serie_prefijo: string;
 };
 
 function InfoItem({ icon: Icon, label, value }: { icon: React.ElementType, label: string, value: string | null }) {
@@ -229,6 +230,10 @@ export default function EmpresaPage() {
                             <CardDescription>{currentBranch.razon_social} | RUC: {currentBranch.ruc}</CardDescription>
                         </div>
                         <div className="flex items-center gap-2">
+                             <Badge variant="outline" className="text-base font-mono tracking-widest py-1 px-3">
+                                <Fingerprint className="h-4 w-4 mr-2 text-muted-foreground" />
+                                {currentBranch.serie_prefijo || 'N/A'}
+                            </Badge>
                             <Button variant="outline" onClick={() => handleEdit(currentBranch)}>
                                 <FilePenLine className="h-4 w-4 mr-2" />
                                 Editar

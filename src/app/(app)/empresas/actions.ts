@@ -34,7 +34,8 @@ export async function createBranch(branchData: any) {
             p_province: branchData.province,
             p_department: branchData.department,
             p_phone: branchData.phone,
-            p_email: branchData.email
+            p_email: branchData.email,
+            p_serie_prefijo: branchData.serie_prefijo
         });
 
         if (error) throw error;
@@ -62,14 +63,15 @@ export async function updateBranch(id: number, branchData: any) {
             p_province: branchData.province,
             p_department: branchData.department,
             p_phone: branchData.phone,
-            p_email: branchData.email
+            p_email: branchData.email,
+            p_serie_prefijo: branchData.serie_prefijo
         });
 
         if (error) throw error;
         revalidatePath('/empresas');
         return { success: true };
 
-    } catch (error: any) {
+    } catch (error: any)
         console.error('Error updating branch:', error);
         return { error: `Error al actualizar la tienda: ${error.message}` };
     }
