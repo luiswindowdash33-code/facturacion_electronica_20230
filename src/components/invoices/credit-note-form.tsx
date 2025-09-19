@@ -33,17 +33,24 @@ const creditNoteMotives: { [key: string]: string } = {
 };
 
 async function getCreditNoteCorrelative(tipoDocCod: string, finalSeriePrefix: string, activeBranchId: string) {
-    const { data, error } = await supabaseClient
-        .from('series_correlativos')
-        .select('serie, correlativo_actual')
-        .eq('tipo_documento', tipoDocCod)
-        .eq('serie_prefijo', finalSeriePrefix)
-        .eq('sucursal_id', activeBranchId)
-        .single();
-    if (error && error.code !== 'PGRST116') {
-        throw new Error(`Error de Supabase al obtener correlativo de NC: ${error.message}`);
+    try {
+        const { data, error } = await supabaseClient
+            .from('series_correlativos')
+            .select('serie, correlativo_actual')
+            .eq('tipo_documento', tipoDocCod)
+            .eq('serie_prefijo', finalSeriePrefix)
+            .eq('sucursal_id', activeBranchId)
+            .single();
+
+        if (error && error.code !== 'PGRST116') { // PGRST116 means no rows found, which is a valid case.
+            throw new Error(`Error de Supabase al obtener correlativo de NC: ${error.message}`);
+        }
+        // If no row is found, data is null, and that's okay. We'll handle it in the calling function.
+        return { data, error: null }; 
+    } catch (e: any) {
+        console.error("Excepción en getCreditNoteCorrelative:", e);
+        return { data: null, error: e.message };
     }
-    return { data, error };
 }
 
 
@@ -94,17 +101,6 @@ export function CreditNoteForm() {
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
     
-    // 1. Get User data on component mount. This is the first priority.
-    useEffect(() => {
-        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
-        if (storedUser) {
-            setUserData(JSON.parse(storedUser));
-        } else {
-             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario. Por favor, recargue la página.' });
-        }
-    }, [toast]);
-    
-    // 2. This function will be called ONLY when we have user data.
     const fetchCorrelative = useCallback(async (docType: 'factura' | 'boleta', user: any) => {
         const activeBranchId = user?.tienda_id;
         const branchSeriePrefijo = user?.empresas?.serie_prefijo;
@@ -122,15 +118,16 @@ export function CreditNoteForm() {
 
         try {
             const { data, error } = await getCreditNoteCorrelative(tipoDocCod, finalSeriePrefix, activeBranchId);
-            if (error) throw error;
+            if (error) throw new Error(error);
             
             let currentSerie = 1;
             let nextCorrelative = 1;
 
-            if (data) {
+            if (data) { // If a record was found
                 currentSerie = data.serie;
                 nextCorrelative = data.correlativo_actual + 1;
             }
+            // If no record was found (data is null), we just use the defaults (1 and 1).
             
             setCreditNoteSeriePrefix(finalSeriePrefix);
             setCreditNoteSerie(String(currentSerie).padStart(2, '0'));
@@ -138,14 +135,22 @@ export function CreditNoteForm() {
 
         } catch(e: any) {
             toast({ variant: 'destructive', title: 'Error', description: 'No se pudo obtener el correlativo de la Nota de Crédito.' });
-            console.error(e);
+            console.error("Detalle del error en fetchCorrelative:", e);
             setCreditNoteCorrelative(null);
             setCreditNoteSerie('');
             setCreditNoteSeriePrefix('');
         }
-    }, [toast, tipoDocCod]);
-
-    // 3. This effect triggers the fetchCorrelative function when userData is available or when affectedDocType changes.
+    }, [toast]);
+    
+    useEffect(() => {
+        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+        if (storedUser) {
+            setUserData(JSON.parse(storedUser));
+        } else {
+             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario. Por favor, recargue la página.' });
+        }
+    }, [toast]);
+    
     useEffect(() => {
         if (userData) {
             fetchCorrelative(affectedDocType as 'factura' | 'boleta', userData);
@@ -462,7 +467,7 @@ export function CreditNoteForm() {
                                     <Label htmlFor="affected-document">Serie y Correlativo</Label>
                                     <div className="flex gap-2">
                                         <Input id="affected-serie" placeholder="F001" value={searchValues.serie} onChange={(e) => setSearchValues(prev => ({ ...prev, serie: e.target.value }))} disabled={isLoading || pollingStatus !== 'idle'} />
-                                        <Input id="affected-correlative" placeholder="Correlativo" value={searchValues.correlativo} onChange={(e) => setSearchValues(prev => ({ ...prev, correlativo: e.target.value }))} disabled={isLoading || pollingStatus !== 'idle'} />
+                                        <Input id="affected-correlative" placeholder="Correlativo" value={searchValues.correlative} onChange={(e) => setSearchValues(prev => ({ ...prev, correlativo: e.target.value }))} disabled={isLoading || pollingStatus !== 'idle'} />
                                         <Button type="button" variant="outline" size="icon" className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" onClick={handleSearchInvoice} disabled={isSearching || isLoading || pollingStatus !== 'idle'}>
                                             {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}
                                         </Button>
@@ -678,5 +683,3 @@ export function CreditNoteForm() {
         </>
     );
 }
-
-    
