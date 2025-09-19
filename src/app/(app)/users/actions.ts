@@ -97,21 +97,14 @@ export async function loginUser(username: string, password_plain: string) {
         }
         
         // As we don't have password hashing yet, we do a direct comparison.
-        // In a real-world scenario, you would hash the password_plain and compare it with a hashed password.
-        // For this context, we will call a function to verify the password.
-        const { data: authData, error: rpcError } = await supabase
-            .rpc('authenticate_user', {
-                p_username: username,
-                p_password_plain: password_plain
-            })
-            .single();
-
-        if (rpcError || !authData) {
-            console.error('Login RPC error:', rpcError);
-            throw new Error('Credenciales inválidas.');
+        if (user.password !== password_plain) {
+            return { data: null, error: 'Credenciales inválidas.' };
         }
+        
+        // The user is authenticated. We can remove the password before returning the data.
+        const { password, ...userWithoutPassword } = user;
 
-        return { data: authData, error: null };
+        return { data: userWithoutPassword, error: null };
 
     } catch (error: any) {
         console.error('Catch block error during login:', error);
