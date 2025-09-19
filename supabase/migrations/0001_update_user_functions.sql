@@ -1,4 +1,4 @@
--- Función para CREAR un usuario nuevo.
+-- Función para CREAR un nuevo usuario.
 -- Se ejecuta con los privilegios del creador para saltar RLS.
 CREATE OR REPLACE FUNCTION public.create_user_with_store(
     p_name text,
@@ -24,7 +24,7 @@ CREATE OR REPLACE FUNCTION public.update_user(
     p_name text,
     p_username text,
     p_role text,
-    p_password text DEFAULT NULL, -- La contraseña es opcional
+    p_password text DEFAULT NULL,
     p_tienda_id integer DEFAULT NULL
 )
 RETURNS void
@@ -56,8 +56,7 @@ BEGIN
 END;
 $$;
 
--- Otorga permisos para que estas funciones puedan ser llamadas.
--- Es seguro porque la lógica está dentro de la función.
+-- Otorga permisos para que estas funciones puedan ser llamadas
 GRANT EXECUTE ON FUNCTION public.create_user_with_store(text, text, text, text, integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.update_user(integer, text, text, text, text, integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.delete_user(integer) TO authenticated;
