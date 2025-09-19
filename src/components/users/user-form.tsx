@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -9,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DialogFooter } from "../ui/dialog";
 import type { Branch } from '@/app/(app)/empresas/page';
 import { useToast } from '@/hooks/use-toast';
+import { Eye, EyeOff } from 'lucide-react';
 
 interface UserFormProps {
     user?: any;
@@ -21,25 +21,23 @@ interface UserFormProps {
 export function UserForm({ user, onSave, onCancel, isFirstUser = false, branches }: UserFormProps) {
   const { toast } = useToast();
   
-  // Initialize state directly from props.
-  // Use a key on the component in the parent if you need to reset it.
   const [formData, setFormData] = useState({
-    name: user?.name || '',
-    username: user?.username || '',
-    role: user ? user.role : (isFirstUser ? 'Administrador' : 'Colaborador'),
+    name: '',
+    username: '',
+    role: 'Colaborador',
     password: '',
-    tienda_id: user?.tienda_id || '',
+    tienda_id: '',
   });
 
-  // useEffect to sync state when `user` prop changes.
-  // This is crucial for when the same form component instance is used for "create" then "edit".
+  const [showPassword, setShowPassword] = useState(false);
+
   useEffect(() => {
     if (user) {
       setFormData({
         name: user.name || '',
         username: user.username || '',
         role: user.role || 'Colaborador',
-        password: '',
+        password: user.password || '', // Cargar la contraseña existente
         tienda_id: user.tienda_id || '',
       });
     } else {
@@ -95,7 +93,12 @@ export function UserForm({ user, onSave, onCancel, isFirstUser = false, branches
             </div>
             <div className="space-y-2">
                 <Label htmlFor="password">Contraseña</Label>
-                <Input id="password" type="password" value={formData.password} onChange={handleChange} placeholder={user ? 'Dejar en blanco para no cambiar' : '••••••••'} required={!user} />
+                <div className="relative">
+                    <Input id="password" type={showPassword ? 'text' : 'password'} value={formData.password} onChange={handleChange} placeholder={user ? 'Dejar en blanco para no cambiar' : '••••••••'} required={!user} />
+                    <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 text-muted-foreground" onClick={() => setShowPassword(!showPassword)}>
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </Button>
+                </div>
             </div>
              <div className="space-y-2">
                 <Label htmlFor="role">Rol</Label>

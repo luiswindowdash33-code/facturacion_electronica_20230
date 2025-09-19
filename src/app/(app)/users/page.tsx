@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from "react";
@@ -145,8 +144,8 @@ export default function UsersPage() {
         <Card>
           <CardContent className="p-0">
             <Table>
-              <TableHeader className="bg-blue-600">
-                <TableRow>
+              <TableHeader>
+                <TableRow className="bg-blue-600 hover:bg-blue-700">
                   <TableHead className="px-6 py-3 text-left text-xs font-medium text-white uppercase tracking-wider">NOMBRE</TableHead>
                   <TableHead className="px-6 py-3 text-left text-xs font-medium text-white uppercase tracking-wider">USUARIO</TableHead>
                   <TableHead className="px-6 py-3 text-left text-xs font-medium text-white uppercase tracking-wider">ROL</TableHead>
