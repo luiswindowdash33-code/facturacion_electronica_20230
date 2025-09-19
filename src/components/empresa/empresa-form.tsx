@@ -130,7 +130,7 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
                 <div className="space-y-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
                     <Label htmlFor="serie_prefijo" className="flex items-center gap-2 font-semibold">
                         <Fingerprint className="h-5 w-5 text-amber-600"/>
-                        Prefijo de Serie para Documentos
+                        Prefijo de Tienda para Series
                     </Label>
                     <Input 
                         id="serie_prefijo" 
@@ -138,10 +138,10 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
                         onChange={handleChange} 
                         required 
                         maxLength={4}
-                        placeholder="Ej: F01, B01, FC, BC..."
+                        placeholder="Ej: S, M, AQP, C..."
                     />
                     <p className="text-xs text-muted-foreground">
-                        Este código único (2 a 4 letras/números) identificará a esta tienda en las facturas, boletas y notas de crédito. Ejemplo: si el prefijo es "FC", la factura será "FC01-123".
+                        Este código único identificará a la tienda. El sistema lo usará para generar las series. Ej: si el prefijo es "S", la factura podría ser "FS01-123".
                     </p>
                 </div>
 
