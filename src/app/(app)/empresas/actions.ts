@@ -71,7 +71,7 @@ export async function updateBranch(id: number, branchData: any) {
         revalidatePath('/empresas');
         return { success: true };
 
-    } catch (error: any)
+    } catch (error: any) {
         console.error('Error updating branch:', error);
         return { error: `Error al actualizar la tienda: ${error.message}` };
     }
