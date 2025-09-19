@@ -18,38 +18,31 @@ interface UserFormProps {
     branches: Branch[];
 }
 
-export function UserForm({ user, onSave, onCancel, isFirstUser = false, branches }: UserFormProps) {
-  const { toast } = useToast();
-  
-  const [formData, setFormData] = useState({
-    name: '',
-    username: '',
-    role: 'Colaborador',
-    password: '',
-    tienda_id: '',
-  });
-
-  const [showPassword, setShowPassword] = useState(false);
-
-  useEffect(() => {
+const getInitialData = (user: any, isFirstUser: boolean) => {
     if (user) {
-      setFormData({
-        name: user.name || '',
-        username: user.username || '',
-        role: user.role || 'Colaborador',
-        password: user.password || '', // Cargar la contraseña existente
-        tienda_id: user.tienda_id || '',
-      });
-    } else {
-       setFormData({
+        return {
+            name: user.name || '',
+            username: user.username || '',
+            role: user.role || 'Colaborador',
+            password: user.password || '', // Cargar la contraseña para poder verla
+            tienda_id: user.tienda_id?.toString() || '',
+        };
+    }
+    return {
         name: '',
         username: '',
         role: isFirstUser ? 'Administrador' : 'Colaborador',
         password: '',
         tienda_id: '',
-      });
-    }
-  }, [user, isFirstUser]);
+    };
+};
+
+export function UserForm({ user, onSave, onCancel, isFirstUser = false, branches }: UserFormProps) {
+  const { toast } = useToast();
+  
+  // El estado se inicializa UNA VEZ con los props. La key en el componente padre se encarga del reseteo.
+  const [formData, setFormData] = useState(() => getInitialData(user, isFirstUser));
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { id, value } = e.target;
@@ -74,9 +67,18 @@ export function UserForm({ user, onSave, onCancel, isFirstUser = false, branches
         });
         return;
     }
+    
+    // Prepara los datos para guardar, asegurando que la contraseña no se envíe vacía si no se cambió
+    const dataToSave = { ...formData };
+    if (user && dataToSave.password === '') {
+        // Si estamos editando y la contraseña está vacía, no la enviamos para no sobreescribir la existente.
+        // La función del servidor (updateUser) ya maneja esto.
+        delete (dataToSave as any).password;
+    }
+
     onSave({
-        ...formData,
-        tienda_id: formData.role === 'Administrador' ? null : Number(formData.tienda_id),
+        ...dataToSave,
+        tienda_id: dataToSave.role === 'Administrador' ? null : Number(dataToSave.tienda_id),
     });
   };
 
@@ -115,7 +117,7 @@ export function UserForm({ user, onSave, onCancel, isFirstUser = false, branches
             <div className="space-y-2">
                 <Label htmlFor="tienda_id">Tienda Asignada</Label>
                 <Select 
-                    value={String(formData.tienda_id)} 
+                    value={formData.tienda_id} 
                     onValueChange={(value) => handleSelectChange('tienda_id', value)} 
                     disabled={formData.role === 'Administrador'}
                     required={formData.role === 'Colaborador'}
