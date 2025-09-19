@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Badge } from "@/components/ui/badge";
-import { FilePenLine, Loader2, Trash2, ShieldOff } from "lucide-react";
+import { FilePenLine, Loader2, Trash2, AlertTriangle, PlusCircle, Users } from "lucide-react";
 import { UserForm } from "@/components/users/user-form";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -26,11 +26,13 @@ export default function UsersPage() {
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const { toast } = useToast();
+  const [error, setError] = useState<string | null>(null);
 
   const fetchData = async () => {
     setLoading(true);
+    setError(null);
     try {
-        const userPromise = supabaseClient.from('users').select('*').order('id');
+        const userPromise = supabaseClient.from('users').select('*, empresas(id, name)').order('id');
         const branchPromise = supabaseClient.from('empresas').select('*');
 
         const [userResult, branchResult] = await Promise.all([userPromise, branchPromise]);
@@ -38,24 +40,12 @@ export default function UsersPage() {
         if (userResult.error) throw new Error(`Usuarios: ${userResult.error.message}`);
         if (branchResult.error) throw new Error(`Sucursales: ${branchResult.error.message}`);
         
-        const fetchedUsers = userResult.data || [];
-        const fetchedBranches = branchResult.data || [];
-        
-        setBranches(fetchedBranches);
-
-        // Manually join the data
-        const usersWithBranch = fetchedUsers.map(user => {
-            const branch = fetchedBranches.find(b => b.id === user.tienda_id);
-            return {
-                ...user,
-                empresas: branch ? { name: branch.name, id: branch.id } : null
-            };
-        });
-
-        setUsers(usersWithBranch);
+        setUsers(userResult.data || []);
+        setBranches(branchResult.data || []);
 
     } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Error', description: `No se pudieron cargar los datos: ${error.message}` });
+        setError(`No se pudieron cargar los datos: ${error.message}`);
+        toast({ variant: 'destructive', title: 'Error de Carga', description: `No se pudieron cargar los datos: ${error.message}` });
     } finally {
         setLoading(false);
     }
@@ -135,7 +125,10 @@ export default function UsersPage() {
                 <h1 className="text-3xl font-bold tracking-tight">Usuarios</h1>
                 <p className="text-muted-foreground">Gestión de usuarios, roles y asignación de tiendas.</p>
             </div>
-             <Button onClick={() => handleOpenModal()} disabled={!canPerformActions && users.length > 0}>Nuevo Usuario</Button>
+             <Button onClick={() => handleOpenModal()} disabled={!canPerformActions && users.length > 0}>
+                <PlusCircle className="h-4 w-4 mr-2"/>
+                Nuevo Usuario
+             </Button>
           </div>
         </header>
         
@@ -148,21 +141,35 @@ export default function UsersPage() {
                   <TableHead>USUARIO</TableHead>
                   <TableHead>ROL</TableHead>
                   <TableHead>TIENDA ASIGNADA</TableHead>
-                  <TableHead>ACCIONES</TableHead>
+                  <TableHead className="text-center">ACCIONES</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
                     <TableRow>
-                        <TableCell colSpan={5} className="h-24 text-center">
-                            <Loader2 className="mx-auto h-6 w-6 animate-spin" />
+                        <TableCell colSpan={5} className="h-48 text-center">
+                            <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+                            <p className="mt-2 text-muted-foreground">Cargando usuarios...</p>
                         </TableCell>
+                    </TableRow>
+                ) : error ? (
+                   <TableRow>
+                      <TableCell colSpan={5} className="h-48 text-center text-destructive">
+                         <div className="flex flex-col items-center gap-2">
+                            <AlertTriangle className="h-8 w-8"/>
+                            <p className="font-semibold">Error al Cargar Usuarios</p>
+                            <p className="text-sm text-muted-foreground">{error}</p>
+                          </div>
+                      </TableCell>
                     </TableRow>
                 ) : users.length === 0 ? (
                     <TableRow>
                         <TableCell colSpan={5} className="h-48 text-center">
-                           <h3 className="text-xl font-semibold">¡Bienvenido a FacturaPro!</h3>
-                           <p className="text-muted-foreground mt-2">No hay usuarios registrados. Haga clic en "Nuevo Usuario" para crear su cuenta de administrador.</p>
+                           <div className="flex flex-col items-center gap-2">
+                                <Users className="h-8 w-8 text-muted-foreground"/>
+                                <p className="font-semibold">No hay usuarios registrados</p>
+                                <p className="text-muted-foreground text-sm">Haga clic en 'Nuevo Usuario' para crear el administrador.</p>
+                            </div>
                         </TableCell>
                     </TableRow>
                 ) : (
@@ -171,19 +178,21 @@ export default function UsersPage() {
                         <TableCell className="font-medium">{user.name}</TableCell>
                         <TableCell>{user.username}</TableCell>
                         <TableCell>
-                        <Badge variant={user.role === 'Administrador' ? 'default' : 'secondary'}>
+                        <Badge variant={user.role === 'Administrador' ? 'default' : 'secondary'} className={user.role === 'Administrador' ? 'bg-primary/20 text-primary-foreground border-primary/20' : ''}>
                             {user.role}
                         </Badge>
                         </TableCell>
                          <TableCell>
                           {user.empresas?.name ? (
                             <Badge variant="outline">{user.empresas.name}</Badge>
-                          ) : (
+                          ) : user.role === 'Administrador' ? (
+                            <Badge variant="outline">Todas las tiendas</Badge>
+                          ): (
                              <Badge variant="destructive">Sin Asignar</Badge>
                           )}
                         </TableCell>
                         <TableCell>
-                        <div className="flex gap-2">
+                        <div className="flex gap-2 justify-center">
                             <Button size="icon" variant="outline" onClick={() => handleOpenModal(user)} disabled={!canPerformActions}>
                                 <FilePenLine className="h-4 w-4" />
                             </Button>
@@ -197,7 +206,7 @@ export default function UsersPage() {
                                     <AlertDialogHeader>
                                     <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
                                     <AlertDialogDescription>
-                                        Esta acción es permanente y no se puede deshacer. Se eliminará el usuario {user.name}.
+                                        Esta acción es permanente y no se puede deshacer. Se eliminará el usuario "{user.name}".
                                     </AlertDialogDescription>
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>
@@ -220,6 +229,9 @@ export default function UsersPage() {
         <DialogContent className="sm:max-w-[550px]">
           <DialogHeader>
             <DialogTitle>{selectedUser ? 'Editar Usuario' : (users.length === 0 ? 'Crear Administrador' : 'Nuevo Usuario')}</DialogTitle>
+             <DialogDescription>
+                {selectedUser ? 'Modifica los datos del usuario.' : 'Añade un nuevo usuario al sistema.'}
+            </DialogDescription>
           </DialogHeader>
           <UserForm 
             user={selectedUser} 

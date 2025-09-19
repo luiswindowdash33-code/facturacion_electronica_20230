@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DialogFooter } from "../ui/dialog";
 import type { Branch } from '@/app/(app)/empresas/page';
+import { useToast } from '@/hooks/use-toast';
 
 interface UserFormProps {
     user?: any;
@@ -18,6 +19,7 @@ interface UserFormProps {
 }
 
 export function UserForm({ user, onSave, onCancel, isFirstUser = false, branches }: UserFormProps) {
+  const { toast } = useToast();
   const [formData, setFormData] = useState({
     name: '',
     username: '',
@@ -52,19 +54,26 @@ export function UserForm({ user, onSave, onCancel, isFirstUser = false, branches
   };
 
   const handleSelectChange = (field: 'role' | 'tienda_id', value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
+    const newFormData = { ...formData, [field]: value };
+    if (field === 'role' && value === 'Administrador') {
+      newFormData.tienda_id = ''; // Reset tienda_id if role is Admin
+    }
+    setFormData(newFormData);
   }
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (formData.role === 'Colaborador' && !formData.tienda_id) {
-        // Find a better way to show errors
-        alert('Debe asignar una tienda a los colaboradores.');
+        toast({
+          variant: 'destructive',
+          title: 'Campo Requerido',
+          description: 'Debe asignar una tienda a los usuarios con rol "Colaborador".'
+        });
         return;
     }
     onSave({
         ...formData,
-        tienda_id: formData.tienda_id ? Number(formData.tienda_id) : null,
+        tienda_id: formData.role === 'Administrador' ? null : Number(formData.tienda_id),
     });
   };
 
@@ -101,9 +110,10 @@ export function UserForm({ user, onSave, onCancel, isFirstUser = false, branches
                     value={String(formData.tienda_id)} 
                     onValueChange={(value) => handleSelectChange('tienda_id', value)} 
                     disabled={formData.role === 'Administrador'}
+                    required={formData.role === 'Colaborador'}
                 >
                     <SelectTrigger id="tienda_id">
-                        <SelectValue placeholder="Seleccionar tienda..." />
+                        <SelectValue placeholder={formData.role === 'Administrador' ? 'Acceso a todas' : 'Seleccionar tienda...'} />
                     </SelectTrigger>
                     <SelectContent>
                         {branches.map(branch => (
