@@ -15,6 +15,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { supabaseClient } from "@/lib/supabaseClient";
 import { createUser, updateUser, deleteUser as deleteUserAction } from "./actions";
 import type { Branch } from "../empresas/page";
+import { cn } from "@/lib/utils";
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -187,7 +188,10 @@ export default function UsersPage() {
                         <TableCell className="font-medium">{user.name}</TableCell>
                         <TableCell>{user.username}</TableCell>
                         <TableCell>
-                        <Badge variant={user.role === 'Administrador' ? 'default' : 'secondary'} className={user.role === 'Administrador' ? 'bg-primary/20 text-primary-foreground border-primary/20' : ''}>
+                        <Badge variant="secondary" className={cn(
+                            "text-white",
+                            user.role === 'Administrador' ? 'bg-green-600' : 'bg-blue-600'
+                          )}>
                             {user.role}
                         </Badge>
                         </TableCell>
@@ -243,6 +247,7 @@ export default function UsersPage() {
             </DialogDescription>
           </DialogHeader>
           <UserForm 
+            key={selectedUser ? `edit-${selectedUser.id}`: 'create'}
             user={selectedUser} 
             onSave={handleSaveUser} 
             onCancel={handleCloseModal}
