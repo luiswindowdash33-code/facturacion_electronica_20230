@@ -10,7 +10,7 @@ import { Search, Info, CalendarIcon, Archive, Loader2, CheckCircle, AlertTriangl
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Calendar } from "../ui/calendar";
 import { cn, numberToWords } from "@/lib/utils";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { getInvoiceDetails } from "@/app/(app)/invoices/actions";
@@ -94,18 +94,21 @@ export function CreditNoteForm() {
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
 
-    const fetchCorrelative = async (affectedDocType: 'factura' | 'boleta') => {
+    const fetchCorrelative = useCallback(async (docType: 'factura' | 'boleta') => {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         const user = storedUser ? JSON.parse(storedUser) : null;
-        const activeBranchId = user?.tienda_id || localStorage.getItem('activeBranchId');
+        const activeBranchId = user?.tienda_id;
         const branchSeriePrefijo = user?.empresas?.serie_prefijo || '';
 
         if (!activeBranchId || !branchSeriePrefijo) {
-            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo identificar la tienda o el prefijo del usuario.' });
+            toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo identificar la tienda o el prefijo del usuario. Por favor, inicie sesión de nuevo.' });
+            setCreditNoteCorrelative(null);
+            setCreditNoteSerie('');
+            setCreditNoteSeriePrefix('');
             return;
         }
 
-        const baseDocPrefix = affectedDocType === 'factura' ? 'FF' : 'BF';
+        const baseDocPrefix = docType === 'factura' ? 'FF' : 'BF';
         const finalSeriePrefix = `${baseDocPrefix}${branchSeriePrefijo}`;
 
         try {
@@ -127,14 +130,17 @@ export function CreditNoteForm() {
 
         } catch(e: any) {
             toast({ variant: 'destructive', title: 'Error', description: 'No se pudo obtener el correlativo de la Nota de Crédito.' });
+            setCreditNoteCorrelative(null);
+            setCreditNoteSerie('');
+            setCreditNoteSeriePrefix('');
         }
-    };
+    }, [toast]);
 
     useEffect(() => {
         fetchCorrelative(affectedDocType as 'factura' | 'boleta');
         setAffectedInvoice(null);
         setSearchValues({ serie: '', correlativo: '' });
-    }, [affectedDocType]);
+    }, [affectedDocType, fetchCorrelative]);
 
     const handleSearchInvoice = async () => {
         if (!searchValues.serie || !searchValues.correlativo) {
