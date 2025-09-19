@@ -46,7 +46,7 @@ export function UserForm({ user, onSave, onCancel, isFirstUser = false, branches
         tienda_id: '',
       });
     }
-  }, [user, isFirstUser]);
+  }, [user, isFirstUser, branches]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { id, value } = e.target;
