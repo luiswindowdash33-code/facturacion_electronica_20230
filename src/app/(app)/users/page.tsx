@@ -143,15 +143,15 @@ export default function UsersPage() {
         </header>
         
         <Card>
-          <CardContent className="p-6">
+          <CardContent className="p-0">
             <Table>
-              <TableHeader>
+              <TableHeader className="bg-slate-100 dark:bg-slate-800">
                 <TableRow>
-                  <TableHead>NOMBRE</TableHead>
-                  <TableHead>USUARIO</TableHead>
-                  <TableHead>ROL</TableHead>
-                  <TableHead>TIENDA ASIGNADA</TableHead>
-                  <TableHead className="text-center">ACCIONES</TableHead>
+                  <TableHead className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">NOMBRE</TableHead>
+                  <TableHead className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">USUARIO</TableHead>
+                  <TableHead className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">ROL</TableHead>
+                  <TableHead className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">TIENDA ASIGNADA</TableHead>
+                  <TableHead className="px-6 py-3 text-center text-xs font-medium text-muted-foreground uppercase tracking-wider">ACCIONES</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -185,9 +185,9 @@ export default function UsersPage() {
                 ) : (
                     users.map((user) => (
                     <TableRow key={user.id}>
-                        <TableCell className="font-medium">{user.name}</TableCell>
-                        <TableCell>{user.username}</TableCell>
-                        <TableCell>
+                        <TableCell className="px-6 py-4 whitespace-nowrap font-medium">{user.name}</TableCell>
+                        <TableCell className="px-6 py-4 whitespace-nowrap">{user.username}</TableCell>
+                        <TableCell className="px-6 py-4 whitespace-nowrap">
                         <Badge variant="secondary" className={cn(
                             "text-white",
                             user.role === 'Administrador' ? 'bg-green-600' : 'bg-blue-600'
@@ -195,7 +195,7 @@ export default function UsersPage() {
                             {user.role}
                         </Badge>
                         </TableCell>
-                         <TableCell>
+                         <TableCell className="px-6 py-4 whitespace-nowrap">
                           {user.empresas?.name ? (
                             <Badge variant="outline">{user.empresas.name}</Badge>
                           ) : user.role === 'Administrador' ? (
@@ -204,7 +204,7 @@ export default function UsersPage() {
                              <Badge variant="destructive">Sin Asignar</Badge>
                           )}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="px-6 py-4 whitespace-nowrap">
                         <div className="flex gap-2 justify-center">
                             <Button size="icon" variant="outline" onClick={() => handleOpenModal(user)} disabled={!canPerformActions}>
                                 <FilePenLine className="h-4 w-4" />
