@@ -14,7 +14,7 @@ export async function getCorrelative(tipoDocCod: string, currentSeriePrefix: str
             .eq('sucursal_id', activeBranchId)
             .single();
 
-        if (error && error.code !== 'PGRST116') {
+        if (error && error.code !== 'PGRST116') { // PGRST116 means no rows found, which is ok
             throw new Error(`Error de Supabase: ${error.message}`);
         }
         

@@ -98,7 +98,7 @@ export async function loginUser(username: string, password_plain: string) {
         if (user.tienda_id) {
             const { data: branch, error: branchError } = await supabase
                 .from('empresas')
-                .select('id, name')
+                .select('id, name, serie_prefijo')
                 .eq('id', user.tienda_id)
                 .single();
             if (branchError) {

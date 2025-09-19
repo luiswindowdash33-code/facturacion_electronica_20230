@@ -31,6 +31,7 @@ interface InvoiceFormProps {
 }
 
 type PollingStatus = 'idle' | 'polling' | 'success' | 'error' | 'timeout';
+const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 const paymentMethods = [
   { id: 'Yape', label: 'Yape', type: 'image', source: 'https://cambiafx.pe/api/payment-methods/media/3c896ce1-8501-4db4-9e37-09b27d00762d.png' },
@@ -109,29 +110,55 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const difference = total - totalPaid;
   
   const tipoDocCod = type === 'factura' ? '01' : '03';
-  const currentSeriePrefix = type === 'factura' ? 'F' : 'B';
   
   const isPaymentSufficient = total > 0 && difference <= 0.005;
 
-  const fetchCorrelative = async () => {
-    const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
+  const fetchCorrelative = React.useCallback(async () => {
+    const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+    const user = storedUser ? JSON.parse(storedUser) : null;
+    const activeBranchId = user?.tienda_id;
+    let branchSeriePrefix = user?.empresas?.serie_prefijo || '';
     
+    // Admins need a default store, let's use the first one available
+     if (!activeBranchId && user?.role === 'Administrador') {
+        const { data: branches, error } = await supabaseClient.from('empresas').select('id, serie_prefijo').limit(1);
+        if (error || !branches || branches.length === 0) {
+            toast({ variant: 'destructive', title: 'Error', description: 'No se encontró una tienda por defecto para el administrador.' });
+            return;
+        }
+        branchSeriePrefix = branches[0].serie_prefijo;
+        localStorage.setItem('activeBranchId', branches[0].id); // save it for other operations
+    } else if (!activeBranchId) {
+        toast({ variant: 'destructive', title: 'Error', description: 'El usuario no tiene una tienda asignada.' });
+        return;
+    } else {
+      localStorage.setItem('activeBranchId', activeBranchId); // Make sure it's set
+    }
+
+
+    const baseDocPrefix = type === 'factura' ? 'F' : 'B';
+    const finalSeriePrefix = `${baseDocPrefix}${branchSeriePrefix}`;
+
     try {
-        const result = await getCorrelative(tipoDocCod, currentSeriePrefix, activeBranchId);
+        const result = await getCorrelative(tipoDocCod, finalSeriePrefix, activeBranchId || localStorage.getItem('activeBranchId'));
 
         if (result.error) {
             throw new Error(result.error);
         }
         
-        let currentSerie = 1;
+        let currentSerieNum = 1;
         let nextCorr = 1;
+        
         if (result.data) {
-            currentSerie = result.data.serie;
+            currentSerieNum = result.data.serie;
             nextCorr = result.data.correlativo_actual + 1;
+        } else {
+             // Serie no existe, la crearemos al emitir. Preparamos los datos.
+            // Para la primera vez, el correlativo será 1.
         }
         
-        setSeriePrefix(currentSeriePrefix);
-        setSerie(String(currentSerie).padStart(3, '0'));
+        setSeriePrefix(finalSeriePrefix);
+        setSerie(String(currentSerieNum).padStart(2, '0'));
         setCorrelative(nextCorr);
         
     } catch (error: any) {
@@ -142,16 +169,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             description: `No se pudo obtener el correlativo: ${error.message}` 
         });
     }
-  };
+  }, [type, tipoDocCod, toast]);
   
   useEffect(() => {
+    setIsClient(true);
     setDate(new Date());
     setClientDocType(type === 'factura' ? '6' : '1');
     fetchCorrelative();
-  }, [type]);
+  }, [type, fetchCorrelative]);
 
  useEffect(() => {
-    setIsClient(true);
     if (selectedPayments.length === 1 && total > 0) {
       setPaymentAmounts({ [selectedPayments[0]]: '' });
     } else if (total === 0) {
@@ -351,14 +378,26 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!correlative || !serie) {
-        toast({ variant: "destructive", title: "Error", description: "El correlativo no se ha cargado. Por favor, espere." });
+    if (!correlative || !serie || !seriePrefix) {
+        toast({ variant: "destructive", title: "Error", description: "El correlativo no se ha cargado. Por favor, recargue la página." });
         return;
     }
     setIsLoading(true);
+    
+    const activeBranchId = localStorage.getItem('activeBranchId');
+    if (!activeBranchId) {
+        toast({ variant: "destructive", title: "Error de Sesión", description: "No se encontró la tienda activa. Por favor, inicie sesión de nuevo." });
+        setIsLoading(false);
+        return;
+    }
+    
+    const { data: companyData, error: companyError } = await supabaseClient.from('empresas').select('*').eq('id', activeBranchId).single();
+     if (companyError || !companyData) {
+        toast({ variant: "destructive", title: "Error de Configuración", description: "No se pudieron cargar los datos de la empresa." });
+        setIsLoading(false);
+        return;
+    }
 
-    const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
-    const companyData = branchData[activeBranchId];
     const fullSerie = `${seriePrefix}${serie}`;
 
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
@@ -385,11 +424,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       },
       company: {
         ruc: companyData.ruc,
-        razonSocial: companyData.razonSocial,
-        nombreComercial: companyData.razonSocial,
+        razonSocial: companyData.razon_social,
+        nombreComercial: companyData.name,
         sucursal_id: activeBranchId,
         address: {
-          direccion: companyData.address,
+          direccion: companyData.direccion,
           provincia: companyData.province,
           departamento: companyData.department,
           distrito: companyData.district,
@@ -456,7 +495,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
       const responseData = await response.json();
       
-      await updateCorrelative(tipoDocCod, currentSeriePrefix, activeBranchId);
+      await updateCorrelative(tipoDocCod, seriePrefix, activeBranchId);
 
       setLastSubmittedInvoice({ 
         serie_correlativo: documentNumber,

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -41,6 +40,7 @@ export default function LoginPage() {
         description: `Has iniciado sesión como ${result.data.name}.`,
       });
       
+      // Redirect to dashboard, the layout will handle storing branch info
       router.push('/dashboard');
 
     } catch (err: any) {

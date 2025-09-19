@@ -17,12 +17,13 @@ import { getInvoiceDetails } from "@/app/(app)/invoices/actions";
 import { useToast } from "@/hooks/use-toast";
 import { CreditNoteItemsTable, type CreditNoteItem } from "./credit-note-items-table";
 import { supabaseClient } from "@/lib/supabaseClient";
-import { branchData } from "@/lib/data";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "../ui/dialog";
 import { Badge } from "../ui/badge";
 import { TicketDialog } from './ticket-dialog';
 
 type PollingStatus = 'idle' | 'polling' | 'success' | 'error' | 'timeout';
+const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
+
 
 const creditNoteMotives: { [key: string]: string } = {
     '01': 'Anulación de la operación',
@@ -30,6 +31,21 @@ const creditNoteMotives: { [key: string]: string } = {
     '07': 'Devolución por ítem',
     '10': 'Otros conceptos',
 };
+
+async function getCreditNoteCorrelative(tipoDocCod: string, finalSeriePrefix: string, activeBranchId: string) {
+    const { data, error } = await supabaseClient
+        .from('series_correlativos')
+        .select('serie, correlativo_actual')
+        .eq('tipo_documento', tipoDocCod)
+        .eq('serie_prefijo', finalSeriePrefix)
+        .eq('sucursal_id', activeBranchId)
+        .single();
+    if (error && error.code !== 'PGRST116') {
+        throw new Error(`Error de Supabase al obtener correlativo de NC: ${error.message}`);
+    }
+    return { data, error };
+}
+
 
 async function updateCorrelative(tipo_documento: string, serie_prefijo: string, sucursal_id: string) {
     try {
@@ -53,8 +69,8 @@ export function CreditNoteForm() {
     const { toast } = useToast();
     const [date, setDate] = useState<Date | undefined>(new Date());
     const [affectedDocType, setAffectedDocType] = useState('factura');
-    const [creditNoteSeriePrefix, setCreditNoteSeriePrefix] = useState('FF');
-    const [creditNoteSerie, setCreditNoteSerie] = useState('01');
+    const [creditNoteSeriePrefix, setCreditNoteSeriePrefix] = useState('');
+    const [creditNoteSerie, setCreditNoteSerie] = useState('');
     const [creditNoteCorrelative, setCreditNoteCorrelative] = useState<number | null>(null);
     const [motive, setMotive] = useState<string>('');
 
@@ -78,38 +94,44 @@ export function CreditNoteForm() {
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
 
-    const fetchCorrelative = async (prefix: 'FF' | 'BB') => {
-        const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
-        
-        const { data, error } = await supabaseClient
-            .from('series_correlativos')
-            .select('serie, correlativo_actual')
-            .eq('tipo_documento', tipoDocCod)
-            .eq('serie_prefijo', prefix)
-            .eq('sucursal_id', activeBranchId)
-            .single();
+    const fetchCorrelative = async (affectedDocPrefix: 'F' | 'B') => {
+        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+        const user = storedUser ? JSON.parse(storedUser) : null;
+        const activeBranchId = user?.tienda_id || localStorage.getItem('activeBranchId');
+        const branchSeriePrefix = user?.empresas?.serie_prefijo || '';
 
-        let currentSerie = 1;
-        let nextCorrelative = 1;
-
-        if (error && error.code !== 'PGRST116') {
-            console.error('Error fetching correlative for NC:', error);
-            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo obtener el correlativo de la Nota de Crédito.' });
+        if (!activeBranchId) {
+            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo identificar la tienda del usuario.' });
             return;
         }
 
-        if (data) {
-            currentSerie = data.serie;
-            nextCorrelative = data.correlativo_actual + 1;
+        const baseDocPrefix = affectedDocPrefix === 'F' ? 'FF' : 'BF'; // O la lógica que prefieras
+        const finalSeriePrefix = `${baseDocPrefix}${branchSeriePrefix}`;
+
+        try {
+            const { data, error } = await getCreditNoteCorrelative(tipoDocCod, finalSeriePrefix, activeBranchId);
+
+            if (error) throw error;
+            
+            let currentSerie = 1;
+            let nextCorrelative = 1;
+
+            if (data) {
+                currentSerie = data.serie;
+                nextCorrelative = data.correlativo_actual + 1;
+            }
+            
+            setCreditNoteSeriePrefix(finalSeriePrefix);
+            setCreditNoteSerie(String(currentSerie).padStart(2, '0'));
+            setCreditNoteCorrelative(nextCorrelativo);
+
+        } catch(e: any) {
+            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo obtener el correlativo de la Nota de Crédito.' });
         }
-        
-        setCreditNoteSeriePrefix(prefix);
-        setCreditNoteSerie(String(currentSerie).padStart(2, '0'));
-        setCreditNoteCorrelative(nextCorrelative);
     };
 
     useEffect(() => {
-        const newPrefix = affectedDocType === 'factura' ? 'FF' : 'BB';
+        const newPrefix = affectedDocType === 'factura' ? 'F' : 'B';
         fetchCorrelative(newPrefix);
         setAffectedInvoice(null);
         setSearchValues({ serie: '', correlativo: '' });
@@ -194,7 +216,7 @@ export function CreditNoteForm() {
         setPrintablePdfUrl(null);
         setConfirmationData(null);
         setIsTicketModalOpen(false);
-        const prefix = affectedDocType === 'factura' ? 'FF' : 'BB';
+        const prefix = affectedDocType === 'factura' ? 'F' : 'B';
         fetchCorrelative(prefix);
     };
 
@@ -207,8 +229,20 @@ export function CreditNoteForm() {
         }
         setIsLoading(true);
 
-        const activeBranchId = localStorage.getItem('activeBranchId') || 'principal';
-        const companyData = branchData[activeBranchId];
+        const activeBranchId = localStorage.getItem('activeBranchId');
+         if (!activeBranchId) {
+            toast({ variant: "destructive", title: "Error de Sesión", description: "No se encontró la tienda activa. Por favor, inicie sesión de nuevo." });
+            setIsLoading(false);
+            return;
+        }
+        
+        const { data: companyData, error: companyError } = await supabaseClient.from('empresas').select('*').eq('id', activeBranchId).single();
+        if (companyError || !companyData) {
+            toast({ variant: "destructive", title: "Error de Configuración", description: "No se pudieron cargar los datos de la empresa." });
+            setIsLoading(false);
+            return;
+        }
+
         const fullSerie = `${creditNoteSeriePrefix}${creditNoteSerie}`;
 
         const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
@@ -235,11 +269,11 @@ export function CreditNoteForm() {
           },
           company: {
             ruc: Number(companyData.ruc),
-            razonSocial: companyData.razonSocial,
-            nombreComercial: companyData.razonSocial,
+            razonSocial: companyData.razon_social,
+            nombreComercial: companyData.name,
             sucursal_id: activeBranchId,
             address: {
-              direccion: companyData.address,
+              direccion: companyData.direccion,
               provincia: companyData.province,
               departamento: companyData.department,
               distrito: companyData.district,
@@ -289,7 +323,7 @@ export function CreditNoteForm() {
 
             await updateCorrelative(
                 creditNoteData.tipoDoc,
-                creditNoteData.serie.startsWith('F') ? 'FF' : 'BB',
+                creditNoteSeriePrefix,
                 activeBranchId
             );
 
@@ -621,7 +655,3 @@ export function CreditNoteForm() {
         </>
     );
 }
-
-    
-
-    
