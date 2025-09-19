@@ -8,8 +8,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { FileText, ShoppingCart, Star, Wallet, AlertTriangle } from 'lucide-react';
 import { getDashboardStats } from './actions';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { getActiveBranchInfo } from '../empresas/actions';
-
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -52,36 +50,33 @@ export default function DashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeUserName, setActiveUserName] = useState('Usuario Demo');
-  const [activeBranchName, setActiveBranchName] = useState('Mi Negocio S.A.C.');
+  const [activeUserName, setActiveUserName] = useState('Usuario');
+  const [activeBranchName, setActiveBranchName] = useState('Cargando...');
 
   useEffect(() => {
     async function loadData() {
       setLoading(true);
       setError(null);
       try {
-        // Load user from local storage
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         if (storedUser) {
-          setActiveUserName(JSON.parse(storedUser).name);
+          const user = JSON.parse(storedUser);
+          setActiveUserName(user.name);
+          if (user.role === 'Administrador') {
+            setActiveBranchName('Todas las Tiendas (Vista de Administrador)');
+          } else if (user.empresas?.name) {
+            setActiveBranchName(user.empresas.name);
+          } else {
+            setActiveBranchName('Sin tienda asignada');
+          }
         }
 
-        // Fetch stats and branch info in parallel
-        const [statsResult, branchResult] = await Promise.all([
-          getDashboardStats(),
-          getActiveBranchInfo()
-        ]);
+        const statsResult = await getDashboardStats();
 
         if (statsResult.error) {
           throw new Error(statsResult.error);
         }
         setStats(statsResult.data);
-
-        if (branchResult.error) {
-           console.warn('Could not fetch active branch name:', branchResult.error);
-        } else if (branchResult.data) {
-           setActiveBranchName(branchResult.data.activeBranchName);
-        }
 
       } catch (e: any) {
         setError(e.message);
