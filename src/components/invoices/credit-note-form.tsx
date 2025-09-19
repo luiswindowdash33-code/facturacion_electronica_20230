@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -86,7 +85,6 @@ export function CreditNoteForm() {
     const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
     const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string} | null>(null);
     const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
-
     
     const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (item.total_linea || 0), 0) || 0;
     const igv = subTotal * 0.18;
@@ -98,7 +96,7 @@ export function CreditNoteForm() {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         const user = storedUser ? JSON.parse(storedUser) : null;
         const activeBranchId = user?.tienda_id;
-        const branchSeriePrefijo = user?.empresas?.serie_prefijo || '';
+        const branchSeriePrefijo = user?.empresas?.serie_prefijo;
 
         if (!activeBranchId || !branchSeriePrefijo) {
             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo identificar la tienda o el prefijo del usuario. Por favor, inicie sesión de nuevo.' });
@@ -137,10 +135,16 @@ export function CreditNoteForm() {
     }, [toast]);
 
     useEffect(() => {
+        // We call fetchCorrelative inside another useEffect that depends on affectedDocType
+        // to ensure it runs when the dropdown changes.
+    }, []);
+
+    useEffect(() => {
         fetchCorrelative(affectedDocType as 'factura' | 'boleta');
         setAffectedInvoice(null);
         setSearchValues({ serie: '', correlativo: '' });
     }, [affectedDocType, fetchCorrelative]);
+
 
     const handleSearchInvoice = async () => {
         if (!searchValues.serie || !searchValues.correlativo) {
