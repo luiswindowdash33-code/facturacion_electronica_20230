@@ -81,13 +81,7 @@ export async function loginUser(username: string, password_plain: string) {
         // Find the user by username first
         const { data: user, error: findError } = await supabase
             .from('users')
-            .select(`
-                *,
-                empresas (
-                    id,
-                    name
-                )
-            `)
+            .select('*')
             .eq('username', username)
             .single();
 
@@ -96,15 +90,33 @@ export async function loginUser(username: string, password_plain: string) {
             return { data: null, error: 'Credenciales inválidas.' };
         }
         
-        // As we don't have password hashing yet, we do a direct comparison.
         if (user.password !== password_plain) {
             return { data: null, error: 'Credenciales inválidas.' };
         }
+
+        let branchData = null;
+        if (user.tienda_id) {
+            const { data: branch, error: branchError } = await supabase
+                .from('empresas')
+                .select('id, name')
+                .eq('id', user.tienda_id)
+                .single();
+            if (branchError) {
+                console.error('Error fetching branch for user:', branchError);
+                // Non-fatal, proceed without branch info
+            } else {
+                branchData = branch;
+            }
+        }
         
-        // The user is authenticated. We can remove the password before returning the data.
         const { password, ...userWithoutPassword } = user;
 
-        return { data: userWithoutPassword, error: null };
+        const resultData = {
+            ...userWithoutPassword,
+            empresas: branchData
+        };
+
+        return { data: resultData, error: null };
 
     } catch (error: any) {
         console.error('Catch block error during login:', error);
