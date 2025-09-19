@@ -78,23 +78,41 @@ export async function deleteUser(id: number) {
 export async function loginUser(username: string, password_plain: string) {
     const supabase = createSupabaseServerClient();
     try {
-        const { data, error } = await supabase
+        // Find the user by username first
+        const { data: user, error: findError } = await supabase
+            .from('users')
+            .select(`
+                *,
+                empresas (
+                    id,
+                    name
+                )
+            `)
+            .eq('username', username)
+            .single();
+
+        if (findError || !user) {
+            console.error('Login user not found error:', findError);
+            return { data: null, error: 'Credenciales inválidas.' };
+        }
+        
+        // As we don't have password hashing yet, we do a direct comparison.
+        // In a real-world scenario, you would hash the password_plain and compare it with a hashed password.
+        // For this context, we will call a function to verify the password.
+        const { data: authData, error: rpcError } = await supabase
             .rpc('authenticate_user', {
                 p_username: username,
                 p_password_plain: password_plain
             })
             .single();
 
-        if (error) {
-            console.error('Login RPC error:', error);
-            throw new Error(error.message);
-        }
-        
-        if (!data) {
-             return { data: null, error: 'Credenciales inválidas.' };
+        if (rpcError || !authData) {
+            console.error('Login RPC error:', rpcError);
+            throw new Error('Credenciales inválidas.');
         }
 
-        return { data, error: null };
+        return { data: authData, error: null };
+
     } catch (error: any) {
         console.error('Catch block error during login:', error);
         return { data: null, error: `Error del servidor: ${error.message}` };
