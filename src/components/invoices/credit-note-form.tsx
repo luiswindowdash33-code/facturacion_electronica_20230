@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -143,7 +144,6 @@ export function CreditNoteForm() {
         if (storedUser) {
             const user = JSON.parse(storedUser);
             setUserData(user);
-            fetchCorrelative(affectedDocType as 'factura' | 'boleta', user);
         } else {
              toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario. Por favor, recargue la página.' });
         }
@@ -152,8 +152,6 @@ export function CreditNoteForm() {
     useEffect(() => {
         if (userData) { // Solo se ejecuta si ya tenemos los datos del usuario
             fetchCorrelative(affectedDocType as 'factura' | 'boleta', userData);
-            setAffectedInvoice(null);
-            setSearchValues({ serie: '', correlativo: '' });
         }
     }, [affectedDocType, userData, fetchCorrelative]);
 
@@ -277,7 +275,7 @@ export function CreditNoteForm() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelativo,
+          correlativo: currentCorrelative,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
@@ -421,6 +419,12 @@ export function CreditNoteForm() {
         }
     };
 
+    const handleAffectedDocTypeChange = (value: string) => {
+        setAffectedDocType(value);
+        setAffectedInvoice(null);
+        setSearchValues({ serie: '', correlativo: '' });
+    };
+
     const fullCreditNoteSerie = `${creditNoteSeriePrefix}${creditNoteSerie}`;
 
     return (
@@ -447,7 +451,7 @@ export function CreditNoteForm() {
                             <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 items-end">
                                 <div className="space-y-2 lg:col-span-1">
                                     <Label htmlFor="affected-doc-type">Tipo Doc.</Label>
-                                    <Select value={affectedDocType} onValueChange={(value) => setAffectedDocType(value as 'factura' | 'boleta')} disabled={isLoading || pollingStatus !== 'idle'}>
+                                    <Select value={affectedDocType} onValueChange={handleAffectedDocTypeChange} disabled={isLoading || pollingStatus !== 'idle'}>
                                         <SelectTrigger id="affected-doc-type">
                                             <SelectValue />
                                         </SelectTrigger>
@@ -677,3 +681,5 @@ export function CreditNoteForm() {
         </>
     );
 }
+
+    
