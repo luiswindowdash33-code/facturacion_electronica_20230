@@ -145,13 +145,13 @@ export default function UsersPage() {
         <Card>
           <CardContent className="p-0">
             <Table>
-              <TableHeader className="bg-slate-100 dark:bg-slate-800">
+              <TableHeader className="bg-blue-600">
                 <TableRow>
-                  <TableHead className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">NOMBRE</TableHead>
-                  <TableHead className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">USUARIO</TableHead>
-                  <TableHead className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">ROL</TableHead>
-                  <TableHead className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">TIENDA ASIGNADA</TableHead>
-                  <TableHead className="px-6 py-3 text-center text-xs font-medium text-muted-foreground uppercase tracking-wider">ACCIONES</TableHead>
+                  <TableHead className="px-6 py-3 text-left text-xs font-medium text-white uppercase tracking-wider">NOMBRE</TableHead>
+                  <TableHead className="px-6 py-3 text-left text-xs font-medium text-white uppercase tracking-wider">USUARIO</TableHead>
+                  <TableHead className="px-6 py-3 text-left text-xs font-medium text-white uppercase tracking-wider">ROL</TableHead>
+                  <TableHead className="px-6 py-3 text-left text-xs font-medium text-white uppercase tracking-wider">TIENDA ASIGNADA</TableHead>
+                  <TableHead className="px-6 py-3 text-center text-xs font-medium text-white uppercase tracking-wider">ACCIONES</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -199,7 +199,7 @@ export default function UsersPage() {
                           {user.empresas?.name ? (
                             <Badge variant="outline">{user.empresas.name}</Badge>
                           ) : user.role === 'Administrador' ? (
-                            <Badge variant="outline">Todas las tiendas</Badge>
+                            <Badge className="bg-slate-900 text-slate-50">Todas las tiendas</Badge>
                           ): (
                              <Badge variant="destructive">Sin Asignar</Badge>
                           )}
