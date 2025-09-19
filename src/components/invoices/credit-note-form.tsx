@@ -78,6 +78,7 @@ export function CreditNoteForm() {
     const [isLoading, setIsLoading] = useState(false);
     
     const [affectedInvoice, setAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
+    const [userData, setUserData] = useState<any>(null);
 
     const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null } | null>(null);
     const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
@@ -92,9 +93,12 @@ export function CreditNoteForm() {
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
 
-    const fetchCorrelative = useCallback(async (docType: 'factura' | 'boleta') => {
-        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
-        const user = storedUser ? JSON.parse(storedUser) : null;
+    const fetchCorrelative = useCallback(async (docType: 'factura' | 'boleta', user: any) => {
+        if (!user) {
+             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario.' });
+             return;
+        }
+        
         const activeBranchId = user?.tienda_id;
         const branchSeriePrefijo = user?.empresas?.serie_prefijo;
 
@@ -111,7 +115,6 @@ export function CreditNoteForm() {
 
         try {
             const { data, error } = await getCreditNoteCorrelative(tipoDocCod, finalSeriePrefix, activeBranchId);
-
             if (error) throw error;
             
             let currentSerie = 1;
@@ -133,17 +136,26 @@ export function CreditNoteForm() {
             setCreditNoteSeriePrefix('');
         }
     }, [toast]);
-
+    
+    
     useEffect(() => {
-        // We call fetchCorrelative inside another useEffect that depends on affectedDocType
-        // to ensure it runs when the dropdown changes.
+        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+        if (storedUser) {
+            const user = JSON.parse(storedUser);
+            setUserData(user);
+            fetchCorrelative(affectedDocType as 'factura' | 'boleta', user);
+        } else {
+             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario. Por favor, recargue la página.' });
+        }
     }, []);
 
     useEffect(() => {
-        fetchCorrelative(affectedDocType as 'factura' | 'boleta');
-        setAffectedInvoice(null);
-        setSearchValues({ serie: '', correlativo: '' });
-    }, [affectedDocType, fetchCorrelative]);
+        if (userData) { // Solo se ejecuta si ya tenemos los datos del usuario
+            fetchCorrelative(affectedDocType as 'factura' | 'boleta', userData);
+            setAffectedInvoice(null);
+            setSearchValues({ serie: '', correlativo: '' });
+        }
+    }, [affectedDocType, userData, fetchCorrelative]);
 
 
     const handleSearchInvoice = async () => {
@@ -225,7 +237,9 @@ export function CreditNoteForm() {
         setPrintablePdfUrl(null);
         setConfirmationData(null);
         setIsTicketModalOpen(false);
-        fetchCorrelative(affectedDocType as 'factura' | 'boleta');
+        if (userData) {
+            fetchCorrelative(affectedDocType as 'factura' | 'boleta', userData);
+        }
     };
 
     const handleSubmit = async (event: React.FormEvent) => {
@@ -263,7 +277,7 @@ export function CreditNoteForm() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelative,
+          correlativo: currentCorrelativo,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
@@ -494,7 +508,7 @@ export function CreditNoteForm() {
                                 <Label>Serie y Correlativo</Label>
                                 <div className="flex gap-2">
                                     <Input value={fullCreditNoteSerie || '...'} readOnly className="bg-muted/50" />
-                                    <Input value={creditNoteCorrelative !== null ? String(creditNoteCorrelativo).padStart(8, '0') : '...'} readOnly className="bg-muted/50" />
+                                    <Input value={creditNoteCorrelative !== null ? String(creditNoteCorrelative).padStart(8, '0') : '...'} readOnly className="bg-muted/50" />
                                 </div>
                             </div>
                             <div className="space-y-2">
