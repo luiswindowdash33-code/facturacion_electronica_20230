@@ -32,16 +32,25 @@ export default function UsersPage() {
     setLoading(true);
     setError(null);
     try {
-        const userPromise = supabaseClient.from('users').select('*, empresas(id, name)').order('id');
-        const branchPromise = supabaseClient.from('empresas').select('*');
+      const userPromise = supabaseClient.from('users').select('*').order('id');
+      const branchPromise = supabaseClient.from('empresas').select('*');
 
-        const [userResult, branchResult] = await Promise.all([userPromise, branchPromise]);
+      const [userResult, branchResult] = await Promise.all([userPromise, branchPromise]);
 
-        if (userResult.error) throw new Error(`Usuarios: ${userResult.error.message}`);
-        if (branchResult.error) throw new Error(`Sucursales: ${branchResult.error.message}`);
-        
-        setUsers(userResult.data || []);
-        setBranches(branchResult.data || []);
+      if (userResult.error) throw new Error(`Usuarios: ${userResult.error.message}`);
+      if (branchResult.error) throw new Error(`Sucursales: ${branchResult.error.message}`);
+      
+      const branchesData = branchResult.data || [];
+      const usersData = (userResult.data || []).map(user => {
+          const branch = branchesData.find(b => b.id === user.tienda_id);
+          return {
+              ...user,
+              empresas: branch ? { id: branch.id, name: branch.name } : null
+          };
+      });
+
+      setUsers(usersData);
+      setBranches(branchesData);
 
     } catch (error: any) {
         setError(`No se pudieron cargar los datos: ${error.message}`);
