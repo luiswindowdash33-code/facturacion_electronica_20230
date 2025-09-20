@@ -100,22 +100,22 @@ export function CreditNoteForm() {
     const total = subTotal + igv;
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
-
+    
     const fetchCorrelative = useCallback(async (docType: string, user: any) => {
         setIsLoadingCorrelative(true);
         setCreditNoteCorrelativo(null);
         setCreditNoteSerie('');
         setCreditNoteSeriePrefix('');
 
-        const activeBranchId = user?.tienda_id;
-        const branchSeriePrefijo = user?.empresas?.serie_prefijo;
-
-        if (!activeBranchId || !branchSeriePrefijo) {
+        if (!user || !user.tienda_id || !user.empresas?.serie_prefijo) {
             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo identificar la tienda o el prefijo del usuario.' });
             setIsLoadingCorrelative(false);
             return;
         }
 
+        const activeBranchId = user.tienda_id;
+        const branchSeriePrefijo = user.empresas.serie_prefijo;
+        
         const baseDocPrefix = docType === 'factura' ? 'FF' : 'BB';
         const finalSeriePrefix = `${baseDocPrefix}${branchSeriePrefijo}`;
 
@@ -136,13 +136,14 @@ export function CreditNoteForm() {
             setCreditNoteCorrelativo(nextCorrelative);
 
         } catch(e: any) {
-            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo obtener el correlativo de la Nota de Crédito.' });
+            toast({ variant: 'destructive', title: 'Error', description: `No se pudo obtener el correlativo de la Nota de Crédito: ${e.message}` });
             console.error("Detalle del error en fetchCorrelative:", e);
         } finally {
             setIsLoadingCorrelative(false);
         }
     }, [toast]);
     
+    // 1. Cargar datos del usuario al inicio
     useEffect(() => {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         if (storedUser) {
@@ -155,7 +156,8 @@ export function CreditNoteForm() {
              toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se encontró sesión activa. Por favor, inicie sesión de nuevo.' });
         }
     }, [toast]);
-
+    
+    // 2. Ejecutar la búsqueda de correlativo SOLO cuando los datos del usuario o el tipo de documento cambien
     useEffect(() => {
         if (userData) {
             fetchCorrelative(affectedDocType, userData);
@@ -282,7 +284,7 @@ export function CreditNoteForm() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelative,
+          correlativo: currentCorrelativo,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
@@ -690,3 +692,6 @@ export function CreditNoteForm() {
 
     
 
+
+
+    
