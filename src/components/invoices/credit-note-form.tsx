@@ -103,15 +103,16 @@ export function CreditNoteForm() {
 
     const fetchCorrelative = useCallback(async (docType: string, user: any) => {
         setIsLoadingCorrelative(true);
+        setCreditNoteCorrelativo(null);
+        setCreditNoteSerie('');
+        setCreditNoteSeriePrefix('');
+
         const activeBranchId = user?.tienda_id;
         const branchSeriePrefijo = user?.empresas?.serie_prefijo;
 
         if (!activeBranchId || !branchSeriePrefijo) {
             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo identificar la tienda o el prefijo del usuario.' });
             setIsLoadingCorrelative(false);
-            setCreditNoteCorrelativo(null);
-            setCreditNoteSerie('');
-            setCreditNoteSeriePrefix('');
             return;
         }
 
@@ -137,9 +138,6 @@ export function CreditNoteForm() {
         } catch(e: any) {
             toast({ variant: 'destructive', title: 'Error', description: 'No se pudo obtener el correlativo de la Nota de Crédito.' });
             console.error("Detalle del error en fetchCorrelative:", e);
-            setCreditNoteCorrelativo(null);
-            setCreditNoteSerie('');
-            setCreditNoteSeriePrefix('');
         } finally {
             setIsLoadingCorrelative(false);
         }
@@ -148,9 +146,13 @@ export function CreditNoteForm() {
     useEffect(() => {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         if (storedUser) {
-            setUserData(JSON.parse(storedUser));
+            try {
+                setUserData(JSON.parse(storedUser));
+            } catch (e) {
+                toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario. Por favor, recargue la página.' });
+            }
         } else {
-             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario. Por favor, recargue la página.' });
+             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se encontró sesión activa. Por favor, inicie sesión de nuevo.' });
         }
     }, [toast]);
 
@@ -687,3 +689,4 @@ export function CreditNoteForm() {
     );
 
     
+
