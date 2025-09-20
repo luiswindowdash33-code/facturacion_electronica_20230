@@ -143,21 +143,28 @@ export function CreditNoteForm() {
         }
     }, [toast]);
 
+    // EFFECT 1: Runs ONCE to load user data.
     useEffect(() => {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         if (storedUser) {
             try {
                 const user = JSON.parse(storedUser);
                 setUserData(user);
-                // Llamamos a fetchCorrelative inmediatamente después de establecer el usuario
-                fetchCorrelative(user, affectedDocType);
             } catch (e) {
-                toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario. Por favor, recargue la página.' });
+                toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario.' });
             }
         } else {
-            toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se encontró sesión activa. Por favor, inicie sesión de nuevo.' });
+            toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se encontró sesión activa.' });
         }
-    }, [affectedDocType, fetchCorrelative, toast]);
+    }, [toast]);
+
+    // EFFECT 2: Reacts when 'userData' or 'affectedDocType' changes.
+    useEffect(() => {
+        // Only if we ALREADY have user data, we proceed to fetch the correlative.
+        if (userData) {
+            fetchCorrelative(userData, affectedDocType);
+        }
+    }, [userData, affectedDocType, fetchCorrelative]);
 
 
     const handleSearchInvoice = async () => {
