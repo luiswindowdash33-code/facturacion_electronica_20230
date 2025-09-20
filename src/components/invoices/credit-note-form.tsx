@@ -155,7 +155,7 @@ export function CreditNoteForm() {
         } else {
             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se encontró sesión activa.' });
         }
-    }, [toast]); // Solo depende de 'toast' que es estable, por lo que solo se ejecuta al inicio.
+    }, [toast]);
 
 
     // EFECTO 2: Reacciona cuando 'userData' o 'affectedDocType' cambian.
@@ -286,7 +286,7 @@ export function CreditNoteForm() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelativo,
+          correlativo: currentCorrelative,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
