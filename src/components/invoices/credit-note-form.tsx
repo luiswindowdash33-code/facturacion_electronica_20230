@@ -143,7 +143,6 @@ export function CreditNoteForm() {
         }
     }, [toast]);
     
-    // 1. Cargar datos del usuario al inicio
     useEffect(() => {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         if (storedUser) {
@@ -157,7 +156,6 @@ export function CreditNoteForm() {
         }
     }, [toast]);
     
-    // 2. Ejecutar la búsqueda de correlativo SOLO cuando los datos del usuario o el tipo de documento cambien
     useEffect(() => {
         if (userData) {
             fetchCorrelative(affectedDocType, userData);
@@ -689,9 +687,4 @@ export function CreditNoteForm() {
             )}
         </>
     );
-
-    
-
-
-
-    
+}
