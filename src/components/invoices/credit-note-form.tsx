@@ -100,7 +100,7 @@ export function CreditNoteForm() {
     const total = subTotal + igv;
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
-    
+
     const fetchCorrelative = useCallback(async (docType: string, user: any) => {
         setIsLoadingCorrelative(true);
         const activeBranchId = user?.tienda_id;
@@ -145,7 +145,7 @@ export function CreditNoteForm() {
         }
     }, [toast, tipoDocCod]);
     
-    useEffect(() => {
+     useEffect(() => {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         if (storedUser) {
             setUserData(JSON.parse(storedUser));
@@ -153,13 +153,12 @@ export function CreditNoteForm() {
              toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario. Por favor, recargue la página.' });
         }
     }, [toast]);
-    
+
     useEffect(() => {
         if (userData) {
             fetchCorrelative(affectedDocType, userData);
         }
     }, [userData, affectedDocType, fetchCorrelative]);
-
 
     const handleSearchInvoice = async () => {
         if (!searchValues.serie || !searchValues.correlativo) {
@@ -685,4 +684,5 @@ export function CreditNoteForm() {
             )}
         </>
     );
-}
+
+    
