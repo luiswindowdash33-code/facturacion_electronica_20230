@@ -42,10 +42,9 @@ async function getCreditNoteCorrelative(tipoDocCod: string, finalSeriePrefix: st
             .eq('sucursal_id', activeBranchId)
             .single();
 
-        if (error && error.code !== 'PGRST116') { // PGRST116 means no rows found, which is a valid case.
+        if (error && error.code !== 'PGRST116') {
             throw new Error(`Error de Supabase al obtener correlativo de NC: ${error.message}`);
         }
-        // If no row is found, data is null, and that's okay. We'll handle it in the calling function.
         return { data, error: null }; 
     } catch (e: any) {
         console.error("Excepción en getCreditNoteCorrelative:", e);
@@ -78,7 +77,7 @@ export function CreditNoteForm() {
     const [affectedDocType, setAffectedDocType] = useState('factura');
     const [creditNoteSeriePrefix, setCreditNoteSeriePrefix] = useState('');
     const [creditNoteSerie, setCreditNoteSerie] = useState('');
-    const [creditNoteCorrelative, setCreditNoteCorrelative] = useState<number | null>(null);
+    const [creditNoteCorrelativo, setCreditNoteCorrelativo] = useState<number | null>(null);
     const [motive, setMotive] = useState<string>('');
 
     const [searchValues, setSearchValues] = useState({ serie: '', correlativo: '' });
@@ -107,13 +106,13 @@ export function CreditNoteForm() {
 
         if (!activeBranchId || !branchSeriePrefijo) {
             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo identificar la tienda o el prefijo del usuario.' });
-            setCreditNoteCorrelative(null);
+            setCreditNoteCorrelativo(null);
             setCreditNoteSerie('');
             setCreditNoteSeriePrefix('');
             return;
         }
 
-        const baseDocPrefix = docType === 'factura' ? 'FF' : 'BF';
+        const baseDocPrefix = docType === 'factura' ? 'FF' : 'BB';
         const finalSeriePrefix = `${baseDocPrefix}${branchSeriePrefijo}`;
 
         try {
@@ -123,20 +122,19 @@ export function CreditNoteForm() {
             let currentSerie = 1;
             let nextCorrelative = 1;
 
-            if (data) { // If a record was found
+            if (data) { 
                 currentSerie = data.serie;
                 nextCorrelative = data.correlativo_actual + 1;
             }
-            // If no record was found (data is null), we just use the defaults (1 and 1).
             
             setCreditNoteSeriePrefix(finalSeriePrefix);
-            setCreditNoteSerie(String(currentSerie).padStart(2, '0'));
-            setCreditNoteCorrelative(nextCorrelative);
+            setCreditNoteSerie(String(currentSerie));
+            setCreditNoteCorrelativo(nextCorrelative);
 
         } catch(e: any) {
             toast({ variant: 'destructive', title: 'Error', description: 'No se pudo obtener el correlativo de la Nota de Crédito.' });
             console.error("Detalle del error en fetchCorrelative:", e);
-            setCreditNoteCorrelative(null);
+            setCreditNoteCorrelativo(null);
             setCreditNoteSerie('');
             setCreditNoteSeriePrefix('');
         }
@@ -245,7 +243,7 @@ export function CreditNoteForm() {
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
 
-        if (!creditNoteCorrelative || !creditNoteSerie || !affectedInvoice || !motive || !userData) {
+        if (!creditNoteCorrelativo || !creditNoteSerie || !affectedInvoice || !motive || !userData) {
             toast({ variant: "destructive", title: "Datos incompletos", description: "Por favor, complete todos los campos requeridos." });
             return;
         }
@@ -268,7 +266,7 @@ export function CreditNoteForm() {
         const fullSerie = creditNoteSeriePrefix + creditNoteSerie;
 
         const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-        const currentCorrelative = String(creditNoteCorrelative).padStart(8, '0');
+        const currentCorrelative = String(creditNoteCorrelativo).padStart(8, '0');
         const documentNumber = `${fullSerie}-${currentCorrelative}`;
         
         const motiveDescription = creditNoteMotives[motive] || 'ANULACION';
@@ -467,7 +465,7 @@ export function CreditNoteForm() {
                                     <Label htmlFor="affected-document">Serie y Correlativo</Label>
                                     <div className="flex gap-2">
                                         <Input id="affected-serie" placeholder="F001" value={searchValues.serie} onChange={(e) => setSearchValues(prev => ({ ...prev, serie: e.target.value }))} disabled={isLoading || pollingStatus !== 'idle'} />
-                                        <Input id="affected-correlative" placeholder="Correlativo" value={searchValues.correlative} onChange={(e) => setSearchValues(prev => ({ ...prev, correlativo: e.target.value }))} disabled={isLoading || pollingStatus !== 'idle'} />
+                                        <Input id="affected-correlative" placeholder="Correlativo" value={searchValues.correlativo} onChange={(e) => setSearchValues(prev => ({ ...prev, correlativo: e.target.value }))} disabled={isLoading || pollingStatus !== 'idle'} />
                                         <Button type="button" variant="outline" size="icon" className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" onClick={handleSearchInvoice} disabled={isSearching || isLoading || pollingStatus !== 'idle'}>
                                             {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}
                                         </Button>
@@ -514,7 +512,7 @@ export function CreditNoteForm() {
                                 <Label>Serie y Correlativo</Label>
                                 <div className="flex gap-2">
                                     <Input value={fullCreditNoteSerie || '...'} readOnly className="bg-muted/50" />
-                                    <Input value={creditNoteCorrelative !== null ? String(creditNoteCorrelative).padStart(8, '0') : '...'} readOnly className="bg-muted/50" />
+                                    <Input value={creditNoteCorrelativo !== null ? String(creditNoteCorrelativo).padStart(8, '0') : '...'} readOnly className="bg-muted/50" />
                                 </div>
                             </div>
                             <div className="space-y-2">
