@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -143,7 +142,7 @@ export function CreditNoteForm() {
         }
     }, [toast]);
 
-    // EFFECT 1: Runs ONCE to load user data.
+    // EFECTO 1: Se ejecuta UNA SOLA VEZ para cargar los datos del usuario.
     useEffect(() => {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         if (storedUser) {
@@ -156,11 +155,12 @@ export function CreditNoteForm() {
         } else {
             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se encontró sesión activa.' });
         }
-    }, [toast]);
+    }, [toast]); // Solo depende de 'toast' que es estable, por lo que solo se ejecuta al inicio.
 
-    // EFFECT 2: Reacts when 'userData' or 'affectedDocType' changes.
+
+    // EFECTO 2: Reacciona cuando 'userData' o 'affectedDocType' cambian.
     useEffect(() => {
-        // Only if we ALREADY have user data, we proceed to fetch the correlative.
+        // Solo si YA tenemos datos del usuario, procedemos a buscar el correlativo.
         if (userData) {
             fetchCorrelative(userData, affectedDocType);
         }
