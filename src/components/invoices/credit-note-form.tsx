@@ -101,31 +101,31 @@ export function CreditNoteForm() {
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
     
-    const fetchCorrelative = useCallback(async (docType: string, user: any) => {
+    const fetchCorrelative = useCallback(async (user: any, docType: string) => {
         setIsLoadingCorrelative(true);
         setCreditNoteCorrelativo(null);
         setCreditNoteSerie('');
         setCreditNoteSeriePrefix('');
-
+    
         if (!user || !user.tienda_id || !user.empresas?.serie_prefijo) {
             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo identificar la tienda o el prefijo del usuario.' });
             setIsLoadingCorrelative(false);
             return;
         }
-
+    
         const activeBranchId = user.tienda_id;
         const branchSeriePrefijo = user.empresas.serie_prefijo;
         
         const baseDocPrefix = docType === 'factura' ? 'FF' : 'BB';
         const finalSeriePrefix = `${baseDocPrefix}${branchSeriePrefijo}`;
-
+    
         try {
             const { data, error } = await getCreditNoteCorrelative(tipoDocCod, finalSeriePrefix, activeBranchId);
             if (error) throw new Error(error);
             
             let currentSerie = 1;
             let nextCorrelative = 1;
-
+    
             if (data) { 
                 currentSerie = data.serie;
                 nextCorrelative = data.correlativo_actual + 1;
@@ -134,7 +134,7 @@ export function CreditNoteForm() {
             setCreditNoteSeriePrefix(finalSeriePrefix);
             setCreditNoteSerie(String(currentSerie));
             setCreditNoteCorrelativo(nextCorrelative);
-
+    
         } catch(e: any) {
             toast({ variant: 'destructive', title: 'Error', description: `No se pudo obtener el correlativo de la Nota de Crédito: ${e.message}` });
             console.error("Detalle del error en fetchCorrelative:", e);
@@ -144,23 +144,22 @@ export function CreditNoteForm() {
     }, [toast]);
     
     useEffect(() => {
+        // --- LÓGICA UNIFICADA ---
+        // 1. Obtener datos del usuario
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         if (storedUser) {
             try {
-                setUserData(JSON.parse(storedUser));
+                const user = JSON.parse(storedUser);
+                setUserData(user);
+                // 2. Llamar a fetchCorrelative INMEDIATAMENTE después de tener al usuario
+                fetchCorrelative(user, affectedDocType);
             } catch (e) {
                 toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario. Por favor, recargue la página.' });
             }
         } else {
              toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se encontró sesión activa. Por favor, inicie sesión de nuevo.' });
         }
-    }, [toast]);
-    
-    useEffect(() => {
-        if (userData) {
-            fetchCorrelative(affectedDocType, userData);
-        }
-    }, [userData, affectedDocType, fetchCorrelative]);
+    }, [affectedDocType, fetchCorrelative, toast]);
 
 
     const handleSearchInvoice = async () => {
@@ -243,7 +242,7 @@ export function CreditNoteForm() {
         setConfirmationData(null);
         setIsTicketModalOpen(false);
         if (userData) {
-            fetchCorrelative(affectedDocType, userData);
+            fetchCorrelative(userData, affectedDocType);
         }
     };
 
@@ -282,7 +281,7 @@ export function CreditNoteForm() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelativo,
+          correlativo: currentCorrelative,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
@@ -650,6 +649,7 @@ export function CreditNoteForm() {
                                         <div className="flex flex-col items-center justify-center text-red-600 font-semibold">
                                             <AlertTriangle className="mr-2 h-5 w-5 mb-1" />
                                             <span>Error en la consulta.</span>
+                                            <p className='text-xs text-muted-foreground font-normal'>El comprobante puede ser válido. Revise en la sección de consultas.</p>
                                         </div>
                                     )}
                                 </div>
