@@ -81,7 +81,7 @@ export function CreditNoteForm() {
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
 
-    const fetchCorrelative = useCallback(async (branchId: string, docType: string) => {
+    const fetchCorrelative = useCallback(async (user: any, docType: string, branchId: string) => {
         setIsLoadingCorrelative(true);
         setCreditNoteCorrelativo(null);
         setCreditNoteSerie('');
@@ -90,7 +90,7 @@ export function CreditNoteForm() {
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) {
              toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.'});
-             setIsLoadingCorrelative(false);
+             setIsLoadingCorrelativo(false);
              return;
         }
 
@@ -117,9 +117,8 @@ export function CreditNoteForm() {
         } finally {
             setIsLoadingCorrelative(false);
         }
-    }, [toast, allBranches]);
+    }, [toast, allBranches, tipoDocCod]);
 
-    // EFECTO 1: Se ejecuta UNA SOLA VEZ para cargar los datos del usuario y las tiendas (si es admin).
     useEffect(() => {
         const loadInitialData = async () => {
             const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
@@ -133,7 +132,6 @@ export function CreditNoteForm() {
                         if (error) throw new Error('No se pudieron cargar las tiendas.');
                         setAllBranches(branchesData || []);
                     } else if (user.tienda_id) {
-                        setSelectedBranchId(user.tienda_id.toString());
                         // Para colaborador, también necesitamos la lista de sucursales para la lógica de `fetchCorrelative`
                         const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
                         if (error) throw new Error('No se pudieron cargar los datos de las tiendas.');
@@ -149,13 +147,13 @@ export function CreditNoteForm() {
         loadInitialData();
     }, [toast]);
     
-    // EFECTO 2: Reacciona cuando 'selectedBranchId' o 'affectedDocType' cambian.
     useEffect(() => {
-        // Solo si YA tenemos una tienda seleccionada (y los datos de las tiendas están cargados), procedemos.
-        if (selectedBranchId && allBranches.length > 0) {
-            fetchCorrelative(selectedBranchId, affectedDocType);
+        if (userData?.role === 'Colaborador' && userData.tienda_id) {
+            fetchCorrelative(userData, affectedDocType, userData.tienda_id.toString());
+        } else if (userData?.role === 'Administrador' && selectedBranchId) {
+            fetchCorrelative(userData, affectedDocType, selectedBranchId);
         }
-    }, [selectedBranchId, affectedDocType, allBranches, fetchCorrelative]);
+    }, [userData, affectedDocType, selectedBranchId, fetchCorrelative]);
 
 
     const handleSearchInvoice = async () => {
@@ -218,13 +216,14 @@ export function CreditNoteForm() {
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
-        if (!affectedInvoice || !motive || !userData || !selectedBranchId || !creditNoteCorrelativo) {
+        const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+        if (!affectedInvoice || !motive || !userData || !branchId || !creditNoteCorrelativo) {
             toast({ variant: "destructive", title: "Datos incompletos", description: "Por favor, complete todos los campos requeridos, incluyendo la tienda." });
             return;
         }
         setIsLoading(true);
 
-        const { data: companyData, error: companyError } = await supabaseClient.from('empresas').select('*').eq('id', selectedBranchId).single();
+        const { data: companyData, error: companyError } = await supabaseClient.from('empresas').select('*').eq('id', branchId).single();
         if (companyError || !companyData) {
             toast({ variant: "destructive", title: "Error de Configuración", description: "No se pudieron cargar los datos de la empresa seleccionada." });
             setIsLoading(false);
@@ -241,7 +240,7 @@ export function CreditNoteForm() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelative,
+          correlativo: currentCorrelativo,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
@@ -257,7 +256,7 @@ export function CreditNoteForm() {
             ruc: Number(companyData.ruc),
             razonSocial: companyData.razon_social,
             nombreComercial: companyData.name,
-            sucursal_id: selectedBranchId,
+            sucursal_id: branchId,
             address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigueo: "150101" },
           },
           mtoOperGravadas: subTotal,
@@ -287,7 +286,7 @@ export function CreditNoteForm() {
             if (!response.ok) throw new Error(`Error en la API: ${response.status} - ${await response.text()}`);
             
             const responseData = await response.json();
-            await updateCorrelative(creditNoteData.tipoDoc, creditNoteSeriePrefix, selectedBranchId);
+            await updateCorrelative(creditNoteData.tipoDoc, creditNoteSeriePrefix, branchId);
 
             setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null });
             setPollingStatus('polling');
@@ -440,8 +439,8 @@ export function CreditNoteForm() {
                             <div className="space-y-2">
                                 <Label>Serie y Correlativo</Label>
                                 <div className="flex gap-2">
-                                    <Input value={isLoadingCorrelative ? 'Cargando...' : (creditNoteSerie ? `${creditNoteSeriePrefix}${creditNoteSerie}` : 'N/A')} readOnly className="bg-muted/50"/>
-                                    <Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo ? String(creditNoteCorrelativo).padStart(8, '0') : 'N/A')} readOnly className="bg-muted/50"/>
+                                    <Input value={isLoadingCorrelative ? 'Cargando...' : (creditNoteSerie ? `${creditNoteSeriePrefix}${creditNoteSerie}` : '—')} readOnly className="bg-muted/50"/>
+                                    <Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo ? String(creditNoteCorrelativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
                                 </div>
                             </div>
                             <div className="space-y-2">
@@ -509,5 +508,3 @@ export function CreditNoteForm() {
         </>
     );
 }
-
-    

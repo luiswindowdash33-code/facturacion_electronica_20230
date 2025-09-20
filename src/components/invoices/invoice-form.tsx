@@ -97,14 +97,21 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const tipoDocCod = type === 'factura' ? '01' : '03';
   const isPaymentSufficient = total > 0 && difference <= 0.005;
 
-  const fetchCorrelative = useCallback(async (branchId: string, branchPrefix: string) => {
+  const fetchCorrelative = useCallback(async (user: any, branchId: string) => {
     setIsLoadingCorrelative(true);
     setCorrelative(null);
     setSerie('');
     setSeriePrefix('');
 
+    const branch = allBranches.find(b => b.id.toString() === branchId);
+    if (!branch?.serie_prefijo) {
+      toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.' });
+      setIsLoadingCorrelative(false);
+      return;
+    }
+    
     const baseDocPrefix = type === 'factura' ? 'F' : 'B';
-    const finalSeriePrefix = `${baseDocPrefix}${branchPrefix}`;
+    const finalSeriePrefix = `${baseDocPrefix}${branch.serie_prefijo}`;
 
     try {
         const result = await getCorrelative(tipoDocCod, finalSeriePrefix, branchId);
@@ -126,7 +133,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     } finally {
       setIsLoadingCorrelative(false);
     }
-  }, [type, tipoDocCod, toast]);
+  }, [type, tipoDocCod, toast, allBranches]);
   
   useEffect(() => {
     const loadInitialData = async () => {
@@ -142,7 +149,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                     if (error) throw new Error('No se pudieron cargar las tiendas.');
                     setAllBranches(branchesData || []);
                 } else if (user.tienda_id) {
-                    setSelectedBranchId(user.tienda_id.toString());
+                     const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
+                    if (error) throw new Error('No se pudieron cargar los datos de las tiendas.');
+                    setAllBranches(branchesData || []);
                 }
             } catch (e) {
                 toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario.' });
@@ -155,16 +164,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   }, [toast]);
 
   useEffect(() => {
-    if (selectedBranchId) {
-      const branch = userData?.role === 'Administrador'
-          ? allBranches.find(b => b.id.toString() === selectedBranchId)
-          : userData?.empresas;
-      
-      if (branch?.serie_prefijo) {
-          fetchCorrelative(selectedBranchId, branch.serie_prefijo);
-      }
+     if (userData?.role === 'Colaborador' && userData.tienda_id) {
+        fetchCorrelative(userData, userData.tienda_id.toString());
+    } else if (userData?.role === 'Administrador' && selectedBranchId) {
+        fetchCorrelative(userData, selectedBranchId);
     }
-  }, [selectedBranchId, userData, allBranches, fetchCorrelative]);
+  }, [userData, selectedBranchId, fetchCorrelative]);
   
   useEffect(() => {
     if (selectedPayments.length === 1 && total > 0) setPaymentAmounts({ [selectedPayments[0]]: '' });
@@ -193,10 +198,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         setCorrelative(null);
         setSerie('');
         setSeriePrefix('');
-    } else if (selectedBranchId && userData?.empresas?.serie_prefijo) {
-        fetchCorrelative(selectedBranchId, userData.empresas.serie_prefijo);
+    } else if (userData?.tienda_id) {
+        fetchCorrelative(userData, userData.tienda_id.toString());
     }
-  }, [userData, selectedBranchId, fetchCorrelative]);
+  }, [userData, fetchCorrelative]);
   
   const handlePaymentMethodSelect = (methodId: string) => {
     if (pollingStatus !== 'idle') handleFullReset();
@@ -284,13 +289,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!correlative || !serie || !seriePrefix || !selectedBranchId) {
+    const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+    if (!correlative || !serie || !seriePrefix || !branchId) {
         toast({ variant: "destructive", title: "Error", description: "El correlativo o la tienda no se han cargado. Por favor, seleccione una tienda o recargue la página." });
         return;
     }
     setIsLoading(true);
     
-    const { data: companyData, error: companyError } = await supabaseClient.from('empresas').select('*').eq('id', selectedBranchId).single();
+    const { data: companyData, error: companyError } = await supabaseClient.from('empresas').select('*').eq('id', branchId).single();
     if (companyError || !companyData) {
         toast({ variant: "destructive", title: "Error de Configuración", description: "No se pudieron cargar los datos de la empresa." });
         setIsLoading(false);
@@ -306,7 +312,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       ublVersion: "2.1", tipoOperacion: "0101", tipoDoc: tipoDocCod, serie: fullSerie, correlativo: currentCorrelative, fechaEmision: formattedDate, fecVencimiento: formattedDate,
       formaPago: { moneda: "PEN", tipo: "Contado" }, tipoMoneda: "PEN",
       client: { tipoDoc: clientDocType, numDoc: clientDoc, rznSocial: clientName },
-      company: { ruc: companyData.ruc, razonSocial: companyData.razon_social, nombreComercial: companyData.name, sucursal_id: selectedBranchId, address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigueo: "150101" } },
+      company: { ruc: companyData.ruc, razonSocial: companyData.razon_social, nombreComercial: companyData.name, sucursal_id: branchId, address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigueo: "150101" } },
       mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, valorVenta: mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas, subTotal: total, mtoImpVenta: total,
       details: items.map(item => {
         const isGravado = item.igv_type.startsWith('Gravado');
@@ -329,7 +335,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       if (!response.ok) throw new Error(`Error en la API de n8n: ${response.status} - ${await response.text()}`);
       
       const responseData = await response.json();
-      await updateCorrelative(tipoDocCod, seriePrefix, selectedBranchId);
+      await updateCorrelative(tipoDocCod, seriePrefix, branchId);
       setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null });
       setPollingStatus('polling');
       setConfirmationData({ documentType: type === 'factura' ? 'Factura' : 'Boleta', documentNumber: documentNumber });
@@ -409,8 +415,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               <div className="space-y-2">
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
-                  <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : 'N/A')} readOnly className="bg-muted/50"/>
-                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : 'N/A')} readOnly className="bg-muted/50"/>
+                  <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/>
+                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
                 </div>
               </div>
               <div className="space-y-2">
@@ -511,5 +517,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
