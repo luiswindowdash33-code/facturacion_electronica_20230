@@ -83,6 +83,7 @@ export function CreditNoteForm() {
     const [searchValues, setSearchValues] = useState({ serie: '', correlativo: '' });
     const [isSearching, setIsSearching] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
+    const [isLoadingCorrelative, setIsLoadingCorrelative] = useState(true);
     
     const [affectedInvoice, setAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
     const [userData, setUserData] = useState<any>(null);
@@ -100,15 +101,14 @@ export function CreditNoteForm() {
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
     
-    const fetchCorrelative = useCallback(async (docType: 'factura' | 'boleta', user: any) => {
+    const fetchCorrelative = useCallback(async (docType: string, user: any) => {
+        setIsLoadingCorrelative(true);
         const activeBranchId = user?.tienda_id;
         const branchSeriePrefijo = user?.empresas?.serie_prefijo;
 
         if (!activeBranchId || !branchSeriePrefijo) {
             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo identificar la tienda o el prefijo del usuario.' });
-            setCreditNoteCorrelativo(null);
-            setCreditNoteSerie('');
-            setCreditNoteSeriePrefix('');
+            setIsLoadingCorrelative(false);
             return;
         }
 
@@ -137,6 +137,8 @@ export function CreditNoteForm() {
             setCreditNoteCorrelativo(null);
             setCreditNoteSerie('');
             setCreditNoteSeriePrefix('');
+        } finally {
+            setIsLoadingCorrelative(false);
         }
     }, [toast]);
     
@@ -151,7 +153,7 @@ export function CreditNoteForm() {
     
     useEffect(() => {
         if (userData) {
-            fetchCorrelative(affectedDocType as 'factura' | 'boleta', userData);
+            fetchCorrelative(affectedDocType, userData);
         }
     }, [userData, affectedDocType, fetchCorrelative]);
 
@@ -236,7 +238,7 @@ export function CreditNoteForm() {
         setConfirmationData(null);
         setIsTicketModalOpen(false);
         if (userData) {
-            fetchCorrelative(affectedDocType as 'factura' | 'boleta', userData);
+            fetchCorrelative(affectedDocType, userData);
         }
     };
 
@@ -263,10 +265,10 @@ export function CreditNoteForm() {
             return;
         }
 
-        const fullSerie = creditNoteSeriePrefix + creditNoteSerie;
-
+        const fullSerie = `${creditNoteSeriePrefix}${creditNoteSerie}`;
+        
         const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-        const currentCorrelative = String(creditNoteCorrelativo).padStart(8, '0');
+        const currentCorrelative = String(creditNoteCorrelativo);
         const documentNumber = `${fullSerie}-${currentCorrelative}`;
         
         const motiveDescription = creditNoteMotives[motive] || 'ANULACION';
@@ -511,8 +513,8 @@ export function CreditNoteForm() {
                             <div className="space-y-2">
                                 <Label>Serie y Correlativo</Label>
                                 <div className="flex gap-2">
-                                    <Input value={fullCreditNoteSerie || '...'} readOnly className="bg-muted/50" />
-                                    <Input value={creditNoteCorrelativo !== null ? String(creditNoteCorrelativo).padStart(8, '0') : '...'} readOnly className="bg-muted/50" />
+                                    <Input value={isLoadingCorrelative ? 'Cargando...' : fullCreditNoteSerie} readOnly className="bg-muted/50" />
+                                    <Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo !== null ? String(creditNoteCorrelativo) : 'Error')} readOnly className="bg-muted/50" />
                                 </div>
                             </div>
                             <div className="space-y-2">
@@ -597,7 +599,7 @@ export function CreditNoteForm() {
                         </CardContent>
                     </Card>
                     <div className="space-y-2">
-                        <Button type="submit" className="w-full" size="lg" disabled={!affectedInvoice || isLoading || pollingStatus !== 'idle'}>
+                        <Button type="submit" className="w-full" size="lg" disabled={!affectedInvoice || isLoading || pollingStatus !== 'idle' || isLoadingCorrelative}>
                              {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Enviando...</> : 'Emitir Nota de Crédito'}
                         </Button>
                     </div>
@@ -681,3 +683,5 @@ export function CreditNoteForm() {
         </>
     );
 }
+
+    
