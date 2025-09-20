@@ -81,14 +81,21 @@ export function CreditNoteForm() {
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
 
-    const fetchCorrelative = useCallback(async (branchId: string, branchPrefix: string, docType: string) => {
+    const fetchCorrelative = useCallback(async (branchId: string, docType: string) => {
         setIsLoadingCorrelative(true);
         setCreditNoteCorrelativo(null);
         setCreditNoteSerie('');
         setCreditNoteSeriePrefix('');
 
+        const branch = allBranches.find(b => b.id.toString() === branchId);
+        if (!branch?.serie_prefijo) {
+             toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.'});
+             setIsLoadingCorrelative(false);
+             return;
+        }
+
         const baseDocPrefix = docType === 'factura' ? 'FF' : 'BB';
-        const finalSeriePrefix = `${baseDocPrefix}${branchPrefix}`;
+        const finalSeriePrefix = `${baseDocPrefix}${branch.serie_prefijo}`;
         
         try {
             const result = await getCorrelative(tipoDocCod, finalSeriePrefix, branchId);
@@ -103,15 +110,16 @@ export function CreditNoteForm() {
             }
             
             setCreditNoteSeriePrefix(finalSeriePrefix);
-            setCreditNoteSerie(String(currentSerieNum).padStart(2, '0'));
+            setCreditNoteSerie(String(currentSerieNum));
             setCreditNoteCorrelativo(nextCorr);
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error de Correlativo', description: `No se pudo obtener el correlativo para la serie ${finalSeriePrefix}: ${error.message}`});
         } finally {
             setIsLoadingCorrelative(false);
         }
-    }, [toast, tipoDocCod]);
+    }, [toast, allBranches]);
 
+    // EFECTO 1: Se ejecuta UNA SOLA VEZ para cargar los datos del usuario y las tiendas (si es admin).
     useEffect(() => {
         const loadInitialData = async () => {
             const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
@@ -119,12 +127,17 @@ export function CreditNoteForm() {
                 try {
                     const user = JSON.parse(storedUser);
                     setUserData(user);
+
                     if (user.role === 'Administrador') {
                         const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
                         if (error) throw new Error('No se pudieron cargar las tiendas.');
                         setAllBranches(branchesData || []);
                     } else if (user.tienda_id) {
-                        setSelectedBranchId(user.tienda_id);
+                        setSelectedBranchId(user.tienda_id.toString());
+                        // Para colaborador, también necesitamos la lista de sucursales para la lógica de `fetchCorrelative`
+                        const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
+                        if (error) throw new Error('No se pudieron cargar los datos de las tiendas.');
+                        setAllBranches(branchesData || []);
                     }
                 } catch (e) {
                     toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario.' });
@@ -135,18 +148,15 @@ export function CreditNoteForm() {
         };
         loadInitialData();
     }, [toast]);
-
+    
+    // EFECTO 2: Reacciona cuando 'selectedBranchId' o 'affectedDocType' cambian.
     useEffect(() => {
-        if (selectedBranchId) {
-            const branch = userData?.role === 'Administrador'
-                ? allBranches.find(b => b.id.toString() === selectedBranchId)
-                : userData?.empresas;
-
-            if (branch?.serie_prefijo) {
-                fetchCorrelative(selectedBranchId, branch.serie_prefijo, affectedDocType);
-            }
+        // Solo si YA tenemos una tienda seleccionada (y los datos de las tiendas están cargados), procedemos.
+        if (selectedBranchId && allBranches.length > 0) {
+            fetchCorrelative(selectedBranchId, affectedDocType);
         }
-    }, [selectedBranchId, affectedDocType, userData, allBranches, fetchCorrelative]);
+    }, [selectedBranchId, affectedDocType, allBranches, fetchCorrelative]);
+
 
     const handleSearchInvoice = async () => {
         if (!searchValues.serie || !searchValues.correlativo) {
@@ -200,11 +210,9 @@ export function CreditNoteForm() {
         setPrintablePdfUrl(null);
         setConfirmationData(null);
         setIsTicketModalOpen(false);
-        if (userData?.role !== 'Administrador') {
-            const branch = userData?.empresas;
-            if (branch?.serie_prefijo && selectedBranchId) {
-                fetchCorrelative(selectedBranchId, branch.serie_prefijo, affectedDocType);
-            }
+        
+        if (userData?.role === 'Administrador') {
+            setSelectedBranchId('');
         }
     };
 
@@ -419,7 +427,7 @@ export function CreditNoteForm() {
                              {userData?.role === 'Administrador' && (
                                 <div className="space-y-2">
                                     <Label htmlFor="branch-select">Emitir desde Tienda</Label>
-                                    <Select value={selectedBranchId} onValueChange={setSelectedBranchId} required>
+                                    <Select value={selectedBranchId} onValueChange={setSelectedBranchId} required disabled={isLoading || pollingStatus !== 'idle'}>
                                         <SelectTrigger id="branch-select" className="w-full">
                                             <SelectValue placeholder="Seleccione una tienda..." />
                                         </SelectTrigger>
