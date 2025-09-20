@@ -109,6 +109,9 @@ export function CreditNoteForm() {
         if (!activeBranchId || !branchSeriePrefijo) {
             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo identificar la tienda o el prefijo del usuario.' });
             setIsLoadingCorrelative(false);
+            setCreditNoteCorrelative(null);
+            setCreditNoteSerie('');
+            setCreditNoteSeriePrefix('');
             return;
         }
 
@@ -134,7 +137,7 @@ export function CreditNoteForm() {
         } catch(e: any) {
             toast({ variant: 'destructive', title: 'Error', description: 'No se pudo obtener el correlativo de la Nota de Crédito.' });
             console.error("Detalle del error en fetchCorrelative:", e);
-            setCreditNoteCorrelativo(null);
+            setCreditNoteCorrelative(null);
             setCreditNoteSerie('');
             setCreditNoteSeriePrefix('');
         } finally {
@@ -265,7 +268,7 @@ export function CreditNoteForm() {
             return;
         }
 
-        const fullSerie = `${creditNoteSeriePrefix}${creditNoteSerie}`;
+        const fullSerie = `${creditNoteSeriePrefix}${String(creditNoteSerie)}`;
         
         const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
         const currentCorrelative = String(creditNoteCorrelativo);
@@ -427,7 +430,7 @@ export function CreditNoteForm() {
         setSearchValues({ serie: '', correlativo: '' });
     };
 
-    const fullCreditNoteSerie = `${creditNoteSeriePrefix}${creditNoteSerie}`;
+    const fullCreditNoteSerie = `${creditNoteSeriePrefix}${String(creditNoteSerie)}`;
 
     return (
         <>
@@ -683,6 +686,3 @@ export function CreditNoteForm() {
         </>
     );
 }
-
-
-    
