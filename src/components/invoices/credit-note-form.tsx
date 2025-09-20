@@ -109,7 +109,7 @@ export function CreditNoteForm() {
         if (!activeBranchId || !branchSeriePrefijo) {
             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo identificar la tienda o el prefijo del usuario.' });
             setIsLoadingCorrelative(false);
-            setCreditNoteCorrelative(null);
+            setCreditNoteCorrelativo(null);
             setCreditNoteSerie('');
             setCreditNoteSeriePrefix('');
             return;
@@ -137,7 +137,7 @@ export function CreditNoteForm() {
         } catch(e: any) {
             toast({ variant: 'destructive', title: 'Error', description: 'No se pudo obtener el correlativo de la Nota de Crédito.' });
             console.error("Detalle del error en fetchCorrelative:", e);
-            setCreditNoteCorrelative(null);
+            setCreditNoteCorrelativo(null);
             setCreditNoteSerie('');
             setCreditNoteSeriePrefix('');
         } finally {
@@ -517,7 +517,7 @@ export function CreditNoteForm() {
                                 <Label>Serie y Correlativo</Label>
                                 <div className="flex gap-2">
                                     <Input value={isLoadingCorrelative ? 'Cargando...' : fullCreditNoteSerie} readOnly className="bg-muted/50" />
-                                    <Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo !== null ? String(creditNoteCorrelativo) : 'Error')} readOnly className="bg-muted/50" />
+                                    <Input value={creditNoteCorrelativo !== null ? String(creditNoteCorrelativo) : '...'} readOnly className="bg-muted/50" />
                                 </div>
                             </div>
                             <div className="space-y-2">
