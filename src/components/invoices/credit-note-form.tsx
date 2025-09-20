@@ -145,7 +145,7 @@ export function CreditNoteForm() {
         }
     }, [toast]);
     
-     useEffect(() => {
+    useEffect(() => {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         if (storedUser) {
             setUserData(JSON.parse(storedUser));
@@ -159,6 +159,7 @@ export function CreditNoteForm() {
             fetchCorrelative(affectedDocType, userData);
         }
     }, [userData, affectedDocType, fetchCorrelative]);
+
 
     const handleSearchInvoice = async () => {
         if (!searchValues.serie || !searchValues.correlativo) {
@@ -684,4 +685,5 @@ export function CreditNoteForm() {
             )}
         </>
     );
-}
+
+    
