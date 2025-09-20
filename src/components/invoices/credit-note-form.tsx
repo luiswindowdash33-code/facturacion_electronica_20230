@@ -143,7 +143,7 @@ export function CreditNoteForm() {
         } finally {
             setIsLoadingCorrelative(false);
         }
-    }, [toast]);
+    }, [toast, tipoDocCod]);
     
     useEffect(() => {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
