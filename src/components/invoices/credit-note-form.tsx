@@ -106,26 +106,26 @@ export function CreditNoteForm() {
         setCreditNoteCorrelativo(null);
         setCreditNoteSerie('');
         setCreditNoteSeriePrefix('');
-    
+
         if (!user || !user.tienda_id || !user.empresas?.serie_prefijo) {
             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo identificar la tienda o el prefijo del usuario.' });
             setIsLoadingCorrelative(false);
             return;
         }
-    
+
         const activeBranchId = user.tienda_id;
         const branchSeriePrefijo = user.empresas.serie_prefijo;
         
         const baseDocPrefix = docType === 'factura' ? 'FF' : 'BB';
         const finalSeriePrefix = `${baseDocPrefix}${branchSeriePrefijo}`;
-    
+
         try {
             const { data, error } = await getCreditNoteCorrelative(tipoDocCod, finalSeriePrefix, activeBranchId);
             if (error) throw new Error(error);
             
             let currentSerie = 1;
             let nextCorrelative = 1;
-    
+
             if (data) { 
                 currentSerie = data.serie;
                 nextCorrelative = data.correlativo_actual + 1;
@@ -134,7 +134,7 @@ export function CreditNoteForm() {
             setCreditNoteSeriePrefix(finalSeriePrefix);
             setCreditNoteSerie(String(currentSerie));
             setCreditNoteCorrelativo(nextCorrelative);
-    
+
         } catch(e: any) {
             toast({ variant: 'destructive', title: 'Error', description: `No se pudo obtener el correlativo de la Nota de Crédito: ${e.message}` });
             console.error("Detalle del error en fetchCorrelative:", e);
@@ -142,22 +142,20 @@ export function CreditNoteForm() {
             setIsLoadingCorrelative(false);
         }
     }, [toast]);
-    
+
     useEffect(() => {
-        // --- LÓGICA UNIFICADA ---
-        // 1. Obtener datos del usuario
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         if (storedUser) {
             try {
                 const user = JSON.parse(storedUser);
                 setUserData(user);
-                // 2. Llamar a fetchCorrelative INMEDIATAMENTE después de tener al usuario
+                // Llamamos a fetchCorrelative inmediatamente después de establecer el usuario
                 fetchCorrelative(user, affectedDocType);
             } catch (e) {
                 toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario. Por favor, recargue la página.' });
             }
         } else {
-             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se encontró sesión activa. Por favor, inicie sesión de nuevo.' });
+            toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se encontró sesión activa. Por favor, inicie sesión de nuevo.' });
         }
     }, [affectedDocType, fetchCorrelative, toast]);
 
@@ -281,7 +279,7 @@ export function CreditNoteForm() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelative,
+          correlativo: currentCorrelativo,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
