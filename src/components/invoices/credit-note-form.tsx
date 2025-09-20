@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -31,27 +32,6 @@ const creditNoteMotives: { [key: string]: string } = {
     '10': 'Otros conceptos',
 };
 
-async function getCreditNoteCorrelative(tipoDocCod: string, finalSeriePrefix: string, activeBranchId: string) {
-    try {
-        const { data, error } = await supabaseClient
-            .from('series_correlativos')
-            .select('serie, correlativo_actual')
-            .eq('tipo_documento', tipoDocCod)
-            .eq('serie_prefijo', finalSeriePrefix)
-            .eq('sucursal_id', activeBranchId)
-            .single();
-
-        if (error && error.code !== 'PGRST116') {
-            throw new Error(`Error de Supabase al obtener correlativo de NC: ${error.message}`);
-        }
-        return { data, error: null }; 
-    } catch (e: any) {
-        console.error("Excepción en getCreditNoteCorrelative:", e);
-        return { data: null, error: e.message };
-    }
-}
-
-
 async function updateCorrelative(tipo_documento: string, serie_prefijo: string, sucursal_id: string) {
     try {
         const { error: rpcError } = await supabaseClient.rpc('actualizar_correlativo', {
@@ -74,15 +54,13 @@ export function CreditNoteForm() {
     const { toast } = useToast();
     const [date, setDate] = useState<Date | undefined>(new Date());
     const [affectedDocType, setAffectedDocType] = useState('factura');
-    const [creditNoteSeriePrefix, setCreditNoteSeriePrefix] = useState('');
-    const [creditNoteSerie, setCreditNoteSerie] = useState('');
-    const [creditNoteCorrelativo, setCreditNoteCorrelativo] = useState<number | null>(null);
+    
+    // Lógica de serie eliminada
     const [motive, setMotive] = useState<string>('');
 
     const [searchValues, setSearchValues] = useState({ serie: '', correlativo: '' });
     const [isSearching, setIsSearching] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
-    const [isLoadingCorrelative, setIsLoadingCorrelative] = useState(true);
     
     const [affectedInvoice, setAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
     const [userData, setUserData] = useState<any>(null);
@@ -99,50 +77,7 @@ export function CreditNoteForm() {
     const total = subTotal + igv;
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
-    
-    const fetchCorrelative = useCallback(async (user: any, docType: string) => {
-        setIsLoadingCorrelative(true);
-        setCreditNoteCorrelativo(null);
-        setCreditNoteSerie('');
-        setCreditNoteSeriePrefix('');
 
-        if (!user || !user.tienda_id || !user.empresas?.serie_prefijo) {
-            toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo identificar la tienda o el prefijo del usuario.' });
-            setIsLoadingCorrelative(false);
-            return;
-        }
-
-        const activeBranchId = user.tienda_id;
-        const branchSeriePrefijo = user.empresas.serie_prefijo;
-        
-        const baseDocPrefix = docType === 'factura' ? 'FF' : 'BB';
-        const finalSeriePrefix = `${baseDocPrefix}${branchSeriePrefijo}`;
-
-        try {
-            const { data, error } = await getCreditNoteCorrelative(tipoDocCod, finalSeriePrefix, activeBranchId);
-            if (error) throw new Error(error);
-            
-            let currentSerie = 1;
-            let nextCorrelative = 1;
-
-            if (data) { 
-                currentSerie = data.serie;
-                nextCorrelative = data.correlativo_actual + 1;
-            }
-            
-            setCreditNoteSeriePrefix(finalSeriePrefix);
-            setCreditNoteSerie(String(currentSerie));
-            setCreditNoteCorrelativo(nextCorrelative);
-
-        } catch(e: any) {
-            toast({ variant: 'destructive', title: 'Error', description: `No se pudo obtener el correlativo de la Nota de Crédito: ${e.message}` });
-            console.error("Detalle del error en fetchCorrelative:", e);
-        } finally {
-            setIsLoadingCorrelative(false);
-        }
-    }, [toast]);
-
-    // EFECTO 1: Se ejecuta UNA SOLA VEZ para cargar los datos del usuario.
     useEffect(() => {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         if (storedUser) {
@@ -156,15 +91,6 @@ export function CreditNoteForm() {
             toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se encontró sesión activa.' });
         }
     }, [toast]);
-
-
-    // EFECTO 2: Reacciona cuando 'userData' o 'affectedDocType' cambian.
-    useEffect(() => {
-        // Solo si YA tenemos datos del usuario, procedemos a buscar el correlativo.
-        if (userData) {
-            fetchCorrelative(userData, affectedDocType);
-        }
-    }, [userData, affectedDocType, fetchCorrelative]);
 
 
     const handleSearchInvoice = async () => {
@@ -246,15 +172,12 @@ export function CreditNoteForm() {
         setPrintablePdfUrl(null);
         setConfirmationData(null);
         setIsTicketModalOpen(false);
-        if (userData) {
-            fetchCorrelative(userData, affectedDocType);
-        }
     };
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
 
-        if (!creditNoteCorrelativo || !creditNoteSerie || !affectedInvoice || !motive || !userData) {
+        if (!affectedInvoice || !motive || !userData) {
             toast({ variant: "destructive", title: "Datos incompletos", description: "Por favor, complete todos los campos requeridos." });
             return;
         }
@@ -274,11 +197,13 @@ export function CreditNoteForm() {
             return;
         }
 
-        const fullSerie = `${creditNoteSeriePrefix}${String(creditNoteSerie)}`;
+        // Lógica de serie y correlativo manual temporal
+        const fullSerie = 'F001'; // VALOR TEMPORAL
+        const currentCorrelative = '1'; // VALOR TEMPORAL
+        const documentNumber = `${fullSerie}-${currentCorrelative}`;
+        const seriePrefix = 'F'; // VALOR TEMPORAL
         
         const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-        const currentCorrelative = String(creditNoteCorrelativo);
-        const documentNumber = `${fullSerie}-${currentCorrelative}`;
         
         const motiveDescription = creditNoteMotives[motive] || 'ANULACION';
         
@@ -286,7 +211,7 @@ export function CreditNoteForm() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelative,
+          correlativo: currentCorrelativo,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
@@ -354,7 +279,7 @@ export function CreditNoteForm() {
 
             await updateCorrelative(
                 creditNoteData.tipoDoc,
-                creditNoteSeriePrefix,
+                seriePrefix, // Usar el prefijo temporal
                 activeBranchId
             );
 
@@ -435,8 +360,6 @@ export function CreditNoteForm() {
         setAffectedInvoice(null);
         setSearchValues({ serie: '', correlativo: '' });
     };
-
-    const fullCreditNoteSerie = `${creditNoteSeriePrefix}${String(creditNoteSerie)}`;
 
     return (
         <>
@@ -522,9 +445,10 @@ export function CreditNoteForm() {
                             <div className="space-y-2">
                                 <Label>Serie y Correlativo</Label>
                                 <div className="flex gap-2">
-                                    <Input value={isLoadingCorrelative ? 'Cargando...' : fullCreditNoteSerie} readOnly className="bg-muted/50" />
-                                    <Input value={creditNoteCorrelativo !== null ? String(creditNoteCorrelativo) : '...'} readOnly className="bg-muted/50" />
+                                    <Input placeholder="Serie (ej: F001)" readOnly className="bg-muted/50" />
+                                    <Input placeholder="Correlativo" readOnly className="bg-muted/50" />
                                 </div>
+                                <p className="text-xs text-muted-foreground">La serie se generará automáticamente.</p>
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="date">Fecha de Emisión</Label>
@@ -608,7 +532,7 @@ export function CreditNoteForm() {
                         </CardContent>
                     </Card>
                     <div className="space-y-2">
-                        <Button type="submit" className="w-full" size="lg" disabled={!affectedInvoice || isLoading || pollingStatus !== 'idle' || isLoadingCorrelative}>
+                        <Button type="submit" className="w-full" size="lg" disabled={!affectedInvoice || isLoading || pollingStatus !== 'idle'}>
                              {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Enviando...</> : 'Emitir Nota de Crédito'}
                         </Button>
                     </div>
