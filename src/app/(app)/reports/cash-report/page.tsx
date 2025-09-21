@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -18,6 +18,7 @@ import { getCashReportByDateRange } from './actions';
 import { Badge } from '@/components/ui/badge';
 import type { DateRange } from "react-day-picker";
 
+const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 interface SummaryData {
     [key: string]: number;
@@ -70,6 +71,17 @@ export default function CashReportPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openCollapsible, setOpenCollapsible] = useState<string | null>(null);
+  const [branchPrefix, setBranchPrefix] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+    if (storedUser) {
+        const user = JSON.parse(storedUser);
+        if (user.role === 'Colaborador' && user.empresas?.serie_prefijo) {
+            setBranchPrefix(user.empresas.serie_prefijo);
+        }
+    }
+  }, []);
 
   const handleGenerateReport = async () => {
     if (!date?.from || !date?.to) {
@@ -83,7 +95,7 @@ export default function CashReportPage() {
     setDetailedInvoices([]);
 
     try {
-      const { data, error: fetchError } = await getCashReportByDateRange({from: date.from, to: date.to});
+      const { data, error: fetchError } = await getCashReportByDateRange({from: date.from, to: date.to}, branchPrefix);
 
       if (fetchError) {
         throw new Error(fetchError);

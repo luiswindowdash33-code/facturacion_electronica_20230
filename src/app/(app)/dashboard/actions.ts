@@ -1,20 +1,31 @@
 
 'use server';
 
-import { supabaseClient } from '@/lib/supabaseClient';
+import { createSupabaseServerClient } from '@/lib/supabaseClient';
 import { startOfToday, endOfToday } from 'date-fns';
 
-export async function getDashboardStats() {
+export async function getDashboardStats(serie_prefijo?: string) {
   try {
+    const supabase = createSupabaseServerClient();
     const todayStart = startOfToday().toISOString();
     const todayEnd = endOfToday().toISOString();
 
     // 1. Get all invoices for today
-    const { data: allInvoices, error: invoicesError } = await supabaseClient
+    let invoicesQuery = supabase
       .from('FACTURACION SUNAT')
       .select('serie_correlativo, tipo_comprobante')
       .gte('fecha_emision', todayStart)
       .lte('fecha_emision', todayEnd);
+
+    if (serie_prefijo) {
+        const facturaPrefix = `F${serie_prefijo}`;
+        const boletaPrefix = `B${serie_prefijo}`;
+        const ncFacturaPrefix = `FF${serie_prefijo}`;
+        const ncBoletaPrefix = `BB${serie_prefijo}`;
+        invoicesQuery = invoicesQuery.or(`serie_correlativo.ilike.${facturaPrefix}%,serie_correlativo.ilike.${boletaPrefix}%,serie_correlativo.ilike.${ncFacturaPrefix}%,serie_correlativo.ilike.${ncBoletaPrefix}%`);
+    }
+
+    const { data: allInvoices, error: invoicesError } = await invoicesQuery;
 
     if (invoicesError) {
       console.error('Error fetching invoices:', invoicesError);
@@ -46,7 +57,7 @@ export async function getDashboardStats() {
     // --- Card 2: Ítems Vendidos (Hoy) ---
     let totalItemsSold = 0;
     if (saleInvoiceSerials.length > 0) {
-        const { data: saleItems, error: saleItemsError } = await supabaseClient
+        const { data: saleItems, error: saleItemsError } = await supabase
             .from('DETALLE_PRODUCTOS')
             .select('cantidad')
             .in('serie_correlativo_factura', saleInvoiceSerials);
@@ -54,7 +65,7 @@ export async function getDashboardStats() {
         totalItemsSold = saleItems.reduce((acc, item) => acc + (item.cantidad || 0), 0);
     }
     if (creditNoteSerials.length > 0) {
-        const { data: creditNoteItems, error: creditNoteItemsError } = await supabaseClient
+        const { data: creditNoteItems, error: creditNoteItemsError } = await supabase
             .from('DETALLE_PRODUCTOS')
             .select('cantidad')
             .in('serie_correlativo_factura', creditNoteSerials);
@@ -67,7 +78,7 @@ export async function getDashboardStats() {
     // --- Card 3: Producto Más Vendido (Hoy) ---
     let topProduct = '-';
     if (saleInvoiceSerials.length > 0) {
-        const { data: productSales, error: productSalesError } = await supabaseClient
+        const { data: productSales, error: productSalesError } = await supabase
             .from('DETALLE_PRODUCTOS')
             .select('descripcion_producto, cantidad')
             .in('serie_correlativo_factura', saleInvoiceSerials);
@@ -88,7 +99,7 @@ export async function getDashboardStats() {
     // --- Card 4: Pago Más Usado (Hoy) ---
     let topPaymentMethod = '-';
     if (saleInvoiceSerials.length > 0) {
-        const { data: payments, error: paymentsError } = await supabaseClient
+        const { data: payments, error: paymentsError } = await supabase
             .from('DETALLE_PAGOS')
             .select('metodo_pago')
             .in('serie_correlativo_factura', saleInvoiceSerials);

@@ -1,3 +1,4 @@
+
 'use client';
 import { AppSidebar } from '@/components/app-sidebar';
 import { usePathname, useRouter } from 'next/navigation';
@@ -69,13 +70,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       const user = JSON.parse(storedUser);
       setCurrentUser(user);
       
-      // Store active branch ID for global access
-      if(user.tienda_id) {
+      // Store active branch ID and prefix for global access
+      if(user.tienda_id && user.empresas?.serie_prefijo) {
         localStorage.setItem('activeBranchId', user.tienda_id);
+        localStorage.setItem('activeBranchPrefix', user.empresas.serie_prefijo);
       } else if (user.role === 'Administrador') {
-        // For admin, we can clear it or set a default.
-        // For now, let's clear it, components will handle fetching a default if needed.
+        // For admin, clear any previous branch info.
         localStorage.removeItem('activeBranchId');
+        localStorage.removeItem('activeBranchPrefix');
       }
 
     } else {

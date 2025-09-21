@@ -15,6 +15,8 @@ import { saveAs } from 'file-saver';
 import { useToast } from '@/hooks/use-toast';
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
 
+const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
+
 async function getInvoicePrintData(invoiceId: number) {
   try {
     const { data, error } = await supabaseClient
@@ -47,11 +49,30 @@ export function RecentInvoices() {
       setLoading(true);
       setError(null);
       try {
-        const { data, error: supabaseError } = await supabaseClient
+        let branchPrefix: string | undefined = undefined;
+        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+        if (storedUser) {
+          const user = JSON.parse(storedUser);
+          if (user.role === 'Colaborador' && user.empresas?.serie_prefijo) {
+            branchPrefix = user.empresas.serie_prefijo;
+          }
+        }
+
+        let query = supabaseClient
           .from('FACTURACION SUNAT')
           .select('id, fecha_emision, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante, pdf_url')
           .order('fecha_emision', { ascending: false })
           .limit(10);
+        
+        if (branchPrefix) {
+            const facturaPrefix = `F${branchPrefix}`;
+            const boletaPrefix = `B${branchPrefix}`;
+            const ncFacturaPrefix = `FF${branchPrefix}`;
+            const ncBoletaPrefix = `BB${branchPrefix}`;
+            query = query.or(`serie_correlativo.ilike.${facturaPrefix}%,serie_correlativo.ilike.${boletaPrefix}%,serie_correlativo.ilike.${ncFacturaPrefix}%,serie_correlativo.ilike.${ncBoletaPrefix}%`);
+        }
+
+        const { data, error: supabaseError } = await query;
 
         if (supabaseError) {
           console.error('Supabase error:', supabaseError);

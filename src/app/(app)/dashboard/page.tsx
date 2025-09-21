@@ -58,20 +58,26 @@ export default function DashboardPage() {
       setLoading(true);
       setError(null);
       try {
+        let branchPrefix: string | undefined = undefined;
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+        
         if (storedUser) {
           const user = JSON.parse(storedUser);
           setActiveUserName(user.name);
+
           if (user.role === 'Administrador') {
             setActiveBranchName('Todas las Tiendas (Vista de Administrador)');
+            branchPrefix = undefined; // Admin ve todo
           } else if (user.empresas?.name) {
             setActiveBranchName(user.empresas.name);
+            branchPrefix = user.empresas.serie_prefijo; // Colaborador ve su tienda
           } else {
             setActiveBranchName('Sin tienda asignada');
+            branchPrefix = '____'; // Un prefijo imposible para que no traiga nada
           }
         }
 
-        const statsResult = await getDashboardStats();
+        const statsResult = await getDashboardStats(branchPrefix);
 
         if (statsResult.error) {
           throw new Error(statsResult.error);

@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,7 @@ import { saveAs } from 'file-saver';
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
 import { supabaseClient } from '@/lib/supabaseClient';
 
+const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 async function getInvoicePrintData(invoiceId: number) {
   try {
@@ -49,6 +50,17 @@ export default function ConsultasPage() {
   const [searched, setSearched] = useState(false);
   const [ticketData, setTicketData] = useState<{ xml: string | null } | null>(null);
   const [isFetchingPrintData, setIsFetchingPrintData] = useState<number | null>(null);
+  const [branchPrefix, setBranchPrefix] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+    if (storedUser) {
+        const user = JSON.parse(storedUser);
+        if (user.role === 'Colaborador' && user.empresas?.serie_prefijo) {
+            setBranchPrefix(user.empresas.serie_prefijo);
+        }
+    }
+  }, []);
 
   const handleSearch = async () => {
     if (!ruc && !serieCorrelativo) {
@@ -70,7 +82,20 @@ export default function ConsultasPage() {
       setError(fetchError.message);
       setResults([]);
     } else {
-      setResults(data || []);
+      let filteredData = data || [];
+      if(branchPrefix) {
+        const facturaPrefix = `F${branchPrefix}`;
+        const boletaPrefix = `B${branchPrefix}`;
+        const ncFacturaPrefix = `FF${branchPrefix}`;
+        const ncBoletaPrefix = `BB${branchPrefix}`;
+        filteredData = filteredData.filter(inv => 
+            inv.serie_correlativo.startsWith(facturaPrefix) ||
+            inv.serie_correlativo.startsWith(boletaPrefix) ||
+            inv.serie_correlativo.startsWith(ncFacturaPrefix) ||
+            inv.serie_correlativo.startsWith(ncBoletaPrefix)
+        );
+      }
+      setResults(filteredData);
     }
 
     setIsLoading(false);
