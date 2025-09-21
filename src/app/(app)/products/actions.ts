@@ -35,12 +35,41 @@ export async function createProduct(productData: any) {
             p_category: productData.category,
             p_box_price: productData.box_price,
             p_box_units: productData.box_units,
-            p_costo_unitario: 0, // Se inicializa en 0
-            p_stock: 0 // Se inicializa en 0
+            p_costo_unitario: productData.costo_unitario, // Se pasa el costo del formulario
+            p_stock: productData.stock // Se pasa el stock del formulario
         });
 
         if (error) throw error;
+        
+        // Registrar en Kardex. Se necesita el ID del producto recién creado.
+        const { data: newProduct, error: fetchNewError } = await supabase
+            .from('products')
+            .select('id')
+            .eq('code', productData.code)
+            .single();
+
+        if (fetchNewError || !newProduct) {
+            throw new Error(`No se pudo obtener el ID del nuevo producto ${productData.code} para registrar en Kardex.`);
+        }
+        
+        // Registramos el movimiento inicial en el Kardex.
+        // La cantidad del movimiento es 0 porque el stock ya se estableció.
+        // Esto solo crea el "saldo inicial".
+        const { error: adjustError } = await supabase.rpc('adjust_product_stock', {
+            p_product_id: newProduct.id,
+            p_quantity: 0,
+            p_movement_type: 'compra',
+            p_reason: 'Stock Inicial (Creación)',
+            p_new_cost: null // El costo ya se estableció al crear el producto
+        });
+
+        if (adjustError) {
+             // Esto no es ideal, pero no debería detener el flujo. El producto se creó.
+            console.error(`Error al registrar en Kardex para nuevo producto ${productData.code}: ${adjustError.message}`);
+        }
+
         revalidatePath('/products');
+        revalidatePath('/reports/inventory-movements');
         return { success: true };
 
     } catch (error: any) {
