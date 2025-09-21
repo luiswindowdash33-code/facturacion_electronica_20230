@@ -144,15 +144,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 const user = JSON.parse(storedUser);
                 setUserData(user);
 
-                if (user.role === 'Administrador') {
-                    const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
-                    if (error) throw new Error('No se pudieron cargar las tiendas.');
-                    setAllBranches(branchesData || []);
-                } else if (user.tienda_id) {
-                     const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
-                    if (error) throw new Error('No se pudieron cargar los datos de las tiendas.');
-                    setAllBranches(branchesData || []);
-                }
+                const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
+                if (error) throw new Error('No se pudieron cargar las tiendas.');
+                setAllBranches(branchesData || []);
+                
             } catch (e) {
                 toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario.' });
             }
@@ -164,12 +159,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   }, [toast]);
 
   useEffect(() => {
-     if (userData?.role === 'Colaborador' && userData.tienda_id) {
+     if (userData?.role === 'Colaborador' && userData.tienda_id && allBranches.length > 0) {
         fetchCorrelative(userData, userData.tienda_id.toString());
-    } else if (userData?.role === 'Administrador' && selectedBranchId) {
+    } else if (userData?.role === 'Administrador' && selectedBranchId && allBranches.length > 0) {
         fetchCorrelative(userData, selectedBranchId);
     }
-  }, [userData, selectedBranchId, fetchCorrelative]);
+  }, [userData, selectedBranchId, fetchCorrelative, allBranches]);
   
   useEffect(() => {
     if (selectedPayments.length === 1 && total > 0) setPaymentAmounts({ [selectedPayments[0]]: '' });

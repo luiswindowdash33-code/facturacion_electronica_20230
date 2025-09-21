@@ -90,7 +90,7 @@ export function CreditNoteForm() {
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) {
              toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.'});
-             setIsLoadingCorrelativo(false);
+             setIsLoadingCorrelative(false);
              return;
         }
 
@@ -127,16 +127,10 @@ export function CreditNoteForm() {
                     const user = JSON.parse(storedUser);
                     setUserData(user);
 
-                    if (user.role === 'Administrador') {
-                        const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
-                        if (error) throw new Error('No se pudieron cargar las tiendas.');
-                        setAllBranches(branchesData || []);
-                    } else if (user.tienda_id) {
-                        // Para colaborador, también necesitamos la lista de sucursales para la lógica de `fetchCorrelative`
-                        const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
-                        if (error) throw new Error('No se pudieron cargar los datos de las tiendas.');
-                        setAllBranches(branchesData || []);
-                    }
+                    const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
+                    if (error) throw new Error('No se pudieron cargar los datos de las tiendas.');
+                    setAllBranches(branchesData || []);
+                    
                 } catch (e) {
                     toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario.' });
                 }
@@ -148,12 +142,12 @@ export function CreditNoteForm() {
     }, [toast]);
     
     useEffect(() => {
-        if (userData?.role === 'Colaborador' && userData.tienda_id) {
+        if (userData?.role === 'Colaborador' && userData.tienda_id && allBranches.length > 0) {
             fetchCorrelative(userData, affectedDocType, userData.tienda_id.toString());
-        } else if (userData?.role === 'Administrador' && selectedBranchId) {
+        } else if (userData?.role === 'Administrador' && selectedBranchId && allBranches.length > 0) {
             fetchCorrelative(userData, affectedDocType, selectedBranchId);
         }
-    }, [userData, affectedDocType, selectedBranchId, fetchCorrelative]);
+    }, [userData, affectedDocType, selectedBranchId, fetchCorrelative, allBranches]);
 
 
     const handleSearchInvoice = async () => {
@@ -240,7 +234,7 @@ export function CreditNoteForm() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelativo,
+          correlativo: currentCorrelative,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
