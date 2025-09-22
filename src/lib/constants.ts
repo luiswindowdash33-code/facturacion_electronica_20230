@@ -55,15 +55,6 @@ export const NAV_LINKS: NavLink[] = [
       { href: '/reports/inventory-report', label: 'Inventario Valorizado', icon: Warehouse },
     ]
   },
-  { 
-    href: '/products', 
-    label: 'Productos', 
-    icon: Box,
-    subLinks: [
-        { href: '/products', label: 'Catálogo de Productos', icon: Box },
-        { href: '/products/bulk-load', label: 'Carga Masiva', icon: Upload },
-    ]
-  },
   { href: '/clients', label: 'Clientes', icon: Users },
   { href: '/empresas', label: 'Empresa', icon: Briefcase },
   { href: '/users', label: 'Usuarios', icon: UserCog },
