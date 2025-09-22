@@ -102,37 +102,48 @@ export default function ProductsPage() {
   };
 
   const handleSave = async (formData: any) => {
-    const action = isCreating ? createProduct : (data: any) => updateProduct(selectedProduct!.id, data);
     
-    // --- LIMPIEZA Y CONVERSIÓN DE DATOS ---
-    // Esta es la corrección clave para eliminar la ambigüedad.
+    // --- LIMPIEZA Y VALIDACIÓN DE DATOS ---
+    const getNumericValue = (value: any) => {
+        const num = parseFloat(value);
+        return isNaN(num) ? null : num;
+    };
+    
+    const getIntValue = (value: any) => {
+        const num = parseInt(value, 10);
+        return isNaN(num) ? null : num;
+    };
+
     const cleanedData: ProductPayload = {
-      code: formData.code,
-      description: formData.description,
-      price: parseFloat(formData.price) || 0,
-      igv_type: formData.igv_type,
-      category: formData.category || null,
-      costo_unitario: formData.costo_unitario ? parseFloat(formData.costo_unitario) : null,
-      stock: formData.stock ? parseInt(formData.stock, 10) : 0,
-      box_units: formData.box_units ? parseInt(formData.box_units, 10) : null,
-      box_price: formData.box_price ? parseFloat(formData.box_price) : null,
-      tienda_id: 0, // Placeholder
+        code: formData.code,
+        description: formData.description,
+        price: getNumericValue(formData.price) || 0,
+        igv_type: formData.igv_type,
+        category: formData.category || null,
+        costo_unitario: getNumericValue(formData.costo_unitario),
+        stock: isCreating ? (getIntValue(formData.stock) || 0) : undefined, // Solo enviar en creación
+        box_units: getIntValue(formData.box_units),
+        box_price: getNumericValue(formData.box_price),
+        tienda_id: 0, // Placeholder
     };
 
     if (currentUser?.role === 'Administrador') {
-        if (!formData.tienda_id) {
+        const tiendaId = getIntValue(formData.tienda_id);
+        if (!tiendaId) {
             toast({ variant: 'destructive', title: 'Error', description: 'Como Administrador, debe seleccionar una tienda.' });
             return;
         }
-        cleanedData.tienda_id = Number(formData.tienda_id);
+        cleanedData.tienda_id = tiendaId;
     } else if (currentUser?.role === 'Colaborador') {
-        if (!currentUser.tienda_id) {
+        const tiendaId = getIntValue(currentUser.tienda_id);
+        if (!tiendaId) {
             toast({ variant: 'destructive', title: 'Error', description: 'Su usuario no tiene una tienda asignada.' });
             return;
         }
-        cleanedData.tienda_id = Number(currentUser.tienda_id);
+        cleanedData.tienda_id = tiendaId;
     }
     
+    const action = isCreating ? createProduct : (data: any) => updateProduct(selectedProduct!.id, data);
     const result = await action(cleanedData);
     
     if (result.error) {

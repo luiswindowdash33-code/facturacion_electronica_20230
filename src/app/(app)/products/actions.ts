@@ -9,12 +9,12 @@ export type ProductPayload = {
     description: string;
     price: number;
     igv_type: string;
-    category?: string;
-    costo_unitario?: number;
-    stock?: number;
-    box_units?: number;
-    box_price?: number;
-    tienda_id?: number;
+    category?: string | null;
+    costo_unitario?: number | null;
+    stock?: number | null;
+    box_units?: number | null;
+    box_price?: number | null;
+    tienda_id?: number | null;
 };
 
 // Obtener todos los productos
@@ -131,7 +131,7 @@ export async function adjustStock(productId: number, newStock: number, reason: s
         
         if (error) {
              console.error('Error adjusting stock via RPC:', error);
-             throw new Error(`Error en el RPC 'adjust_product_stock': ${error.message}. Asegúrate de que la función exista en tu base de datos.`);
+             throw new Error(`Error en el RPC 'adjust_product_stock': ${error.message}.`);
         }
         
         revalidatePath('/products');
