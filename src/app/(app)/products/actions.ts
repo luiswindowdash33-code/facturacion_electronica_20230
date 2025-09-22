@@ -19,6 +19,7 @@ export type ProductPayload = {
 
 // Obtener todos los productos
 export async function getProducts() {
+    // Usamos el cliente normal (anon key) para leer, respetando RLS si existiera para SELECT.
     const supabase = createSupabaseServerClient();
     try {
         const { data, error } = await supabase
@@ -45,7 +46,7 @@ export async function getProducts() {
 
 // Crear un nuevo producto
 export async function createProduct(productData: ProductPayload) {
-    // Usamos service_role para saltarnos RLS ya que la lógica de negocio (quién puede crear en qué tienda)
+    // Usamos service_role para saltarnos RLS, ya que la lógica de negocio (quién puede crear en qué tienda)
     // se valida en el frontend antes de llamar a esta acción.
     const supabase = createSupabaseServerClient(true); 
     try {
@@ -65,6 +66,7 @@ export async function createProduct(productData: ProductPayload) {
 
 // Actualizar un producto
 export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
+    // Usamos service_role para saltarnos RLS.
     const supabase = createSupabaseServerClient(true);
     try {
         const { error } = await supabase
@@ -86,6 +88,7 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
 
 // Borrar un producto
 export async function deleteProduct(id: number) {
+    // Usamos service_role para saltarnos RLS.
     const supabase = createSupabaseServerClient(true);
     try {
         const { error } = await supabase
@@ -107,6 +110,7 @@ export async function deleteProduct(id: number) {
 
 // Ajustar stock
 export async function adjustStock(productId: number, newStock: number, reason: string) {
+    // Usamos service_role para el RPC.
     const supabase = createSupabaseServerClient(true);
     try {
         const { error } = await supabase.rpc('adjust_product_stock', {
