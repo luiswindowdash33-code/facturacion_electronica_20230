@@ -43,7 +43,7 @@ export async function getProducts() {
     }
 }
 
-// Crear un nuevo producto via RPC
+// Crear un nuevo producto via RPC (Versión Definitiva)
 export async function createProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient(); 
     try {
@@ -72,7 +72,7 @@ export async function createProduct(productData: ProductPayload) {
     }
 }
 
-// Actualizar un producto via RPC
+// Actualizar un producto via RPC (Versión Definitiva)
 export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
     const supabase = createSupabaseServerClient();
     try {
@@ -101,7 +101,7 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
     }
 }
 
-// Borrar un producto via RPC
+// Borrar un producto via RPC (Versión Definitiva)
 export async function deleteProduct(id: number) {
     const supabase = createSupabaseServerClient();
     try {
@@ -119,7 +119,7 @@ export async function deleteProduct(id: number) {
     }
 }
 
-// Ajustar stock
+// Ajustar stock (Versión Definitiva)
 export async function adjustStock(productId: number, newStock: number, reason: string) {
     const supabase = createSupabaseServerClient();
     try {

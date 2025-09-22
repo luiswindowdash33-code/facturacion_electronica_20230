@@ -102,50 +102,47 @@ export default function ProductsPage() {
   };
 
   const handleSave = async (formData: any) => {
-    
+    // Helper para convertir valores a número o null
     const getNumericValue = (value: any): number | null => {
         if (value === null || value === undefined || value === '') return null;
         const num = parseFloat(value);
         return isNaN(num) ? null : num;
     };
     
-    const getIntValue = (value: any): number | null => {
-        if (value === null || value === undefined || value === '') return null;
-        const num = parseInt(value, 10);
-        return isNaN(num) ? null : num;
-    };
-
-    let tiendaId: number | null;
+    // Determinar el tienda_id basado en el rol del usuario
+    let tiendaId: number | undefined;
     if (currentUser?.role === 'Administrador') {
-        tiendaId = getIntValue(formData.tienda_id);
-        if (!tiendaId && isCreating) {
+        if (!formData.tienda_id) {
             toast({ variant: 'destructive', title: 'Error', description: 'Como Administrador, debe seleccionar una tienda.' });
             return;
         }
+        tiendaId = Number(formData.tienda_id);
     } else if (currentUser?.role === 'Colaborador') {
-        tiendaId = getIntValue(currentUser.tienda_id);
-        if (!tiendaId) {
+        if (!currentUser.tienda_id) {
             toast({ variant: 'destructive', title: 'Error', description: 'Su usuario no tiene una tienda asignada.' });
             return;
         }
+        tiendaId = Number(currentUser.tienda_id);
     } else {
         toast({ variant: 'destructive', title: 'Error de permisos', description: 'No tiene rol para realizar esta acción.' });
         return;
     }
 
+    // Construir el payload con los tipos de datos correctos y el orden correcto de los argumentos
     const cleanedData: ProductPayload = {
         code: formData.code,
         description: formData.description,
-        price: getNumericValue(formData.price)!,
+        price: getNumericValue(formData.price)!, // Precio es obligatorio
         igv_type: formData.igv_type,
         category: formData.category || null,
         costo_unitario: getNumericValue(formData.costo_unitario),
-        stock: isCreating ? (getIntValue(formData.stock) || 0) : undefined,
-        box_units: getIntValue(formData.box_units),
+        stock: isCreating ? (getNumericValue(formData.stock) as number | null ?? 0) : undefined,
+        box_units: getNumericValue(formData.box_units) as number | null,
         box_price: getNumericValue(formData.box_price),
-        tienda_id: tiendaId || undefined,
+        tienda_id: tiendaId,
     };
     
+    // Determinar la acción a realizar (crear o actualizar)
     const action = isCreating ? createProduct : (data: any) => updateProduct(selectedProduct!.id, data);
     const result = await action(cleanedData);
     
@@ -157,6 +154,7 @@ export default function ProductsPage() {
       await refreshData();
     }
   };
+
 
   const handleDelete = async (id: number) => {
     const result = await deleteProduct(id);
