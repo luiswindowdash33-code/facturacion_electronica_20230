@@ -64,11 +64,11 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser }
         const payload = {
             ...formData,
             price: parseFloat(formData.price) || 0,
-            costo_unitario: formData.costo_unitario ? parseFloat(formData.costo_unitario) : null,
+            costo_unitario: formData.costo_unitario ? parseFloat(formData.costo_unitario) : undefined,
             stock: formData.stock ? parseInt(formData.stock, 10) : 0,
-            box_units: formData.box_units ? parseInt(formData.box_units, 10) : null,
-            box_price: formData.box_price ? parseFloat(formData.box_price) : null,
-            tienda_id: formData.tienda_id ? parseInt(formData.tienda_id, 10) : null,
+            box_units: formData.box_units ? parseInt(formData.box_units, 10) : undefined,
+            box_price: formData.box_price ? parseFloat(formData.box_price) : undefined,
+            tienda_id: formData.tienda_id ? parseInt(formData.tienda_id, 10) : undefined,
         };
         onSave(payload);
     };
