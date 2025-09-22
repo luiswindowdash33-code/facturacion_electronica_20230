@@ -24,7 +24,17 @@ export async function getProducts() {
         const { data, error } = await supabase
             .from('products')
             .select(`
-                *,
+                id,
+                code,
+                description,
+                price,
+                costo_unitario,
+                stock,
+                igv_type,
+                category,
+                box_units,
+                box_price,
+                tienda_id,
                 empresas (
                     id,
                     name

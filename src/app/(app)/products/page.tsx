@@ -104,7 +104,7 @@ export default function ProductsPage() {
   const handleSave = async (formData: any) => {
     const getNumericValue = (value: any): number | null => {
         if (value === null || value === undefined || value === '') return null;
-        const num = parseFloat(value);
+        const num = Number(value);
         return isNaN(num) ? null : num;
     };
     
@@ -115,15 +115,14 @@ export default function ProductsPage() {
             return;
         }
         tiendaId = Number(formData.tienda_id);
-    } else if (currentUser?.role === 'Colaborador') {
-        if (!currentUser.tienda_id) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Su usuario no tiene una tienda asignada.' });
-            return;
-        }
+    } else if (currentUser?.tienda_id) {
         tiendaId = Number(currentUser.tienda_id);
+    } else {
+        toast({ variant: 'destructive', title: 'Error de usuario', description: 'Su usuario no tiene una tienda asignada.'});
+        return;
     }
 
-    const cleanedData: ProductPayload = {
+    const payload: ProductPayload = {
         code: formData.code,
         description: formData.description,
         price: getNumericValue(formData.price)!,
@@ -137,7 +136,7 @@ export default function ProductsPage() {
     };
     
     const action = isCreating ? createProduct : (data: any) => updateProduct(selectedProduct!.id, data);
-    const result = await action(cleanedData);
+    const result = await action(payload);
     
     if (result.error) {
       toast({ variant: 'destructive', title: `Error al ${isCreating ? 'crear' : 'actualizar'}`, description: result.error });
