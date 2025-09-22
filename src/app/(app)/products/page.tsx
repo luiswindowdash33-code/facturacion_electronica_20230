@@ -16,6 +16,7 @@ import { StockAdjustmentForm } from "@/components/products/stock-adjustment-form
 import { adjustStock } from "./actions";
 import type { Branch } from "../empresas/page";
 import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -103,7 +104,6 @@ export default function ProductsPage() {
   const handleSave = async (formData: ProductPayload) => {
     const action = isCreating ? createProduct : (data: any) => updateProduct(selectedProduct!.id, data);
     
-    // Ensure tienda_id is set correctly
     let finalFormData = { ...formData };
     if (isCreating) {
         if (currentUser?.role === 'Administrador' && !formData.tienda_id) {
@@ -174,9 +174,11 @@ export default function ProductsPage() {
               <p className="text-muted-foreground">Gestiona todos tus productos, precios y stock.</p>
             </div>
             <div className="flex gap-2">
-                <Button variant="outline" onClick={() => {}}>
+                <Button variant="outline" asChild>
+                  <Link href="/products/bulk-load">
                     <Upload className="h-4 w-4 mr-2"/>
                     Carga Masiva
+                  </Link>
                 </Button>
                 <Button onClick={handleCreate}>
                     <PlusCircle className="h-4 w-4 mr-2"/>
@@ -194,6 +196,7 @@ export default function ProductsPage() {
                   <TableRow>
                     <TableHead>CÓDIGO</TableHead>
                     <TableHead>DESCRIPCIÓN</TableHead>
+                    <TableHead>CATEGORÍA</TableHead>
                     <TableHead>TIENDA</TableHead>
                     <TableHead className="text-center">STOCK</TableHead>
                     <TableHead className="text-right">PRECIO</TableHead>
@@ -203,14 +206,14 @@ export default function ProductsPage() {
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="h-48 text-center">
+                      <TableCell colSpan={7} className="h-48 text-center">
                         <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                         <p className="mt-2 text-muted-foreground">Cargando productos...</p>
                       </TableCell>
                     </TableRow>
                   ) : error ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="h-48 text-center text-destructive">
+                      <TableCell colSpan={7} className="h-48 text-center text-destructive">
                         <div className="flex flex-col items-center gap-2">
                             <AlertTriangle className="h-8 w-8"/>
                             <p className="font-semibold">Error al Cargar Productos</p>
@@ -220,7 +223,7 @@ export default function ProductsPage() {
                     </TableRow>
                   ) : products.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="h-48 text-center">
+                      <TableCell colSpan={7} className="h-48 text-center">
                          <div className="flex flex-col items-center gap-2">
                             <PackageSearch className="h-8 w-8 text-muted-foreground"/>
                             <p className="font-semibold">No hay productos registrados</p>
@@ -233,6 +236,7 @@ export default function ProductsPage() {
                       <TableRow key={product.id}>
                         <TableCell>{product.code}</TableCell>
                         <TableCell className="font-medium">{product.description}</TableCell>
+                        <TableCell>{product.category || '-'}</TableCell>
                         <TableCell>
                           {product.empresas?.name ? (
                             <Badge variant="outline">{product.empresas.name}</Badge>
@@ -318,3 +322,5 @@ export default function ProductsPage() {
     </>
   );
 }
+
+    
