@@ -19,8 +19,6 @@ export type ProductPayload = {
 
 // Obtener todos los productos
 export async function getProducts() {
-    // Usamos el cliente normal (anon key) para leer. Sin RLS, esto trae todo.
-    // La lógica de filtrado por tienda (si se necesitara) se haría en el frontend.
     const supabase = createSupabaseServerClient();
     try {
         const { data, error } = await supabase
@@ -45,15 +43,25 @@ export async function getProducts() {
     }
 }
 
-// Crear un nuevo producto
+// Crear un nuevo producto via RPC
 export async function createProduct(productData: ProductPayload) {
-    // Usamos service_role para saltarnos RLS, ya que no hay políticas.
-    const supabase = createSupabaseServerClient(true); 
+    const supabase = createSupabaseServerClient(); 
     try {
-        const { error } = await supabase.from('products').insert([productData]);
+        const { error } = await supabase.rpc('create_product', {
+            p_code: productData.code,
+            p_description: productData.description,
+            p_price: productData.price,
+            p_igv_type: productData.igv_type,
+            p_category: productData.category,
+            p_costo_unitario: productData.costo_unitario,
+            p_stock: productData.stock,
+            p_box_units: productData.box_units,
+            p_box_price: productData.box_price,
+            p_tienda_id: productData.tienda_id
+        });
         
         if (error) {
-            console.error('Error creating product:', error);
+            console.error('Error creating product via RPC:', error);
             throw new Error(`Error al crear el producto: ${error.message}`);
         }
 
@@ -64,18 +72,25 @@ export async function createProduct(productData: ProductPayload) {
     }
 }
 
-// Actualizar un producto
+// Actualizar un producto via RPC
 export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
-    // Usamos service_role para saltarnos RLS.
-    const supabase = createSupabaseServerClient(true);
+    const supabase = createSupabaseServerClient();
     try {
-        const { error } = await supabase
-            .from('products')
-            .update(productData)
-            .eq('id', id);
+        const { error } = await supabase.rpc('update_product', {
+            p_id: id,
+            p_code: productData.code,
+            p_description: productData.description,
+            p_price: productData.price,
+            p_igv_type: productData.igv_type,
+            p_category: productData.category,
+            p_costo_unitario: productData.costo_unitario,
+            p_box_units: productData.box_units,
+            p_box_price: productData.box_price,
+            p_tienda_id: productData.tienda_id
+        });
 
         if (error) {
-            console.error('Error updating product:', error);
+            console.error('Error updating product via RPC:', error);
             throw new Error(`Error al actualizar el producto: ${error.message}`);
         }
 
@@ -86,18 +101,14 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
     }
 }
 
-// Borrar un producto
+// Borrar un producto via RPC
 export async function deleteProduct(id: number) {
-    // Usamos service_role para saltarnos RLS.
-    const supabase = createSupabaseServerClient(true);
+    const supabase = createSupabaseServerClient();
     try {
-        const { error } = await supabase
-            .from('products')
-            .delete()
-            .eq('id', id);
+        const { error } = await supabase.rpc('delete_product', { p_id: id });
 
         if (error) {
-            console.error('Error deleting product:', error);
+            console.error('Error deleting product via RPC:', error);
             throw new Error(`Error al eliminar el producto: ${error.message}`);
         }
 
@@ -110,11 +121,8 @@ export async function deleteProduct(id: number) {
 
 // Ajustar stock
 export async function adjustStock(productId: number, newStock: number, reason: string) {
-    // Usamos service_role para el RPC.
-    const supabase = createSupabaseServerClient(true);
+    const supabase = createSupabaseServerClient();
     try {
-        // Asumiendo que existe una función RPC 'adjust_product_stock' que maneja la lógica.
-        // Si no existe, esta llamada fallará.
         const { error } = await supabase.rpc('adjust_product_stock', {
             p_product_id: productId,
             p_new_stock: newStock,
