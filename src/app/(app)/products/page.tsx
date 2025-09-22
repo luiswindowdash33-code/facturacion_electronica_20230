@@ -104,15 +104,25 @@ export default function ProductsPage() {
   const handleSave = async (formData: ProductPayload) => {
     const action = isCreating ? createProduct : (data: any) => updateProduct(selectedProduct!.id, data);
     
-    let finalFormData = { ...formData };
+    let finalFormData: ProductPayload = { ...formData };
+    
     if (isCreating) {
-        if (currentUser?.role === 'Administrador' && !formData.tienda_id) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Como Administrador, debe seleccionar una tienda.' });
-            return;
+        if (currentUser?.role === 'Administrador') {
+            if (!formData.tienda_id) {
+                toast({ variant: 'destructive', title: 'Error', description: 'Como Administrador, debe seleccionar una tienda.' });
+                return;
+            }
+            finalFormData.tienda_id = Number(formData.tienda_id);
+        } else if (currentUser?.role === 'Colaborador') {
+            if (!currentUser.tienda_id) {
+                toast({ variant: 'destructive', title: 'Error', description: 'Su usuario no tiene una tienda asignada.' });
+                return;
+            }
+            finalFormData.tienda_id = Number(currentUser.tienda_id);
         }
-        finalFormData.tienda_id = currentUser?.role === 'Colaborador' 
-            ? currentUser.tienda_id 
-            : formData.tienda_id;
+    } else if(selectedProduct) {
+        // Al editar, el tienda_id ya viene del producto, pero nos aseguramos que sea un número si existe.
+        finalFormData.tienda_id = formData.tienda_id ? Number(formData.tienda_id) : undefined;
     }
 
     const result = await action(finalFormData);
@@ -322,5 +332,3 @@ export default function ProductsPage() {
     </>
   );
 }
-
-    

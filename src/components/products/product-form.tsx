@@ -68,7 +68,9 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser }
             stock: formData.stock ? parseInt(formData.stock, 10) : 0,
             box_units: formData.box_units ? parseInt(formData.box_units, 10) : undefined,
             box_price: formData.box_price ? parseFloat(formData.box_price) : undefined,
-            tienda_id: formData.tienda_id ? parseInt(formData.tienda_id, 10) : undefined,
+            // El tienda_id se maneja en el componente padre (ProductsPage)
+            // No lo convertimos a número aquí para evitar enviar '0' si está vacío.
+            tienda_id: formData.tienda_id || undefined
         };
         onSave(payload);
     };
@@ -83,7 +85,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser }
                         <Select 
                             value={formData.tienda_id} 
                             onValueChange={(value) => handleSelectChange('tienda_id', value)} 
-                            required
+                            required={!product} // Requerido solo al crear como admin
                         >
                             <SelectTrigger id="tienda_id">
                                 <SelectValue placeholder="Seleccionar tienda..." />
