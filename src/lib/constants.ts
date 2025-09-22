@@ -45,6 +45,7 @@ export const NAV_LINKS: NavLink[] = [
       { href: '/invoices/consultas', label: 'Consultas', icon: Search },
     ]
   },
+  { href: '/products', label: 'Productos', icon: Box },
    { 
     href: '/reports', 
     label: 'Reportes', 
