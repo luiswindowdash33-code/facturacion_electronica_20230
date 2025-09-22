@@ -10,6 +10,10 @@ import { Textarea } from '@/components/ui/textarea';
 import type { Product } from '@/app/(app)/products/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Separator } from '../ui/separator';
+import { supabaseClient } from '@/lib/supabaseClient';
+import type { Branch } from '@/app/(app)/empresas/page';
+import { Alert, AlertDescription } from '../ui/alert';
+import { Info } from 'lucide-react';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -21,6 +25,7 @@ interface ProductFormProps {
 
 export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
     const [currentUser, setCurrentUser] = useState<any>(null);
+    const [allBranches, setAllBranches] = useState<Branch[]>([]);
     const [formData, setFormData] = useState({
         code: '',
         description: '',
@@ -31,33 +36,40 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
         stock: '' as number | '',
         box_units: '' as number | '',
         box_price: '' as number | '',
-        tienda_id: '' as number | '',
+        tienda_id: '' as number | string,
     });
 
     useEffect(() => {
-        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
-        if (storedUser) {
-            const user = JSON.parse(storedUser);
-            setCurrentUser(user);
-            if (!product) { // Si es un producto nuevo
-                setFormData(prev => ({...prev, tienda_id: user.tienda_id || ''}))
+        const fetchInitialData = async () => {
+            const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+            if (storedUser) {
+                const user = JSON.parse(storedUser);
+                setCurrentUser(user);
+                if (!product) { 
+                    setFormData(prev => ({...prev, tienda_id: user.tienda_id || ''}))
+                }
             }
-        }
 
-        if (product) {
-            setFormData({
-                code: product.code || '',
-                description: product.description || '',
-                category: product.category || '',
-                igv_type: product.igv_type || 'Gravado - Operación Onerosa',
-                price: product.price ?? '',
-                costo_unitario: product.costo_unitario ?? '',
-                stock: product.stock ?? '',
-                box_units: product.box_units ?? '',
-                box_price: product.box_price ?? '',
-                tienda_id: product.tienda_id ?? '',
-            });
-        }
+            if(product) {
+                setFormData({
+                    code: product.code || '',
+                    description: product.description || '',
+                    category: product.category || '',
+                    igv_type: product.igv_type || 'Gravado - Operación Onerosa',
+                    price: product.price ?? '',
+                    costo_unitario: product.costo_unitario ?? '',
+                    stock: product.stock ?? '',
+                    box_units: product.box_units ?? '',
+                    box_price: product.box_price ?? '',
+                    tienda_id: product.tienda_id?.toString() ?? '',
+                });
+            }
+
+            // Fetch branches for admin user
+            const { data: branchesData } = await supabaseClient.from('empresas').select('*');
+            setAllBranches(branchesData || []);
+        };
+        fetchInitialData();
     }, [product]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -74,13 +86,15 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
         onSave({
             ...formData,
             price: parseFloat(String(formData.price)) || 0,
-            costo_unitario: formData.costo_unitario === '' ? 0 : parseFloat(String(formData.costo_unitario)),
-            stock: formData.stock === '' ? 0 : parseInt(String(formData.stock), 10),
+            costo_unitario: formData.costo_unitario === '' ? null : parseFloat(String(formData.costo_unitario)),
+            stock: formData.stock === '' ? null : parseInt(String(formData.stock), 10),
             box_units: formData.box_units === '' ? null : parseInt(String(formData.box_units), 10),
             box_price: formData.box_price === '' ? null : parseFloat(String(formData.box_price)),
             tienda_id: Number(formData.tienda_id)
         });
     };
+    
+    const isNewProduct = !product;
 
     return (
         <form onSubmit={handleSubmit}>
@@ -101,13 +115,13 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
                     </div>
                 </div>
 
-                {!product && (
+                {isNewProduct && (
                     <>
                         <Separator />
                         <h3 className="text-md font-medium text-foreground">Inventario Inicial y Tienda</h3>
                         
                         <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-4">
-                            {currentUser?.role === 'Administrador' && (
+                            {currentUser?.role === 'Administrador' ? (
                                  <div className="space-y-2">
                                     <Label htmlFor="tienda_id">Asignar a Tienda</Label>
                                     <Select value={String(formData.tienda_id)} onValueChange={(value) => handleSelectChange('tienda_id', value)} required>
@@ -115,10 +129,17 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
                                             <SelectValue placeholder="Seleccionar tienda..." />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            {/* Aquí se necesitaría una prop con las tiendas disponibles */}
+                                            {allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>)}
                                         </SelectContent>
                                     </Select>
                                  </div>
+                            ) : (
+                                <Alert>
+                                    <Info className="h-4 w-4" />
+                                    <AlertDescription>
+                                        Este producto se creará en su tienda asignada: <strong>{currentUser?.empresas?.name || 'No asignada'}</strong>.
+                                    </AlertDescription>
+                                </Alert>
                             )}
 
                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -143,7 +164,6 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
                                         value={formData.costo_unitario} 
                                         onChange={handleChange} 
                                         placeholder="Ej: 10.50"
-                                        required
                                     />
                                 </div>
                             </div>
@@ -155,18 +175,16 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
                 <Separator />
                 <h3 className="text-md font-medium text-foreground">Precios de Venta</h3>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                     <div className="space-y-2">
-                        <Label htmlFor="price">Precio Unitario (S/)</Label>
-                        <Input 
-                            id="price" 
-                            type="number" 
-                            step="0.01" 
-                            value={formData.price} 
-                            onChange={handleChange} 
-                            required 
-                        />
-                    </div>
+                <div className="space-y-2">
+                    <Label htmlFor="price">Precio Unitario (S/)</Label>
+                    <Input 
+                        id="price" 
+                        type="number" 
+                        step="0.01" 
+                        value={formData.price} 
+                        onChange={handleChange} 
+                        required 
+                    />
                 </div>
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                      <div className="space-y-2">

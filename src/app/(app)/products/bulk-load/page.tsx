@@ -69,7 +69,7 @@ export default function BulkLoadPage() {
         if (!file) return;
 
         if (!currentUser?.tienda_id) {
-            toast({ variant: 'destructive', title: 'Tienda no asignada', description: 'No tienes una tienda asignada para realizar la carga masiva.' });
+            toast({ variant: 'destructive', title: 'Tienda no asignada', description: 'No tienes una tienda asignada para realizar la carga masiva. Los administradores deben seleccionar una tienda en la carga masiva (próximamente).' });
             return;
         }
 
@@ -102,7 +102,7 @@ export default function BulkLoadPage() {
                     categoria: row['categoria'] ? String(row['categoria']) : null,
                     precio_caja: row['precio_caja'] ? Number(row['precio_caja']) : null,
                     unidades_caja: row['unidades_caja'] ? Number(row['unidades_caja']) : null,
-                    tienda_id: currentUser.tienda_id, // Se asigna la tienda del usuario logueado
+                    tienda_id: currentUser.tienda_id,
                 };
             });
 

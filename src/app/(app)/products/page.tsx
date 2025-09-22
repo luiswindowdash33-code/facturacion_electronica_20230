@@ -31,7 +31,7 @@ export type Product = {
   stock: number | null;
   box_units: number | null;
   box_price: number | null;
-  tienda_id: number; // Aseguramos que esté en el tipo
+  tienda_id: number;
 };
 
 export default function ProductsPage() {
@@ -80,6 +80,10 @@ export default function ProductsPage() {
   }, []);
 
   const handleCreate = () => {
+    if (!currentUser?.tienda_id && currentUser?.role !== 'Administrador') {
+      toast({ variant: 'destructive', title: 'Acción no permitida', description: 'Su usuario no tiene una tienda asignada para crear productos.' });
+      return;
+    }
     setSelectedProduct(null);
     setIsCreating(true);
     setIsModalOpen(true);
@@ -101,15 +105,11 @@ export default function ProductsPage() {
     const dataWithStore = { ...formData };
 
     if (isCreating) {
-      // Asignar tienda_id al crear. El admin debe poder elegir, pero por ahora se asigna la del usuario logueado si no es admin.
       if (currentUser?.role !== 'Administrador' && currentUser?.tienda_id) {
         dataWithStore.tienda_id = currentUser.tienda_id;
-      } else if (currentUser?.role === 'Administrador' && !dataWithStore.tienda_id) {
-        // En un futuro, el admin podría seleccionar la tienda desde el formulario.
-        // Por ahora, si eres admin y no se especifica tienda, podría dar error si la columna es NOT NULL.
-        // Asumimos que el formulario de creación para el admin tendrá un selector de tienda.
-        // Si no, podríamos asignar una tienda por defecto o mostrar un error.
-        // Para este fix, asumimos que el form enviará el tienda_id
+      } else if (!dataWithStore.tienda_id && currentUser?.role === 'Administrador') {
+         toast({ variant: 'destructive', title: 'Campo Requerido', description: 'Como Administrador, debe seleccionar una tienda para el nuevo producto.' });
+         return;
       }
       result = await createProduct(dataWithStore);
     } else {
@@ -136,7 +136,7 @@ export default function ProductsPage() {
   };
 
   const filteredProducts = useMemo(() => {
-    setCurrentPage(1); // Reset to first page on search
+    setCurrentPage(1); 
     if (!searchTerm) {
       return products;
     }
@@ -153,7 +153,8 @@ export default function ProductsPage() {
 
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
 
-  const formatCurrency = (amount: number) => {
+  const formatCurrency = (amount: number | null | undefined) => {
+    if(amount === null || amount === undefined) return 'S/ --';
     return `S/ ${amount.toFixed(2)}`;
   };
   
@@ -220,7 +221,6 @@ export default function ProductsPage() {
                     <DropdownMenuItem onSelect={() => handleSearchColumnChange('description')}>Descripción</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => handleSearchColumnChange('code')}>Código</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => handleSearchColumnChange('category')}>Categoría</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => handleSearchColumnChange('price')}>Precio</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
@@ -288,14 +288,15 @@ export default function ProductsPage() {
                   </TableRow>
                 ) : (
                   paginatedProducts.map((product) => {
-                    const isLowStock = product.stock !== null && product.stock <= 5;
+                    const stockValue = product.stock ?? 0;
+                    const isLowStock = stockValue <= 5;
                     return(
-                    <TableRow key={product.id} className={cn(isLowStock && "bg-amber-50 hover:bg-amber-100/60")}>
+                    <TableRow key={product.id} className={cn(isLowStock && stockValue > 0 && "bg-amber-50 hover:bg-amber-100/60", stockValue === 0 && "bg-red-50 text-muted-foreground")}>
                       <TableCell>{product.code}</TableCell>
                       <TableCell className="font-medium">{product.description}</TableCell>
                       <TableCell>{product.category}</TableCell>
                       <TableCell>
-                        <div className={cn("flex items-center gap-2", isLowStock && "font-bold text-amber-600")}>
+                        <div className={cn("flex items-center gap-2", isLowStock && stockValue > 0 && "font-bold text-amber-600", stockValue === 0 && "font-bold text-red-600")}>
                           {isLowStock && <AlertTriangle className="h-4 w-4" />}
                           {product.stock ?? 'N/A'}
                         </div>

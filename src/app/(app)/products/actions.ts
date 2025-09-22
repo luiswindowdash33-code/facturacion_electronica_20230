@@ -6,7 +6,6 @@ import { revalidatePath } from "next/cache";
 
 // Acción para OBTENER productos. Usa la clave pública (anon) y respeta la seguridad a nivel de fila si está activa.
 export async function getProducts() {
-    // Usamos el cliente normal (anon key) para leer, que debería estar sujeto a RLS.
     const supabase = createSupabaseServerClient(); 
     try {
         const { data, error } = await supabase
@@ -25,10 +24,8 @@ export async function getProducts() {
     }
 }
 
-
 // Acción para CREAR un producto. Usa la clave de servicio para saltar las políticas RLS.
 export async function createProduct(productData: any) {
-    // Usamos la clave de servicio para tener privilegios de administrador y evitar problemas de RLS.
     const supabase = createSupabaseServerClient(true);
     try {
         const { price, costo_unitario, stock, box_units, box_price, ...restOfData } = productData;
@@ -50,7 +47,7 @@ export async function createProduct(productData: any) {
 
         if (error) throw error;
         
-        // Registrar el movimiento inicial en el Kardex. Esto asume que tienes una función RPC 'adjust_product_stock'.
+        // Registrar el movimiento inicial en el Kardex.
         const { error: adjustError } = await supabase.rpc('adjust_product_stock', {
             p_product_id: insertedData.id,
             p_quantity: 0, 
@@ -61,7 +58,6 @@ export async function createProduct(productData: any) {
 
         if (adjustError) {
             console.error(`Error al registrar en Kardex para nuevo producto ${insertedData.code}: ${adjustError.message}`);
-            // No se relanza el error para que la creación del producto no falle si el kardex falla.
         }
 
         revalidatePath('/products');
@@ -70,7 +66,6 @@ export async function createProduct(productData: any) {
 
     } catch (error: any) {
         console.error('Error creating product:', error);
-        // Devuelve un mensaje de error genérico para el usuario.
         return { error: `Error al crear el producto: ${error.message}` };
     }
 }
@@ -79,14 +74,13 @@ export async function createProduct(productData: any) {
 export async function updateProduct(id: number, productData: any) {
     const supabase = createSupabaseServerClient(true);
     try {
-        // Separamos los campos que no se actualizan en esta acción.
         const { costo_unitario, stock, ...restOfData } = productData;
         
         const { error } = await supabase
             .from('products')
             .update({
-                box_price: restOfData.box_price === '' ? null : parseFloat(String(restOfData.box_price)),
-                box_units: restOfData.box_units === '' ? null : parseInt(String(restOfData.box_units)),
+                box_price: restOfData.box_price === '' || restOfData.box_price === null ? null : parseFloat(String(restOfData.box_price)),
+                box_units: restOfData.box_units === '' || restOfData.box_units === null ? null : parseInt(String(restOfData.box_units), 10),
                 category: restOfData.category,
                 code: restOfData.code,
                 description: restOfData.description,
@@ -125,10 +119,9 @@ export async function deleteProduct(id: number) {
 }
 
 
-// --- OTRAS FUNCIONES ---
-
+// Acción para AJUSTAR STOCK. Usa clave de servicio.
 export async function adjustStock(productId: number, quantity: number, movementType: 'compra' | 'ajuste', reason: string, newCost: number | null) {
-    const supabase = createSupabaseServerClient(true); // Usar service key para ajustes
+    const supabase = createSupabaseServerClient(true);
     try {
         const { error } = await supabase.rpc('adjust_product_stock', {
             p_product_id: productId,
@@ -148,6 +141,7 @@ export async function adjustStock(productId: number, quantity: number, movementT
     }
 }
 
+// Acción para DESCARGAR PLANTILLA EXCEL.
 export async function downloadExcelTemplate() {
     const xlsx = await import('xlsx');
     const headers = [
@@ -171,11 +165,12 @@ type ProductRow = {
     categoria: string | null;
     precio_caja: number | null;
     unidades_caja: number | null;
-    tienda_id: number; // Añadimos tienda_id
+    tienda_id: number;
 }
 
+// Acción para CARGA MASIVA. Usa clave de servicio.
 export async function bulkCreateOrUpdateProducts(products: ProductRow[]) {
-    const supabase = createSupabaseServerClient(true); // Usar service key para operaciones masivas
+    const supabase = createSupabaseServerClient(true);
     let createdCount = 0;
     let updatedCount = 0;
     const errors: string[] = [];
@@ -216,7 +211,7 @@ export async function bulkCreateOrUpdateProducts(products: ProductRow[]) {
                     box_units: product.unidades_caja,
                     costo_unitario: product.costo_unitario,
                     stock: product.cantidad,
-                    tienda_id: product.tienda_id // Aseguramos que se asigne la tienda
+                    tienda_id: product.tienda_id
                  }).select().single();
 
                 if (createError) {

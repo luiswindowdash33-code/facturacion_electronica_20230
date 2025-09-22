@@ -19,10 +19,7 @@ export const supabaseClient = createClient(supabaseUrl, supabaseAnonKey);
 export function createSupabaseServerClient(useServiceKey = false) {
   if (useServiceKey) {
     if (!supabaseServiceRoleKey) {
-        // En un entorno de producción real, esto lanzaría un error.
-        // Para desarrollo, podríamos caer de nuevo a la anon key, pero es mejor ser estrictos.
-        console.error("ADVERTENCIA: La clave de servicio de Supabase no está configurada. Las operaciones que la requieran podrían fallar.");
-        // Devolvemos el cliente con la anon key para no romper la app, pero la operación fallará si RLS la bloquea.
+        console.error("ADVERTENCIA: La clave de servicio de Supabase (SUPABASE_SERVICE_ROLE_KEY) no está configurada en las variables de entorno del servidor.");
         return createClient(supabaseUrl, supabaseAnonKey);
     }
     return createClient(supabaseUrl, supabaseServiceRoleKey, {
