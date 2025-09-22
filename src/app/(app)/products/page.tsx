@@ -101,31 +101,39 @@ export default function ProductsPage() {
     setIsStockModalOpen(true);
   };
 
-  const handleSave = async (formData: ProductPayload) => {
+  const handleSave = async (formData: any) => {
     const action = isCreating ? createProduct : (data: any) => updateProduct(selectedProduct!.id, data);
     
-    let finalFormData: ProductPayload = { ...formData };
-    
-    if (isCreating) {
-        if (currentUser?.role === 'Administrador') {
-            if (!formData.tienda_id) {
-                toast({ variant: 'destructive', title: 'Error', description: 'Como Administrador, debe seleccionar una tienda.' });
-                return;
-            }
-            finalFormData.tienda_id = Number(formData.tienda_id);
-        } else if (currentUser?.role === 'Colaborador') {
-            if (!currentUser.tienda_id) {
-                toast({ variant: 'destructive', title: 'Error', description: 'Su usuario no tiene una tienda asignada.' });
-                return;
-            }
-            finalFormData.tienda_id = Number(currentUser.tienda_id);
-        }
-    } else if(selectedProduct) {
-        // Al editar, el tienda_id ya viene del producto, pero nos aseguramos que sea un número si existe.
-        finalFormData.tienda_id = formData.tienda_id ? Number(formData.tienda_id) : undefined;
-    }
+    // --- LIMPIEZA Y CONVERSIÓN DE DATOS ---
+    // Esta es la corrección clave para eliminar la ambigüedad.
+    const cleanedData: ProductPayload = {
+      code: formData.code,
+      description: formData.description,
+      price: parseFloat(formData.price) || 0,
+      igv_type: formData.igv_type,
+      category: formData.category || null,
+      costo_unitario: formData.costo_unitario ? parseFloat(formData.costo_unitario) : null,
+      stock: formData.stock ? parseInt(formData.stock, 10) : 0,
+      box_units: formData.box_units ? parseInt(formData.box_units, 10) : null,
+      box_price: formData.box_price ? parseFloat(formData.box_price) : null,
+      tienda_id: 0, // Placeholder
+    };
 
-    const result = await action(finalFormData);
+    if (currentUser?.role === 'Administrador') {
+        if (!formData.tienda_id) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Como Administrador, debe seleccionar una tienda.' });
+            return;
+        }
+        cleanedData.tienda_id = Number(formData.tienda_id);
+    } else if (currentUser?.role === 'Colaborador') {
+        if (!currentUser.tienda_id) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Su usuario no tiene una tienda asignada.' });
+            return;
+        }
+        cleanedData.tienda_id = Number(currentUser.tienda_id);
+    }
+    
+    const result = await action(cleanedData);
     
     if (result.error) {
       toast({ variant: 'destructive', title: `Error al ${isCreating ? 'crear' : 'actualizar'}`, description: result.error });
