@@ -4,8 +4,10 @@
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
 
+// Acción para OBTENER productos. Usa la clave pública (anon) y respeta la seguridad a nivel de fila si está activa.
 export async function getProducts() {
-    const supabase = createSupabaseServerClient();
+    // Usamos el cliente normal (anon key) para leer, que debería estar sujeto a RLS.
+    const supabase = createSupabaseServerClient(); 
     try {
         const { data, error } = await supabase
             .from('products')
@@ -24,11 +26,11 @@ export async function getProducts() {
 }
 
 
+// Acción para CREAR un producto. Usa la clave de servicio para saltar las políticas RLS.
 export async function createProduct(productData: any) {
-    // Use service key to bypass RLS for creation
+    // Usamos la clave de servicio para tener privilegios de administrador y evitar problemas de RLS.
     const supabase = createSupabaseServerClient(true);
     try {
-        // Prepare the data for insertion, removing any fields not in the table
         const { price, costo_unitario, stock, box_units, box_price, ...restOfData } = productData;
         
         const newProduct = {
@@ -48,7 +50,7 @@ export async function createProduct(productData: any) {
 
         if (error) throw error;
         
-        // Registrar el movimiento inicial en el Kardex.
+        // Registrar el movimiento inicial en el Kardex. Esto asume que tienes una función RPC 'adjust_product_stock'.
         const { error: adjustError } = await supabase.rpc('adjust_product_stock', {
             p_product_id: insertedData.id,
             p_quantity: 0, 
@@ -59,6 +61,7 @@ export async function createProduct(productData: any) {
 
         if (adjustError) {
             console.error(`Error al registrar en Kardex para nuevo producto ${insertedData.code}: ${adjustError.message}`);
+            // No se relanza el error para que la creación del producto no falle si el kardex falla.
         }
 
         revalidatePath('/products');
@@ -67,15 +70,18 @@ export async function createProduct(productData: any) {
 
     } catch (error: any) {
         console.error('Error creating product:', error);
+        // Devuelve un mensaje de error genérico para el usuario.
         return { error: `Error al crear el producto: ${error.message}` };
     }
 }
 
+// Acción para ACTUALIZAR un producto. Usa la clave de servicio para saltar las políticas RLS.
 export async function updateProduct(id: number, productData: any) {
-    // Use service key to bypass RLS for update
     const supabase = createSupabaseServerClient(true);
     try {
+        // Separamos los campos que no se actualizan en esta acción.
         const { costo_unitario, stock, ...restOfData } = productData;
+        
         const { error } = await supabase
             .from('products')
             .update({
@@ -93,14 +99,15 @@ export async function updateProduct(id: number, productData: any) {
         revalidatePath('/products');
         return { success: true };
 
-    } catch (error: any) {
+    } catch (error: any)
+    {
         console.error('Error updating product:', error);
         return { error: `Error al actualizar el producto: ${error.message}` };
     }
 }
 
+// Acción para BORRAR un producto. Usa la clave de servicio para saltar las políticas RLS.
 export async function deleteProduct(id: number) {
-    // Use service key to bypass RLS for deletion
     const supabase = createSupabaseServerClient(true);
     try {
         const { error } = await supabase
@@ -117,8 +124,11 @@ export async function deleteProduct(id: number) {
     }
 }
 
+
+// --- OTRAS FUNCIONES ---
+
 export async function adjustStock(productId: number, quantity: number, movementType: 'compra' | 'ajuste', reason: string, newCost: number | null) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true); // Usar service key para ajustes
     try {
         const { error } = await supabase.rpc('adjust_product_stock', {
             p_product_id: productId,
@@ -161,18 +171,17 @@ type ProductRow = {
     categoria: string | null;
     precio_caja: number | null;
     unidades_caja: number | null;
+    tienda_id: number; // Añadimos tienda_id
 }
 
 export async function bulkCreateOrUpdateProducts(products: ProductRow[]) {
-    // Use service key to bypass RLS
-    const supabase = createSupabaseServerClient(true);
+    const supabase = createSupabaseServerClient(true); // Usar service key para operaciones masivas
     let createdCount = 0;
     let updatedCount = 0;
     const errors: string[] = [];
 
     for (const product of products) {
         try {
-            // 1. Check if product exists by code
             const { data: existingProduct, error: findError } = await supabase
                 .from('products')
                 .select('id, code')
@@ -184,7 +193,6 @@ export async function bulkCreateOrUpdateProducts(products: ProductRow[]) {
             }
 
             if (existingProduct) {
-                // 2.A. Product exists -> Adjust stock (compra)
                 const { error: adjustError } = await supabase.rpc('adjust_product_stock', {
                     p_product_id: existingProduct.id,
                     p_quantity: product.cantidad,
@@ -198,7 +206,6 @@ export async function bulkCreateOrUpdateProducts(products: ProductRow[]) {
                 }
                 updatedCount++;
             } else {
-                // 2.B. Product is new -> Create product
                  const { data: newProductData, error: createError } = await supabase.from('products').insert({
                     code: product.código,
                     description: product.descripción,
@@ -208,14 +215,14 @@ export async function bulkCreateOrUpdateProducts(products: ProductRow[]) {
                     box_price: product.precio_caja,
                     box_units: product.unidades_caja,
                     costo_unitario: product.costo_unitario,
-                    stock: product.cantidad
+                    stock: product.cantidad,
+                    tienda_id: product.tienda_id // Aseguramos que se asigne la tienda
                  }).select().single();
 
                 if (createError) {
                     throw new Error(`Creando producto ${product.código}: ${createError.message}`);
                 }
 
-                // Add to Kardex
                 const { error: adjustNewError } = await supabase.rpc('adjust_product_stock', {
                     p_product_id: newProductData.id,
                     p_quantity: 0,
@@ -239,10 +246,5 @@ export async function bulkCreateOrUpdateProducts(products: ProductRow[]) {
     revalidatePath('/reports/inventory-movements');
     revalidatePath('/reports/inventory-report');
 
-    return {
-        createdCount,
-        updatedCount,
-        errors,
-        totalCount: products.length
-    };
+    return { createdCount, updatedCount, errors, totalCount: products.length };
 }

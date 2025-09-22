@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from "react";
@@ -17,6 +18,8 @@ import { Pagination, PaginationContent, PaginationItem, PaginationNext, Paginati
 import { cn } from "@/lib/utils";
 import { StockAdjustmentForm } from "@/components/products/stock-adjustment-form";
 
+const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
+
 export type Product = {
   id: number;
   code: string;
@@ -28,6 +31,7 @@ export type Product = {
   stock: number | null;
   box_units: number | null;
   box_price: number | null;
+  tienda_id: number; // Aseguramos que esté en el tipo
 };
 
 export default function ProductsPage() {
@@ -45,6 +49,14 @@ export default function ProductsPage() {
 
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [currentUser, setCurrentUser] = useState<any>(null);
+
+  useEffect(() => {
+    const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+    if(storedUser) {
+      setCurrentUser(JSON.parse(storedUser));
+    }
+  }, []);
 
   const refreshProducts = async () => {
     setLoading(true);
@@ -85,8 +97,24 @@ export default function ProductsPage() {
   }
   
   const handleSave = async (formData: Partial<Product>) => {
-    const action = isCreating ? createProduct : (data: any) => updateProduct(selectedProduct!.id, data);
-    const result = await action(formData);
+    let result;
+    const dataWithStore = { ...formData };
+
+    if (isCreating) {
+      // Asignar tienda_id al crear. El admin debe poder elegir, pero por ahora se asigna la del usuario logueado si no es admin.
+      if (currentUser?.role !== 'Administrador' && currentUser?.tienda_id) {
+        dataWithStore.tienda_id = currentUser.tienda_id;
+      } else if (currentUser?.role === 'Administrador' && !dataWithStore.tienda_id) {
+        // En un futuro, el admin podría seleccionar la tienda desde el formulario.
+        // Por ahora, si eres admin y no se especifica tienda, podría dar error si la columna es NOT NULL.
+        // Asumimos que el formulario de creación para el admin tendrá un selector de tienda.
+        // Si no, podríamos asignar una tienda por defecto o mostrar un error.
+        // Para este fix, asumimos que el form enviará el tienda_id
+      }
+      result = await createProduct(dataWithStore);
+    } else {
+      result = await updateProduct(selectedProduct!.id, dataWithStore);
+    }
     
     if (result.error) {
       toast({ variant: 'destructive', title: `Error al ${isCreating ? 'crear' : 'actualizar'}`, description: result.error });
@@ -129,7 +157,7 @@ export default function ProductsPage() {
     return `S/ ${amount.toFixed(2)}`;
   };
   
-  const searchColumnLabels: Record<keyof Omit<Product, 'box_units' | 'box_price' | 'costo_unitario'>, string> = {
+  const searchColumnLabels: Record<keyof Omit<Product, 'box_units' | 'box_price' | 'costo_unitario' | 'tienda_id'>, string> = {
     description: 'Descripción',
     code: 'Código',
     category: 'Categoría',

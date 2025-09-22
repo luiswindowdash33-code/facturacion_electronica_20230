@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,8 @@ type ProcessingResult = {
     errors: string[];
 }
 
+const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
+
 export default function BulkLoadPage() {
     const { toast } = useToast();
     const [isLoadingTemplate, setIsLoadingTemplate] = useState(false);
@@ -25,6 +27,14 @@ export default function BulkLoadPage() {
     const [fileName, setFileName] = useState<string | null>(null);
     const [result, setResult] = useState<ProcessingResult | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const [currentUser, setCurrentUser] = useState<any>(null);
+
+    useEffect(() => {
+        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+        if (storedUser) {
+            setCurrentUser(JSON.parse(storedUser));
+        }
+    }, []);
 
     const handleDownloadTemplate = async () => {
         setIsLoadingTemplate(true);
@@ -58,6 +68,11 @@ export default function BulkLoadPage() {
         const file = event.target.files?.[0];
         if (!file) return;
 
+        if (!currentUser?.tienda_id) {
+            toast({ variant: 'destructive', title: 'Tienda no asignada', description: 'No tienes una tienda asignada para realizar la carga masiva.' });
+            return;
+        }
+
         setFileName(file.name);
         setIsUploading(true);
         setResult(null);
@@ -69,7 +84,6 @@ export default function BulkLoadPage() {
             const worksheet = workbook.Sheets[worksheetName];
             const json = xlsx.utils.sheet_to_json(worksheet);
             
-            // Validate and parse data
             const productsToUpload = json.map((row: any, index: number) => {
                 const requiredFields = ['código', 'descripción', 'costo_unitario', 'cantidad', 'precio', 'afectacion_igv'];
                 for(const field of requiredFields) {
@@ -88,6 +102,7 @@ export default function BulkLoadPage() {
                     categoria: row['categoria'] ? String(row['categoria']) : null,
                     precio_caja: row['precio_caja'] ? Number(row['precio_caja']) : null,
                     unidades_caja: row['unidades_caja'] ? Number(row['unidades_caja']) : null,
+                    tienda_id: currentUser.tienda_id, // Se asigna la tienda del usuario logueado
                 };
             });
 
@@ -160,14 +175,14 @@ export default function BulkLoadPage() {
                     <CardTitle>Paso 2: Subir Archivo</CardTitle>
                     <CardDescription>
                         Seleccione el archivo de Excel que completó. El sistema creará los productos nuevos y
-                        actualizará el stock y costo de los productos existentes.
+                        actualizará el stock y costo de los productos existentes en su tienda asignada.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
                      <div className="flex flex-col sm:flex-row items-center gap-4">
                         <Button
                             onClick={() => fileInputRef.current?.click()}
-                            disabled={isUploading}
+                            disabled={isUploading || !currentUser?.tienda_id}
                         >
                             {isUploading ? (
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -188,6 +203,15 @@ export default function BulkLoadPage() {
                                 <FileCheck className="h-4 w-4 text-green-500" />
                                 <span>{fileName}</span>
                              </div>
+                        )}
+                        {!currentUser?.tienda_id && (
+                            <Alert variant="destructive" className="w-full sm:w-auto">
+                                <AlertTriangle className="h-4 w-4" />
+                                <AlertTitle>No tiene tienda asignada</AlertTitle>
+                                <AlertDescription>
+                                No puede subir archivos porque su usuario no está asignado a una tienda.
+                                </AlertDescription>
+                            </Alert>
                         )}
                     </div>
                 </CardContent>

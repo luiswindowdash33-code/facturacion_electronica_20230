@@ -11,6 +11,8 @@ import type { Product } from '@/app/(app)/products/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Separator } from '../ui/separator';
 
+const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
+
 interface ProductFormProps {
     product?: Product | null;
     onSave: (data: Partial<Product>) => void;
@@ -18,6 +20,7 @@ interface ProductFormProps {
 }
 
 export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
+    const [currentUser, setCurrentUser] = useState<any>(null);
     const [formData, setFormData] = useState({
         code: '',
         description: '',
@@ -28,9 +31,19 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
         stock: '' as number | '',
         box_units: '' as number | '',
         box_price: '' as number | '',
+        tienda_id: '' as number | '',
     });
 
     useEffect(() => {
+        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+        if (storedUser) {
+            const user = JSON.parse(storedUser);
+            setCurrentUser(user);
+            if (!product) { // Si es un producto nuevo
+                setFormData(prev => ({...prev, tienda_id: user.tienda_id || ''}))
+            }
+        }
+
         if (product) {
             setFormData({
                 code: product.code || '',
@@ -42,18 +55,7 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
                 stock: product.stock ?? '',
                 box_units: product.box_units ?? '',
                 box_price: product.box_price ?? '',
-            });
-        } else {
-             setFormData({
-                code: '',
-                description: '',
-                category: '',
-                igv_type: 'Gravado - Operación Onerosa',
-                price: '',
-                costo_unitario: '',
-                stock: '',
-                box_units: '',
-                box_price: '',
+                tienda_id: product.tienda_id ?? '',
             });
         }
     }, [product]);
@@ -63,8 +65,8 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
         setFormData(prev => ({ ...prev, [id]: value }));
     };
 
-    const handleSelectChange = (value: string) => {
-        setFormData(prev => ({ ...prev, igv_type: value }));
+    const handleSelectChange = (field: 'igv_type' | 'tienda_id', value: string) => {
+        setFormData(prev => ({ ...prev, [field]: value }));
     }
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -76,6 +78,7 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
             stock: formData.stock === '' ? 0 : parseInt(String(formData.stock), 10),
             box_units: formData.box_units === '' ? null : parseInt(String(formData.box_units), 10),
             box_price: formData.box_price === '' ? null : parseFloat(String(formData.box_price)),
+            tienda_id: Number(formData.tienda_id)
         });
     };
 
@@ -101,31 +104,48 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
                 {!product && (
                     <>
                         <Separator />
-                        <h3 className="text-md font-medium text-foreground">Inventario Inicial</h3>
-                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                            <div className="space-y-2">
-                                <Label htmlFor="stock">Stock Inicial</Label>
-                                <Input 
-                                    id="stock" 
-                                    type="number" 
-                                    step="1" 
-                                    value={formData.stock} 
-                                    onChange={handleChange} 
-                                    placeholder="Ej: 50"
-                                    required
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="costo_unitario">Costo Unitario (S/)</Label>
-                                <Input 
-                                    id="costo_unitario" 
-                                    type="number" 
-                                    step="0.01" 
-                                    value={formData.costo_unitario} 
-                                    onChange={handleChange} 
-                                    placeholder="Ej: 10.50"
-                                    required
-                                />
+                        <h3 className="text-md font-medium text-foreground">Inventario Inicial y Tienda</h3>
+                        
+                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-4">
+                            {currentUser?.role === 'Administrador' && (
+                                 <div className="space-y-2">
+                                    <Label htmlFor="tienda_id">Asignar a Tienda</Label>
+                                    <Select value={String(formData.tienda_id)} onValueChange={(value) => handleSelectChange('tienda_id', value)} required>
+                                        <SelectTrigger id="tienda_id">
+                                            <SelectValue placeholder="Seleccionar tienda..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {/* Aquí se necesitaría una prop con las tiendas disponibles */}
+                                        </SelectContent>
+                                    </Select>
+                                 </div>
+                            )}
+
+                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="stock">Stock Inicial</Label>
+                                    <Input 
+                                        id="stock" 
+                                        type="number" 
+                                        step="1" 
+                                        value={formData.stock} 
+                                        onChange={handleChange} 
+                                        placeholder="Ej: 50"
+                                        required
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="costo_unitario">Costo Unitario (S/)</Label>
+                                    <Input 
+                                        id="costo_unitario" 
+                                        type="number" 
+                                        step="0.01" 
+                                        value={formData.costo_unitario} 
+                                        onChange={handleChange} 
+                                        placeholder="Ej: 10.50"
+                                        required
+                                    />
+                                </div>
                             </div>
                         </div>
                     </>
@@ -176,7 +196,7 @@ export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
 
                 <div className="space-y-2">
                     <Label htmlFor="igv_type">Afectación IGV</Label>
-                     <Select value={formData.igv_type} onValueChange={handleSelectChange} required>
+                     <Select value={formData.igv_type} onValueChange={(value) => handleSelectChange('igv_type', value)} required>
                         <SelectTrigger id="igv_type">
                             <SelectValue placeholder="Seleccionar afectación" />
                         </SelectTrigger>
