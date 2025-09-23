@@ -57,8 +57,6 @@ export async function getProducts() {
 export async function createProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient();
     try {
-        // Llama a la función RPC que ahora hace todo el trabajo
-        // (crea producto e inserta movimiento de kardex con cantidad 0)
         const { error, data } = await supabase.rpc('create_product', {
             p_code: productData.code,
             p_description: productData.description,
@@ -135,13 +133,13 @@ export async function deleteProduct(id: number) {
     }
 }
 
-// Ajustar stock via RPC
-export async function adjustStock(productId: number, newStock: number, reason: string, newUnitCost?: number | null) {
+// Ajustar stock via RPC (recibe el cambio, no el total)
+export async function adjustStock(productId: number, quantityChange: number, reason: string, newUnitCost?: number | null) {
     const supabase = createSupabaseServerClient(); 
     try {
         const { error } = await supabase.rpc('adjust_product_stock', {
             p_product_id: productId,
-            p_new_stock: newStock,
+            p_quantity_change: quantityChange,
             p_reason: reason,
             p_new_unit_cost: newUnitCost
         });
@@ -197,15 +195,14 @@ export async function bulkUpsertProducts(products: any[]) {
             }
 
             if (existingProduct) {
-                // Producto existe, actualizar
-                const newStock = (existingProduct.stock || 0) + productData.stock_change;
+                // Producto existe, actualizar llamando a adjustStock
                 const { error: adjustError } = await adjustStock(
                     existingProduct.id,
-                    newStock,
+                    productData.stock_change, // Esta es la cantidad a añadir
                     'Carga masiva Excel',
                     productData.costo_unitario || null
                 );
-                if (adjustError) throw new Error(adjustError);
+                if (adjustError) throw new Error(adjustError.message);
                 
                 // Actualizar otros campos si es necesario (ej: precio)
                 if (productData.price !== null || productData.description !== null) {
@@ -222,7 +219,7 @@ export async function bulkUpsertProducts(products: any[]) {
                 results.push({ upserted_code: productData.code, status: 'UPDATED', message: `Stock añadido: ${productData.stock_change}` });
 
             } else {
-                // Producto no existe, crear
+                // Producto no existe, crear con el stock del Excel
                 const payload: ProductPayload = {
                     ...productData,
                     stock: productData.stock_change

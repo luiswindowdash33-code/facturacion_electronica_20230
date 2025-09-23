@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { PlusCircle, FilePenLine, Trash2, Loader2, PackageSearch, AlertTriangle, SlidersHorizontal, Upload } from "lucide-react";
+import { PlusCircle, FilePenLine, Trash2, Loader2, PackageSearch, AlertTriangle, SlidersHorizontal, Upload, ArrowDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { getProducts, createProduct, updateProduct, deleteProduct, getBranchesForForm, ProductPayload, adjustStock } from "./actions";
 import { ProductForm } from "@/components/products/product-form";
@@ -157,9 +157,9 @@ export default function ProductsPage() {
     }
   };
 
-  const handleAdjustStock = async (newStock: number, reason: string, newUnitCost?: number | null) => {
+  const handleAdjustStock = async (quantityChange: number, reason: string, newUnitCost?: number | null) => {
     if (!selectedProduct) return;
-    const result = await adjustStock(selectedProduct.id, newStock, reason, newUnitCost);
+    const result = await adjustStock(selectedProduct.id, quantityChange, reason, newUnitCost);
     if (result.error) {
       toast({ variant: 'destructive', title: 'Error', description: result.error });
     } else {
@@ -272,8 +272,8 @@ export default function ProductsPage() {
                              <Button size="icon" variant="outline" onClick={() => handleEdit(product)}>
                               <FilePenLine className="h-4 w-4" />
                             </Button>
-                            <Button size="icon" variant="outline" className="text-blue-600 border-blue-600/50 hover:bg-blue-50 hover:text-blue-700" onClick={() => handleOpenStockModal(product)}>
-                              <SlidersHorizontal className="h-4 w-4" />
+                            <Button size="icon" variant="outline" className="text-green-600 border-green-600/50 hover:bg-green-50 hover:text-green-700" onClick={() => handleOpenStockModal(product)}>
+                              <ArrowDown className="h-4 w-4" />
                             </Button>
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
@@ -328,9 +328,9 @@ export default function ProductsPage() {
       <Dialog open={isStockModalOpen} onOpenChange={setIsStockModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Ajustar Stock de "{selectedProduct?.description}"</DialogTitle>
+            <DialogTitle>Registrar Compra / Ingreso de Stock</DialogTitle>
              <DialogDescription>
-                Establece la nueva cantidad de stock para el producto. El sistema generará un movimiento de ajuste.
+                Añada la cantidad de productos comprados. El sistema actualizará el stock total y registrará el movimiento.
             </DialogDescription>
           </DialogHeader>
           <StockAdjustmentForm

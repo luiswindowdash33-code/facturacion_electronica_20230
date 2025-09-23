@@ -12,27 +12,34 @@ import { Separator } from '../ui/separator';
 
 interface StockAdjustmentFormProps {
     product: Product | null;
-    onAdjust: (newStock: number, reason: string, newUnitCost?: number | null) => void;
+    onAdjust: (quantityChange: number, reason: string, newUnitCost?: number | null) => void;
     onCancel: () => void;
 }
 
 export function StockAdjustmentForm({ product, onAdjust, onCancel }: StockAdjustmentFormProps) {
-    const [newStock, setNewStock] = useState('');
+    const [quantityChange, setQuantityChange] = useState('');
     const [reason, setReason] = useState('');
     const [newUnitCost, setNewUnitCost] = useState('');
 
     useEffect(() => {
         if (product) {
-            setNewStock(String(product.stock || ''));
-            setNewUnitCost(''); // Reset cost field on new product selection
-            setReason(''); // Reset reason field
+            setQuantityChange('');
+            setNewUnitCost('');
+            setReason('');
         }
     }, [product]);
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        const cost = newUnitCost.trim() !== '' ? parseFloat(newUnitCost) : null;
-        onAdjust(parseInt(newStock, 10), reason, cost);
+        const cost = newUnitCost.trim() !== '' ? parseFloat(newUnitCost) : undefined;
+        const quantity = parseInt(quantityChange, 10);
+
+        if (isNaN(quantity) || quantity <= 0) {
+            // Podríamos añadir un toast de error aquí si quisiéramos
+            return;
+        }
+
+        onAdjust(quantity, reason, cost);
     };
 
     return (
@@ -44,23 +51,24 @@ export function StockAdjustmentForm({ product, onAdjust, onCancel }: StockAdjust
                         <Input value={product?.stock ?? '0'} readOnly className="bg-muted/50"/>
                     </div>
                      <div className="space-y-2">
-                        <Label htmlFor="new-stock">Nuevo Stock</Label>
+                        <Label htmlFor="quantity-change">Cantidad a Ingresar</Label>
                         <Input 
-                            id="new-stock" 
-                            type="number" 
-                            value={newStock}
-                            onChange={(e) => setNewStock(e.target.value)} 
+                            id="quantity-change" 
+                            type="number"
+                            min="1"
+                            value={quantityChange}
+                            onChange={(e) => setQuantityChange(e.target.value)} 
                             required
                         />
                     </div>
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="reason">Motivo del Ajuste</Label>
+                    <Label htmlFor="reason">Motivo de la Compra/Ingreso</Label>
                     <Textarea 
                         id="reason" 
                         value={reason}
                         onChange={(e) => setReason(e.target.value)}
-                        placeholder="Ej: Compra según Factura F001-123, merma, inventario..."
+                        placeholder="Ej: Compra s/g Factura F001-456 de PROVEEDOR SAC"
                         required
                     />
                 </div>
@@ -76,13 +84,13 @@ export function StockAdjustmentForm({ product, onAdjust, onCancel }: StockAdjust
                         placeholder="0.00"
                     />
                     <p className="text-xs text-muted-foreground">
-                        Si está registrando una compra, ingrese aquí el nuevo costo (sin IGV) para actualizar el producto. De lo contrario, déjelo en blanco.
+                       Si el costo de compra ha cambiado, ingrese aquí el nuevo costo (sin IGV) para actualizar el producto.
                     </p>
                 </div>
             </div>
             <DialogFooter>
                 <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>
-                <Button type="submit">Ajustar Stock</Button>
+                <Button type="submit">Registrar Ingreso</Button>
             </DialogFooter>
         </form>
     );
