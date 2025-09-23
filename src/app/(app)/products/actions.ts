@@ -55,7 +55,7 @@ export async function getProducts() {
 
 // Crear un nuevo producto usando inserciones directas para controlar el Kardex
 export async function createProduct(productData: ProductPayload) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true); // FORZAR CLAVE DE SERVICIO
     try {
         // Paso 1: Insertar el producto en la tabla 'products'
         const initialStock = productData.stock || 0;
