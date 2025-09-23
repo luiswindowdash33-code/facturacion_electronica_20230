@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -40,7 +40,7 @@ export type Product = {
 
 export default function ProductsPage() {
   const { toast } = useToast();
-  const [products, setProducts] = useState<Product[]>([]);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -71,11 +71,11 @@ export default function ProductsPage() {
       if (productsResult.error) throw new Error(`Productos: ${productsResult.error}`);
       if (branchesResult.error) throw new Error(`Tiendas: ${branchesResult.error}`);
 
-      setProducts(productsResult.data || []);
+      setAllProducts(productsResult.data || []);
       setBranches(branchesResult.data || []);
     } catch (e: any) {
       setError(e.message);
-      setProducts([]);
+      setAllProducts([]);
     } finally {
       setLoading(false);
     }
@@ -84,6 +84,14 @@ export default function ProductsPage() {
   useEffect(() => {
     refreshData();
   }, []);
+
+  const products = useMemo(() => {
+    if (loading || !currentUser) return [];
+    if (currentUser.role === 'Administrador') {
+      return allProducts;
+    }
+    return allProducts.filter(p => p.tienda_id === currentUser.tienda_id);
+  }, [allProducts, currentUser, loading]);
 
   const handleCreate = () => {
     setSelectedProduct(null);
@@ -382,3 +390,5 @@ export default function ProductsPage() {
     </>
   );
 }
+
+    
