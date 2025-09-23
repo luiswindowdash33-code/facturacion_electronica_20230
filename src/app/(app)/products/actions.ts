@@ -57,18 +57,20 @@ export async function getProducts() {
 export async function createProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient();
     try {
-        const { error } = await supabase.rpc('create_product', {
+        const params = {
             p_code: productData.code,
             p_description: productData.description,
             p_price: productData.price,
             p_igv_type: productData.igv_type,
-            p_category: productData.category,
-            p_costo_unitario: productData.costo_unitario,
-            p_stock: productData.stock,
-            p_box_units: productData.box_units,
-            p_box_price: productData.box_price,
-            p_tienda_id: productData.tienda_id
-        });
+            p_category: productData.category || null,
+            p_costo_unitario: productData.costo_unitario || null,
+            p_stock: productData.stock || 0,
+            p_box_units: productData.box_units || null,
+            p_box_price: productData.box_price || null,
+            p_tienda_id: productData.tienda_id || null
+        };
+        
+        const { error } = await supabase.rpc('create_product', params);
 
         if (error) {
             console.error('Error creating product via RPC:', error);
