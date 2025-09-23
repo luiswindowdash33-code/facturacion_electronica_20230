@@ -55,13 +55,15 @@ export async function getProducts() {
 
 // Crear un nuevo producto usando un insert directo y luego registrar el movimiento de Kardex
 export async function createProduct(productData: ProductPayload) {
-    const supabase = createSupabaseServerClient(); // Cliente normal para la primera operación
-    const supabaseAdmin = createSupabaseServerClient(true); // Cliente con privilegios para la segunda
+    const supabase = createSupabaseServerClient();
+    const supabaseAdmin = createSupabaseServerClient(true);
+    
     try {
         const initialStock = productData.stock || 0;
         
-        // Paso 1: Crear el producto usando RPC que sabemos que funciona y devuelve el ID
-        const { data: newProductId, error: rpcError } = await supabase.rpc('create_product', {
+        // Paso 1: Llamar a la función RPC existente para crear el producto.
+        // No esperamos que devuelva nada, como hemos descubierto.
+        const { error: rpcError } = await supabase.rpc('create_product', {
             p_code: productData.code,
             p_description: productData.description,
             p_price: productData.price,
@@ -79,11 +81,22 @@ export async function createProduct(productData: ProductPayload) {
             throw new Error(`Error al crear el producto: ${rpcError.message}`);
         }
         
-        if (!newProductId) {
-             throw new Error('La función RPC para crear el producto no devolvió un ID.');
+        // Paso 2: Buscar el producto que acabamos de crear por su código para obtener el ID.
+        const { data: newProduct, error: findError } = await supabase
+            .from('products')
+            .select('id')
+            .eq('code', productData.code)
+            .order('id', { ascending: false })
+            .limit(1)
+            .single();
+
+        if (findError || !newProduct) {
+             throw new Error('No se pudo encontrar el producto recién creado para registrar su movimiento inicial.');
         }
 
-        // Paso 2: Registrar explícitamente el movimiento inicial con la lógica correcta y cliente admin
+        const newProductId = newProduct.id;
+
+        // Paso 3: Registrar explícitamente el movimiento inicial CORRECTO con el cliente admin.
         const { error: movementError } = await supabaseAdmin
             .from('inventory_movements')
             .insert({
@@ -221,3 +234,5 @@ export async function getBranchesForForm() {
     return { error: `Error al obtener las tiendas: ${error.message}` };
   }
 }
+
+    
