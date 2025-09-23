@@ -53,7 +53,7 @@ export async function getProducts() {
     }
 }
 
-// Crear un nuevo producto usando la función RPC
+// Crear un nuevo producto usando la función RPC y registrar el movimiento inicial correctamente
 export async function createProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient();
     try {
@@ -69,15 +69,37 @@ export async function createProduct(productData: ProductPayload) {
             p_box_price: productData.box_price || null,
             p_tienda_id: productData.tienda_id || null,
         };
-
-        const { error } = await supabase.rpc('create_product', params);
+        
+        // Llamada a la función RPC para crear el producto.
+        // Esta función ahora solo crea el producto y devuelve el ID.
+        const { data: newProductId, error } = await supabase.rpc('create_product', params);
 
         if (error) {
             console.error('Error creating product via RPC:', error);
             throw new Error(`Error al crear el producto: ${error.message}`);
         }
+        
+        const initialStock = params.p_stock;
+
+        // Registrar el movimiento inicial con cantidad 0, como se requiere.
+        const { error: movementError } = await supabase
+            .from('inventory_movements')
+            .insert({
+                product_id: newProductId,
+                quantity: 0, // <-- LÓGICA CORREGIDA: La cantidad para el movimiento inicial es CERO.
+                movement_type: 'ajuste',
+                related_invoice: 'Stock Inicial',
+                stock_after_movement: initialStock, // <-- El stock actual SÍ refleja la cantidad inicial.
+                costo_unitario_al_momento: params.p_costo_unitario
+            });
+        
+        if (movementError) {
+             // Esto es un problema, pero el producto ya fue creado. Lo registramos.
+            console.error(`Producto creado con ID ${newProductId}, pero falló el registro de movimiento inicial: ${movementError.message}`);
+        }
 
         revalidatePath('/products');
+        revalidatePath('/reports/inventory-movements'); // Revalidamos también el Kardex
         return { success: true };
 
     } catch (error: any) {
@@ -173,6 +195,7 @@ export async function adjustStock(productId: number, newStock: number, reason: s
         if (movementError) throw new Error(`Stock actualizado, pero error al registrar movimiento: ${movementError.message}`);
 
         revalidatePath('/products');
+        revalidatePath('/reports/inventory-movements');
         return { success: true };
 
     } catch (error: any) {
