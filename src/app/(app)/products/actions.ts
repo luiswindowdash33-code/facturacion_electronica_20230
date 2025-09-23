@@ -70,8 +70,8 @@ export async function createProduct(productData: ProductPayload) {
             p_tienda_id: productData.tienda_id || null,
         };
         
-        // Llamada a la función RPC para crear el producto.
-        // Esta función ahora solo crea el producto y devuelve el ID.
+        // Paso 1: Llamar a la función RPC para crear el producto.
+        // Esta función debe devolver el ID del nuevo producto.
         const { data: newProductId, error } = await supabase.rpc('create_product', params);
 
         if (error) {
@@ -81,7 +81,7 @@ export async function createProduct(productData: ProductPayload) {
         
         const initialStock = params.p_stock;
 
-        // Registrar el movimiento inicial con cantidad 0, como se requiere.
+        // Paso 2: Registrar explícitamente el movimiento inicial con la lógica correcta.
         const { error: movementError } = await supabase
             .from('inventory_movements')
             .insert({
