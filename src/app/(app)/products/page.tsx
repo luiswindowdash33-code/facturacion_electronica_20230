@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { getProducts, createProduct, updateProduct, deleteProduct, getBranchesForForm, ProductPayload, adjustStock } from "./actions";
 import { ProductForm } from "@/components/products/product-form";
 import { StockAdjustmentForm } from "@/components/products/stock-adjustment-form";
+import { StockCorrectionForm } from "@/components/products/stock-correction-form";
 import type { Branch } from "../empresas/page";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
@@ -45,7 +46,8 @@ export default function ProductsPage() {
   const [error, setError] = useState<string | null>(null);
   
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isStockModalOpen, setIsStockModalOpen] = useState(false);
+  const [isPurchaseModalOpen, setIsPurchaseModalOpen] = useState(false);
+  const [isCorrectionModalOpen, setIsCorrectionModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [currentUser, setCurrentUser] = useState<any>(null);
@@ -95,9 +97,14 @@ export default function ProductsPage() {
     setIsModalOpen(true);
   };
 
-  const handleOpenStockModal = (product: Product) => {
+  const handleOpenPurchaseModal = (product: Product) => {
     setSelectedProduct(product);
-    setIsStockModalOpen(true);
+    setIsPurchaseModalOpen(true);
+  };
+
+  const handleOpenCorrectionModal = (product: Product) => {
+    setSelectedProduct(product);
+    setIsCorrectionModalOpen(true);
   };
 
   const handleSave = async (formData: any) => {
@@ -157,17 +164,30 @@ export default function ProductsPage() {
     }
   };
 
-  const handleAdjustStock = async (quantityChange: number, reason: string, newUnitCost?: number | null) => {
+  const handlePurchase = async (quantityChange: number, reason: string, newUnitCost?: number | null) => {
     if (!selectedProduct) return;
     const result = await adjustStock(selectedProduct.id, quantityChange, reason, newUnitCost);
     if (result.error) {
       toast({ variant: 'destructive', title: 'Error', description: result.error });
     } else {
-      toast({ title: 'Éxito', description: 'Stock actualizado correctamente.'});
-      setIsStockModalOpen(false);
+      toast({ title: 'Éxito', description: 'Compra registrada y stock actualizado.'});
+      setIsPurchaseModalOpen(false);
       await refreshData();
     }
   }
+
+  const handleCorrection = async (newStock: number, reason: string) => {
+    if (!selectedProduct || selectedProduct.stock === null) return;
+    const quantityChange = newStock - selectedProduct.stock;
+    const result = await adjustStock(selectedProduct.id, quantityChange, reason, null); // No se pasa nuevo costo en corrección
+     if (result.error) {
+      toast({ variant: 'destructive', title: 'Error', description: result.error });
+    } else {
+      toast({ title: 'Éxito', description: 'Stock ajustado correctamente.'});
+      setIsCorrectionModalOpen(false);
+      await refreshData();
+    }
+  };
 
   const formatCurrency = (amount: number | null) => {
     if (amount === null || amount === undefined) return 'S/ 0.00';
@@ -269,15 +289,18 @@ export default function ProductsPage() {
                         <TableCell className="text-right font-semibold">{formatCurrency(product.price)}</TableCell>
                         <TableCell>
                           <div className="flex gap-2 justify-center">
-                             <Button size="icon" variant="outline" onClick={() => handleEdit(product)}>
-                              <FilePenLine className="h-4 w-4" />
+                            <Button size="icon" variant="outline" onClick={() => handleOpenPurchaseModal(product)} title="Registrar Compra">
+                              <ArrowDown className="h-4 w-4 text-green-600" />
                             </Button>
-                            <Button size="icon" variant="outline" className="text-green-600 border-green-600/50 hover:bg-green-50 hover:text-green-700" onClick={() => handleOpenStockModal(product)}>
-                              <ArrowDown className="h-4 w-4" />
+                             <Button size="icon" variant="outline" onClick={() => handleOpenCorrectionModal(product)} title="Ajustar Stock">
+                              <SlidersHorizontal className="h-4 w-4 text-blue-600" />
+                            </Button>
+                            <Button size="icon" variant="outline" onClick={() => handleEdit(product)} title="Editar Producto">
+                              <FilePenLine className="h-4 w-4" />
                             </Button>
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
-                                <Button size="icon" variant="destructive">
+                                <Button size="icon" variant="destructive" title="Eliminar Producto">
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
                               </AlertDialogTrigger>
@@ -325,7 +348,7 @@ export default function ProductsPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isStockModalOpen} onOpenChange={setIsStockModalOpen}>
+      <Dialog open={isPurchaseModalOpen} onOpenChange={setIsPurchaseModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Registrar Compra / Ingreso de Stock</DialogTitle>
@@ -335,8 +358,24 @@ export default function ProductsPage() {
           </DialogHeader>
           <StockAdjustmentForm
             product={selectedProduct}
-            onAdjust={handleAdjustStock}
-            onCancel={() => setIsStockModalOpen(false)}
+            onAdjust={handlePurchase}
+            onCancel={() => setIsPurchaseModalOpen(false)}
+           />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isCorrectionModalOpen} onOpenChange={setIsCorrectionModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Ajuste de Inventario</DialogTitle>
+             <DialogDescription>
+                Corrija el stock por mermas, errores de conteo u otros motivos. Ingrese el stock final real.
+            </DialogDescription>
+          </DialogHeader>
+          <StockCorrectionForm
+            product={selectedProduct}
+            onAdjust={handleCorrection}
+            onCancel={() => setIsCorrectionModalOpen(false)}
            />
         </DialogContent>
       </Dialog>
