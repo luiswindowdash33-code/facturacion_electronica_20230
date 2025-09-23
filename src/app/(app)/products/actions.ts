@@ -53,35 +53,40 @@ export async function getProducts() {
     }
 }
 
-// Crear un nuevo producto usando la función RPC y luego registrar el movimiento de Kardex
+// Crear un nuevo producto usando un insert directo y luego registrar el movimiento de Kardex
 export async function createProduct(productData: ProductPayload) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true); // Usar service_role para RLS
     try {
         const initialStock = productData.stock || 0;
-        const params = {
-            p_code: productData.code,
-            p_description: productData.description,
-            p_price: productData.price,
-            p_igv_type: productData.igv_type,
-            p_category: productData.category || null,
-            p_costo_unitario: productData.costo_unitario || null,
-            p_stock: initialStock,
-            p_box_units: productData.box_units || null,
-            p_box_price: productData.box_price || null,
-            p_tienda_id: productData.tienda_id || null,
-        };
         
-        // Paso 1: Llamar a la RPC para crear el producto. La RPC nos devuelve el ID del nuevo producto.
-        const { data: newProductId, error: rpcError } = await supabase.rpc('create_product_and_return_id', params);
+        // Paso 1: Insertar el producto directamente en la tabla y obtener su ID.
+        const { data: newProductData, error: insertError } = await supabase
+            .from('products')
+            .insert({
+                code: productData.code,
+                description: productData.description,
+                price: productData.price,
+                igv_type: productData.igv_type,
+                category: productData.category || null,
+                costo_unitario: productData.costo_unitario || null,
+                stock: initialStock,
+                box_units: productData.box_units || null,
+                box_price: productData.box_price || null,
+                tienda_id: productData.tienda_id || null,
+            })
+            .select('id')
+            .single();
 
-        if (rpcError) {
-            console.error('Error creating product via RPC:', rpcError);
-            throw new Error(`Error al crear el producto: ${rpcError.message}`);
+        if (insertError) {
+            console.error('Error creating product via insert:', insertError);
+            throw new Error(`Error al crear el producto: ${insertError.message}`);
         }
 
-        if (!newProductId) {
-             throw new Error('La función de creación de producto no devolvió un ID.');
+        if (!newProductData?.id) {
+             throw new Error('La inserción del producto no devolvió un ID.');
         }
+
+        const newProductId = newProductData.id;
 
         // Paso 2: Registrar explícitamente el movimiento inicial con la lógica correcta.
         const { error: movementError } = await supabase
@@ -92,11 +97,10 @@ export async function createProduct(productData: ProductPayload) {
                 movement_type: 'ajuste',
                 related_invoice: 'Stock Inicial',
                 stock_after_movement: initialStock, // <-- El stock actual SÍ refleja la cantidad inicial.
-                costo_unitario_al_momento: params.p_costo_unitario
+                costo_unitario_al_momento: productData.costo_unitario
             });
         
         if (movementError) {
-            // Esto es un problema, pero el producto ya fue creado. Lo registramos como un error no fatal.
             console.error(`Producto creado con ID ${newProductId}, pero falló el registro de movimiento inicial: ${movementError.message}`);
         }
 
