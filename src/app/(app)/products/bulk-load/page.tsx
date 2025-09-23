@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -9,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { FileUp, ListChecks, Loader2, AlertTriangle, Download } from 'lucide-react';
+import { FileUp, ListChecks, Loader2, AlertTriangle, Download, Upload } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { createProduct, ProductPayload } from '../actions';
 
@@ -143,7 +142,7 @@ export default function BulkLoadPage() {
                 <li>Descargue la plantilla de Excel para asegurarse de que el formato es correcto.</li>
                 <li>Llene el archivo con los datos de sus productos. Las columnas `codigo`, `descripcion`, `precio_venta`, `tipo_afectacion_igv` y `tienda_id` son obligatorias.</li>
                 <li>Seleccione el archivo, haga clic en "Procesar Archivo" y revise los datos.</li>
-                <li>Una vez verificado, haga clic en "Cargar Productos" para importarlos al sistema.</li>
+                <li>Una vez verificado, haga clic en "Cargar Productos" para importararlos al sistema.</li>
             </ol>
         </AlertDescription>
       </Alert>
