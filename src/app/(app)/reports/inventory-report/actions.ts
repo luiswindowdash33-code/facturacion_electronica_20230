@@ -8,7 +8,7 @@ export async function getInventoryReport() {
     try {
         const { data, error } = await supabase
             .from('products')
-            .select('code, description, stock, costo_unitario')
+            .select('code, description, stock, costo_unitario, tienda_id') // Añadir tienda_id
             .order('description', { ascending: true });
 
         if (error) {

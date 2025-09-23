@@ -11,27 +11,37 @@ import { Loader2, AlertTriangle, Warehouse, DollarSign, Search } from "lucide-re
 import { getInventoryReport } from './actions';
 import { Input } from '@/components/ui/input';
 
+const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
+
 interface InventoryProduct {
     code: string;
     description: string;
     stock: number | null;
     costo_unitario: number | null;
+    tienda_id: number | null;
 }
 
 export default function InventoryReportPage() {
-    const [products, setProducts] = useState<InventoryProduct[]>([]);
+    const [allProducts, setAllProducts] = useState<InventoryProduct[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
+    const [currentUser, setCurrentUser] = useState<any>(null);
 
     useEffect(() => {
+        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+        if (storedUser) {
+            setCurrentUser(JSON.parse(storedUser));
+        }
+
         const fetchData = async () => {
             setLoading(true);
             setError(null);
             try {
                 const result = await getInventoryReport();
                 if (result.error) throw new Error(result.error);
-                setProducts(result.data || []);
+                // @ts-ignore
+                setAllProducts(result.data || []);
             } catch (e: any) {
                 setError(e.message);
             } finally {
@@ -40,6 +50,14 @@ export default function InventoryReportPage() {
         };
         fetchData();
     }, []);
+
+    const products = useMemo(() => {
+        if (loading || !currentUser) return [];
+        if (currentUser.role === 'Administrador') {
+            return allProducts;
+        }
+        return allProducts.filter(p => p.tienda_id === currentUser.tienda_id);
+    }, [allProducts, currentUser, loading]);
 
     const filteredProducts = useMemo(() => {
         if (!searchTerm) return products;
