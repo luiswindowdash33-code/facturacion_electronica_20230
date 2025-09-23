@@ -257,7 +257,7 @@ export default function InventoryMovementsPage() {
                                                     </Badge>
                                                 </TableCell>
                                                 <TableCell>{movement.related_invoice}</TableCell>
-                                                <TableCell className={cn("text-center font-bold", isOutgoing ? "text-red-600" : "text-green-600")}>
+                                                <TableCell className={cn("text-center font-bold", movement.quantity === 0 ? "text-muted-foreground" : isOutgoing ? "text-red-600" : "text-green-600")}>
                                                     {movement.quantity > 0 && '+'}{movement.quantity}
                                                 </TableCell>
                                                 <TableCell className="text-center font-medium">{movement.stock_after_movement}</TableCell>

@@ -53,55 +53,55 @@ export async function getProducts() {
     }
 }
 
-// Crear un nuevo producto usando inserciones directas para controlar el Kardex
+// Crear un nuevo producto usando la función RPC y luego registrar el movimiento de Kardex
 export async function createProduct(productData: ProductPayload) {
-    const supabase = createSupabaseServerClient(true); // FORZAR CLAVE DE SERVICIO
+    const supabase = createSupabaseServerClient();
     try {
-        // Paso 1: Insertar el producto en la tabla 'products'
         const initialStock = productData.stock || 0;
-        const { data: newProduct, error: productError } = await supabase
-            .from('products')
-            .insert({
-                code: productData.code,
-                description: productData.description,
-                price: productData.price,
-                igv_type: productData.igv_type,
-                category: productData.category || null,
-                costo_unitario: productData.costo_unitario || null,
-                stock: initialStock,
-                box_units: productData.box_units || null,
-                box_price: productData.box_price || null,
-                tienda_id: productData.tienda_id || null,
-            })
-            .select('id')
-            .single();
+        const params = {
+            p_code: productData.code,
+            p_description: productData.description,
+            p_price: productData.price,
+            p_igv_type: productData.igv_type,
+            p_category: productData.category || null,
+            p_costo_unitario: productData.costo_unitario || null,
+            p_stock: initialStock,
+            p_box_units: productData.box_units || null,
+            p_box_price: productData.box_price || null,
+            p_tienda_id: productData.tienda_id || null,
+        };
+        
+        // Paso 1: Llamar a la RPC para crear el producto. La RPC nos devuelve el ID del nuevo producto.
+        const { data: newProductId, error: rpcError } = await supabase.rpc('create_product_and_return_id', params);
 
-        if (productError) {
-            console.error('Error creating product directly:', productError);
-            throw new Error(`Error al crear el producto: ${productError.message}`);
+        if (rpcError) {
+            console.error('Error creating product via RPC:', rpcError);
+            throw new Error(`Error al crear el producto: ${rpcError.message}`);
         }
 
-        const newProductId = newProduct.id;
+        if (!newProductId) {
+             throw new Error('La función de creación de producto no devolvió un ID.');
+        }
 
-        // Paso 2: Registrar explícitamente el movimiento inicial con cantidad 0
+        // Paso 2: Registrar explícitamente el movimiento inicial con la lógica correcta.
         const { error: movementError } = await supabase
             .from('inventory_movements')
             .insert({
                 product_id: newProductId,
-                quantity: 0, // <-- LÓGICA FORZADA A CERO
+                quantity: 0, // <-- LÓGICA CORREGIDA: La cantidad para el movimiento inicial es CERO.
                 movement_type: 'ajuste',
                 related_invoice: 'Stock Inicial',
-                stock_after_movement: initialStock,
-                costo_unitario_al_momento: productData.costo_unitario || null
+                stock_after_movement: initialStock, // <-- El stock actual SÍ refleja la cantidad inicial.
+                costo_unitario_al_momento: params.p_costo_unitario
             });
         
         if (movementError) {
-            // Esto es un problema, pero el producto ya fue creado. Lo registramos.
+            // Esto es un problema, pero el producto ya fue creado. Lo registramos como un error no fatal.
             console.error(`Producto creado con ID ${newProductId}, pero falló el registro de movimiento inicial: ${movementError.message}`);
         }
 
         revalidatePath('/products');
-        revalidatePath('/reports/inventory-movements'); // Revalidamos también el Kardex
+        revalidatePath('/reports/inventory-movements');
         return { success: true };
 
     } catch (error: any) {
