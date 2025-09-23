@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useState, useEffect } from "react";
-import { Building, Mail, MapPin, Phone, FilePenLine, CheckCircle, ChevronLeft, ChevronRight, Loader2, AlertTriangle, PlusCircle, ShieldOff, Fingerprint } from "lucide-react";
+import { Building, Mail, MapPin, Phone, FilePenLine, CheckCircle, ChevronLeft, ChevronRight, Loader2, AlertTriangle, PlusCircle, ShieldOff, Fingerprint, Hash } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmpresaForm } from "@/components/empresa/empresa-form";
@@ -224,10 +224,15 @@ export default function EmpresaPage() {
                 <Card key={currentBranch.id} className="shadow-lg">
                     <CardHeader className="flex flex-row items-center justify-between">
                         <div>
-                            <CardTitle className="flex items-center gap-2 text-2xl">
-                                <Building className="h-6 w-6 text-primary" /> {currentBranch.name}
+                            <CardTitle className="flex items-center gap-3 text-2xl">
+                                <Building className="h-6 w-6 text-primary" />
+                                <span>{currentBranch.name}</span>
+                                <Badge variant="secondary" className="text-base font-bold py-1 px-3">
+                                    <Hash className="h-4 w-4 mr-2 text-muted-foreground" />
+                                    ID: {currentBranch.id}
+                                </Badge>
                             </CardTitle>
-                            <CardDescription>{currentBranch.razon_social} | RUC: {currentBranch.ruc}</CardDescription>
+                            <CardDescription>RUC: {currentBranch.ruc} | {currentBranch.razon_social}</CardDescription>
                         </div>
                         <div className="flex items-center gap-2">
                              <Badge variant="outline" className="text-base font-mono tracking-widest py-1 px-3">
@@ -280,3 +285,5 @@ export default function EmpresaPage() {
         </>
     );
 }
+
+    
