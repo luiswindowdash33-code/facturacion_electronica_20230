@@ -59,7 +59,7 @@ export async function createProduct(productData: ProductPayload) {
     try {
         // Llama a la función RPC que ahora hace todo el trabajo
         // (crea producto e inserta movimiento de kardex con cantidad 0)
-        const { error } = await supabase.rpc('create_product', {
+        const { error, data } = await supabase.rpc('create_product', {
             p_code: productData.code,
             p_description: productData.description,
             p_price: productData.price,
@@ -79,7 +79,7 @@ export async function createProduct(productData: ProductPayload) {
 
         revalidatePath('/products');
         revalidatePath('/reports/inventory-movements');
-        return { success: true };
+        return { success: true, data };
 
     } catch (error: any) {
         console.error('Error in createProduct function:', error);
@@ -179,21 +179,65 @@ export async function getBranchesForForm() {
 
 // Nueva función para carga masiva
 export async function bulkUpsertProducts(products: any[]) {
-    // Usamos el cliente normal, ya que la función SQL tiene SECURITY DEFINER
     const supabase = createSupabaseServerClient();
-    try {
-        const { data, error } = await supabase.rpc('upsert_products_from_excel', { products_data: products });
-        if (error) {
-            console.error('Error in bulkUpsertProducts RPC:', error);
-            throw new Error(`Error al procesar la carga masiva: ${error.message}`);
+    const results = [];
+
+    for (const productData of products) {
+        try {
+            // Buscar si el producto ya existe por código y tienda
+            const { data: existingProduct, error: findError } = await supabase
+                .from('products')
+                .select('id, stock')
+                .eq('code', productData.code)
+                .eq('tienda_id', productData.tienda_id)
+                .single();
+
+            if (findError && findError.code !== 'PGRST116') { // PGRST116 = no rows found
+                throw findError;
+            }
+
+            if (existingProduct) {
+                // Producto existe, actualizar
+                const newStock = (existingProduct.stock || 0) + productData.stock_change;
+                const { error: adjustError } = await adjustStock(
+                    existingProduct.id,
+                    newStock,
+                    'Carga masiva Excel',
+                    productData.costo_unitario || null
+                );
+                if (adjustError) throw new Error(adjustError);
+                
+                // Actualizar otros campos si es necesario (ej: precio)
+                if (productData.price !== null || productData.description !== null) {
+                    await updateProduct(existingProduct.id, {
+                        description: productData.description,
+                        price: productData.price,
+                        category: productData.category,
+                        igv_type: productData.igv_type,
+                        box_price: productData.box_price,
+                        box_units: productData.box_units,
+                    });
+                }
+                
+                results.push({ upserted_code: productData.code, status: 'UPDATED', message: `Stock añadido: ${productData.stock_change}` });
+
+            } else {
+                // Producto no existe, crear
+                const payload: ProductPayload = {
+                    ...productData,
+                    stock: productData.stock_change
+                };
+                const { error: createError } = await createProduct(payload);
+                if (createError) throw new Error(createError);
+                
+                results.push({ upserted_code: productData.code, status: 'CREATED', message: `Stock inicial: ${productData.stock_change}` });
+            }
+        } catch (error: any) {
+            results.push({ upserted_code: productData.code, status: 'ERROR', message: error.message });
         }
-
-        revalidatePath('/products');
-        revalidatePath('/reports/inventory-movements');
-        return { data };
-
-    } catch(error: any) {
-        console.error('Error in bulkUpsertProducts function:', error);
-        return { error: error.message };
     }
+    
+    revalidatePath('/products');
+    revalidatePath('/reports/inventory-movements');
+    return { data: results };
 }
