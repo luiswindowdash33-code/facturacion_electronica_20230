@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -96,9 +97,9 @@ export default function BulkLoadPage() {
         });
         
         // Validation check
-        const firstInvalidRow = formattedJson.find(row => !row.tienda_id || !row.codigo || !row.descripcion);
+        const firstInvalidRow = formattedJson.find(row => !row.codigo || !row.descripcion || !row.precio_venta || !row.tienda_id);
         if (firstInvalidRow) {
-            throw new Error('Todas las filas deben tener como mínimo: código, descripción y tienda_id.');
+            throw new Error('Todas las filas deben tener como mínimo: código, descripción, precio_venta y tienda_id.');
         }
 
         setJsonData(formattedJson);

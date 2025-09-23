@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -205,7 +206,7 @@ export default function InventoryMovementsPage() {
                                     <TableHead>Tipo</TableHead>
                                     <TableHead>Documento/Razón</TableHead>
                                     <TableHead className="text-center">Cantidad</TableHead>
-                                    <TableHead className="text-center">Stock Resultante</TableHead>
+                                    <TableHead className="text-center">Stock Actual</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
