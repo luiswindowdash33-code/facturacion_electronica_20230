@@ -57,7 +57,9 @@ export async function getProducts() {
 export async function createProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient();
     try {
-        const params = {
+        // Llama a la función RPC que ahora hace todo el trabajo
+        // (crea producto e inserta movimiento de kardex con cantidad 0)
+        const { error } = await supabase.rpc('create_product', {
             p_code: productData.code,
             p_description: productData.description,
             p_price: productData.price,
@@ -68,10 +70,7 @@ export async function createProduct(productData: ProductPayload) {
             p_box_units: productData.box_units || null,
             p_box_price: productData.box_price || null,
             p_tienda_id: productData.tienda_id || null,
-        };
-        
-        // Llamar a la función RPC que ahora hace todo el trabajo.
-        const { error } = await supabase.rpc('create_product', params);
+        });
 
         if (error) {
             console.error('Error creating product via RPC:', error);
