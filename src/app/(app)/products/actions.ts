@@ -53,58 +53,33 @@ export async function getProducts() {
     }
 }
 
-// Crear un nuevo producto
+// Crear un nuevo producto usando la función RPC
 export async function createProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient();
     try {
-        // Iniciar transacción
-        const { data: newProduct, error: productError } = await supabase
-            .from('products')
-            .insert({
-                code: productData.code,
-                description: productData.description,
-                price: productData.price,
-                igv_type: productData.igv_type,
-                category: productData.category,
-                costo_unitario: productData.costo_unitario,
-                stock: productData.stock,
-                box_units: productData.box_units,
-                box_price: productData.box_price,
-                tienda_id: productData.tienda_id
-            })
-            .select()
-            .single();
+        const { error } = await supabase.rpc('create_product', {
+            p_code: productData.code,
+            p_description: productData.description,
+            p_price: productData.price,
+            p_igv_type: productData.igv_type,
+            p_category: productData.category,
+            p_costo_unitario: productData.costo_unitario,
+            p_stock: productData.stock,
+            p_box_units: productData.box_units,
+            p_box_price: productData.box_price,
+            p_tienda_id: productData.tienda_id
+        });
 
-        if (productError) {
-            console.error('Error creating product:', productError);
-            throw new Error(`Error al crear el producto: ${productError.message}`);
-        }
-
-        // Si hay stock inicial, registrar en el Kardex
-        if (newProduct && productData.stock && productData.stock > 0) {
-            const { error: movementError } = await supabase
-                .from('inventory_movements')
-                .insert({
-                    product_id: newProduct.id,
-                    quantity: productData.stock,
-                    movement_type: 'ajuste', // O 'compra' si se prefiere
-                    related_invoice: 'Stock Inicial',
-                    stock_after_movement: productData.stock,
-                    costo_unitario_al_momento: productData.costo_unitario
-                });
-
-            if (movementError) {
-                // Idealmente aquí se haría un rollback, pero por simplicidad solo logueamos el error.
-                console.error('Product created, but failed to log initial stock:', movementError);
-                throw new Error(`Producto creado, pero falló al registrar el stock inicial: ${movementError.message}`);
-            }
+        if (error) {
+            console.error('Error creating product via RPC:', error);
+            throw new Error(`Error al crear el producto: ${error.message}`);
         }
 
         revalidatePath('/products');
         return { success: true };
 
     } catch (error: any) {
-        console.error('Error in createProduct transaction:', error);
+        console.error('Error in createProduct function:', error);
         return { error: error.message };
     }
 }
