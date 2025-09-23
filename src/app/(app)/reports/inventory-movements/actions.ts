@@ -1,9 +1,8 @@
-
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 
-export async function getInventoryMovements(filters: { productId?: number, dateRange?: { from: Date, to: Date }}) {
+export async function getInventoryMovements(filters: { tiendaId?: number, dateRange?: { from: Date, to: Date }}) {
     const supabase = createSupabaseServerClient();
     try {
         let query = supabase
@@ -15,17 +14,17 @@ export async function getInventoryMovements(filters: { productId?: number, dateR
                 stock_after_movement,
                 movement_type,
                 related_invoice,
-                products (
+                products!inner (
                     id,
                     code,
-                    description
+                    description,
+                    tienda_id
                 )
             `)
             .order('created_at', { ascending: false });
 
-        // This filtering is now handled on the client-side, but keeping it here for potential future use.
-        if (filters.productId) {
-            query = query.eq('product_id', filters.productId);
+        if (filters.tiendaId) {
+            query = query.eq('products.tienda_id', filters.tiendaId);
         }
 
         if (filters.dateRange?.from && filters.dateRange?.to) {

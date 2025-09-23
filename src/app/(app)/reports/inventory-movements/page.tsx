@@ -19,6 +19,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { Label } from '@/components/ui/label';
 
+const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
+
 interface Movement {
     id: number;
     created_at: string;
@@ -47,15 +49,26 @@ export default function InventoryMovementsPage() {
     
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [currentUser, setCurrentUser] = useState<any>(null);
 
     const [searchTerm, setSearchTerm] = useState('');
     const [dateRange, setDateRange] = useState<DateRange | undefined>();
 
-    const fetchData = async () => {
+    useEffect(() => {
+        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+        if (storedUser) {
+            setCurrentUser(JSON.parse(storedUser));
+        }
+    }, []);
+
+    const fetchData = React.useCallback(async () => {
+        if (!currentUser) return;
+
         setLoading(true);
         setError(null);
         try {
-            const movementsResult = await getInventoryMovements({});
+            const tiendaId = currentUser.role === 'Administrador' ? undefined : currentUser.tienda_id;
+            const movementsResult = await getInventoryMovements({ tiendaId });
             if (movementsResult.error) throw new Error(movementsResult.error);
             const movements = movementsResult.data || [];
             setAllMovements(movements);
@@ -65,11 +78,13 @@ export default function InventoryMovementsPage() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [currentUser]);
 
     useEffect(() => {
-        fetchData();
-    }, []);
+        if(currentUser) {
+            fetchData();
+        }
+    }, [currentUser, fetchData]);
 
     const handleFilter = () => {
         let movements = [...allMovements];
