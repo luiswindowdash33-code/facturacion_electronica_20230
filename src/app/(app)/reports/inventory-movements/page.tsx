@@ -32,6 +32,7 @@ interface Movement {
         id: number;
         code: string;
         description: string;
+        tienda_id: number | null;
     } | null;
 }
 
@@ -67,12 +68,17 @@ export default function InventoryMovementsPage() {
         setLoading(true);
         setError(null);
         try {
-            const tiendaId = currentUser.role === 'Administrador' ? undefined : currentUser.tienda_id;
-            const movementsResult = await getInventoryMovements({ tiendaId });
+            const movementsResult = await getInventoryMovements({});
             if (movementsResult.error) throw new Error(movementsResult.error);
-            const movements = movementsResult.data || [];
+            let movements = movementsResult.data || [];
+            
+            // Client-side filtering
+            if (currentUser.role !== 'Administrador' && currentUser.tienda_id) {
+                movements = movements.filter(m => m.products?.tienda_id === currentUser.tienda_id);
+            }
+
             setAllMovements(movements);
-            setFilteredMovements(movements); // Initially show all
+            setFilteredMovements(movements);
         } catch (e: any) {
             setError(e.message);
         } finally {
@@ -92,7 +98,6 @@ export default function InventoryMovementsPage() {
         // Filter by Date Range
         if (dateRange?.from) {
             const startDate = startOfDay(dateRange.from);
-            // Si no hay fecha 'to', usa el final del día de 'from'
             const endDate = dateRange.to ? endOfDay(dateRange.to) : endOfDay(dateRange.from);
 
             movements = movements.filter(m => {

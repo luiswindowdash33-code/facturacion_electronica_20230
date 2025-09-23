@@ -2,7 +2,7 @@
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 
-export async function getInventoryMovements(filters: { tiendaId?: number, dateRange?: { from: Date, to: Date }}) {
+export async function getInventoryMovements(filters: { dateRange?: { from: Date, to: Date }}) {
     const supabase = createSupabaseServerClient();
     try {
         let query = supabase
@@ -22,26 +22,6 @@ export async function getInventoryMovements(filters: { tiendaId?: number, dateRa
                 )
             `)
             .order('created_at', { ascending: false });
-
-        if (filters.tiendaId) {
-            // First, get product IDs for the given store
-            const { data: productIds, error: productError } = await supabase
-                .from('products')
-                .select('id')
-                .eq('tienda_id', filters.tiendaId);
-
-            if (productError) {
-                throw new Error(`Error fetching products for store filter: ${productError.message}`);
-            }
-
-            const ids = productIds.map(p => p.id);
-            if (ids.length > 0) {
-                query = query.in('product_id', ids);
-            } else {
-                // If the store has no products, there are no movements to show.
-                return { data: [] };
-            }
-        }
 
         if (filters.dateRange?.from && filters.dateRange?.to) {
             query = query.gte('created_at', filters.dateRange.from.toISOString())
