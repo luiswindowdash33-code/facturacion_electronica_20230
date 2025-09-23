@@ -19,8 +19,8 @@ export const supabaseClient = createClient(supabaseUrl, supabaseAnonKey);
 export function createSupabaseServerClient(useServiceKey = false) {
   if (useServiceKey) {
     if (!supabaseServiceRoleKey) {
-        console.error("ADVERTENCIA: La clave de servicio de Supabase (SUPABASE_SERVICE_ROLE_KEY) no está configurada en las variables de entorno del servidor.");
-        return createClient(supabaseUrl, supabaseAnonKey);
+      // En lugar de devolver un cliente que fallará silenciosamente, lanzamos un error claro.
+      throw new Error("ADVERTENCIA: La clave de servicio de Supabase (SUPABASE_SERVICE_ROLE_KEY) no está configurada en las variables de entorno del servidor.");
     }
     return createClient(supabaseUrl, supabaseServiceRoleKey, {
       auth: {
