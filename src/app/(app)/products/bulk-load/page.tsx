@@ -12,6 +12,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { FileUp, ListChecks, Loader2, AlertTriangle, Download, Upload, CheckCircle, RefreshCw } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { bulkUpsertProducts } from '../actions';
+import { Badge } from '@/components/ui/badge';
 
 type ProductExcelRow = {
   codigo: string;
