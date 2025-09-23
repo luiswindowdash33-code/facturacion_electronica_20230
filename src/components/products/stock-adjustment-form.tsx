@@ -8,26 +8,31 @@ import { Label } from "@/components/ui/label";
 import { DialogFooter } from "../ui/dialog";
 import { Textarea } from '../ui/textarea';
 import type { Product } from '@/app/(app)/products/page';
+import { Separator } from '../ui/separator';
 
 interface StockAdjustmentFormProps {
     product: Product | null;
-    onAdjust: (newStock: number, reason: string) => void;
+    onAdjust: (newStock: number, reason: string, newUnitCost?: number | null) => void;
     onCancel: () => void;
 }
 
 export function StockAdjustmentForm({ product, onAdjust, onCancel }: StockAdjustmentFormProps) {
     const [newStock, setNewStock] = useState('');
     const [reason, setReason] = useState('');
+    const [newUnitCost, setNewUnitCost] = useState('');
 
     useEffect(() => {
         if (product) {
             setNewStock(String(product.stock || ''));
+            setNewUnitCost(''); // Reset cost field on new product selection
+            setReason(''); // Reset reason field
         }
     }, [product]);
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        onAdjust(parseInt(newStock, 10), reason);
+        const cost = newUnitCost.trim() !== '' ? parseFloat(newUnitCost) : null;
+        onAdjust(parseInt(newStock, 10), reason, cost);
     };
 
     return (
@@ -55,9 +60,24 @@ export function StockAdjustmentForm({ product, onAdjust, onCancel }: StockAdjust
                         id="reason" 
                         value={reason}
                         onChange={(e) => setReason(e.target.value)}
-                        placeholder="Ej: Inventario inicial, merma, corrección de conteo..."
+                        placeholder="Ej: Compra según Factura F001-123, merma, inventario..."
                         required
                     />
+                </div>
+                <Separator />
+                <div className="space-y-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                    <Label htmlFor="new-unit-cost">Nuevo Costo Unitario (Opcional)</Label>
+                    <Input 
+                        id="new-unit-cost" 
+                        type="number"
+                        step="0.01"
+                        value={newUnitCost}
+                        onChange={(e) => setNewUnitCost(e.target.value)}
+                        placeholder="0.00"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                        Si está registrando una compra, ingrese aquí el nuevo costo (sin IGV) para actualizar el producto. De lo contrario, déjelo en blanco.
+                    </p>
                 </div>
             </div>
             <DialogFooter>

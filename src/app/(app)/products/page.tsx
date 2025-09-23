@@ -157,9 +157,9 @@ export default function ProductsPage() {
     }
   };
 
-  const handleAdjustStock = async (newStock: number, reason: string) => {
+  const handleAdjustStock = async (newStock: number, reason: string, newUnitCost?: number | null) => {
     if (!selectedProduct) return;
-    const result = await adjustStock(selectedProduct.id, newStock, reason);
+    const result = await adjustStock(selectedProduct.id, newStock, reason, newUnitCost);
     if (result.error) {
       toast({ variant: 'destructive', title: 'Error', description: result.error });
     } else {

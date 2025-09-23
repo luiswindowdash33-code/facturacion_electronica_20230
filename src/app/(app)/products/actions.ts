@@ -135,43 +135,21 @@ export async function deleteProduct(id: number) {
     }
 }
 
-// Ajustar stock
-export async function adjustStock(productId: number, newStock: number, reason: string) {
-    const supabase = createSupabaseServerClient(true); 
+// Ajustar stock via RPC
+export async function adjustStock(productId: number, newStock: number, reason: string, newUnitCost?: number | null) {
+    const supabase = createSupabaseServerClient(); 
     try {
-        // 1. Obtener el stock actual
-        const { data: product, error: fetchError } = await supabase
-            .from('products')
-            .select('stock, costo_unitario')
-            .eq('id', productId)
-            .single();
+        const { error } = await supabase.rpc('adjust_product_stock', {
+            p_product_id: productId,
+            p_new_stock: newStock,
+            p_reason: reason,
+            p_new_unit_cost: newUnitCost
+        });
 
-        if (fetchError) throw new Error(`No se pudo encontrar el producto: ${fetchError.message}`);
-
-        const oldStock = product.stock ?? 0;
-        const quantityChange = newStock - oldStock;
-
-        // 2. Actualizar el stock en la tabla de productos
-        const { error: updateError } = await supabase
-            .from('products')
-            .update({ stock: newStock })
-            .eq('id', productId);
-        
-        if (updateError) throw new Error(`Error al actualizar el stock del producto: ${updateError.message}`);
-
-        // 3. Registrar el movimiento en el Kardex
-        const { error: movementError } = await supabase
-            .from('inventory_movements')
-            .insert({
-                product_id: productId,
-                quantity: quantityChange,
-                movement_type: 'ajuste',
-                related_invoice: reason,
-                stock_after_movement: newStock,
-                costo_unitario_al_momento: product.costo_unitario
-            });
-
-        if (movementError) throw new Error(`Stock actualizado, pero error al registrar movimiento: ${movementError.message}`);
+        if (error) {
+            console.error('Error adjusting stock via RPC:', error);
+            throw new Error(`Error al ajustar el stock: ${error.message}`);
+        }
 
         revalidatePath('/products');
         revalidatePath('/reports/inventory-movements');
