@@ -25,6 +25,16 @@ type ProductExcelRow = {
   tienda_id: number;
 };
 
+// Helper function to normalize header names
+const normalizeHeader = (header: string) => {
+  return header
+    .toLowerCase()
+    .normalize("NFD") // Decompose accented characters
+    .replace(/[\u0300-\u036f]/g, "") // Remove diacritical marks
+    .replace(/[^a-z0-9]+/g, '_') // Replace non-alphanumeric with underscores
+    .replace(/^_|_$/g, ''); // Trim leading/trailing underscores
+};
+
 export default function BulkLoadPage() {
   const { toast } = useToast();
   const [file, setFile] = useState<File | null>(null);
@@ -52,9 +62,28 @@ export default function BulkLoadPage() {
         const workbook = XLSX.read(data, { type: 'array' });
         const sheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[sheetName];
-        const json = XLSX.utils.sheet_to_json<ProductExcelRow>(worksheet);
-        setJsonData(json);
-        toast({ title: 'Éxito', description: `${json.length} productos han sido leídos y están listos para ser cargados.` });
+
+        // Use a function to transform headers to match our expected object keys
+        const json = XLSX.utils.sheet_to_json<ProductExcelRow>(worksheet, {
+            header: 1, // Get arrays of arrays
+            transform: (value: string) => normalizeHeader(value)
+        });
+
+        // First row is headers, rest is data
+        const headers: string[] = json[0] as string[];
+        const dataRows = json.slice(1);
+        
+        const formattedJson = dataRows.map(rowArray => {
+            const rowObject: Partial<ProductExcelRow> = {};
+            headers.forEach((header, index) => {
+                // @ts-ignore
+                rowObject[header] = (rowArray as any[])[index];
+            });
+            return rowObject as ProductExcelRow;
+        });
+
+        setJsonData(formattedJson);
+        toast({ title: 'Éxito', description: `${formattedJson.length} productos han sido leídos y están listos para ser cargados.` });
       } catch (error) {
         toast({ variant: 'destructive', title: 'Error de Lectura', description: 'El archivo no tiene el formato correcto o está dañado.' });
         console.error(error);
