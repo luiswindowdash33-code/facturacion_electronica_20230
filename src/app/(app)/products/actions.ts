@@ -55,7 +55,7 @@ export async function getProducts() {
 
 // Crear un nuevo producto (Lógica corregida sin RPC problemático)
 export async function createProduct(productData: ProductPayload) {
-    const supabase = createSupabaseServerClient(true); // Usar service key para la transacción
+    const supabase = createSupabaseServerClient(); // NO usar service key para la transacción
     try {
         // 1. Insertar el nuevo producto y obtener su ID y datos
         const { data: newProduct, error: insertError } = await supabase
@@ -158,7 +158,7 @@ export async function deleteProduct(id: number) {
 
 // Ajustar stock
 export async function adjustStock(productId: number, newStock: number, reason: string) {
-    const supabase = createSupabaseServerClient(true); // Usar service key
+    const supabase = createSupabaseServerClient(); 
     try {
         // 1. Obtener el stock actual
         const { data: product, error: fetchError } = await supabase
