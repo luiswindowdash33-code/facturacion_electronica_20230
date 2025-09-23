@@ -179,7 +179,7 @@ export async function getBranchesForForm() {
 
 // Nueva función para carga masiva
 export async function bulkUpsertProducts(products: any[]) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     try {
         const { data, error } = await supabase.rpc('upsert_products_from_excel', { products_data: products });
         if (error) {
