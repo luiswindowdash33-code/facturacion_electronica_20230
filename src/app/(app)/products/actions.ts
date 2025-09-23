@@ -53,7 +53,7 @@ export async function getProducts() {
     }
 }
 
-// Crear un nuevo producto usando la función RPC
+// Crear un nuevo producto usando la función RPC y luego registrando el movimiento de inventario manualmente
 export async function createProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient();
     try {
@@ -70,37 +70,50 @@ export async function createProduct(productData: ProductPayload) {
             p_tienda_id: productData.tienda_id || null,
         };
         
-        const { error: rpcError } = await supabase.rpc('create_product', params);
+        // Paso 1: Usar la función RPC para insertar el producto
+        const { error: rpcError } = await supabase.rpc('create_product', {
+            p_code: params.p_code,
+            p_description: params.p_description,
+            p_price: params.p_price,
+            p_igv_type: params.p_igv_type,
+            p_category: params.p_category,
+            p_costo_unitario: params.p_costo_unitario,
+            p_stock: params.p_stock,
+            p_box_units: params.p_box_units,
+            p_box_price: params.p_box_price,
+            p_tienda_id: params.p_tienda_id,
+        });
 
         if (rpcError) {
             console.error('Error creating product via RPC:', rpcError);
             throw new Error(`Error al crear el producto: ${rpcError.message}`);
         }
         
-        // Dado que la RPC no devuelve el ID, buscamos el producto recién creado
+        // Paso 2: Buscar el producto recién creado para obtener su ID
         const { data: newProduct, error: findError } = await supabase
             .from('products')
             .select('id, costo_unitario')
             .eq('code', params.p_code)
-            .eq('tienda_id', params.p_tienda_id)
+            .order('created_at', { ascending: false })
+            .limit(1)
             .single();
 
         if (findError || !newProduct) {
             console.error(`Error al buscar el producto recién creado ${params.p_code}:`, findError);
             // El producto se creó, pero no podemos registrar el movimiento. Revalidamos y devolvemos éxito parcial.
             revalidatePath('/products');
-            return { success: true };
+            return { success: true, error: 'Producto creado, pero no se pudo registrar el movimiento inicial.' };
         }
         
-        // Registrar explícitamente el movimiento inicial con cantidad 0
+        // Paso 3: Registrar explícitamente el movimiento inicial con cantidad 0
         const { error: movementError } = await supabase
             .from('inventory_movements')
             .insert({
                 product_id: newProduct.id,
-                quantity: 0,
+                quantity: 0, // LÓGICA CLAVE: Cantidad es CERO para el registro inicial
                 movement_type: 'ajuste',
                 related_invoice: 'Stock Inicial',
-                stock_after_movement: params.p_stock,
+                stock_after_movement: params.p_stock, // El stock después del movimiento es el stock inicial
                 costo_unitario_al_momento: newProduct.costo_unitario
             });
         
