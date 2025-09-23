@@ -53,36 +53,63 @@ export async function getProducts() {
     }
 }
 
-// Crear un nuevo producto via RPC (Versión Definitiva)
+// Crear un nuevo producto (Lógica corregida sin RPC problemático)
 export async function createProduct(productData: ProductPayload) {
-    const supabase = createSupabaseServerClient(); 
+    const supabase = createSupabaseServerClient(true); // Usar service key para la transacción
     try {
-        const { error } = await supabase.rpc('create_product', {
-            p_code: productData.code,
-            p_description: productData.description,
-            p_price: productData.price,
-            p_igv_type: productData.igv_type,
-            p_category: productData.category,
-            p_costo_unitario: productData.costo_unitario,
-            p_stock: productData.stock,
-            p_box_units: productData.box_units,
-            p_box_price: productData.box_price,
-            p_tienda_id: productData.tienda_id
-        });
-        
-        if (error) {
-            console.error('Error creating product via RPC:', error);
-            throw new Error(`Error al crear el producto: ${error.message}`);
+        // 1. Insertar el nuevo producto y obtener su ID y datos
+        const { data: newProduct, error: insertError } = await supabase
+            .from('products')
+            .insert({
+                code: productData.code,
+                description: productData.description,
+                price: productData.price,
+                igv_type: productData.igv_type,
+                category: productData.category,
+                costo_unitario: productData.costo_unitario,
+                stock: productData.stock,
+                box_units: productData.box_units,
+                box_price: productData.box_price,
+                tienda_id: productData.tienda_id
+            })
+            .select()
+            .single();
+
+        if (insertError) {
+            console.error('Error creating product:', insertError);
+            throw new Error(`Error al crear el producto: ${insertError.message}`);
+        }
+
+        // 2. Si se proporcionó un stock inicial, registrarlo en el Kardex
+        const initialStock = productData.stock ?? 0;
+        if (initialStock > 0 && newProduct) {
+            const { error: movementError } = await supabase
+                .from('inventory_movements')
+                .insert({
+                    product_id: newProduct.id,
+                    quantity: initialStock,
+                    movement_type: 'ajuste',
+                    related_invoice: 'Stock Inicial',
+                    stock_after_movement: initialStock,
+                    costo_unitario_al_momento: productData.costo_unitario
+                });
+
+            if (movementError) {
+                // Opcional: podrías intentar borrar el producto si el movimiento falla
+                console.error('Error creating initial inventory movement:', movementError);
+                throw new Error(`Producto creado, pero falló al registrar el stock inicial: ${movementError.message}`);
+            }
         }
 
         revalidatePath('/products');
         return { success: true };
+
     } catch (error: any) {
         return { error: error.message };
     }
 }
 
-// Actualizar un producto via RPC (Versión Definitiva)
+// Actualizar un producto via RPC
 export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
     const supabase = createSupabaseServerClient();
     try {
@@ -111,7 +138,7 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
     }
 }
 
-// Borrar un producto via RPC (Versión Definitiva)
+// Borrar un producto via RPC
 export async function deleteProduct(id: number) {
     const supabase = createSupabaseServerClient();
     try {
@@ -129,21 +156,44 @@ export async function deleteProduct(id: number) {
     }
 }
 
-// Ajustar stock (Versión Definitiva)
+// Ajustar stock
 export async function adjustStock(productId: number, newStock: number, reason: string) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true); // Usar service key
     try {
-        const { error } = await supabase.rpc('adjust_product_stock', {
-            p_product_id: productId,
-            p_new_stock: newStock,
-            p_reason: reason
-        });
+        // 1. Obtener el stock actual
+        const { data: product, error: fetchError } = await supabase
+            .from('products')
+            .select('stock, costo_unitario')
+            .eq('id', productId)
+            .single();
+
+        if (fetchError) throw new Error(`No se pudo encontrar el producto: ${fetchError.message}`);
+
+        const oldStock = product.stock ?? 0;
+        const quantityChange = newStock - oldStock;
+
+        // 2. Actualizar el stock en la tabla de productos
+        const { error: updateError } = await supabase
+            .from('products')
+            .update({ stock: newStock })
+            .eq('id', productId);
         
-        if (error) {
-             console.error('Error adjusting stock via RPC:', error);
-             throw new Error(`Error en el RPC 'adjust_product_stock': ${error.message}.`);
-        }
-        
+        if (updateError) throw new Error(`Error al actualizar el stock del producto: ${updateError.message}`);
+
+        // 3. Registrar el movimiento en el Kardex
+        const { error: movementError } = await supabase
+            .from('inventory_movements')
+            .insert({
+                product_id: productId,
+                quantity: quantityChange,
+                movement_type: 'ajuste',
+                related_invoice: reason,
+                stock_after_movement: newStock,
+                costo_unitario_al_momento: product.costo_unitario
+            });
+
+        if (movementError) throw new Error(`Stock actualizado, pero error al registrar movimiento: ${movementError.message}`);
+
         revalidatePath('/products');
         return { success: true };
 
@@ -151,6 +201,7 @@ export async function adjustStock(productId: number, newStock: number, reason: s
         return { error: `Error al ajustar el stock: ${error.message}` };
     }
 }
+
 
 // Obtener todas las tiendas para el formulario
 export async function getBranchesForForm() {
