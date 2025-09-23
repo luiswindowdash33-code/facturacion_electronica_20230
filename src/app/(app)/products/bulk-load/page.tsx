@@ -17,12 +17,12 @@ type ProductExcelRow = {
   descripcion: string;
   precio_venta: number;
   tipo_afectacion_igv: string;
+  tienda_id: number;
   categoria?: string;
   costo_unitario?: number;
   stock_inicial?: number;
   unidades_caja?: number;
   precio_caja?: number;
-  tienda_id: number;
 };
 
 // Helper function to normalize header names for robust mapping
@@ -40,8 +40,10 @@ const headerMapping: { [key: string]: keyof ProductExcelRow } = {
   'codigo': 'codigo',
   'descripcion': 'descripcion',
   'costounitario': 'costo_unitario',
-  'cantidad': 'stock_inicial', // 'cantidad' in Excel maps to 'stock_inicial'
-  'precio': 'precio_venta', // 'precio' in Excel maps to 'precio_venta'
+  'stockinicial': 'stock_inicial', // 'stock_inicial' in Excel maps to 'stock_inicial'
+  'cantidad': 'stock_inicial', // Also accept 'cantidad' for stock
+  'precioventa': 'precio_venta',
+  'precio': 'precio_venta', // Also accept 'precio' for sale price
   'afectacionigv': 'tipo_afectacion_igv',
   'categoria': 'categoria',
   'preciocaja': 'precio_caja',
@@ -92,11 +94,17 @@ export default function BulkLoadPage() {
           }
           return newRow as ProductExcelRow;
         });
+        
+        // Validation check
+        const firstInvalidRow = formattedJson.find(row => !row.tienda_id || !row.codigo || !row.descripcion);
+        if (firstInvalidRow) {
+            throw new Error('Todas las filas deben tener como mínimo: código, descripción y tienda_id.');
+        }
 
         setJsonData(formattedJson);
         toast({ title: 'Éxito', description: `${formattedJson.length} productos han sido leídos y están listos para ser cargados.` });
-      } catch (error) {
-        toast({ variant: 'destructive', title: 'Error de Lectura', description: 'El archivo no tiene el formato correcto o está dañado.' });
+      } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Error de Lectura', description: error.message || 'El archivo no tiene el formato correcto o está dañado.' });
         console.error(error);
       } finally {
         setIsLoading(false);
@@ -119,7 +127,7 @@ export default function BulkLoadPage() {
         code: String(row.codigo),
         description: String(row.descripcion),
         price: Number(row.precio_venta),
-        igv_type: String(row.tipo_afectacion_igv),
+        igv_type: String(row.tipo_afectacion_igv || 'Gravado - Operación Onerosa'),
         category: row.categoria ? String(row.categoria) : null,
         costo_unitario: row.costo_unitario ? Number(row.costo_unitario) : null,
         stock: row.stock_inicial ? Number(row.stock_inicial) : 0,
@@ -160,8 +168,8 @@ export default function BulkLoadPage() {
               codigo: "PROD001",
               descripcion: "Producto de Ejemplo 1",
               costo_unitario: 80.00,
-              cantidad: 100, // Stock Inicial
-              precio: 120.50, // Precio de Venta
+              stock_inicial: 100,
+              precio_venta: 120.50,
               afectacion_igv: "Gravado - Operación Onerosa",
               categoria: "Ejemplo",
               precio_caja: 1400.00,
@@ -188,9 +196,10 @@ export default function BulkLoadPage() {
         <AlertDescription>
             <ol className="list-decimal list-inside space-y-1 mt-2">
                 <li>Descargue la plantilla de Excel para asegurarse de que el formato es correcto.</li>
-                <li>Llene el archivo con los datos de sus productos. Las columnas `codigo`, `descripcion`, `precio`, `afectacion_igv` y `tienda_id` son obligatorias. La columna `cantidad` se usará como stock inicial.</li>
+                <li>Llene el archivo con los datos de sus productos. Las columnas `codigo`, `descripcion`, `precio_venta` y `tienda_id` son obligatorias.</li>
+                <li>La columna `stock_inicial` se usará para el inventario inicial del producto.</li>
                 <li>Seleccione el archivo, haga clic en "Procesar Archivo" y revise los datos.</li>
-                <li>Una vez verificado, haga clic en "Cargar Productos" para importararlos al sistema.</li>
+                <li>Una vez verificado, haga clic en "Cargar Productos" para importarlos al sistema.</li>
             </ol>
         </AlertDescription>
       </Alert>
@@ -241,7 +250,7 @@ export default function BulkLoadPage() {
                       <TableCell>{row.descripcion}</TableCell>
                       <TableCell>{row.precio_venta}</TableCell>
                       <TableCell>{row.stock_inicial || 0}</TableCell>
-                       <TableCell>{row.tienda_id}</TableCell>
+                      <TableCell>{row.tienda_id}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
