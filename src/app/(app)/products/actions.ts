@@ -176,3 +176,23 @@ export async function getBranchesForForm() {
     return { error: `Error al obtener las tiendas: ${error.message}` };
   }
 }
+
+// Nueva función para carga masiva
+export async function bulkUpsertProducts(products: any[]) {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { data, error } = await supabase.rpc('upsert_products_from_excel', { products_data: products });
+        if (error) {
+            console.error('Error in bulkUpsertProducts RPC:', error);
+            throw new Error(`Error al procesar la carga masiva: ${error.message}`);
+        }
+
+        revalidatePath('/products');
+        revalidatePath('/reports/inventory-movements');
+        return { data };
+
+    } catch(error: any) {
+        console.error('Error in bulkUpsertProducts function:', error);
+        return { error: error.message };
+    }
+}

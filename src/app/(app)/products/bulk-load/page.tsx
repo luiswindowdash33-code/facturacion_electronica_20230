@@ -9,9 +9,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { FileUp, ListChecks, Loader2, AlertTriangle, Download, Upload } from 'lucide-react';
+import { FileUp, ListChecks, Loader2, AlertTriangle, Download, Upload, CheckCircle, RefreshCw } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { createProduct, ProductPayload } from '../actions';
+import { bulkUpsertProducts } from '../actions';
 
 type ProductExcelRow = {
   codigo: string;
@@ -21,30 +21,29 @@ type ProductExcelRow = {
   tienda_id: number;
   categoria?: string;
   costo_unitario?: number;
-  stock_inicial?: number;
+  stock?: number;
   unidades_caja?: number;
   precio_caja?: number;
 };
 
-// Helper function to normalize header names for robust mapping
 const normalizeHeader = (header: string) => {
   return header
     .toLowerCase()
-    .normalize("NFD") // Decompose accented characters
-    .replace(/[\u0300-\u036f]/g, "") // Remove diacritical marks
-    .replace(/_/g, " ") // replace underscores with spaces
-    .replace(/\s+/g, '') // remove spaces
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/_/g, " ")
+    .replace(/\s+/g, '');
 };
 
-// Maps normalized headers to our desired object keys
 const headerMapping: { [key: string]: keyof ProductExcelRow } = {
   'codigo': 'codigo',
   'descripcion': 'descripcion',
   'costounitario': 'costo_unitario',
-  'stockinicial': 'stock_inicial', // 'stock_inicial' in Excel maps to 'stock_inicial'
-  'cantidad': 'stock_inicial', // Also accept 'cantidad' for stock
+  'stock': 'stock',
+  'stockinicial': 'stock',
+  'cantidad': 'stock',
   'precioventa': 'precio_venta',
-  'precio': 'precio_venta', // Also accept 'precio' for sale price
+  'precio': 'precio_venta',
   'afectacionigv': 'tipo_afectacion_igv',
   'categoria': 'categoria',
   'preciocaja': 'precio_caja',
@@ -58,11 +57,13 @@ export default function BulkLoadPage() {
   const [jsonData, setJsonData] = useState<ProductExcelRow[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  
+  const [uploadResults, setUploadResults] = useState<any[]>([]);
+
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.files) {
       setFile(event.target.files[0]);
       setJsonData([]);
+      setUploadResults([]);
     }
   };
 
@@ -80,7 +81,6 @@ export default function BulkLoadPage() {
         const sheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[sheetName];
         
-        // Let xlsx library convert sheet to JSON objects directly
         const rawJson = XLSX.utils.sheet_to_json<any>(worksheet);
 
         const formattedJson = rawJson.map(row => {
@@ -96,10 +96,9 @@ export default function BulkLoadPage() {
           return newRow as ProductExcelRow;
         });
         
-        // Validation check
-        const firstInvalidRow = formattedJson.find(row => !row.codigo || !row.descripcion || !row.precio_venta || !row.tienda_id);
+        const firstInvalidRow = formattedJson.find(row => !row.codigo || !row.tienda_id);
         if (firstInvalidRow) {
-            throw new Error('Todas las filas deben tener como mínimo: código, descripción, precio_venta y tienda_id.');
+            throw new Error('Todas las filas deben tener como mínimo: `código` y `tienda_id`.');
         }
 
         setJsonData(formattedJson);
@@ -120,47 +119,32 @@ export default function BulkLoadPage() {
       return;
     }
     setIsUploading(true);
-    let successCount = 0;
-    let errorCount = 0;
+    setUploadResults([]);
 
-    for (const row of jsonData) {
-      const productPayload: ProductPayload = {
-        code: String(row.codigo),
-        description: String(row.descripcion),
-        price: Number(row.precio_venta),
-        igv_type: String(row.tipo_afectacion_igv || 'Gravado - Operación Onerosa'),
-        category: row.categoria ? String(row.categoria) : null,
-        costo_unitario: row.costo_unitario ? Number(row.costo_unitario) : null,
-        stock: row.stock_inicial ? Number(row.stock_inicial) : 0,
-        box_units: row.unidades_caja ? Number(row.unidades_caja) : null,
-        box_price: row.precio_caja ? Number(row.precio_caja) : null,
-        tienda_id: Number(row.tienda_id),
-      };
-      
-      const result = await createProduct(productPayload);
-      if (result.success) {
-        successCount++;
-      } else {
-        errorCount++;
-        console.error(`Error al cargar producto ${row.codigo}:`, result.error);
-        toast({
-          variant: 'destructive',
-          title: `Error al cargar ${row.codigo}`,
-          description: result.error,
-        });
-      }
-    }
-
-    setIsUploading(false);
-    toast({
-      title: 'Carga Completada',
-      description: `${successCount} productos cargados exitosamente. ${errorCount} errores.`,
-    });
+    const productsToUpsert = jsonData.map(row => ({
+      code: String(row.codigo),
+      description: row.descripcion ? String(row.descripcion) : null,
+      price: row.precio_venta ? Number(row.precio_venta) : null,
+      igv_type: row.tipo_afectacion_igv ? String(row.tipo_afectacion_igv) : 'Gravado - Operación Onerosa',
+      category: row.categoria ? String(row.categoria) : null,
+      costo_unitario: row.costo_unitario ? Number(row.costo_unitario) : null,
+      stock_change: row.stock ? Number(row.stock) : 0, // This is the change/initial amount
+      box_units: row.unidades_caja ? Number(row.unidades_caja) : null,
+      box_price: row.precio_caja ? Number(row.precio_caja) : null,
+      tienda_id: Number(row.tienda_id),
+    }));
     
-    if (errorCount === 0) {
-      setJsonData([]);
-      setFile(null);
+    const result = await bulkUpsertProducts(productsToUpsert);
+
+    if (result.error) {
+      toast({ variant: 'destructive', title: 'Error en Carga Masiva', description: result.error });
+      setUploadResults([{ code: 'GENERAL', status: 'ERROR', message: result.error }]);
+    } else {
+      toast({ title: 'Carga Completada', description: 'El proceso de carga masiva ha finalizado. Revise los resultados.' });
+      setUploadResults(result.data || []);
     }
+    
+    setIsUploading(false);
   };
   
   const handleDownloadTemplate = () => {
@@ -169,7 +153,7 @@ export default function BulkLoadPage() {
               codigo: "PROD001",
               descripcion: "Producto de Ejemplo 1",
               costo_unitario: 80.00,
-              stock_inicial: 100,
+              stock: 10,
               precio_venta: 120.50,
               afectacion_igv: "Gravado - Operación Onerosa",
               categoria: "Ejemplo",
@@ -187,8 +171,8 @@ export default function BulkLoadPage() {
   return (
     <div className="flex flex-col gap-6 p-4 md:p-8">
       <header>
-        <h1 className="text-3xl font-bold tracking-tight">Carga Masiva de Productos</h1>
-        <p className="text-muted-foreground">Añade productos a tu catálogo subiendo un archivo Excel.</p>
+        <h1 className="text-3xl font-bold tracking-tight">Carga y Actualización Masiva</h1>
+        <p className="text-muted-foreground">Crea nuevos productos o actualiza el stock y precios de existentes.</p>
       </header>
       
       <Alert>
@@ -196,11 +180,10 @@ export default function BulkLoadPage() {
         <AlertTitle>Instrucciones</AlertTitle>
         <AlertDescription>
             <ol className="list-decimal list-inside space-y-1 mt-2">
-                <li>Descargue la plantilla de Excel para asegurarse de que el formato es correcto.</li>
-                <li>Llene el archivo con los datos de sus productos. Las columnas `codigo`, `descripcion`, `precio_venta` y `tienda_id` son obligatorias.</li>
-                <li>La columna `stock_inicial` se usará para el inventario inicial del producto.</li>
-                <li>Seleccione el archivo, haga clic en "Procesar Archivo" y revise los datos.</li>
-                <li>Una vez verificado, haga clic en "Cargar Productos" para importarlos al sistema.</li>
+                <li>Descargue la plantilla. Las columnas `codigo` y `tienda_id` son **obligatorias**.</li>
+                <li>Llene el archivo. Si un producto (código + tienda) ya existe, se **actualizará**. Si no, se **creará**.</li>
+                <li>La columna `stock` representa la cantidad a **añadir** al stock actual. Para productos nuevos, es el stock inicial.</li>
+                <li>Al subir el archivo, revise los datos y luego haga clic en "Cargar y Actualizar" para procesar.</li>
             </ol>
         </AlertDescription>
       </Alert>
@@ -229,7 +212,7 @@ export default function BulkLoadPage() {
       {jsonData.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Paso 2: Revisar y Cargar Productos</CardTitle>
+            <CardTitle>Paso 2: Revisar y Cargar</CardTitle>
             <CardDescription>Verifique los datos leídos del archivo. Si todo es correcto, proceda con la carga.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -240,7 +223,7 @@ export default function BulkLoadPage() {
                     <TableHead>Código</TableHead>
                     <TableHead>Descripción</TableHead>
                     <TableHead>Precio Venta</TableHead>
-                    <TableHead>Stock Inicial</TableHead>
+                    <TableHead>Stock a Añadir</TableHead>
                     <TableHead>Tienda ID</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -250,7 +233,7 @@ export default function BulkLoadPage() {
                       <TableCell>{row.codigo}</TableCell>
                       <TableCell>{row.descripcion}</TableCell>
                       <TableCell>{row.precio_venta}</TableCell>
-                      <TableCell>{row.stock_inicial || 0}</TableCell>
+                      <TableCell>{row.stock || 0}</TableCell>
                       <TableCell>{row.tienda_id}</TableCell>
                     </TableRow>
                   ))}
@@ -259,10 +242,42 @@ export default function BulkLoadPage() {
             </div>
              <Button onClick={handleUpload} disabled={isUploading} className="w-full sm:w-auto">
                 {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4" />}
-                Cargar {jsonData.length} Productos
+                Cargar y Actualizar {jsonData.length} Productos
             </Button>
           </CardContent>
         </Card>
+      )}
+
+      {uploadResults.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Resultados de la Carga</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Código</TableHead>
+                    <TableHead>Estado</TableHead>
+                    <TableHead>Mensaje</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {uploadResults.map((res, i) => (
+                    <TableRow key={i}>
+                      <TableCell>{res.upserted_code}</TableCell>
+                      <TableCell>
+                        {res.status === 'UPDATED' && <Badge variant="outline" className="text-blue-600 border-blue-200"><RefreshCw className="mr-2 h-3 w-3"/>Actualizado</Badge>}
+                        {res.status === 'CREATED' && <Badge variant="outline" className="text-green-600 border-green-200"><CheckCircle className="mr-2 h-3 w-3"/>Creado</Badge>}
+                        {res.status === 'ERROR' && <Badge variant="destructive"><AlertTriangle className="mr-2 h-3 w-3"/>Error</Badge>}
+                      </TableCell>
+                      <TableCell>{res.message}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
       )}
     </div>
   );
