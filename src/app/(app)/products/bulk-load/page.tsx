@@ -25,14 +25,28 @@ type ProductExcelRow = {
   tienda_id: number;
 };
 
-// Helper function to normalize header names
+// Helper function to normalize header names for robust mapping
 const normalizeHeader = (header: string) => {
   return header
     .toLowerCase()
     .normalize("NFD") // Decompose accented characters
     .replace(/[\u0300-\u036f]/g, "") // Remove diacritical marks
-    .replace(/[^a-z0-9]+/g, '_') // Replace non-alphanumeric with underscores
-    .replace(/^_|_$/g, ''); // Trim leading/trailing underscores
+    .replace(/_/g, " ") // replace underscores with spaces
+    .replace(/\s+/g, '') // remove spaces
+};
+
+// Maps normalized headers to our desired object keys
+const headerMapping: { [key: string]: keyof ProductExcelRow } = {
+  'codigo': 'codigo',
+  'descripcion': 'descripcion',
+  'costounitario': 'costo_unitario',
+  'cantidad': 'stock_inicial', // 'cantidad' in Excel maps to 'stock_inicial'
+  'precio': 'precio_venta', // 'precio' in Excel maps to 'precio_venta'
+  'afectacionigv': 'tipo_afectacion_igv',
+  'categoria': 'categoria',
+  'preciocaja': 'precio_caja',
+  'unidadescaja': 'unidades_caja',
+  'tiendaid': 'tienda_id'
 };
 
 export default function BulkLoadPage() {
@@ -62,24 +76,21 @@ export default function BulkLoadPage() {
         const workbook = XLSX.read(data, { type: 'array' });
         const sheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[sheetName];
-
-        // Use a function to transform headers to match our expected object keys
-        const json = XLSX.utils.sheet_to_json<ProductExcelRow>(worksheet, {
-            header: 1, // Get arrays of arrays
-            transform: (value: string) => normalizeHeader(value)
-        });
-
-        // First row is headers, rest is data
-        const headers: string[] = json[0] as string[];
-        const dataRows = json.slice(1);
         
-        const formattedJson = dataRows.map(rowArray => {
-            const rowObject: Partial<ProductExcelRow> = {};
-            headers.forEach((header, index) => {
-                // @ts-ignore
-                rowObject[header] = (rowArray as any[])[index];
-            });
-            return rowObject as ProductExcelRow;
+        // Let xlsx library convert sheet to JSON objects directly
+        const rawJson = XLSX.utils.sheet_to_json<any>(worksheet);
+
+        const formattedJson = rawJson.map(row => {
+          const newRow: Partial<ProductExcelRow> = {};
+          for (const rawHeader in row) {
+            const normalized = normalizeHeader(rawHeader);
+            const mappedKey = headerMapping[normalized];
+            if (mappedKey) {
+              // @ts-ignore
+              newRow[mappedKey] = row[rawHeader];
+            }
+          }
+          return newRow as ProductExcelRow;
         });
 
         setJsonData(formattedJson);
@@ -105,16 +116,16 @@ export default function BulkLoadPage() {
 
     for (const row of jsonData) {
       const productPayload: ProductPayload = {
-        code: row.codigo,
-        description: row.descripcion,
-        price: row.precio_venta,
-        igv_type: row.tipo_afectacion_igv,
-        category: row.categoria,
-        costo_unitario: row.costo_unitario,
-        stock: row.stock_inicial,
-        box_units: row.unidades_caja,
-        box_price: row.precio_caja,
-        tienda_id: row.tienda_id,
+        code: String(row.codigo),
+        description: String(row.descripcion),
+        price: Number(row.precio_venta),
+        igv_type: String(row.tipo_afectacion_igv),
+        category: row.categoria ? String(row.categoria) : null,
+        costo_unitario: row.costo_unitario ? Number(row.costo_unitario) : null,
+        stock: row.stock_inicial ? Number(row.stock_inicial) : 0,
+        box_units: row.unidades_caja ? Number(row.unidades_caja) : null,
+        box_price: row.precio_caja ? Number(row.precio_caja) : null,
+        tienda_id: Number(row.tienda_id),
       };
       
       const result = await createProduct(productPayload);
@@ -123,6 +134,11 @@ export default function BulkLoadPage() {
       } else {
         errorCount++;
         console.error(`Error al cargar producto ${row.codigo}:`, result.error);
+        toast({
+          variant: 'destructive',
+          title: `Error al cargar ${row.codigo}`,
+          description: result.error,
+        });
       }
     }
 
@@ -131,8 +147,11 @@ export default function BulkLoadPage() {
       title: 'Carga Completada',
       description: `${successCount} productos cargados exitosamente. ${errorCount} errores.`,
     });
-    setJsonData([]);
-    setFile(null);
+    
+    if (errorCount === 0) {
+      setJsonData([]);
+      setFile(null);
+    }
   };
   
   const handleDownloadTemplate = () => {
@@ -140,13 +159,13 @@ export default function BulkLoadPage() {
           {
               codigo: "PROD001",
               descripcion: "Producto de Ejemplo 1",
-              precio_venta: 120.50,
-              tipo_afectacion_igv: "Gravado - Operación Onerosa",
-              categoria: "Ejemplo",
               costo_unitario: 80.00,
-              stock_inicial: 100,
-              unidades_caja: 12,
+              cantidad: 100, // Stock Inicial
+              precio: 120.50, // Precio de Venta
+              afectacion_igv: "Gravado - Operación Onerosa",
+              categoria: "Ejemplo",
               precio_caja: 1400.00,
+              unidades_caja: 12,
               tienda_id: 1,
           }
       ];
@@ -169,7 +188,7 @@ export default function BulkLoadPage() {
         <AlertDescription>
             <ol className="list-decimal list-inside space-y-1 mt-2">
                 <li>Descargue la plantilla de Excel para asegurarse de que el formato es correcto.</li>
-                <li>Llene el archivo con los datos de sus productos. Las columnas `codigo`, `descripcion`, `precio_venta`, `tipo_afectacion_igv` y `tienda_id` son obligatorias.</li>
+                <li>Llene el archivo con los datos de sus productos. Las columnas `codigo`, `descripcion`, `precio`, `afectacion_igv` y `tienda_id` son obligatorias. La columna `cantidad` se usará como stock inicial.</li>
                 <li>Seleccione el archivo, haga clic en "Procesar Archivo" y revise los datos.</li>
                 <li>Una vez verificado, haga clic en "Cargar Productos" para importararlos al sistema.</li>
             </ol>
@@ -210,8 +229,8 @@ export default function BulkLoadPage() {
                   <TableRow>
                     <TableHead>Código</TableHead>
                     <TableHead>Descripción</TableHead>
-                    <TableHead>Precio</TableHead>
-                    <TableHead>Stock</TableHead>
+                    <TableHead>Precio Venta</TableHead>
+                    <TableHead>Stock Inicial</TableHead>
                     <TableHead>Tienda ID</TableHead>
                   </TableRow>
                 </TableHeader>
