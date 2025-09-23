@@ -10,10 +10,9 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { PlusCircle, FilePenLine, Trash2, Loader2, PackageSearch, AlertTriangle, SlidersHorizontal, Upload } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { getProducts, createProduct, updateProduct, deleteProduct, getBranchesForForm, ProductPayload } from "./actions";
+import { getProducts, createProduct, updateProduct, deleteProduct, getBranchesForForm, ProductPayload, adjustStock } from "./actions";
 import { ProductForm } from "@/components/products/product-form";
 import { StockAdjustmentForm } from "@/components/products/stock-adjustment-form";
-import { adjustStock } from "./actions";
 import type { Branch } from "../empresas/page";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
