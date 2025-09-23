@@ -55,7 +55,7 @@ export async function getProducts() {
 
 // Crear un nuevo producto usando la función RPC mejorada que devuelve el ID y crea el movimiento.
 export async function createProduct(productData: ProductPayload) {
-    const supabase = createSupabaseServerClient(true);
+    const supabase = createSupabaseServerClient(); // Usar el cliente normal, sin clave de servicio
     try {
         const params = {
             p_code: productData.code,
@@ -70,6 +70,7 @@ export async function createProduct(productData: ProductPayload) {
             p_tienda_id: productData.tienda_id || null,
         };
         
+        // Llamar a la función RPC que ahora hace todo el trabajo.
         const { error } = await supabase.rpc('create_product', params);
 
         if (error) {
