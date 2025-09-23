@@ -243,12 +243,7 @@ export default function InventoryMovementsPage() {
                                     filteredMovements.map((movement) => {
                                         const config = movementTypeConfig[movement.movement_type] || { label: movement.movement_type, icon: FileText, color: "text-gray-500", badge: "bg-gray-100" };
                                         
-                                        const isInitialStock = movement.movement_type === 'ajuste' && movement.related_invoice === 'Stock Inicial';
-                                        
-                                        // ** LA CORRECCIÓN CLAVE ESTÁ AQUÍ **
-                                        // Forzamos la cantidad a 0 si es un movimiento de stock inicial.
-                                        const displayQuantity = isInitialStock ? 0 : movement.quantity;
-
+                                        const displayQuantity = movement.quantity;
                                         const isOutgoing = displayQuantity < 0;
 
                                         return (

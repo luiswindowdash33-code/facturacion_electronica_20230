@@ -58,7 +58,9 @@ export async function createProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient();
     try {
         const initialStock = productData.stock || 0;
-        const params = {
+        
+        // Llamada a la función RPC existente para crear el producto.
+        const { error: rpcError } = await supabase.rpc('create_product', {
             p_code: productData.code,
             p_description: productData.description,
             p_price: productData.price,
@@ -69,55 +71,13 @@ export async function createProduct(productData: ProductPayload) {
             p_box_units: productData.box_units || null,
             p_box_price: productData.box_price || null,
             p_tienda_id: productData.tienda_id || null,
-        };
-
-        // Paso 1: Llamar a la función RPC existente para crear el producto.
-        // No esperamos que devuelva nada.
-        const { error: rpcError } = await supabase.rpc('create_product', params);
+        });
 
         if (rpcError) {
             console.error('Error creating product via RPC:', rpcError);
             throw new Error(`Error al crear el producto: ${rpcError.message}`);
         }
         
-        // Paso 2: Buscar el producto que acabamos de crear por su código para obtener el ID.
-        // Esto es necesario porque la función RPC no devuelve el ID.
-        const { data: newProduct, error: findError } = await supabase
-            .from('products')
-            .select('id')
-            .eq('code', productData.code)
-            .order('id', { ascending: false })
-            .limit(1)
-            .single();
-
-        if (findError || !newProduct) {
-             console.warn('Producto creado, pero no se pudo encontrar para registrar el movimiento de Kardex. Esto puede ser normal si el trigger ya lo hace.');
-             revalidatePath('/products');
-             revalidatePath('/reports/inventory-movements');
-             return { success: true };
-        }
-
-        const newProductId = newProduct.id;
-
-        // Paso 3: Registrar explícitamente el movimiento inicial con la lógica correcta.
-        // Esto es para asegurar que exista un movimiento con Cantidad = 0.
-        // El trigger de la BD puede crear otro, pero la UI filtrará para mostrar el correcto.
-        const { error: movementError } = await supabase
-            .from('inventory_movements')
-            .insert({
-                product_id: newProductId,
-                quantity: 0, 
-                movement_type: 'ajuste',
-                related_invoice: 'Stock Inicial',
-                stock_after_movement: initialStock,
-                costo_unitario_al_momento: productData.costo_unitario
-            });
-        
-        if (movementError) {
-            // El producto se creó, pero el movimiento falló. No es crítico, lo registramos.
-            console.warn(`Producto creado con ID ${newProductId}, pero falló el registro de movimiento inicial (quantity 0): ${movementError.message}`);
-        }
-
         revalidatePath('/products');
         revalidatePath('/reports/inventory-movements');
         return { success: true };
