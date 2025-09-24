@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -7,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Loader2, PackageSearch } from 'lucide-react';
-import { getProducts } from '@/app/(app)/products/actions';
+import { getProducts } from '@/app/(app)/products/queries'; // <-- CAMBIO: Importar desde el nuevo archivo
 import type { Product } from '@/app/(app)/products/page';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';

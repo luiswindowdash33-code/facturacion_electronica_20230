@@ -17,42 +17,6 @@ export type ProductPayload = {
     tienda_id?: number | null;
 };
 
-// Obtener todos los productos
-export async function getProducts() {
-    const supabase = createSupabaseServerClient(); // CORREGIDO: Eliminado el 'true'
-    try {
-        const { data, error } = await supabase
-            .from('products')
-            .select(`
-                id,
-                code,
-                description,
-                price,
-                costo_unitario,
-                stock,
-                igv_type,
-                category,
-                box_units,
-                box_price,
-                tienda_id,
-                empresas (
-                    id,
-                    name
-                )
-            `)
-            .order('id', { ascending: false });
-
-        if (error) {
-            console.error('Error fetching products:', error);
-            throw new Error(`Error al obtener los productos: ${error.message}`);
-        }
-        
-        return { data: data || [], error: null };
-    } catch (error: any) {
-        return { data: [], error: `Ocurrió un error inesperado en el servidor.` };
-    }
-}
-
 // Crear un nuevo producto usando la función RPC
 export async function createProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient(true); // Usar service key
