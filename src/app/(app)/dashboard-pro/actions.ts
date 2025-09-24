@@ -8,16 +8,17 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const startDate = startOfDay(dateRange.from).toISOString();
     const endDate = endOfDay(dateRange.to).toISOString();
     
-    // 1. Obtener todos los comprobantes (fuente principal para ventas)
+    // 1. Obtener todos los comprobantes de venta (facturas, boletas, notas de crédito)
     const { data: invoices, error: invoicesError } = await supabase
         .from('FACTURACION SUNAT')
-        .select('serie_correlativo, fecha_emision, tipo_comprobante, subtotal, total')
+        .select('serie_correlativo, fecha_emision, tipo_comprobante, subtotal')
         .gte('fecha_emision', startDate)
         .lte('fecha_emision', endDate);
     
     if (invoicesError) throw new Error(`Error al obtener comprobantes: ${invoicesError.message}`);
     
     if (!invoices || invoices.length === 0) {
+        // Si no hay facturas, no hay ventas ni ganancias.
         return {
             products: [],
             kpis: { totalSales: 0, grossProfit: 0, profitMargin: 0 },
@@ -25,43 +26,45 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         };
     }
 
-    // 2. Calcular Ventas Totales directamente de los comprobantes (usando subtotal para no incluir IGV)
-    const totalSalesFromInvoices = invoices.reduce((acc: number, inv: any) => {
-        const sign = inv.tipo_comprobante === '07' ? -1 : 1;
+    // 2. Calcular Ventas Totales (Ingresos Brutos sin IGV)
+    const totalSales = invoices.reduce((acc: number, inv: any) => {
+        const sign = inv.tipo_comprobante === '07' ? -1 : 1; // Restar notas de crédito
         return acc + (inv.subtotal || 0) * sign;
     }, 0);
-
-    const invoiceSerials = invoices.map((inv: any) => inv.serie_correlativo);
     
-    // 3. Obtener el detalle de todos los productos vendidos en esas facturas
-    const { data: allInvoiceItems, error: invoiceItemsError } = await supabase
-        .from('DETALLE_PRODUCTOS')
-        .select('serie_correlativo_factura, total_linea, cantidad, descripcion_producto, codigo_producto')
-        .in('serie_correlativo_factura', invoiceSerials);
+    const invoiceSerials = invoices.map((inv: any) => inv.serie_correlativo);
 
-    if (invoiceItemsError) throw new Error(`Error al obtener detalles de facturas: ${invoiceItemsError.message}`);
-
-    // 4. Obtener los movimientos del kardex para encontrar los costos
-    const { data: allMovements, error: movementsError } = await supabase
+    // 3. Obtener el costo de los productos vendidos desde el Kardex
+    const { data: movements, error: movementsError } = await supabase
         .from('inventory_movements')
-        .select('related_invoice, product_id, costo_unitario_al_momento, quantity')
+        .select('related_invoice, costo_unitario_al_momento, quantity, product_id')
         .in('related_invoice', invoiceSerials)
-        .or('movement_type.eq.venta,movement_type.eq.devolucion');
+        .or('movement_type.eq.venta,movement_type.eq.devolucion'); // Solo movimientos de venta o devolución
 
     if (movementsError) throw new Error(`Error al obtener movimientos de inventario: ${movementsError.message}`);
 
-    // 5. Obtener información de los productos para categorización
+    // 4. Obtener todos los detalles de productos vendidos en esas facturas
+    const { data: allInvoiceItems, error: itemsError } = await supabase
+        .from('DETALLE_PRODUCTOS')
+        .select('serie_correlativo_factura, codigo_producto, descripcion_producto, total_linea, cantidad')
+        .in('serie_correlativo_factura', invoiceSerials);
+    
+    if (itemsError) throw new Error(`Error al obtener detalles de productos: ${itemsError.message}`);
+    
+    // 5. Obtener datos de productos para la categoría
     const productCodes = allInvoiceItems ? [...new Set(allInvoiceItems.map((i: any) => i.codigo_producto).filter(Boolean))] : [];
     let productMap = new Map();
-    if (productCodes.length > 0) {
+    if(productCodes.length > 0) {
         const { data: productsData, error: productsError } = await supabase
             .from('products')
             .select('id, code, description, category')
             .in('code', productCodes);
+
         if (productsError) throw new Error(`Error al obtener productos: ${productsError.message}`);
         productMap = new Map(productsData.map((p: any) => [p.code, p]));
     }
-    
+
+
     const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number } } = {};
     const salesByDay: { [key: string]: { sales: number, profit: number } } = {};
     const invoiceMap = new Map(invoices.map((inv: any) => [inv.serie_correlativo, inv]));
@@ -78,12 +81,10 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         const sign = isCreditNote ? -1 : 1;
         
         const productInfo = productMap.get(item.codigo_producto);
-        if (!productInfo) continue;
+        const productId = productInfo?.id;
+
+        if (!productId) continue;
         
-        // Encontrar el movimiento de kardex para este item específico
-        const movement = (allMovements || []).find((m: any) => m.related_invoice === invoice.serie_correlativo && m.product_id === productInfo.id);
-        
-        const productId = productInfo.id;
         if (!productAnalysis[productId]) {
             productAnalysis[productId] = { 
                 description: productInfo.description, 
@@ -94,30 +95,32 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             };
         }
 
-        const revenue = item.total_linea || 0; // Ingreso (sin IGV) de la línea del producto
+        const revenue = item.total_linea || 0;
+        
+        // Encontrar el costo de este item específico en el Kardex
+        const movement = (movements || []).find((m: any) => m.related_invoice === invoice.serie_correlativo && m.product_id === productId);
         const costOfGoodsSold = movement ? (movement.costo_unitario_al_momento || 0) * Math.abs(movement.quantity) : 0;
-        const profit = revenue - costOfGoodsSold;
         
         productAnalysis[productId].totalRevenue += revenue * sign;
         productAnalysis[productId].totalCost += costOfGoodsSold * sign;
         productAnalysis[productId].totalSold += item.cantidad * sign;
-
+        
         salesByDay[day].sales += revenue * sign;
-        salesByDay[day].profit += profit * sign;
+        salesByDay[day].profit += (revenue - costOfGoodsSold) * sign;
     }
-    
+
     const processedProducts = Object.values(productAnalysis).map(data => ({
         ...data,
         grossProfit: data.totalRevenue - data.totalCost,
     }));
-    
+
     // Sumar las ganancias de todos los productos para obtener la Ganancia Bruta total
     const grossProfit = processedProducts.reduce((sum, p) => sum + p.grossProfit, 0);
-    const profitMargin = totalSalesFromInvoices > 0 ? (grossProfit / totalSalesFromInvoices) * 100 : 0;
+    const profitMargin = totalSales > 0 ? (grossProfit / totalSales) * 100 : 0;
     
     return {
         products: processedProducts,
-        kpis: { totalSales: totalSalesFromInvoices, grossProfit, profitMargin },
+        kpis: { totalSales, grossProfit, profitMargin },
         salesByDay,
     };
 }
