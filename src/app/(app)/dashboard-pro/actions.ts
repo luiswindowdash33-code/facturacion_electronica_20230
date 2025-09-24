@@ -10,7 +10,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     
     const { data: invoices, error: invoicesError } = await supabase
         .from('FACTURACION SUNAT')
-        .select('serie_correlativo, fecha_emision, tipo_comprobante')
+        .select('serie_correlativo, fecha_emision, tipo_comprobante, subtotal, total')
         .gte('fecha_emision', startDate)
         .lte('fecha_emision', endDate);
     
@@ -22,6 +22,12 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             salesByDay: {},
         };
     }
+
+    const totalSalesFromInvoices = invoices.reduce((acc: number, inv: any) => {
+        const sign = inv.tipo_comprobante === '07' ? -1 : 1;
+        // Usamos subtotal que es el valor sin IGV, como lo espera el KPI
+        return acc + (inv.subtotal || 0) * sign;
+    }, 0);
 
     const invoiceSerials = invoices.map((inv: any) => inv.serie_correlativo);
 
@@ -40,7 +46,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
     if (movementsError) throw new Error(`Error al obtener movimientos de inventario: ${movementsError.message}`);
 
-    const productCodes = allInvoiceItems ? [...new Set(allInvoiceItems.map((i: any) => i.codigo_producto).filter(code => code))] : [];
+    const productCodes = allInvoiceItems ? [...new Set(allInvoiceItems.map((i: any) => i.codigo_producto).filter(Boolean))] : [];
     let productMap = new Map();
     if (productCodes.length > 0) {
         const { data: productsData, error: productsError } = await supabase
@@ -53,44 +59,44 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     
     const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number } } = {};
     const salesByDay: { [key: string]: { sales: number, profit: number } } = {};
+    const invoiceMap = new Map(invoices.map((inv: any) => [inv.serie_correlativo, inv]));
 
-    for (const invoice of invoices) {
+    for (const item of allInvoiceItems) {
+        const invoice = invoiceMap.get(item.serie_correlativo_factura);
+        if (!invoice) continue;
+
         const day = format(new Date(invoice.fecha_emision), 'yyyy-MM-dd');
         if (!salesByDay[day]) salesByDay[day] = { sales: 0, profit: 0 };
         
         const isCreditNote = invoice.tipo_comprobante === '07';
         const sign = isCreditNote ? -1 : 1;
-
-        const itemsForInvoice = allInvoiceItems.filter((i: any) => i.serie_correlativo_factura === invoice.serie_correlativo);
         
-        for (const item of itemsForInvoice) {
-            const productInfo = productMap.get(item.codigo_producto);
-            if (!productInfo) continue;
-            
-            const movement = allMovements.find((m: any) => m.related_invoice === invoice.serie_correlativo && m.product_id === productInfo.id);
-            
-            const productId = productInfo.id;
-            if (!productAnalysis[productId]) {
-                productAnalysis[productId] = { 
-                    description: productInfo.description, 
-                    category: productInfo.category || 'Sin Categoría',
-                    totalSold: 0, 
-                    totalRevenue: 0, 
-                    totalCost: 0 
-                };
-            }
-
-            const revenue = item.total_linea;
-            const cost = movement ? (movement.costo_unitario_al_momento || 0) * Math.abs(movement.quantity) : 0;
-            const profit = revenue - cost;
-            
-            productAnalysis[productId].totalRevenue += revenue * sign;
-            productAnalysis[productId].totalCost += cost * sign;
-            productAnalysis[productId].totalSold += item.cantidad * sign;
-
-            salesByDay[day].sales += revenue * sign;
-            salesByDay[day].profit += profit * sign;
+        const productInfo = productMap.get(item.codigo_producto);
+        if (!productInfo) continue;
+        
+        const movement = allMovements.find((m: any) => m.related_invoice === invoice.serie_correlativo && m.product_id === productInfo.id);
+        
+        const productId = productInfo.id;
+        if (!productAnalysis[productId]) {
+            productAnalysis[productId] = { 
+                description: productInfo.description, 
+                category: productInfo.category || 'Sin Categoría',
+                totalSold: 0, 
+                totalRevenue: 0, 
+                totalCost: 0 
+            };
         }
+
+        const revenue = item.total_linea; // total_linea es el valor sin IGV
+        const cost = movement ? (movement.costo_unitario_al_momento || 0) * Math.abs(movement.quantity) : 0;
+        const profit = revenue - cost;
+        
+        productAnalysis[productId].totalRevenue += revenue * sign;
+        productAnalysis[productId].totalCost += cost * sign;
+        productAnalysis[productId].totalSold += item.cantidad * sign;
+
+        salesByDay[day].sales += revenue * sign;
+        salesByDay[day].profit += profit * sign;
     }
     
     const processedProducts = Object.values(productAnalysis).map(data => ({
@@ -98,13 +104,12 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         grossProfit: data.totalRevenue - data.totalCost,
     }));
     
-    const totalSales = processedProducts.reduce((sum, p) => sum + p.totalRevenue, 0);
     const grossProfit = processedProducts.reduce((sum, p) => sum + p.grossProfit, 0);
-    const profitMargin = totalSales > 0 ? (grossProfit / totalSales) * 100 : 0;
+    const profitMargin = totalSalesFromInvoices > 0 ? (grossProfit / totalSalesFromInvoices) * 100 : 0;
     
     return {
         products: processedProducts,
-        kpis: { totalSales, grossProfit, profitMargin },
+        kpis: { totalSales: totalSalesFromInvoices, grossProfit, profitMargin },
         salesByDay,
     };
 }
