@@ -78,25 +78,21 @@ function KpiCard({
     );
 }
 
-function SalesTrendChart() {
+function SalesTrendChart({ dateRange, onTimeRangeChange }: { dateRange: string, onTimeRangeChange: (range: string) => void }) {
     const isMobile = useIsMobile();
-    const [timeRange, setTimeRange] = useState<'last_30_days' | 'this_month' | 'this_year'>('last_30_days');
     const [data, setData] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    const fetchData = async (rangeType: 'last_30_days' | 'this_month' | 'this_year') => {
+    const fetchData = async (rangeType: string) => {
         setIsLoading(true);
-        let dateRange: { from: Date, to: Date };
-        if (rangeType === 'this_month') {
-            dateRange = { from: startOfMonth(new Date()), to: new Date() };
-        } else if (rangeType === 'this_year') {
-            dateRange = { from: startOfYear(new Date()), to: new Date() };
-        } else {
-            dateRange = { from: subDays(new Date(), 29), to: new Date() };
+        const rangeGenerator = dateRanges[rangeType];
+        if (!rangeGenerator) {
+            setIsLoading(false);
+            return;
         }
 
         try {
-          const result = await getDashboardData(dateRange, 5, 5, 5);
+          const result = await getDashboardData(rangeGenerator.range(), 5, 5, 5);
         
           let chartData = result.charts.trend;
 
@@ -131,8 +127,8 @@ function SalesTrendChart() {
     };
 
     useEffect(() => {
-        fetchData(timeRange);
-    }, [timeRange]);
+        fetchData(dateRange);
+    }, [dateRange]);
 
     const tickInterval = isMobile 
         ? Math.floor(data.length / 4) 
@@ -146,9 +142,9 @@ function SalesTrendChart() {
                     <CardDescription>Evolución de ingresos y rentabilidad.</CardDescription>
                 </div>
                 <div className="flex gap-2 flex-wrap">
-                    <Button size="sm" variant={timeRange === 'last_30_days' ? 'default' : 'outline'} onClick={() => setTimeRange('last_30_days')}>Últimos 30 días</Button>
-                    <Button size="sm" variant={timeRange === 'this_month' ? 'default' : 'outline'} onClick={() => setTimeRange('this_month')}>Este Mes</Button>
-                    <Button size="sm" variant={timeRange === 'this_year' ? 'default' : 'outline'} onClick={() => setTimeRange('this_year')}>Este Año</Button>
+                    <Button size="sm" variant={dateRange === 'last_7_days' ? 'default' : 'outline'} onClick={() => onTimeRangeChange('last_7_days')}>Últimos 7 días</Button>
+                    <Button size="sm" variant={dateRange === 'last_30_days' ? 'default' : 'outline'} onClick={() => onTimeRangeChange('last_30_days')}>Últimos 30 días</Button>
+                    <Button size="sm" variant={dateRange === 'this_month' ? 'default' : 'outline'} onClick={() => onTimeRangeChange('this_month')}>Este Mes</Button>
                 </div>
             </CardHeader>
             <CardContent>
@@ -184,7 +180,7 @@ function SalesTrendChart() {
 
 export default function DashboardProPage() {
     const isMobile = useIsMobile();
-    const [period, setPeriod] = useState<string>('last_30_days');
+    const [period, setPeriod] = useState<string>('last_7_days');
     const [topN, setTopN] = useState<number>(5);
     const [lowStockN, setLowStockN] = useState<number>(5);
     const [noMovementN, setNoMovementN] = useState<number>(5);
@@ -269,7 +265,7 @@ export default function DashboardProPage() {
                         <KpiCard title="Valor de Inventario" value={data.kpis.inventoryValue} icon={Warehouse} formatFn={formatCurrency} iconColor="text-amber-600" />
                     </div>
                     
-                    <SalesTrendChart />
+                    <SalesTrendChart dateRange={period} onTimeRangeChange={setPeriod} />
                     
                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                          <Card>
@@ -470,5 +466,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
-    

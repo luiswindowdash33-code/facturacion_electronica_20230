@@ -140,90 +140,96 @@ function calculateComparison(current: number, previous: number): number {
 export async function getDashboardData(dateRange: { from: Date; to: Date }, topN: number = 5, lowStockN: number = 5, noMovementN: number = 5) {
     const supabase = createSupabaseServerClient();
     
-    // --- 1. DATOS DEL PERIODO ACTUAL ---
-    const currentPeriodData = await fetchAndProcessData(supabase, dateRange);
+    try {
+        // --- 1. DATOS DEL PERIODO ACTUAL ---
+        const currentPeriodData = await fetchAndProcessData(supabase, dateRange);
 
-    // --- 2. DATOS DEL PERIODO ANTERIOR PARA COMPARACIÓN ---
-    const daysDifference = differenceInDays(dateRange.to, dateRange.from) + 1;
-    const previousDateRange = {
-        from: subDays(dateRange.from, daysDifference),
-        to: subDays(dateRange.to, daysDifference),
-    };
-    const previousPeriodData = await fetchAndProcessData(supabase, previousDateRange);
-    
-    // --- 3. KPIS DE VENTAS CON COMPARACIÓN ---
-    const kpis = {
-        totalSales: currentPeriodData.kpis.totalSales,
-        grossProfit: currentPeriodData.kpis.grossProfit,
-        profitMargin: currentPeriodData.kpis.profitMargin,
-        totalSales_comparison: calculateComparison(currentPeriodData.kpis.totalSales, previousPeriodData.kpis.totalSales),
-        grossProfit_comparison: calculateComparison(currentPeriodData.kpis.grossProfit, previousPeriodData.kpis.grossProfit),
-        profitMargin_comparison: currentPeriodData.kpis.profitMargin - previousPeriodData.kpis.profitMargin,
-    };
-    
-    // --- 4. GRÁFICOS DE TENDENCIA (VENTAS Y GANANCIAS) ---
-    const dateInterval = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
-    const trendChartData = dateInterval.map(day => {
-        const formattedDay = format(day, 'yyyy-MM-dd');
-        const dayData = currentPeriodData.salesByDay[formattedDay] || { sales: 0, profit: 0 };
-        return {
-            fullDate: formattedDay,
-            date: format(new Date(`${formattedDay}T00:00:00`), 'dd MMM'),
-            Ventas: dayData.sales,
-            Ganancia: dayData.profit
+        // --- 2. DATOS DEL PERIODO ANTERIOR PARA COMPARACIÓN ---
+        const daysDifference = differenceInDays(dateRange.to, dateRange.from) + 1;
+        const previousDateRange = {
+            from: subDays(dateRange.from, daysDifference),
+            to: subDays(dateRange.to, daysDifference),
         };
-    });
-    
-    // --- 5. GRÁFICOS DE DESGLOSE DE VENTAS ---
-    const salesByCategory: { [key: string]: number } = {};
-    currentPeriodData.products.forEach(p => {
-        salesByCategory[p.category] = (salesByCategory[p.category] || 0) + p.totalRevenue;
-    });
-    const categoryChartData = Object.entries(salesByCategory)
-        .map(([name, value]) => ({ name, value }))
-        .sort((a,b) => b.value - a.value)
-        .slice(0, 5);
-
-    const mostProfitableProducts = [...currentPeriodData.products]
-        .sort((a, b) => b.grossProfit - a.grossProfit)
-        .slice(0, topN)
-        .filter(p => p.grossProfit > 0)
-        .map(p => ({ name: p.description, Ganancia: p.grossProfit }));
-
-    // --- 6. DATOS DE INVENTARIO ---
-    const { data: allProducts, error: productsError } = await supabase.from('products').select('id, description, stock, costo_unitario');
-    if (productsError) throw new Error(`Error al obtener productos: ${productsError.message}`);
-
-    const inventoryValue = allProducts.reduce((sum, p) => sum + (p.stock || 0) * (p.costo_unitario || 0), 0);
-
-    const lowStockProducts = allProducts
-        .filter(p => p.stock !== null && p.stock <= 5 && p.stock > 0)
-        .sort((a, b) => (a.stock || 0) - (b.stock || 0))
-        .slice(0, lowStockN)
-        .map(p => ({ name: p.description, Stock: p.stock }));
-
-    const thirtyDaysAgo = subDays(new Date(), 30).toISOString();
-    const { data: recentMovements, error: recentMovementsError } = await supabase
-        .from('inventory_movements')
-        .select('product_id')
-        .gte('created_at', thirtyDaysAgo);
-    
-    if (recentMovementsError) throw new Error(`Error al obtener movimientos recientes: ${recentMovementsError.message}`);
-    
-    const movedProductIds = new Set(recentMovements.map(m => m.product_id));
-    const noMovementProducts = allProducts
-        .filter(p => !movedProductIds.has(p.id) && (p.stock || 0) > 0)
-        .slice(0, noMovementN)
-        .map(p => ({ name: p.description, value: p.stock }));
+        const previousPeriodData = await fetchAndProcessData(supabase, previousDateRange);
         
-    return { 
-        kpis: { ...kpis, inventoryValue },
-        charts: {
-            trend: trendChartData,
-            byCategory: categoryChartData,
-            mostProfitable: mostProfitableProducts,
-            lowStock: lowStockProducts,
-            noMovement: noMovementProducts,
-        }
-    };
+        // --- 3. KPIS DE VENTAS CON COMPARACIÓN ---
+        const kpis = {
+            totalSales: currentPeriodData.kpis.totalSales,
+            grossProfit: currentPeriodData.kpis.grossProfit,
+            profitMargin: currentPeriodData.kpis.profitMargin,
+            totalSales_comparison: calculateComparison(currentPeriodData.kpis.totalSales, previousPeriodData.kpis.totalSales),
+            grossProfit_comparison: calculateComparison(currentPeriodData.kpis.grossProfit, previousPeriodData.kpis.grossProfit),
+            profitMargin_comparison: currentPeriodData.kpis.profitMargin - previousPeriodData.kpis.profitMargin,
+        };
+        
+        // --- 4. GRÁFICOS DE TENDENCIA (VENTAS Y GANANCIAS) ---
+        const dateInterval = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
+        const trendChartData = dateInterval.map(day => {
+            const formattedDay = format(day, 'yyyy-MM-dd');
+            const dayData = currentPeriodData.salesByDay[formattedDay] || { sales: 0, profit: 0 };
+            return {
+                fullDate: formattedDay,
+                date: format(new Date(`${formattedDay}T00:00:00`), 'dd MMM'),
+                Ventas: dayData.sales,
+                Ganancia: dayData.profit
+            };
+        });
+        
+        // --- 5. GRÁFICOS DE DESGLOSE DE VENTAS ---
+        const salesByCategory: { [key: string]: number } = {};
+        currentPeriodData.products.forEach(p => {
+            salesByCategory[p.category] = (salesByCategory[p.category] || 0) + p.totalRevenue;
+        });
+        const categoryChartData = Object.entries(salesByCategory)
+            .map(([name, value]) => ({ name, value }))
+            .sort((a,b) => b.value - a.value)
+            .slice(0, 5);
+
+        const mostProfitableProducts = [...currentPeriodData.products]
+            .sort((a, b) => b.grossProfit - a.grossProfit)
+            .slice(0, topN)
+            .filter(p => p.grossProfit > 0)
+            .map(p => ({ name: p.description, Ganancia: p.grossProfit }));
+
+        // --- 6. DATOS DE INVENTARIO ---
+        const { data: allProducts, error: productsError } = await supabase.from('products').select('id, description, stock, costo_unitario');
+        if (productsError) throw new Error(`Error al obtener productos: ${productsError.message}`);
+
+        const inventoryValue = allProducts.reduce((sum, p) => sum + (p.stock || 0) * (p.costo_unitario || 0), 0);
+
+        const lowStockProducts = allProducts
+            .filter(p => p.stock !== null && p.stock <= 5 && p.stock > 0)
+            .sort((a, b) => (a.stock || 0) - (b.stock || 0))
+            .slice(0, lowStockN)
+            .map(p => ({ name: p.description, Stock: p.stock }));
+
+        const thirtyDaysAgo = subDays(new Date(), 30).toISOString();
+        const { data: recentMovements, error: recentMovementsError } = await supabase
+            .from('inventory_movements')
+            .select('product_id')
+            .gte('created_at', thirtyDaysAgo);
+        
+        if (recentMovementsError) throw new Error(`Error al obtener movimientos recientes: ${recentMovementsError.message}`);
+        
+        const movedProductIds = new Set(recentMovements.map(m => m.product_id));
+        const noMovementProducts = allProducts
+            .filter(p => !movedProductIds.has(p.id) && (p.stock || 0) > 0)
+            .slice(0, noMovementN)
+            .map(p => ({ name: p.description, value: p.stock }));
+            
+        return { 
+            kpis: { ...kpis, inventoryValue },
+            charts: {
+                trend: trendChartData,
+                byCategory: categoryChartData,
+                mostProfitable: mostProfitableProducts,
+                lowStock: lowStockProducts,
+                noMovement: noMovementProducts,
+            }
+        };
+    } catch(error: any) {
+        console.error("Error in getDashboardData:", error);
+        // Propagate the error to be handled by the client component
+        throw error;
+    }
 }
