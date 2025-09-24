@@ -8,7 +8,7 @@ export async function getInventoryMovements(filters: { dateRange?: { from: Date,
         // Step 1: Fetch all movements within the date range
         let movementsQuery = supabase
             .from('inventory_movements')
-            .select('id, created_at, quantity, stock_after_movement, movement_type, related_invoice, product_id')
+            .select('id, created_at, quantity, stock_after_movement, movement_type, related_invoice, product_id, costo_unitario_al_momento')
             .order('created_at', { ascending: false });
 
         if (filters.dateRange?.from && filters.dateRange?.to) {

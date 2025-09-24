@@ -29,6 +29,7 @@ interface Movement {
     stock_after_movement: number;
     movement_type: 'venta' | 'compra' | 'ajuste' | 'devolucion';
     related_invoice: string;
+    costo_unitario_al_momento: number | null;
     products: {
         id: number;
         code: string;
@@ -69,6 +70,7 @@ export default function InventoryMovementsPage() {
         setLoading(true);
         setError(null);
         try {
+            // @ts-ignore
             const movementsResult = await getInventoryMovements({});
             if (movementsResult.error) throw new Error(movementsResult.error);
             let movements = movementsResult.data || [];
@@ -122,6 +124,11 @@ export default function InventoryMovementsPage() {
     const formatDate = (dateString: string | null) => {
         if (!dateString) return 'N/A';
         return format(new Date(dateString), 'dd/MM/yyyy HH:mm:ss');
+    };
+
+    const formatCurrency = (amount: number | null) => {
+        if (amount === null || amount === undefined) return 'S/ 0.00';
+        return `S/ ${amount.toFixed(2)}`;
     };
 
     return (
@@ -206,20 +213,21 @@ export default function InventoryMovementsPage() {
                                     <TableHead>Tipo</TableHead>
                                     <TableHead>Documento/Razón</TableHead>
                                     <TableHead className="text-center">Cantidad</TableHead>
-                                    <TableHead className="text-center">Stock Actual</TableHead>
+                                    <TableHead className="text-right">Costo Unitario</TableHead>
+                                    <TableHead className="text-center">Stock Final</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {loading ? (
                                     <TableRow>
-                                        <TableCell colSpan={6} className="h-48 text-center">
+                                        <TableCell colSpan={7} className="h-48 text-center">
                                             <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                                             <p className="mt-2 text-muted-foreground">Cargando movimientos...</p>
                                         </TableCell>
                                     </TableRow>
                                 ) : error ? (
                                     <TableRow>
-                                        <TableCell colSpan={6} className="h-48 text-center text-destructive">
+                                        <TableCell colSpan={7} className="h-48 text-center text-destructive">
                                             <div className="flex flex-col items-center gap-2">
                                                 <AlertTriangle className="h-8 w-8"/>
                                                 <p className="font-semibold">Error al Cargar Movimientos</p>
@@ -229,7 +237,7 @@ export default function InventoryMovementsPage() {
                                     </TableRow>
                                 ) : filteredMovements.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={6} className="h-48 text-center">
+                                        <TableCell colSpan={7} className="h-48 text-center">
                                             <div className="flex flex-col items-center gap-2">
                                                 <History className="h-8 w-8 text-muted-foreground"/>
                                                 <p className="font-semibold">No se encontraron movimientos</p>
@@ -260,10 +268,11 @@ export default function InventoryMovementsPage() {
                                                     </Badge>
                                                 </TableCell>
                                                 <TableCell>{movement.related_invoice}</TableCell>
-                                                <TableCell className={cn("text-center font-bold", displayQuantity === 0 ? "text-muted-foreground" : isOutgoing ? "text-red-600" : "text-green-600")}>
-                                                    {displayQuantity > 0 && '+'}{displayQuantity}
+                                                <TableCell className={cn("text-center font-mono", displayQuantity === 0 ? "text-muted-foreground" : isOutgoing ? "text-red-600" : "text-green-600")}>
+                                                  <div className={cn("font-bold text-lg", isOutgoing ? 'text-red-500' : 'text-green-600')}>{displayQuantity > 0 && '+'}{displayQuantity}</div>
                                                 </TableCell>
-                                                <TableCell className="text-center font-medium">{movement.stock_after_movement}</TableCell>
+                                                <TableCell className="text-right font-mono">{formatCurrency(movement.costo_unitario_al_momento)}</TableCell>
+                                                <TableCell className="text-center font-medium text-lg">{movement.stock_after_movement}</TableCell>
                                             </TableRow>
                                         )
                                     })
