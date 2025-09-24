@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Loader2, AlertTriangle, History, ArrowDown, ArrowUp, ShoppingCart, FileText, Package, CalendarIcon, Search, SlidersHorizontal } from "lucide-react";
+import { Loader2, AlertTriangle, History, ArrowDown, ArrowUp, ShoppingCart, FileText, Package, CalendarIcon, Search, SlidersHorizontal, RefreshCw } from "lucide-react";
 import { format, startOfDay, endOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -42,7 +42,7 @@ const movementTypeConfig = {
     venta: { label: "Venta", icon: ShoppingCart, color: "text-red-500", badge: "bg-red-100 text-red-800" },
     compra: { label: "Compra", icon: ArrowDown, color: "text-green-500", badge: "bg-green-100 text-green-800" },
     ajuste: { label: "Ajuste", icon: SlidersHorizontal, color: "text-blue-500", badge: "bg-blue-100 text-blue-800" },
-    devolucion: { label: "Devolución", icon: ArrowUp, color: "text-yellow-500", badge: "bg-yellow-100 text-yellow-800" },
+    devolucion: { label: "Devolución", icon: RefreshCw, color: "text-yellow-600", badge: "bg-yellow-100 text-yellow-800" },
 }
 
 
@@ -250,9 +250,7 @@ export default function InventoryMovementsPage() {
                                 ) : (
                                     filteredMovements.map((movement) => {
                                         const config = movementTypeConfig[movement.movement_type] || { label: movement.movement_type, icon: FileText, color: "text-gray-500", badge: "bg-gray-100" };
-                                        
-                                        const displayQuantity = movement.quantity;
-                                        const isOutgoing = displayQuantity < 0;
+                                        const isOutgoing = movement.quantity < 0;
 
                                         return (
                                             <TableRow key={movement.id}>
@@ -268,8 +266,8 @@ export default function InventoryMovementsPage() {
                                                     </Badge>
                                                 </TableCell>
                                                 <TableCell>{movement.related_invoice}</TableCell>
-                                                <TableCell className={cn("text-center font-mono", displayQuantity === 0 ? "text-muted-foreground" : isOutgoing ? "text-red-600" : "text-green-600")}>
-                                                  <div className={cn("font-bold text-lg", isOutgoing ? 'text-red-500' : 'text-green-600')}>{displayQuantity > 0 && '+'}{displayQuantity}</div>
+                                                <TableCell className={cn("text-center font-mono", movement.quantity === 0 ? "text-muted-foreground" : isOutgoing ? "text-red-600" : "text-green-600")}>
+                                                  <div className={cn("font-bold text-lg")}>{movement.quantity > 0 && '+'}{movement.quantity}</div>
                                                 </TableCell>
                                                 <TableCell className="text-right font-mono">{formatCurrency(movement.costo_unitario_al_momento)}</TableCell>
                                                 <TableCell className="text-center font-medium text-lg">{movement.stock_after_movement}</TableCell>

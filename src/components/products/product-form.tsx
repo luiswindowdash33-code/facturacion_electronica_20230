@@ -17,9 +17,10 @@ interface ProductFormProps {
     onCancel: () => void;
     branches: Branch[];
     currentUser: any;
+    isCreating: boolean;
 }
 
-export function ProductForm({ product, onSave, onCancel, branches, currentUser }: ProductFormProps) {
+export function ProductForm({ product, onSave, onCancel, branches, currentUser, isCreating }: ProductFormProps) {
     const [formData, setFormData] = useState({
         code: '',
         description: '',
@@ -40,7 +41,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser }
                 description: product.description || '',
                 price: String(product.price || ''),
                 costo_unitario: String(product.costo_unitario || ''),
-                stock: String(product.stock || ''),
+                stock: String(product.stock || '0'), // El stock no se edita aquí, pero se muestra
                 igv_type: product.igv_type || 'Gravado - Operación Onerosa',
                 category: product.category || '',
                 box_units: String(product.box_units || ''),
@@ -68,8 +69,6 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser }
             stock: formData.stock ? parseInt(formData.stock, 10) : 0,
             box_units: formData.box_units ? parseInt(formData.box_units, 10) : undefined,
             box_price: formData.box_price ? parseFloat(formData.box_price) : undefined,
-            // El tienda_id se maneja en el componente padre (ProductsPage)
-            // No lo convertimos a número aquí para evitar enviar '0' si está vacío.
             tienda_id: formData.tienda_id || undefined
         };
         onSave(payload);
@@ -85,7 +84,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser }
                         <Select 
                             value={formData.tienda_id} 
                             onValueChange={(value) => handleSelectChange('tienda_id', value)} 
-                            required={!product} // Requerido solo al crear como admin
+                            required={isCreating}
                         >
                             <SelectTrigger id="tienda_id">
                                 <SelectValue placeholder="Seleccionar tienda..." />
@@ -138,7 +137,8 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser }
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="stock">Stock Inicial</Label>
-                    <Input id="stock" type="number" value={formData.stock} onChange={handleChange} placeholder="0" disabled={!!product}/>
+                    <Input id="stock" type="number" value={formData.stock} onChange={handleChange} placeholder="0" disabled={!isCreating} />
+                    {!isCreating && <p className="text-xs text-muted-foreground">El stock se modifica mediante compras o ajustes.</p>}
                 </div>
 
                  <Separator className="md:col-span-2 my-2"/>

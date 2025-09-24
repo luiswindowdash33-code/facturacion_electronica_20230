@@ -354,6 +354,7 @@ export default function ProductsPage() {
             onCancel={() => setIsModalOpen(false)}
             branches={branches}
             currentUser={currentUser}
+            isCreating={isCreating}
            />
         </DialogContent>
       </Dialog>
@@ -392,7 +393,3 @@ export default function ProductsPage() {
     </>
   );
 }
-
-    
-
-    
