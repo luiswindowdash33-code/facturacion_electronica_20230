@@ -4,12 +4,29 @@
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
 import { startOfDay, endOfDay } from 'date-fns';
 
-export async function getCashReportByDateRange(dateRange: { from: Date; to: Date }, serie_prefijo?: string) {
+export async function getCashReportByDateRange(dateRange: { from: Date; to: Date }, tienda_id?: number) {
   const startDate = startOfDay(dateRange.from).toISOString();
   const endDate = endOfDay(dateRange.to).toISOString();
 
   try {
     const supabase = createSupabaseServerClient();
+    
+    let serie_prefijo: string | undefined;
+
+    // Si se provee un tienda_id, obtenemos el prefijo de esa tienda
+    if (tienda_id) {
+        const { data: branch, error: branchError } = await supabase
+            .from('empresas')
+            .select('serie_prefijo')
+            .eq('id', tienda_id)
+            .single();
+        if (branchError || !branch) {
+            serie_prefijo = '____'; // Prefijo imposible para no devolver datos
+        } else {
+            serie_prefijo = branch.serie_prefijo;
+        }
+    }
+
     // 1. Get all invoices for the selected date range
     let invoicesQuery = supabase
       .from('FACTURACION SUNAT')

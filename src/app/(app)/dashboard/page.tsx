@@ -58,7 +58,7 @@ export default function DashboardPage() {
       setLoading(true);
       setError(null);
       try {
-        let branchPrefix: string | undefined = undefined;
+        let tiendaId: number | undefined = undefined;
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         
         if (storedUser) {
@@ -67,17 +67,17 @@ export default function DashboardPage() {
 
           if (user.role === 'Administrador') {
             setActiveBranchName('Todas las Tiendas (Vista de Administrador)');
-            branchPrefix = undefined; // Admin ve todo
+            tiendaId = undefined; // Admin ve todo
           } else if (user.empresas?.name) {
             setActiveBranchName(user.empresas.name);
-            branchPrefix = user.empresas.serie_prefijo; // Colaborador ve su tienda
+            tiendaId = user.tienda_id; // Colaborador ve su tienda por ID
           } else {
             setActiveBranchName('Sin tienda asignada');
-            branchPrefix = '____'; // Un prefijo imposible para que no traiga nada
+            tiendaId = -1; // Un ID imposible para que no traiga nada
           }
         }
 
-        const statsResult = await getDashboardStats(branchPrefix);
+        const statsResult = await getDashboardStats(tiendaId);
 
         if (statsResult.error) {
           throw new Error(statsResult.error);

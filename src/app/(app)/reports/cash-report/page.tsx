@@ -71,14 +71,16 @@ export default function CashReportPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openCollapsible, setOpenCollapsible] = useState<string | null>(null);
-  const [branchPrefix, setBranchPrefix] = useState<string | undefined>(undefined);
+  const [tiendaId, setTiendaId] = useState<number | undefined>(undefined);
 
   useEffect(() => {
     const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
     if (storedUser) {
         const user = JSON.parse(storedUser);
-        if (user.role === 'Colaborador' && user.empresas?.serie_prefijo) {
-            setBranchPrefix(user.empresas.serie_prefijo);
+        if (user.role === 'Colaborador') {
+            setTiendaId(user.tienda_id);
+        } else {
+            setTiendaId(undefined); // Admin
         }
     }
   }, []);
@@ -95,7 +97,7 @@ export default function CashReportPage() {
     setDetailedInvoices([]);
 
     try {
-      const { data, error: fetchError } = await getCashReportByDateRange({from: date.from, to: date.to}, branchPrefix);
+      const { data, error: fetchError } = await getCashReportByDateRange({from: date.from, to: date.to}, tiendaId);
 
       if (fetchError) {
         throw new Error(fetchError);

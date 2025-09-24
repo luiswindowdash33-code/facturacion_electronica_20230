@@ -4,11 +4,29 @@
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
 import { startOfToday, endOfToday } from 'date-fns';
 
-export async function getDashboardStats(serie_prefijo?: string) {
+export async function getDashboardStats(tienda_id?: number) {
   try {
     const supabase = createSupabaseServerClient();
     const todayStart = startOfToday().toISOString();
     const todayEnd = endOfToday().toISOString();
+
+    let serie_prefijo: string | undefined;
+
+    // Si se provee un tienda_id, obtenemos el prefijo de esa tienda
+    if (tienda_id) {
+        const { data: branch, error: branchError } = await supabase
+            .from('empresas')
+            .select('serie_prefijo')
+            .eq('id', tienda_id)
+            .single();
+        if (branchError || !branch) {
+            // Si hay un error o no se encuentra la tienda, usamos un prefijo imposible para no devolver datos.
+            serie_prefijo = '____';
+        } else {
+            serie_prefijo = branch.serie_prefijo;
+        }
+    }
+    // Si no hay tienda_id, es un Admin y serie_prefijo queda undefined para ver todo.
 
     // 1. Get all invoices for today
     let invoicesQuery = supabase
