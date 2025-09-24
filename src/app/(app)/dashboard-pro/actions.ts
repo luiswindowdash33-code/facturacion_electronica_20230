@@ -71,11 +71,8 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         }
         
         const costOfGoodsSold = (movement.costo_unitario_al_momento || 0) * Math.abs(movement.quantity);
-        // El ingreso por línea lo recalculamos para asegurar consistencia
-        const revenue = costOfGoodsSold > 0 ? (costOfGoodsSold / (1 - 0.18)) - costOfGoodsSold : 0; // Aproximación, idealmente obtenerlo de detalle_productos
         
-        // Aquí necesitamos el subtotal de la línea de producto. Lo aproximaremos basado en el costo si no está disponible
-        // Esta es una limitación que podemos mejorar luego. Por ahora, asumimos que el precio de venta es consistente.
+        // El ingreso se obtiene desde la tabla de detalle de productos
         const { data: productDetail, error: detailError } = await supabase
             .from('DETALLE_PRODUCTOS')
             .select('total_linea')
@@ -255,3 +252,5 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, topN
         throw error;
     }
 }
+
+    
