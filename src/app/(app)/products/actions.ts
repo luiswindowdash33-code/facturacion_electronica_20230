@@ -53,11 +53,11 @@ export async function getProducts() {
     }
 }
 
-// Crear un nuevo producto usando la función RPC mejorada que devuelve el ID y crea el movimiento.
+// Crear un nuevo producto usando la función RPC
 export async function createProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient();
     try {
-        const { error, data } = await supabase.rpc('create_product', {
+        const params = {
             p_code: productData.code,
             p_description: productData.description,
             p_price: productData.price,
@@ -68,18 +68,41 @@ export async function createProduct(productData: ProductPayload) {
             p_box_units: productData.box_units || null,
             p_box_price: productData.box_price || null,
             p_tienda_id: productData.tienda_id || null,
-        });
+        };
+        
+        const { data, error } = await supabase.rpc('create_product', params);
 
         if (error) {
             console.error('Error creating product via RPC:', error);
             throw new Error(`Error al crear el producto: ${error.message}`);
         }
+        
+        const newProductId = data;
+        const initialStock = params.p_stock;
+
+        // Registrar el movimiento inicial con cantidad 0
+        const { error: movementError } = await supabase
+            .from('inventory_movements')
+            .insert({
+                product_id: newProductId,
+                quantity: 0,
+                movement_type: 'ajuste',
+                related_invoice: 'Carga inicial',
+                stock_after_movement: initialStock,
+                costo_unitario_al_momento: params.p_costo_unitario
+            });
+        
+        if (movementError) {
+             // Esto es un problema, pero el producto ya fue creado. Lo registramos.
+            console.error(`Producto creado con ID ${newProductId}, pero falló el registro de movimiento inicial: ${movementError.message}`);
+        }
+
 
         revalidatePath('/products');
-        revalidatePath('/reports/inventory-movements');
-        return { success: true, data };
+        return { success: true };
 
-    } catch (error: any) {
+    } catch (error: any)
+{
         console.error('Error in createProduct function:', error);
         return { error: error.message };
     }
@@ -133,24 +156,45 @@ export async function deleteProduct(id: number) {
     }
 }
 
-// Ajustar stock via RPC (recibe el cambio, no el total)
-export async function adjustStock(productId: number, quantityChange: number, reason: string, newUnitCost?: number | null) {
+// Ajustar stock
+export async function adjustStock(productId: number, newStock: number, reason: string) {
     const supabase = createSupabaseServerClient(); 
     try {
-        const { error } = await supabase.rpc('adjust_product_stock', {
-            p_product_id: productId,
-            p_quantity_change: quantityChange,
-            p_reason: reason,
-            p_new_unit_cost: newUnitCost
-        });
+        // 1. Obtener el stock actual
+        const { data: product, error: fetchError } = await supabase
+            .from('products')
+            .select('stock, costo_unitario')
+            .eq('id', productId)
+            .single();
 
-        if (error) {
-            console.error('Error adjusting stock via RPC:', error);
-            throw new Error(`Error al ajustar el stock: ${error.message}`);
-        }
+        if (fetchError) throw new Error(`No se pudo encontrar el producto: ${fetchError.message}`);
+
+        const oldStock = product.stock ?? 0;
+        const quantityChange = newStock - oldStock;
+
+        // 2. Actualizar el stock en la tabla de productos
+        const { error: updateError } = await supabase
+            .from('products')
+            .update({ stock: newStock })
+            .eq('id', productId);
+        
+        if (updateError) throw new Error(`Error al actualizar el stock del producto: ${updateError.message}`);
+
+        // 3. Registrar el movimiento en el Kardex
+        const { error: movementError } = await supabase
+            .from('inventory_movements')
+            .insert({
+                product_id: productId,
+                quantity: quantityChange,
+                movement_type: 'ajuste',
+                related_invoice: reason,
+                stock_after_movement: newStock,
+                costo_unitario_al_momento: product.costo_unitario
+            });
+
+        if (movementError) throw new Error(`Stock actualizado, pero error al registrar movimiento: ${movementError.message}`);
 
         revalidatePath('/products');
-        revalidatePath('/reports/inventory-movements');
         return { success: true };
 
     } catch (error: any) {
@@ -173,68 +217,4 @@ export async function getBranchesForForm() {
   } catch (error: any) {
     return { error: `Error al obtener las tiendas: ${error.message}` };
   }
-}
-
-// Nueva función para carga masiva
-export async function bulkUpsertProducts(products: any[]) {
-    const supabase = createSupabaseServerClient();
-    const results = [];
-
-    for (const productData of products) {
-        try {
-            // Buscar si el producto ya existe por código y tienda
-            const { data: existingProduct, error: findError } = await supabase
-                .from('products')
-                .select('id, stock')
-                .eq('code', productData.code)
-                .eq('tienda_id', productData.tienda_id)
-                .single();
-
-            if (findError && findError.code !== 'PGRST116') { // PGRST116 = no rows found
-                throw findError;
-            }
-
-            if (existingProduct) {
-                // Producto existe, actualizar llamando a adjustStock
-                const { error: adjustError } = await adjustStock(
-                    existingProduct.id,
-                    productData.stock_change, // Esta es la cantidad a añadir
-                    'Carga masiva Excel',
-                    productData.costo_unitario || null
-                );
-                if (adjustError) throw new Error(adjustError.message);
-                
-                // Actualizar otros campos si es necesario (ej: precio)
-                if (productData.price !== null || productData.description !== null) {
-                    await updateProduct(existingProduct.id, {
-                        description: productData.description,
-                        price: productData.price,
-                        category: productData.category,
-                        igv_type: productData.igv_type,
-                        box_price: productData.box_price,
-                        box_units: productData.box_units,
-                    });
-                }
-                
-                results.push({ upserted_code: productData.code, status: 'UPDATED', message: `Stock añadido: ${productData.stock_change}` });
-
-            } else {
-                // Producto no existe, crear con el stock del Excel
-                const payload: ProductPayload = {
-                    ...productData,
-                    stock: productData.stock_change
-                };
-                const { error: createError } = await createProduct(payload);
-                if (createError) throw new Error(createError);
-                
-                results.push({ upserted_code: productData.code, status: 'CREATED', message: `Stock inicial: ${productData.stock_change}` });
-            }
-        } catch (error: any) {
-            results.push({ upserted_code: productData.code, status: 'ERROR', message: error.message });
-        }
-    }
-    
-    revalidatePath('/products');
-    revalidatePath('/reports/inventory-movements');
-    return { data: results };
 }
