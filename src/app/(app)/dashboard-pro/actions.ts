@@ -8,7 +8,6 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const startDate = startOfDay(dateRange.from).toISOString();
     const endDate = endOfDay(dateRange.to).toISOString();
     
-    // Paso 1: Obtener todos los comprobantes (facturas, boletas, NC) del rango de fechas.
     const { data: invoices, error: invoicesError } = await supabase
         .from('FACTURACION SUNAT')
         .select('serie_correlativo, fecha_emision, tipo_comprobante')
@@ -26,15 +25,13 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
     const invoiceSerials = invoices.map((inv: any) => inv.serie_correlativo);
 
-    // Paso 2: Obtener todos los items de esos comprobantes
     const { data: allInvoiceItems, error: invoiceItemsError } = await supabase
         .from('DETALLE_PRODUCTOS')
-        .select('serie_correlativo_factura, total_linea, cantidad, descripcion_producto')
+        .select('serie_correlativo_factura, total_linea, cantidad, descripcion_producto, codigo_producto')
         .in('serie_correlativo_factura', invoiceSerials);
 
     if (invoiceItemsError) throw new Error(`Error al obtener detalles de facturas: ${invoiceItemsError.message}`);
 
-    // Paso 3: Obtener los movimientos de inventario asociados (separado)
     const { data: allMovements, error: movementsError } = await supabase
         .from('inventory_movements')
         .select('related_invoice, product_id, costo_unitario_al_momento, quantity')
@@ -43,18 +40,17 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
     if (movementsError) throw new Error(`Error al obtener movimientos de inventario: ${movementsError.message}`);
 
-    // Paso 4: Obtener la información de los productos involucrados
-    const productIds = allMovements ? [...new Set(allMovements.map((m: any) => m.product_id).filter(id => id))] : [];
+    const productCodes = allInvoiceItems ? [...new Set(allInvoiceItems.map((i: any) => i.codigo_producto).filter(code => code))] : [];
     let productMap = new Map();
-    if (productIds.length > 0) {
+    if (productCodes.length > 0) {
         const { data: productsData, error: productsError } = await supabase
             .from('products')
-            .select('id, description, category')
-            .in('id', productIds);
+            .select('id, code, description, category')
+            .in('code', productCodes);
         if (productsError) throw new Error(`Error al obtener productos: ${productsError.message}`);
-        productMap = new Map(productsData.map((p: any) => [p.id, p]));
+        productMap = new Map(productsData.map((p: any) => [p.code, p]));
     }
-
+    
     const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number } } = {};
     const salesByDay: { [key: string]: { sales: number, profit: number } } = {};
 
@@ -66,20 +62,14 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         const sign = isCreditNote ? -1 : 1;
 
         const itemsForInvoice = allInvoiceItems.filter((i: any) => i.serie_correlativo_factura === invoice.serie_correlativo);
-        const movementsForInvoice = allMovements.filter((m: any) => m.related_invoice === invoice.serie_correlativo);
-
+        
         for (const item of itemsForInvoice) {
-            const movement = movementsForInvoice.find((m: any) => {
-                const productInfo = m.product_id ? productMap.get(m.product_id) : null;
-                return productInfo?.description === item.descripcion_producto;
-            });
-            
-            if (!movement) continue;
-            
-            const productInfo = productMap.get(movement.product_id);
+            const productInfo = productMap.get(item.codigo_producto);
             if (!productInfo) continue;
-
-            const productId = movement.product_id;
+            
+            const movement = allMovements.find((m: any) => m.related_invoice === invoice.serie_correlativo && m.product_id === productInfo.id);
+            
+            const productId = productInfo.id;
             if (!productAnalysis[productId]) {
                 productAnalysis[productId] = { 
                     description: productInfo.description, 
@@ -91,9 +81,9 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             }
 
             const revenue = item.total_linea;
-            const cost = (movement.costo_unitario_al_momento || 0) * Math.abs(movement.quantity);
+            const cost = movement ? (movement.costo_unitario_al_momento || 0) * Math.abs(movement.quantity) : 0;
             const profit = revenue - cost;
-
+            
             productAnalysis[productId].totalRevenue += revenue * sign;
             productAnalysis[productId].totalCost += cost * sign;
             productAnalysis[productId].totalSold += item.cantidad * sign;
