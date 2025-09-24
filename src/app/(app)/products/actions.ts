@@ -164,7 +164,7 @@ export async function bulkUpsertProducts(products: any[]) {
 
 // Obtener todas las tiendas para el formulario
 export async function getBranchesForForm() {
-  const supabase = createSupabaseServerClient(true);
+  const supabase = createSupabaseServerClient(); // CORREGIDO: No usar service key aquí
   try {
     const { data, error } = await supabase
       .from('empresas')
