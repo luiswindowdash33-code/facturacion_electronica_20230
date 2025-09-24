@@ -26,17 +26,34 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
     const invoiceSerials = invoices.map((inv: any) => inv.serie_correlativo);
 
-    // Paso 2: Obtener todos los items de esos comprobantes y los movimientos de kardex asociados.
-    const [invoiceItemsResult, movementsResult] = await Promise.all([
-        supabase.from('DETALLE_PRODUCTOS').select('serie_correlativo_factura, total_linea, cantidad, descripcion_producto').in('serie_correlativo_factura', invoiceSerials),
-        supabase.from('inventory_movements').select('related_invoice, product_id, costo_unitario_al_momento, quantity, products(id, description, category)').in('related_invoice', invoiceSerials).or('movement_type.eq.venta,movement_type.eq.devolucion')
-    ]);
-
-    const { data: allInvoiceItems, error: invoiceItemsError } = invoiceItemsResult;
-    const { data: allMovements, error: movementsError } = movementsResult;
+    // Paso 2: Obtener todos los items de esos comprobantes
+    const { data: allInvoiceItems, error: invoiceItemsError } = await supabase
+        .from('DETALLE_PRODUCTOS')
+        .select('serie_correlativo_factura, total_linea, cantidad, descripcion_producto')
+        .in('serie_correlativo_factura', invoiceSerials);
 
     if (invoiceItemsError) throw new Error(`Error al obtener detalles de facturas: ${invoiceItemsError.message}`);
+
+    // Paso 3: Obtener los movimientos de inventario asociados (separado)
+    const { data: allMovements, error: movementsError } = await supabase
+        .from('inventory_movements')
+        .select('related_invoice, product_id, costo_unitario_al_momento, quantity')
+        .in('related_invoice', invoiceSerials)
+        .or('movement_type.eq.venta,movement_type.eq.devolucion');
+
     if (movementsError) throw new Error(`Error al obtener movimientos de inventario: ${movementsError.message}`);
+
+    // Paso 4: Obtener la información de los productos involucrados
+    const productIds = allMovements ? [...new Set(allMovements.map((m: any) => m.product_id).filter(id => id))] : [];
+    let productMap = new Map();
+    if (productIds.length > 0) {
+        const { data: productsData, error: productsError } = await supabase
+            .from('products')
+            .select('id, description, category')
+            .in('id', productIds);
+        if (productsError) throw new Error(`Error al obtener productos: ${productsError.message}`);
+        productMap = new Map(productsData.map((p: any) => [p.id, p]));
+    }
 
     const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number } } = {};
     const salesByDay: { [key: string]: { sales: number, profit: number } } = {};
@@ -52,14 +69,21 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         const movementsForInvoice = allMovements.filter((m: any) => m.related_invoice === invoice.serie_correlativo);
 
         for (const item of itemsForInvoice) {
-            const movement = movementsForInvoice.find((m: any) => m.products?.description === item.descripcion_producto);
-            if (!movement || !movement.products) continue;
+            const movement = movementsForInvoice.find((m: any) => {
+                const productInfo = m.product_id ? productMap.get(m.product_id) : null;
+                return productInfo?.description === item.descripcion_producto;
+            });
+            
+            if (!movement) continue;
+            
+            const productInfo = productMap.get(movement.product_id);
+            if (!productInfo) continue;
 
             const productId = movement.product_id;
             if (!productAnalysis[productId]) {
                 productAnalysis[productId] = { 
-                    description: movement.products.description, 
-                    category: movement.products.category || 'Sin Categoría',
+                    description: productInfo.description, 
+                    category: productInfo.category || 'Sin Categoría',
                     totalSold: 0, 
                     totalRevenue: 0, 
                     totalCost: 0 
