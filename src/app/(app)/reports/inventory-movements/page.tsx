@@ -250,8 +250,12 @@ export default function InventoryMovementsPage() {
                                 ) : (
                                     filteredMovements.map((movement) => {
                                         const config = movementTypeConfig[movement.movement_type] || { label: movement.movement_type, icon: FileText, color: "text-gray-500", badge: "bg-gray-100" };
-                                        const isOutgoing = movement.quantity < 0;
-
+                                        
+                                        // CORRECTED LOGIC
+                                        const isOutgoing = movement.movement_type === 'venta' || (movement.movement_type === 'ajuste' && movement.quantity < 0);
+                                        const displayQuantity = Math.abs(movement.quantity);
+                                        const sign = isOutgoing ? '-' : '+';
+                                        
                                         return (
                                             <TableRow key={movement.id}>
                                                 <TableCell>{formatDate(movement.created_at)}</TableCell>
@@ -266,8 +270,8 @@ export default function InventoryMovementsPage() {
                                                     </Badge>
                                                 </TableCell>
                                                 <TableCell>{movement.related_invoice}</TableCell>
-                                                <TableCell className={cn("text-center font-mono", movement.quantity === 0 ? "text-muted-foreground" : isOutgoing ? "text-red-600" : "text-green-600")}>
-                                                  <div className={cn("font-bold text-lg")}>{movement.quantity > 0 && '+'}{movement.quantity}</div>
+                                                <TableCell className={cn("text-center font-mono", isOutgoing ? "text-red-600" : "text-green-600")}>
+                                                  <div className={cn("font-bold text-lg")}>{sign}{displayQuantity}</div>
                                                 </TableCell>
                                                 <TableCell className="text-right font-mono">{formatCurrency(movement.costo_unitario_al_momento)}</TableCell>
                                                 <TableCell className="text-center font-medium text-lg">{movement.stock_after_movement}</TableCell>
@@ -282,4 +286,5 @@ export default function InventoryMovementsPage() {
             </Card>
         </div>
     );
-}
+
+    
