@@ -248,21 +248,22 @@ export default function ProductsPage() {
                     <TableHead>CATEGORÍA</TableHead>
                     <TableHead>TIENDA</TableHead>
                     <TableHead className="text-center">STOCK</TableHead>
-                    <TableHead className="text-right">PRECIO</TableHead>
+                    <TableHead className="text-right">COSTO UNITARIO</TableHead>
+                    <TableHead className="text-right">PRECIO VENTA</TableHead>
                     <TableHead className="text-center">ACCIONES</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="h-48 text-center">
+                      <TableCell colSpan={8} className="h-48 text-center">
                         <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                         <p className="mt-2 text-muted-foreground">Cargando productos...</p>
                       </TableCell>
                     </TableRow>
                   ) : error ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="h-48 text-center text-destructive">
+                      <TableCell colSpan={8} className="h-48 text-center text-destructive">
                         <div className="flex flex-col items-center gap-2">
                             <AlertTriangle className="h-8 w-8"/>
                             <p className="font-semibold">Error al Cargar Productos</p>
@@ -272,7 +273,7 @@ export default function ProductsPage() {
                     </TableRow>
                   ) : products.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="h-48 text-center">
+                      <TableCell colSpan={8} className="h-48 text-center">
                          <div className="flex flex-col items-center gap-2">
                             <PackageSearch className="h-8 w-8 text-muted-foreground"/>
                             <p className="font-semibold">No hay productos registrados</p>
@@ -294,6 +295,7 @@ export default function ProductsPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-center">{product.stock ?? 0}</TableCell>
+                        <TableCell className="text-right font-medium text-blue-600">{formatCurrency(product.costo_unitario)}</TableCell>
                         <TableCell className="text-right font-semibold">{formatCurrency(product.price)}</TableCell>
                         <TableCell>
                           <div className="flex gap-2 justify-center">
@@ -390,5 +392,7 @@ export default function ProductsPage() {
     </>
   );
 }
+
+    
 
     
