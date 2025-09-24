@@ -8,24 +8,32 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const startDate = startOfDay(dateRange.from).toISOString();
     const endDate = endOfDay(dateRange.to).toISOString();
     
-    // CORRECCIÓN: Se cambia la consulta para ser más explícita en la relación.
+    // CONSULTA CORREGIDA: Se obtienen los movimientos y luego los productos por separado.
     const { data: movements, error: movementsError } = await supabase
         .from('inventory_movements')
-        .select(`
-            product_id, 
-            quantity, 
-            costo_unitario_al_momento, 
-            movement_type, 
-            related_invoice, 
-            created_at, 
-            products:products (description, category)
-        `)
+        .select('product_id, quantity, costo_unitario_al_momento, movement_type, related_invoice, created_at')
         .gte('created_at', startDate)
         .lte('created_at', endDate);
 
     if (movementsError) throw new Error(`Error al obtener movimientos: ${movementsError.message}`);
 
-    const invoiceSerials = [...new Set(movements?.map(m => m.related_invoice).filter(Boolean) as string[])];
+    const productIds = [...new Set(movements.map((m: any) => m.product_id).filter(Boolean))];
+    let productsMap = new Map();
+    if (productIds.length > 0) {
+        const { data: productsData, error: productsError } = await supabase
+            .from('products')
+            .select('id, description, category')
+            .in('id', productIds);
+        if (productsError) throw new Error(`Error al obtener productos: ${productsError.message}`);
+        productsMap = new Map(productsData.map((p: any) => [p.id, p]));
+    }
+    
+    const movementsWithProducts = movements.map((m: any) => ({
+        ...m,
+        products: productsMap.get(m.product_id) || null
+    }));
+    
+    const invoiceSerials = [...new Set(movements?.map((m:any) => m.related_invoice).filter(Boolean) as string[])];
     
     let allInvoiceItems: any[] = [];
     if (invoiceSerials.length > 0) {
@@ -40,7 +48,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     
     const productAnalysis: { [key: number]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number } } = {};
 
-    for (const movement of (movements || [])) {
+    for (const movement of (movementsWithProducts || [])) {
         if (!movement.product_id || !movement.products) continue;
         const productId = movement.product_id;
         
@@ -83,7 +91,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     return {
         products: processedProducts,
         kpis: { totalSales, grossProfit, profitMargin },
-        movements,
+        movements: movementsWithProducts,
         allInvoiceItems,
     };
 }
