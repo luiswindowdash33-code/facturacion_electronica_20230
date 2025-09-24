@@ -19,7 +19,7 @@ export type ProductPayload = {
 
 // Obtener todos los productos
 export async function getProducts() {
-    const supabase = createSupabaseServerClient(true); // Usar service key para saltar RLS
+    const supabase = createSupabaseServerClient(); // CORREGIDO: Eliminado el 'true'
     try {
         const { data, error } = await supabase
             .from('products')
