@@ -1,4 +1,3 @@
-
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
@@ -19,7 +18,7 @@ export type ProductPayload = {
 
 // Crear un nuevo producto usando la función RPC
 export async function createProduct(productData: ProductPayload) {
-    const supabase = createSupabaseServerClient(true); // Usar service key
+    const supabase = createSupabaseServerClient(true);
     try {
         const params = {
             p_code: productData.code,
@@ -27,9 +26,8 @@ export async function createProduct(productData: ProductPayload) {
             p_price: productData.price,
             p_igv_type: productData.igv_type,
             p_category: productData.category || null,
-            // El costo y stock inicial se manejan por ajuste/compra o carga masiva
             p_costo_unitario: productData.costo_unitario || 0,
-            p_stock: 0,
+            p_stock: 0, // El stock siempre se crea en 0. Se maneja con compras/ajustes.
             p_box_units: productData.box_units || null,
             p_box_price: productData.box_price || null,
             p_tienda_id: productData.tienda_id || null,
