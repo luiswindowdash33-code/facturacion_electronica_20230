@@ -26,7 +26,6 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
         description: '',
         price: '',
         costo_unitario: '',
-        stock: '',
         igv_type: 'Gravado - Operación Onerosa',
         category: '',
         box_units: '',
@@ -41,7 +40,6 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 description: product.description || '',
                 price: String(product.price || ''),
                 costo_unitario: String(product.costo_unitario || ''),
-                stock: String(product.stock || '0'), // El stock no se edita aquí, pero se muestra
                 igv_type: product.igv_type || 'Gravado - Operación Onerosa',
                 category: product.category || '',
                 box_units: String(product.box_units || ''),
@@ -66,7 +64,6 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
             ...formData,
             price: parseFloat(formData.price) || 0,
             costo_unitario: formData.costo_unitario ? parseFloat(formData.costo_unitario) : undefined,
-            stock: formData.stock ? parseInt(formData.stock, 10) : 0,
             box_units: formData.box_units ? parseInt(formData.box_units, 10) : undefined,
             box_price: formData.box_price ? parseFloat(formData.box_price) : undefined,
             tienda_id: formData.tienda_id || undefined
@@ -84,7 +81,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                         <Select 
                             value={formData.tienda_id} 
                             onValueChange={(value) => handleSelectChange('tienda_id', value)} 
-                            required={isCreating}
+                            required
                         >
                             <SelectTrigger id="tienda_id">
                                 <SelectValue placeholder="Seleccionar tienda..." />
@@ -135,11 +132,10 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                     <Label htmlFor="costo_unitario">Costo Unitario (sin IGV)</Label>
                     <Input id="costo_unitario" type="number" step="0.01" value={formData.costo_unitario} onChange={handleChange} placeholder="0.00" />
                 </div>
-                <div className="space-y-2">
-                    <Label htmlFor="stock">Stock Inicial</Label>
-                    <Input id="stock" type="number" value={formData.stock} onChange={handleChange} placeholder="0" disabled={!isCreating} />
-                    {!isCreating && <p className="text-xs text-muted-foreground">El stock se modifica mediante compras o ajustes.</p>}
+                 <div className="space-y-2">
+                    <p className="text-sm font-medium text-muted-foreground">El stock se modifica a través de compras, ajustes o carga masiva.</p>
                 </div>
+
 
                  <Separator className="md:col-span-2 my-2"/>
 

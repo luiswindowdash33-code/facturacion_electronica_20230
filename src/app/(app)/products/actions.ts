@@ -27,39 +27,22 @@ export async function createProduct(productData: ProductPayload) {
             p_price: productData.price,
             p_igv_type: productData.igv_type,
             p_category: productData.category || null,
-            p_costo_unitario: productData.costo_unitario || null,
-            p_stock: productData.stock || 0,
+            // El costo y stock inicial se manejan por ajuste/compra o carga masiva
+            p_costo_unitario: productData.costo_unitario || 0,
+            p_stock: 0,
             p_box_units: productData.box_units || null,
             p_box_price: productData.box_price || null,
             p_tienda_id: productData.tienda_id || null,
         };
         
-        // Llamada a RPC para crear el producto y obtener su ID
-        const { data: newProductId, error } = await supabase.rpc('create_product', params);
+        // Llamada a RPC para crear el producto. Ya no maneja movimientos.
+        const { error } = await supabase.rpc('create_product', params);
 
         if (error) {
             console.error('Error creating product via RPC:', error);
             throw new Error(`Error al crear el producto: ${error.message}`);
         }
         
-        // Registrar el movimiento inicial solo si hay stock inicial
-        if (params.p_stock > 0) {
-            const { error: movementError } = await supabase
-                .from('inventory_movements')
-                .insert({
-                    product_id: newProductId,
-                    quantity: params.p_stock,
-                    movement_type: 'compra',
-                    related_invoice: 'Carga inicial',
-                    stock_after_movement: params.p_stock,
-                    costo_unitario_al_momento: params.p_costo_unitario
-                });
-            
-            if (movementError) {
-                console.error(`Producto creado con ID ${newProductId}, pero falló el registro de movimiento inicial: ${movementError.message}`);
-            }
-        }
-
         revalidatePath('/products');
         return { success: true };
 
@@ -164,7 +147,7 @@ export async function bulkUpsertProducts(products: any[]) {
 
 // Obtener todas las tiendas para el formulario
 export async function getBranchesForForm() {
-  const supabase = createSupabaseServerClient(); // CORREGIDO: No usar service key aquí
+  const supabase = createSupabaseServerClient();
   try {
     const { data, error } = await supabase
       .from('empresas')
