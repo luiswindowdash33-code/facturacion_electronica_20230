@@ -119,7 +119,7 @@ export async function adjustStock(productId: number, quantityChange: number, rea
         revalidatePath('/reports/inventory-movements');
         return { success: true };
 
-    } catch (error: any) {
+    } catch (error: any) => {
         return { error: `Error al ajustar el stock: ${error.message}` };
     }
 }
