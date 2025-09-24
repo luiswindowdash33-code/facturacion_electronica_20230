@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -410,7 +411,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/>
-                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
                 </div>
               </div>
               <div className="space-y-2">

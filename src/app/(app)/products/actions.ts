@@ -1,3 +1,4 @@
+
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
@@ -10,34 +11,31 @@ export type ProductPayload = {
     igv_type: string;
     category?: string | null;
     costo_unitario?: number | null;
-    stock?: number | null;
     box_units?: number | null;
     box_price?: number | null;
     tienda_id?: number | null;
 };
 
-// Crear un nuevo producto usando la función RPC
+// CORREGIDO: Esta función AHORA solo crea el producto. NO crea movimientos de inventario.
+// Esto elimina la causa raíz de la fila duplicada con costo cero en el Kardex.
 export async function createProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient(true);
     try {
-        const params = {
-            p_code: productData.code,
-            p_description: productData.description,
-            p_price: productData.price,
-            p_igv_type: productData.igv_type,
-            p_category: productData.category || null,
-            p_costo_unitario: productData.costo_unitario || 0,
-            p_stock: 0, // El stock siempre se crea en 0. Se maneja con compras/ajustes.
-            p_box_units: productData.box_units || null,
-            p_box_price: productData.box_price || null,
-            p_tienda_id: productData.tienda_id || null,
-        };
-        
-        // Llamada a RPC para crear el producto. Ya no maneja movimientos.
-        const { error } = await supabase.rpc('create_product', params);
+        const { error } = await supabase.from('products').insert({
+            code: productData.code,
+            description: productData.description,
+            price: productData.price,
+            igv_type: productData.igv_type,
+            category: productData.category,
+            costo_unitario: productData.costo_unitario || 0,
+            stock: 0, // El stock siempre se crea en 0. Se maneja con compras/ajustes.
+            box_units: productData.box_units,
+            box_price: productData.box_price,
+            tienda_id: productData.tienda_id,
+        });
 
         if (error) {
-            console.error('Error creating product via RPC:', error);
+            console.error('Error creating product directly:', error);
             throw new Error(`Error al crear el producto: ${error.message}`);
         }
         
