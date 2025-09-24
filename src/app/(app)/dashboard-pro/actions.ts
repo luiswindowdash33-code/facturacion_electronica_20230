@@ -8,9 +8,18 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const startDate = startOfDay(dateRange.from).toISOString();
     const endDate = endOfDay(dateRange.to).toISOString();
     
+    // CORRECCIÓN: Se cambia la consulta para ser más explícita en la relación.
     const { data: movements, error: movementsError } = await supabase
         .from('inventory_movements')
-        .select('product_id, quantity, costo_unitario_al_momento, movement_type, related_invoice, created_at, products(description, category)')
+        .select(`
+            product_id, 
+            quantity, 
+            costo_unitario_al_momento, 
+            movement_type, 
+            related_invoice, 
+            created_at, 
+            products:products (description, category)
+        `)
         .gte('created_at', startDate)
         .lte('created_at', endDate);
 
@@ -192,5 +201,3 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, topN
         }
     };
 }
-
-    
