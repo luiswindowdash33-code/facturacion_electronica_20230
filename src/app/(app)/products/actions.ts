@@ -98,7 +98,7 @@ export async function deleteProduct(id: number) {
 }
 
 export async function adjustStock(productId: number, quantityChange: number, reason: string, newUnitCost?: number | null) {
-    const supabase = createSupabaseServerClient(); 
+    const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('adjust_product_stock', {
             p_product_id: productId,
@@ -117,14 +117,29 @@ export async function adjustStock(productId: number, quantityChange: number, rea
         return { success: true };
 
     } catch (error: any) {
-        console.error('Error al ajustar stock:', error);
         return { error: `Error al ajustar el stock: ${error.message}` };
     }
 }
 
 export async function bulkUpsertProducts(products: any[]) {
-    // Lógica a implementar
-    return { data: [] };
+    const supabase = createSupabaseServerClient();
+    try {
+        const { data, error } = await supabase.rpc('bulk_upsert_products', {
+            products_json: products
+        });
+
+        if (error) {
+            console.error('Error en RPC bulk_upsert_products:', error);
+            throw new Error(`Error en la base de datos: ${error.message}`);
+        }
+
+        revalidatePath('/products');
+        revalidatePath('/reports/inventory-movements');
+        return { data };
+    } catch (error: any) {
+        console.error('Error en la función bulkUpsertProducts:', error);
+        return { error: `Ocurrió un error en el servidor: ${error.message}` };
+    }
 }
 
 
