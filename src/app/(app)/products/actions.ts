@@ -19,51 +19,36 @@ export type ProductPayload = {
 
 
 export async function createManualProduct(productData: ProductPayload) {
-    const supabase = createSupabaseServerClient();
+    // Usamos el cliente de Supabase con la clave de servicio para llamar a una función RPC segura.
+    const supabase = createSupabaseServerClient(true);
     try {
-        const { data: existingProduct, error: fetchError } = await supabase
-            .from('products')
-            .select('id')
-            .eq('code', productData.code)
-            .eq('tienda_id', productData.tienda_id)
-            .single();
-
-        if (fetchError && fetchError.code !== 'PGRST116') {
-            throw new Error(`Error al verificar el producto: ${fetchError.message}`);
-        }
-
-        if (existingProduct) {
-            return { error: `El producto con el código '${productData.code}' ya existe en esta tienda.` };
-        }
-
-        // Inserción directa en lugar de llamar a RPC
-        const { error: insertError } = await supabase.from('products').insert({
-            code: productData.code,
-            description: productData.description,
-            price: productData.price,
-            igv_type: productData.igv_type,
-            category: productData.category || null,
-            costo_unitario: productData.costo_unitario || 0,
-            stock: productData.stock_inicial || 0,
-            box_units: productData.box_units || null,
-            box_price: productData.box_price || null,
-            tienda_id: productData.tienda_id || null,
+        const { error } = await supabase.rpc('create_product_with_stock', {
+            p_code: productData.code,
+            p_description: productData.description,
+            p_price: productData.price,
+            p_igv_type: productData.igv_type,
+            p_category: productData.category,
+            p_costo_unitario: productData.costo_unitario,
+            p_box_units: productData.box_units,
+            p_box_price: productData.box_price,
+            p_tienda_id: productData.tienda_id,
+            p_stock_inicial: productData.stock_inicial
         });
-        
-        if (insertError) {
-             console.error('Error creating manual product via insert:', insertError);
-            throw new Error(`Error al crear el producto: ${insertError.message}`);
-        }
 
-        // Si hay stock inicial, se debe registrar el movimiento.
-        // Por simplicidad, se puede agregar esta lógica aquí o en un trigger de BD.
-        // Por ahora, solo creamos el producto. La lógica de movimiento de stock puede añadirse después.
+        if (error) {
+            console.error('Error al llamar a RPC create_product_with_stock:', error);
+            // Devuelve un mensaje de error más específico si el código ya existe
+            if (error.message.includes('duplicate key value violates unique constraint')) {
+                return { error: `El producto con el código '${productData.code}' ya existe en esta tienda.` };
+            }
+            throw new Error(`Error en la base de datos: ${error.message}`);
+        }
 
         revalidatePath('/products');
         return { success: true };
 
     } catch (error: any) {
-        console.error('Error in createManualProduct function:', error);
+        console.error('Error en la función createManualProduct:', error);
         return { error: error.message };
     }
 }
