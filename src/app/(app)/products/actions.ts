@@ -19,8 +19,8 @@ export type ProductPayload = {
 
 
 export async function createManualProduct(productData: ProductPayload) {
-    // Usamos el cliente de Supabase con la clave de servicio para llamar a una función RPC segura.
-    const supabase = createSupabaseServerClient(true);
+    // Usamos el cliente de Supabase estándar para llamar a la función RPC segura, que se ejecuta con permisos elevados en la BD.
+    const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('create_product_with_stock', {
             p_code: productData.code,
