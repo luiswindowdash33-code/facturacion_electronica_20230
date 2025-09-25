@@ -19,29 +19,29 @@ export type ProductPayload = {
 
 
 export async function createManualProduct(productData: ProductPayload) {
-    const supabase = createSupabaseServerClient(true); // Usar service_key para saltar RLS
+    // Usamos el cliente de Supabase estándar para llamar a la función RPC segura, que se ejecuta con permisos elevados en la BD.
+    const supabase = createSupabaseServerClient();
     try {
-        const { error: insertError } = await supabase
-            .from('products')
-            .insert({
-                code: productData.code,
-                description: productData.description,
-                price: productData.price,
-                igv_type: productData.igv_type,
-                category: productData.category,
-                costo_unitario: productData.costo_unitario,
-                box_units: productData.box_units,
-                box_price: productData.box_price,
-                tienda_id: productData.tienda_id,
-                stock: productData.stock_inicial || 0
-            });
+        const { error } = await supabase.rpc('create_product_with_stock', {
+            p_code: productData.code,
+            p_description: productData.description,
+            p_price: productData.price,
+            p_igv_type: productData.igv_type,
+            p_category: productData.category,
+            p_costo_unitario: productData.costo_unitario,
+            p_box_units: productData.box_units,
+            p_box_price: productData.box_price,
+            p_tienda_id: productData.tienda_id,
+            p_stock_inicial: productData.stock_inicial
+        });
 
-        if (insertError) {
-            console.error('Error al insertar producto:', insertError);
-             if (insertError.message.includes('duplicate key value violates unique constraint')) {
+        if (error) {
+            console.error('Error al llamar a RPC create_product_with_stock:', error);
+            // Devuelve un mensaje de error más específico si el código ya existe
+            if (error.message.includes('duplicate key value violates unique constraint')) {
                 return { error: `El producto con el código '${productData.code}' ya existe en esta tienda.` };
             }
-            throw new Error(`Error en la base de datos: ${insertError.message}`);
+            throw new Error(`Error en la base de datos: ${error.message}`);
         }
 
         revalidatePath('/products');
