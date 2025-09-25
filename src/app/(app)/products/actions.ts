@@ -68,7 +68,7 @@ export async function deleteProduct(id: number) {
 export async function adjustStock(productId: number, quantityChange: number, reason: string, newUnitCost?: number | null) {
     const supabase = createSupabaseServerClient(); 
     try {
-        const { data, error } = await supabase.rpc('adjust_product_stock', {
+        const { error } = await supabase.rpc('adjust_product_stock', {
             p_product_id: productId,
             p_quantity_change: quantityChange,
             p_reason: reason,
@@ -85,6 +85,7 @@ export async function adjustStock(productId: number, quantityChange: number, rea
         return { success: true };
 
     } catch (error: any) {
+        console.error('Error al ajustar stock:', error);
         return { error: `Error al ajustar el stock: ${error.message}` };
     }
 }
@@ -110,3 +111,4 @@ export async function getBranchesForForm() {
     return { error: `Error al obtener las tiendas: ${error.message}` };
   }
 }
+
