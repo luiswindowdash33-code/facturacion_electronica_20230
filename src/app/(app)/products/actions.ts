@@ -19,7 +19,6 @@ export type ProductPayload = {
 
 
 export async function createManualProduct(productData: ProductPayload) {
-    // Usamos el cliente de Supabase estándar para llamar a la función RPC segura, que se ejecuta con permisos elevados en la BD.
     const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('create_product_with_stock', {
@@ -37,7 +36,6 @@ export async function createManualProduct(productData: ProductPayload) {
 
         if (error) {
             console.error('Error al llamar a RPC create_product_with_stock:', error);
-            // Devuelve un mensaje de error más específico si el código ya existe
             if (error.message.includes('duplicate key value violates unique constraint')) {
                 return { error: `El producto con el código '${productData.code}' ya existe en esta tienda.` };
             }
@@ -68,7 +66,7 @@ export async function deleteProduct(id: number) {
 }
 
 export async function adjustStock(productId: number, quantityChange: number, reason: string, newUnitCost?: number | null) {
-    const supabase = createSupabaseServerClient(true); 
+    const supabase = createSupabaseServerClient(); 
     try {
         const { data, error } = await supabase.rpc('adjust_product_stock', {
             p_product_id: productId,
