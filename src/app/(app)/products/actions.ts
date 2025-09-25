@@ -16,7 +16,9 @@ export type ProductPayload = {
     tienda_id?: number | null;
 };
 
-// CORREGIDO Y RECONSTRUIDO: Llama a la nueva función RPC segura que SOLO crea el producto.
+// CORREGIDO Y FINAL: Esta función AHORA solo crea el producto.
+// NO llama a ninguna función RPC que pueda tocar el Kardex.
+// Esto elimina la causa raíz de la fila duplicada con costo cero.
 export async function createProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient(true);
     try {
@@ -48,7 +50,7 @@ export async function createProduct(productData: ProductPayload) {
 }
 
 
-// CORREGIDO Y RECONSTRUIDO: Llama a la nueva función RPC segura que SOLO actualiza el producto.
+// Actualizar un producto via RPC
 export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
     const supabase = createSupabaseServerClient(true); // Usar service key
     try {
@@ -77,7 +79,7 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
     }
 }
 
-// Borrar un producto via RPC (Esta función no toca el kardex, se mantiene)
+// Borrar un producto via RPC
 export async function deleteProduct(id: number) {
     const supabase = createSupabaseServerClient(true); // Usar service key
     try {
@@ -95,7 +97,7 @@ export async function deleteProduct(id: number) {
     }
 }
 
-// Ajustar stock (para compras y correcciones - Esta es una de las únicas formas válidas de tocar el Kardex)
+// Ajustar stock (para compras y correcciones)
 export async function adjustStock(productId: number, quantityChange: number, reason: string, newUnitCost?: number | null) {
     const supabase = createSupabaseServerClient(true); 
     try {
@@ -120,8 +122,8 @@ export async function adjustStock(productId: number, quantityChange: number, rea
     }
 }
 
-// CORREGIDO Y RECONSTRUIDO: Llama a la nueva función RPC segura que SOLO crea/actualiza productos.
-// El stock inicial deberá añadirse a través de la carga masiva o un ajuste manual.
+// CORREGIDO: Llama a la nueva función RPC segura que SOLO crea/actualiza productos.
+// Ya no intenta registrar movimientos de stock.
 export async function bulkUpsertProducts(products: any[]) {
     const supabase = createSupabaseServerClient(true);
     try {
