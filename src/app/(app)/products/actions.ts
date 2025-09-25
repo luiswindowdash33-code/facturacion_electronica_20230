@@ -82,8 +82,19 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
 }
 
 export async function deleteProduct(id: number) {
-    // Lógica a implementar
-    return { success: true };
+    const supabase = createSupabaseServerClient();
+    try {
+        const { error } = await supabase.rpc('delete_product', { p_id: id });
+        if (error) {
+            console.error('Error en RPC delete_product:', error);
+            throw new Error(error.message);
+        }
+        revalidatePath('/products');
+        return { success: true };
+    } catch (error: any) {
+        console.error('Error al eliminar producto:', error);
+        return { error: `Error al eliminar el producto: ${error.message}` };
+    }
 }
 
 export async function adjustStock(productId: number, quantityChange: number, reason: string, newUnitCost?: number | null) {
