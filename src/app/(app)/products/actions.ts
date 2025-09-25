@@ -52,12 +52,33 @@ export async function createManualProduct(productData: ProductPayload) {
 }
 
 
-// ESTAS FUNCIONES SE RECONSTRUIRÁN EN PASOS POSTERIORES
-// Por ahora, las dejamos vacías o con una implementación mínima para evitar errores.
-
 export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
-     // Lógica a implementar
-    return { success: true };
+    const supabase = createSupabaseServerClient();
+    try {
+        const { error } = await supabase.rpc('update_product', {
+            p_id: id,
+            p_code: productData.code,
+            p_description: productData.description,
+            p_price: productData.price,
+            p_igv_type: productData.igv_type,
+            p_category: productData.category,
+            p_costo_unitario: productData.costo_unitario,
+            p_box_units: productData.box_units,
+            p_box_price: productData.box_price,
+            p_tienda_id: productData.tienda_id
+        });
+
+        if (error) {
+            console.error('Error en RPC update_product:', error);
+            throw new Error(error.message);
+        }
+
+        revalidatePath('/products');
+        return { success: true };
+    } catch (error: any) {
+        console.error('Error al actualizar el producto:', error);
+        return { error: `Error al actualizar el producto: ${error.message}` };
+    }
 }
 
 export async function deleteProduct(id: number) {
@@ -111,4 +132,3 @@ export async function getBranchesForForm() {
     return { error: `Error al obtener las tiendas: ${error.message}` };
   }
 }
-
