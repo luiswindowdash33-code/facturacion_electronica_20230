@@ -74,7 +74,7 @@ export default function ProductsPage() {
 
       setAllProducts(productsResult.data || []);
       setBranches(branchesResult.data || []);
-    } catch (e: any) => {
+    } catch (e: any) {
       setError(e.message);
       setAllProducts([]);
     } finally {
