@@ -16,8 +16,9 @@ export type ProductPayload = {
     tienda_id?: number | null;
 };
 
-// CORREGIDO: Esta función AHORA solo crea el producto. NO crea movimientos de inventario.
-// Esto elimina la causa raíz de la fila duplicada con costo cero en el Kardex.
+// CORREGIDO Y FINAL: Esta función AHORA solo crea el producto con un insert simple.
+// NO llama a ninguna función RPC que pueda tocar el Kardex.
+// Esto elimina la causa raíz de la fila duplicada con costo cero.
 export async function createProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient(true);
     try {
