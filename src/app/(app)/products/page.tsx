@@ -10,8 +10,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { PlusCircle, FilePenLine, Trash2, Loader2, PackageSearch, AlertTriangle, SlidersHorizontal, Upload, ArrowDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { createProduct, updateProduct, deleteProduct, getBranchesForForm, ProductPayload, adjustStock } from "./actions";
-import { getProducts } from "./queries"; // <-- CAMBIO: Importar desde el nuevo archivo
+import { createManualProduct, updateProduct, deleteProduct, getBranchesForForm, ProductPayload, adjustStock } from "./actions";
+import { getProducts } from "./queries";
 import { ProductForm } from "@/components/products/product-form";
 import { StockAdjustmentForm } from "@/components/products/stock-adjustment-form";
 import { StockCorrectionForm } from "@/components/products/stock-correction-form";
@@ -74,7 +74,7 @@ export default function ProductsPage() {
 
       setAllProducts(productsResult.data || []);
       setBranches(branchesResult.data || []);
-    } catch (e: any) {
+    } catch (e: any) => {
       setError(e.message);
       setAllProducts([]);
     } finally {
@@ -119,10 +119,8 @@ export default function ProductsPage() {
   const handleSave = async (formData: any) => {
     let result;
     if (isCreating) {
-        // Llama a la nueva acción manual
-        result = await createProduct(formData);
+        result = await createManualProduct(formData);
     } else {
-        // La actualización sigue usando la lógica anterior
         result = await updateProduct(selectedProduct!.id, formData);
     }
     
