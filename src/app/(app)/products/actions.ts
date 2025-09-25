@@ -16,11 +16,7 @@ export type ProductPayload = {
     tienda_id?: number | null;
 };
 
-// =================================================================
-// FUNCIÓN DE CREACIÓN DE PRODUCTO - VERSIÓN FINAL Y SEGURA
-// Utiliza una inserción directa y simple. NO llama a ninguna función RPC.
-// Es imposible que esta función inserte movimientos en el Kardex.
-// =================================================================
+// CORREGIDO: Usa una inserción directa y segura. No toca el Kardex.
 export async function createProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient(true);
     try {
@@ -31,7 +27,7 @@ export async function createProduct(productData: ProductPayload) {
             igv_type: productData.igv_type,
             category: productData.category,
             costo_unitario: productData.costo_unitario || 0,
-            stock: 0, // El stock SIEMPRE se crea en 0. Se maneja con compras/ajustes.
+            stock: 0, // El stock siempre se crea en 0. Se maneja con compras/ajustes.
             box_units: productData.box_units,
             box_price: productData.box_price,
             tienda_id: productData.tienda_id,
@@ -54,10 +50,7 @@ export async function createProduct(productData: ProductPayload) {
     }
 }
 
-// =================================================================
-// FUNCIÓN DE ACTUALIZACIÓN DE PRODUCTO - VERSIÓN FINAL Y SEGURA
-// Utiliza una actualización directa. NO llama a ninguna función RPC.
-// =================================================================
+// CORREGIDO: Usa una actualización directa y segura. No toca el Kardex.
 export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
     const supabase = createSupabaseServerClient(true);
     try {
@@ -85,7 +78,7 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
     }
 }
 
-// Borrar un producto via RPC (Esta es segura, solo borra)
+// CORREGIDO: Usa un delete directo, pero con una verificación de seguridad.
 export async function deleteProduct(id: number) {
     const supabase = createSupabaseServerClient(true);
     try {
@@ -98,10 +91,10 @@ export async function deleteProduct(id: number) {
             throw new Error('No se puede eliminar un producto con stock. Por favor, ajuste el stock a cero primero.');
         }
 
-        const { error } = await supabase.rpc('delete_product', { p_id: id });
+        const { error } = await supabase.from('products').delete().eq('id', id);
 
         if (error) {
-            console.error('Error deleting product via RPC:', error);
+            console.error('Error deleting product directly:', error);
             throw new Error(`Error al eliminar el producto: ${error.message}`);
         }
 
@@ -112,7 +105,7 @@ export async function deleteProduct(id: number) {
     }
 }
 
-// Ajustar stock (para compras y correcciones) - ESTA ES BUENA, NO SE TOCA
+// Esta función es correcta y segura, la mantenemos como está.
 export async function adjustStock(productId: number, quantityChange: number, reason: string, newUnitCost?: number | null) {
     const supabase = createSupabaseServerClient(true); 
     try {
@@ -137,11 +130,7 @@ export async function adjustStock(productId: number, quantityChange: number, rea
     }
 }
 
-// =================================================================
-// FUNCIÓN DE CARGA MASIVA - VERSIÓN FINAL Y SEGURA
-// NO llama a ninguna función RPC. Usa un bucle de inserciones/actualizaciones seguras.
-// NO registra movimientos de stock aquí. El stock inicial se debe añadir por separado.
-// =================================================================
+// CORREGIDO: Usa un bucle de inserciones/actualizaciones seguras. No toca el Kardex.
 export async function bulkUpsertProducts(products: any[]) {
     const supabase = createSupabaseServerClient(true);
     const results = [];
