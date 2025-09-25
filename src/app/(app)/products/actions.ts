@@ -16,27 +16,25 @@ export type ProductPayload = {
     tienda_id?: number | null;
 };
 
-// CORREGIDO Y FINAL: Esta función AHORA solo crea el producto con un insert simple.
-// NO llama a ninguna función RPC que pueda tocar el Kardex.
-// Esto elimina la causa raíz de la fila duplicada con costo cero.
+// CORREGIDO Y RECONSTRUIDO: Llama a la nueva función RPC segura que SOLO crea el producto.
 export async function createProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient(true);
     try {
-        const { error } = await supabase.from('products').insert({
-            code: productData.code,
-            description: productData.description,
-            price: productData.price,
-            igv_type: productData.igv_type,
-            category: productData.category,
-            costo_unitario: productData.costo_unitario || 0,
-            stock: 0, // El stock siempre se crea en 0. Se maneja con compras/ajustes.
-            box_units: productData.box_units,
-            box_price: productData.box_price,
-            tienda_id: productData.tienda_id,
+        const { error } = await supabase.rpc('create_product', {
+            p_code: productData.code,
+            p_description: productData.description,
+            p_price: productData.price,
+            p_igv_type: productData.igv_type,
+            p_category: productData.category,
+            p_costo_unitario: productData.costo_unitario,
+            p_stock: 0, // Este parámetro se ignora en la nueva función, pero se pasa por compatibilidad.
+            p_box_units: productData.box_units,
+            p_box_price: productData.box_price,
+            p_tienda_id: productData.tienda_id
         });
 
         if (error) {
-            console.error('Error creating product directly:', error);
+            console.error('Error creating product via RPC:', error);
             throw new Error(`Error al crear el producto: ${error.message}`);
         }
         
@@ -50,7 +48,7 @@ export async function createProduct(productData: ProductPayload) {
 }
 
 
-// Actualizar un producto via RPC
+// CORREGIDO Y RECONSTRUIDO: Llama a la nueva función RPC segura que SOLO actualiza el producto.
 export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
     const supabase = createSupabaseServerClient(true); // Usar service key
     try {
@@ -79,7 +77,7 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
     }
 }
 
-// Borrar un producto via RPC
+// Borrar un producto via RPC (Esta función no toca el kardex, se mantiene)
 export async function deleteProduct(id: number) {
     const supabase = createSupabaseServerClient(true); // Usar service key
     try {
@@ -97,7 +95,7 @@ export async function deleteProduct(id: number) {
     }
 }
 
-// Ajustar stock (para compras y correcciones)
+// Ajustar stock (para compras y correcciones - Esta es una de las únicas formas válidas de tocar el Kardex)
 export async function adjustStock(productId: number, quantityChange: number, reason: string, newUnitCost?: number | null) {
     const supabase = createSupabaseServerClient(true); 
     try {
@@ -122,11 +120,25 @@ export async function adjustStock(productId: number, quantityChange: number, rea
     }
 }
 
-// Carga masiva de productos (Crear o Actualizar)
+// CORREGIDO Y RECONSTRUIDO: Llama a la nueva función RPC segura que SOLO crea/actualiza productos.
+// El stock inicial deberá añadirse a través de la carga masiva o un ajuste manual.
 export async function bulkUpsertProducts(products: any[]) {
     const supabase = createSupabaseServerClient(true);
     try {
-        const { data, error } = await supabase.rpc('bulk_upsert_products', { p_products: products });
+        // Mapea a la nueva estructura que la RPC espera. No se pasa 'stock_change'.
+        const productsToUpsert = products.map(p => ({
+          code: p.code,
+          description: p.description,
+          price: p.price,
+          igv_type: p.igv_type,
+          category: p.category,
+          costo_unitario: p.costo_unitario,
+          box_units: p.box_units,
+          box_price: p.box_price,
+          tienda_id: p.tienda_id,
+        }));
+
+        const { data, error } = await supabase.rpc('bulk_upsert_products', { p_products: productsToUpsert });
         
         if (error) {
             console.error('Error en RPC bulk_upsert_products:', error);
@@ -134,7 +146,6 @@ export async function bulkUpsertProducts(products: any[]) {
         }
 
         revalidatePath('/products');
-        revalidatePath('/reports/inventory-movements');
         return { data: data };
 
     } catch (error: any) {
