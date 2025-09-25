@@ -27,6 +27,7 @@ export async function getProducts() {
                     name
                 )
             `)
+            .not('description', 'like', '[INACTIVO]%') // <-- AQUÍ ESTÁ EL CAMBIO
             .order('id', { ascending: false });
 
         if (error) {
