@@ -19,7 +19,7 @@ export type ProductPayload = {
 
 
 export async function createManualProduct(productData: ProductPayload) {
-    const supabase = createSupabaseServerClient(); // CORREGIDO: Usar la anon key, no la de servicio
+    const supabase = createSupabaseServerClient();
     try {
         // VERIFICACIÓN PREVIA DE DUPLICADOS
         const { data: existingProduct, error: fetchError } = await supabase
@@ -35,7 +35,7 @@ export async function createManualProduct(productData: ProductPayload) {
 
         if (existingProduct) {
             // El producto ya existe, devolvemos un error específico.
-            return { error: `El producto con el código '${productData.code}' ya existe en esa tienda.` };
+            return { error: `El producto con el código '${productData.code}' ya existe en esta tienda.` };
         }
 
         // Si no existe, procedemos a llamar a la función RPC
