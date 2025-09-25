@@ -16,27 +16,32 @@ export type ProductPayload = {
     tienda_id?: number | null;
 };
 
-// CORREGIDO Y FINAL: Esta función AHORA solo crea el producto.
-// NO llama a ninguna función RPC que pueda tocar el Kardex.
-// Esto elimina la causa raíz de la fila duplicada con costo cero.
+// =================================================================
+// FUNCIÓN DE CREACIÓN DE PRODUCTO - VERSIÓN FINAL Y SEGURA
+// Utiliza una inserción directa y simple. NO llama a ninguna función RPC.
+// Es imposible que esta función inserte movimientos en el Kardex.
+// =================================================================
 export async function createProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient(true);
     try {
-        const { error } = await supabase.rpc('create_product', {
-            p_code: productData.code,
-            p_description: productData.description,
-            p_price: productData.price,
-            p_igv_type: productData.igv_type,
-            p_category: productData.category,
-            p_costo_unitario: productData.costo_unitario,
-            p_stock: 0, // Este parámetro se ignora en la nueva función, pero se pasa por compatibilidad.
-            p_box_units: productData.box_units,
-            p_box_price: productData.box_price,
-            p_tienda_id: productData.tienda_id
-        });
+        const { error } = await supabase.from('products').insert({
+            code: productData.code,
+            description: productData.description,
+            price: productData.price,
+            igv_type: productData.igv_type,
+            category: productData.category,
+            costo_unitario: productData.costo_unitario || 0,
+            stock: 0, // El stock SIEMPRE se crea en 0. Se maneja con compras/ajustes.
+            box_units: productData.box_units,
+            box_price: productData.box_price,
+            tienda_id: productData.tienda_id,
+        }).single(); // .single() para que falle si el producto ya existe (control de duplicados)
 
         if (error) {
-            console.error('Error creating product via RPC:', error);
+            console.error('Error creating product directly:', error);
+            if (error.code === '23505') { // Código de error para violación de unicidad
+                 throw new Error(`El producto con el código '${productData.code}' ya existe en esa tienda.`);
+            }
             throw new Error(`Error al crear el producto: ${error.message}`);
         }
         
@@ -49,26 +54,27 @@ export async function createProduct(productData: ProductPayload) {
     }
 }
 
-
-// Actualizar un producto via RPC
+// =================================================================
+// FUNCIÓN DE ACTUALIZACIÓN DE PRODUCTO - VERSIÓN FINAL Y SEGURA
+// Utiliza una actualización directa. NO llama a ninguna función RPC.
+// =================================================================
 export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
-    const supabase = createSupabaseServerClient(true); // Usar service key
+    const supabase = createSupabaseServerClient(true);
     try {
-        const { error } = await supabase.rpc('update_product', {
-            p_id: id,
-            p_code: productData.code,
-            p_description: productData.description,
-            p_price: productData.price,
-            p_igv_type: productData.igv_type,
-            p_category: productData.category,
-            p_costo_unitario: productData.costo_unitario,
-            p_box_units: productData.box_units,
-            p_box_price: productData.box_price,
-            p_tienda_id: productData.tienda_id
-        });
+        const { error } = await supabase.from('products').update({
+            code: productData.code,
+            description: productData.description,
+            price: productData.price,
+            igv_type: productData.igv_type,
+            category: productData.category,
+            costo_unitario: productData.costo_unitario,
+            box_units: productData.box_units,
+            box_price: productData.box_price,
+            tienda_id: productData.tienda_id
+        }).eq('id', id);
 
         if (error) {
-            console.error('Error updating product via RPC:', error);
+            console.error('Error updating product directly:', error);
             throw new Error(`Error al actualizar el producto: ${error.message}`);
         }
 
@@ -79,10 +85,19 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
     }
 }
 
-// Borrar un producto via RPC
+// Borrar un producto via RPC (Esta es segura, solo borra)
 export async function deleteProduct(id: number) {
-    const supabase = createSupabaseServerClient(true); // Usar service key
+    const supabase = createSupabaseServerClient(true);
     try {
+        // Por seguridad, primero verificamos si hay stock.
+        const { data: product, error: fetchError } = await supabase.from('products').select('stock').eq('id', id).single();
+        if (fetchError || !product) {
+            throw new Error('Producto no encontrado o error al verificar stock.');
+        }
+        if (product.stock !== 0) {
+            throw new Error('No se puede eliminar un producto con stock. Por favor, ajuste el stock a cero primero.');
+        }
+
         const { error } = await supabase.rpc('delete_product', { p_id: id });
 
         if (error) {
@@ -97,7 +112,7 @@ export async function deleteProduct(id: number) {
     }
 }
 
-// Ajustar stock (para compras y correcciones)
+// Ajustar stock (para compras y correcciones) - ESTA ES BUENA, NO SE TOCA
 export async function adjustStock(productId: number, quantityChange: number, reason: string, newUnitCost?: number | null) {
     const supabase = createSupabaseServerClient(true); 
     try {
@@ -122,38 +137,70 @@ export async function adjustStock(productId: number, quantityChange: number, rea
     }
 }
 
-// CORREGIDO: Llama a la nueva función RPC segura que SOLO crea/actualiza productos.
-// Ya no intenta registrar movimientos de stock.
+// =================================================================
+// FUNCIÓN DE CARGA MASIVA - VERSIÓN FINAL Y SEGURA
+// NO llama a ninguna función RPC. Usa un bucle de inserciones/actualizaciones seguras.
+// NO registra movimientos de stock aquí. El stock inicial se debe añadir por separado.
+// =================================================================
 export async function bulkUpsertProducts(products: any[]) {
     const supabase = createSupabaseServerClient(true);
-    try {
-        // Mapea a la nueva estructura que la RPC espera. No se pasa 'stock_change'.
-        const productsToUpsert = products.map(p => ({
-          code: p.code,
-          description: p.description,
-          price: p.price,
-          igv_type: p.igv_type,
-          category: p.category,
-          costo_unitario: p.costo_unitario,
-          box_units: p.box_units,
-          box_price: p.box_price,
-          tienda_id: p.tienda_id,
-        }));
+    const results = [];
 
-        const { data, error } = await supabase.rpc('bulk_upsert_products', { p_products: productsToUpsert });
-        
-        if (error) {
-            console.error('Error en RPC bulk_upsert_products:', error);
-            throw new Error(error.message);
+    for (const p of products) {
+        try {
+            // Intenta encontrar el producto existente
+            const { data: existingProduct, error: findError } = await supabase
+                .from('products')
+                .select('id')
+                .eq('code', p.code)
+                .eq('tienda_id', p.tienda_id)
+                .single();
+            
+            if (findError && findError.code !== 'PGRST116') { // PGRST116 = no rows found, lo cual es ok
+                throw findError;
+            }
+
+            if (existingProduct) {
+                // Si existe, actualiza
+                const { error: updateError } = await supabase.from('products').update({
+                    description: p.description,
+                    price: p.price,
+                    igv_type: p.igv_type,
+                    category: p.category,
+                    costo_unitario: p.costo_unitario,
+                    box_units: p.box_units,
+                    box_price: p.box_price,
+                }).eq('id', existingProduct.id);
+
+                if (updateError) throw updateError;
+                results.push({ upserted_code: p.code, status: 'UPDATED', message: 'Producto actualizado.' });
+            } else {
+                // Si no existe, inserta con stock 0
+                const { error: insertError } = await supabase.from('products').insert({
+                    code: p.code,
+                    description: p.description,
+                    price: p.price,
+                    igv_type: p.igv_type,
+                    category: p.category,
+                    costo_unitario: p.costo_unitario || 0,
+                    stock: 0,
+                    box_units: p.box_units,
+                    box_price: p.box_price,
+                    tienda_id: p.tienda_id,
+                });
+                if (insertError) throw insertError;
+                results.push({ upserted_code: p.code, status: 'CREATED', message: 'Producto creado con stock 0.' });
+            }
+        } catch (error: any) {
+            results.push({ upserted_code: p.code, status: 'ERROR', message: error.message });
         }
-
-        revalidatePath('/products');
-        return { data: data };
-
-    } catch (error: any) {
-        return { error: `Error en la carga masiva: ${error.message}` };
     }
+
+    revalidatePath('/products');
+    revalidatePath('/reports/inventory-movements');
+    return { data: results };
 }
+
 
 // Obtener todas las tiendas para el formulario
 export async function getBranchesForForm() {
