@@ -19,7 +19,7 @@ export type ProductPayload = {
 
 
 export async function createManualProduct(productData: ProductPayload) {
-    const supabase = createSupabaseServerClient(true);
+    const supabase = createSupabaseServerClient(); // CORREGIDO: Usar la anon key, no la de servicio
     try {
         // VERIFICACIÓN PREVIA DE DUPLICADOS
         const { data: existingProduct, error: fetchError } = await supabase
