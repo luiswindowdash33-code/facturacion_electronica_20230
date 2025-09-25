@@ -117,41 +117,14 @@ export default function ProductsPage() {
   };
 
   const handleSave = async (formData: any) => {
-    const getNumericValue = (value: any): number | null => {
-        if (value === null || value === undefined || value === '') return null;
-        const num = Number(value);
-        return isNaN(num) ? null : num;
-    };
-    
-    let tiendaId: number | null = null;
-    if (currentUser?.role === 'Administrador') {
-        if (!formData.tienda_id) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Como Administrador, debe seleccionar una tienda.' });
-            return;
-        }
-        tiendaId = Number(formData.tienda_id);
-    } else if (currentUser?.tienda_id) {
-        tiendaId = Number(currentUser.tienda_id);
+    let result;
+    if (isCreating) {
+        // Llama a la nueva acción manual
+        result = await createProduct(formData);
     } else {
-        toast({ variant: 'destructive', title: 'Error de usuario', description: 'Su usuario no tiene una tienda asignada.'});
-        return;
+        // La actualización sigue usando la lógica anterior
+        result = await updateProduct(selectedProduct!.id, formData);
     }
-
-    const payload: ProductPayload = {
-        code: formData.code,
-        description: formData.description,
-        price: getNumericValue(formData.price)!,
-        igv_type: formData.igv_type,
-        category: formData.category || null,
-        costo_unitario: getNumericValue(formData.costo_unitario),
-        stock: isCreating ? (getNumericValue(formData.stock) ?? 0) : undefined, // Stock se maneja aparte en edición
-        box_units: getNumericValue(formData.box_units),
-        box_price: getNumericValue(formData.box_price),
-        tienda_id: tiendaId,
-    };
-    
-    const action = isCreating ? createProduct : (data: any) => updateProduct(selectedProduct!.id, data);
-    const result = await action(payload);
     
     if (result.error) {
       toast({ variant: 'destructive', title: `Error al ${isCreating ? 'crear' : 'actualizar'}`, description: result.error });
@@ -343,9 +316,9 @@ export default function ProductsPage() {
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{isCreating ? 'Nuevo Producto' : 'Editar Producto'}</DialogTitle>
+            <DialogTitle>{isCreating ? 'Nuevo Producto Manual' : 'Editar Producto'}</DialogTitle>
             <DialogDescription>
-                {isCreating ? 'Añade un nuevo producto a tu catálogo.' : 'Modifica la información del producto seleccionado.'}
+                {isCreating ? 'Añade un nuevo producto y su stock inicial.' : 'Modifica la información del producto seleccionado.'}
             </DialogDescription>
           </DialogHeader>
           <ProductForm

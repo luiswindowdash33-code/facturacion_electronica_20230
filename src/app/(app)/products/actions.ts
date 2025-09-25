@@ -14,6 +14,7 @@ export type ProductPayload = {
     box_units?: number | null;
     box_price?: number | null;
     tienda_id?: number | null;
+    stock_inicial?: number | null; // Nuevo campo para el stock inicial
 };
 
 // CORREGIDO: Usa una inserción directa y segura. No toca el Kardex.
@@ -31,7 +32,7 @@ export async function createProduct(productData: ProductPayload) {
             box_units: productData.box_units,
             box_price: productData.box_price,
             tienda_id: productData.tienda_id,
-        }).single(); // .single() para que falle si el producto ya existe (control de duplicados)
+        });
 
         if (error) {
             console.error('Error creating product directly:', error);
@@ -137,49 +138,9 @@ export async function bulkUpsertProducts(products: any[]) {
 
     for (const p of products) {
         try {
-            // Intenta encontrar el producto existente
-            const { data: existingProduct, error: findError } = await supabase
-                .from('products')
-                .select('id')
-                .eq('code', p.code)
-                .eq('tienda_id', p.tienda_id)
-                .single();
-            
-            if (findError && findError.code !== 'PGRST116') { // PGRST116 = no rows found, lo cual es ok
-                throw findError;
-            }
-
-            if (existingProduct) {
-                // Si existe, actualiza
-                const { error: updateError } = await supabase.from('products').update({
-                    description: p.description,
-                    price: p.price,
-                    igv_type: p.igv_type,
-                    category: p.category,
-                    costo_unitario: p.costo_unitario,
-                    box_units: p.box_units,
-                    box_price: p.box_price,
-                }).eq('id', existingProduct.id);
-
-                if (updateError) throw updateError;
-                results.push({ upserted_code: p.code, status: 'UPDATED', message: 'Producto actualizado.' });
-            } else {
-                // Si no existe, inserta con stock 0
-                const { error: insertError } = await supabase.from('products').insert({
-                    code: p.code,
-                    description: p.description,
-                    price: p.price,
-                    igv_type: p.igv_type,
-                    category: p.category,
-                    costo_unitario: p.costo_unitario || 0,
-                    stock: 0,
-                    box_units: p.box_units,
-                    box_price: p.box_price,
-                    tienda_id: p.tienda_id,
-                });
-                if (insertError) throw insertError;
-                results.push({ upserted_code: p.code, status: 'CREATED', message: 'Producto creado con stock 0.' });
-            }
+             const { error } = await supabase.rpc('bulk_upsert_products', { p_products: [p] });
+             if (error) throw error;
+             results.push({ upserted_code: p.code, status: 'PROCESSED', message: 'Producto procesado.' });
         } catch (error: any) {
             results.push({ upserted_code: p.code, status: 'ERROR', message: error.message });
         }

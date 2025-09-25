@@ -26,6 +26,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
         description: '',
         price: '',
         costo_unitario: '',
+        stock_inicial: '', // Nuevo campo para el stock inicial
         igv_type: 'Gravado - Operación Onerosa',
         category: '',
         box_units: '',
@@ -40,6 +41,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 description: product.description || '',
                 price: String(product.price || ''),
                 costo_unitario: String(product.costo_unitario || ''),
+                stock_inicial: '', // No se edita el stock inicial
                 igv_type: product.igv_type || 'Gravado - Operación Onerosa',
                 category: product.category || '',
                 box_units: String(product.box_units || ''),
@@ -60,13 +62,25 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+
+        // Asignar tienda_id automáticamente si es colaborador
+        const finalTiendaId = currentUser?.role === 'Administrador' 
+            ? formData.tienda_id 
+            : String(currentUser?.tienda_id || '');
+
+        if (!finalTiendaId) {
+            alert('Error: La tienda no está asignada. Contacte al administrador.');
+            return;
+        }
+
         const payload = {
             ...formData,
             price: parseFloat(formData.price) || 0,
-            costo_unitario: formData.costo_unitario ? parseFloat(formData.costo_unitario) : undefined,
+            costo_unitario: formData.costo_unitario ? parseFloat(formData.costo_unitario) : 0,
+            stock_inicial: formData.stock_inicial ? parseInt(formData.stock_inicial, 10) : 0,
             box_units: formData.box_units ? parseInt(formData.box_units, 10) : undefined,
             box_price: formData.box_price ? parseFloat(formData.box_price) : undefined,
-            tienda_id: formData.tienda_id || undefined
+            tienda_id: Number(finalTiendaId)
         };
         onSave(payload);
     };
@@ -128,13 +142,28 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 
                 <Separator className="md:col-span-2 my-2"/>
 
-                <div className="space-y-2">
-                    <Label htmlFor="costo_unitario">Costo Unitario (sin IGV)</Label>
-                    <Input id="costo_unitario" type="number" step="0.01" value={formData.costo_unitario} onChange={handleChange} placeholder="0.00" />
-                </div>
-                 <div className="space-y-2">
-                    <p className="text-sm font-medium text-muted-foreground">El stock se modifica a través de compras, ajustes o carga masiva.</p>
-                </div>
+                {isCreating ? (
+                    <>
+                        <div className="space-y-2">
+                            <Label htmlFor="costo_unitario">Costo Unitario (sin IGV)</Label>
+                            <Input id="costo_unitario" type="number" step="0.01" value={formData.costo_unitario} onChange={handleChange} placeholder="0.00" />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="stock_inicial">Stock Inicial</Label>
+                            <Input id="stock_inicial" type="number" value={formData.stock_inicial} onChange={handleChange} placeholder="0" />
+                        </div>
+                    </>
+                ) : (
+                    <>
+                        <div className="space-y-2">
+                            <Label htmlFor="costo_unitario">Costo Unitario (sin IGV)</Label>
+                            <Input id="costo_unitario" type="number" step="0.01" value={formData.costo_unitario} onChange={handleChange} placeholder="0.00" />
+                        </div>
+                        <div className="space-y-2">
+                            <p className="text-sm font-medium text-muted-foreground mt-6">El stock se modifica a través de compras o ajustes.</p>
+                        </div>
+                    </>
+                )}
 
 
                  <Separator className="md:col-span-2 my-2"/>
