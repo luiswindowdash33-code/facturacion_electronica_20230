@@ -175,6 +175,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const newAmounts: { [key: string]: string } = {};
     selectedPayments.forEach(method => { newAmounts[method] = paymentAmounts[method] || ''; });
     setPaymentAmounts(newAmounts);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPayments]);
 
   const handleFullReset = useCallback(() => {
@@ -307,19 +308,47 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       ublVersion: "2.1", tipoOperacion: "0101", tipoDoc: tipoDocCod, serie: fullSerie, correlativo: currentCorrelative, fechaEmision: formattedDate, fecVencimiento: formattedDate,
       formaPago: { moneda: "PEN", tipo: "Contado" }, tipoMoneda: "PEN",
       client: { tipoDoc: clientDocType, numDoc: clientDoc, rznSocial: clientName },
-      company: { ruc: companyData.ruc, razonSocial: companyData.razon_social, nombreComercial: companyData.name, address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigueo: "150101" } },
+      company: {
+        ruc: companyData.ruc, 
+        razonSocial: companyData.razon_social, 
+        nombreComercial: companyData.name, 
+        address: { 
+            direccion: companyData.direccion, 
+            provincia: companyData.province, 
+            departamento: companyData.department, 
+            distrito: companyData.district, 
+            ubigueo: "150101" 
+        } 
+      },
       tienda_id: Number(branchId),
       mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, valorVenta: mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas, subTotal: total, mtoImpVenta: total,
       details: items.map(item => {
         const isGravado = item.igv_type.startsWith('Gravado');
-        const mtoValorUnitario = item.unitPrice, mtoValorVenta = mtoValorUnitario * item.quantity, lineIgv = isGravado ? mtoValorVenta * 0.18 : 0;
+        const mtoValorUnitario = item.unitPrice;
+        const mtoValorVenta = mtoValorUnitario * item.quantity;
+        const lineIgv = isGravado ? mtoValorVenta * 0.18 : 0;
         const mtoPrecioUnitario = isGravado ? mtoValorUnitario * 1.18 : mtoValorUnitario;
+        
         let tipAfeIgv;
         if (item.igv_type.startsWith('Gravado')) tipAfeIgv = 10;
         else if (item.igv_type.startsWith('Exonerado')) tipAfeIgv = 20;
         else if (item.igv_type.startsWith('Inafecto')) tipAfeIgv = 30;
         else tipAfeIgv = 10;
-        return { codProducto: item.code, unidad: "NIU", descripcion: item.description, cantidad: item.quantity, mtoValorUnitario, mtoValorVenta, mtoBaseIgv: isGravado ? mtoValorVenta : 0, porcentajeIgv: isGravado ? 18 : 0, igv: lineIgv, tipAfeIgv, totalImpuestos: lineIgv, mtoPrecioUnitario };
+        
+        return { 
+            codProducto: item.code, 
+            unidad: "NIU", 
+            descripcion: item.description, 
+            cantidad: item.quantity, 
+            mtoValorUnitario, 
+            mtoValorVenta, 
+            mtoBaseIgv: isGravado ? mtoValorVenta : 0, 
+            porcentajeIgv: isGravado ? 18 : 0, 
+            igv: lineIgv, 
+            tipAfeIgv, 
+            totalImpuestos: lineIgv, 
+            mtoPrecioUnitario 
+        };
       }),
       legends: [{ code: "1000", value: totalInWords }],
       payments: selectedPayments.map(method => ({ moneda: "PEN", monto: parseFloat(String(paymentAmounts[method] || totalPaid)) || 0, metodo_pago: method })),
@@ -412,7 +441,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/>
-                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
                 </div>
               </div>
               <div className="space-y-2">
@@ -513,5 +542,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
