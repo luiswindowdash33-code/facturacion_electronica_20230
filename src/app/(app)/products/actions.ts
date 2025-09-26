@@ -121,7 +121,7 @@ export async function adjustStock(productId: number, quantityChange: number, rea
     
     // 2. Ahora, manejamos el stock y el Kardex desde la Server Action, que SÍ tiene el contexto del usuario.
     try {
-        const { data: product, error: productError } = await supabase.from('products').select('stock, tienda_id').eq('id', productId).single();
+        const { data: product, error: productError } = await supabase.from('products').select('stock, tienda_id, costo_unitario').eq('id', productId).single();
         if (productError || !product) {
             throw new Error('No se pudo encontrar el producto para ajustar stock.');
         }
@@ -134,6 +134,9 @@ export async function adjustStock(productId: number, quantityChange: number, rea
             throw new Error(`Error al actualizar el stock: ${updateError.message}`);
         }
         
+        // El costo para el kardex es el costo de la compra si es compra, o el costo promedio existente si es solo un ajuste
+        const kardexCost = newUnitCost !== null && newUnitCost !== undefined ? newUnitCost : product.costo_unitario;
+
         // Insertar en el Kardex. Esta operación ahora pasa las políticas RLS.
         const { error: movementError } = await supabase.from('inventory_movements').insert({
             product_id: productId,
@@ -142,7 +145,7 @@ export async function adjustStock(productId: number, quantityChange: number, rea
             quantity: quantityChange,
             stock_after_movement: newStock,
             related_invoice: reason,
-            costo_unitario_al_momento: newUnitCost 
+            costo_unitario_al_momento: kardexCost
         });
 
         if (movementError) {
