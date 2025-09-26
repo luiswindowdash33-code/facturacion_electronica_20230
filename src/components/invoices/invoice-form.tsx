@@ -308,17 +308,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       ublVersion: "2.1", tipoOperacion: "0101", tipoDoc: tipoDocCod, serie: fullSerie, correlativo: currentCorrelative, fechaEmision: formattedDate, fecVencimiento: formattedDate,
       formaPago: { moneda: "PEN", tipo: "Contado" }, tipoMoneda: "PEN",
       client: { tipoDoc: clientDocType, numDoc: clientDoc, rznSocial: clientName },
-      company: {
-        ruc: companyData.ruc, 
-        razonSocial: companyData.razon_social, 
-        nombreComercial: companyData.name, 
-        address: { 
-            direccion: companyData.direccion, 
-            provincia: companyData.province, 
-            departamento: companyData.department, 
-            distrito: companyData.district, 
-            ubigueo: "150101" 
-        } 
+      company: { 
+          ruc: companyData.ruc,
+          razonSocial: companyData.razon_social,
+          nombreComercial: companyData.name,
+          address: {
+              direccion: companyData.direccion,
+              provincia: companyData.province,
+              departamento: companyData.department,
+              distrito: companyData.district,
+              ubigueo: "150101"
+          }
       },
       tienda_id: Number(branchId),
       mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, valorVenta: mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas, subTotal: total, mtoImpVenta: total,
@@ -441,7 +441,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/>
-                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
                 </div>
               </div>
               <div className="space-y-2">
