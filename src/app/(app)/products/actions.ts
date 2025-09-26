@@ -100,40 +100,59 @@ export async function deleteProduct(id: number) {
 export async function adjustStock(productId: number, quantityChange: number, reason: string, newUnitCost?: number | null) {
     const supabase = createSupabaseServerClient();
     
-    // Si se provee un costo, es una COMPRA y usamos la función de promedio ponderado.
+    // Si es una COMPRA (se provee costo), primero calculamos el promedio ponderado.
     if (newUnitCost !== undefined && newUnitCost !== null) {
         try {
-            // Llamamos a la función que calcula el promedio ponderado.
-            const { error } = await supabase.rpc('register_purchase_and_update_cost', {
+            // 1. Llamar a la función que SOLO calcula y actualiza el costo promedio.
+             const { error: costError } = await supabase.rpc('calculate_and_update_avg_cost', {
                 p_product_id: productId,
                 p_purchase_quantity: quantityChange,
-                p_purchase_cost: newUnitCost,
-                p_reason: reason
+                p_purchase_cost: newUnitCost
             });
 
-            if (error) {
-                console.error('Error en RPC register_purchase_and_update_cost:', error);
-                throw new Error(error.message);
+            if (costError) {
+                console.error('Error en RPC calculate_and_update_avg_cost:', costError);
+                throw new Error(costError.message);
             }
         } catch (error: any) {
-            return { error: `Error al registrar la compra: ${error.message}` };
-        }
-    } else { // Si NO se provee un costo, es un AJUSTE simple (ej. merma, conteo).
-        try {
-            const { error } = await supabase.rpc('adjust_product_stock', {
-                p_product_id: productId,
-                p_quantity_change: quantityChange,
-                p_reason: reason,
-                p_new_unit_cost: null // Se pasa null explícitamente.
-            });
-            if (error) {
-                console.error('Error en RPC adjust_product_stock:', error);
-                throw new Error(error.message);
-            }
-        } catch (error: any) {
-            return { error: `Error al ajustar el stock: ${error.message}` };
+            return { error: `Error al calcular el costo promedio: ${error.message}` };
         }
     }
+    
+    // 2. Ahora, manejamos el stock y el Kardex desde la Server Action, que SÍ tiene el contexto del usuario.
+    try {
+        const { data: product, error: productError } = await supabase.from('products').select('stock, tienda_id').eq('id', productId).single();
+        if (productError || !product) {
+            throw new Error('No se pudo encontrar el producto para ajustar stock.');
+        }
+
+        const newStock = (product.stock || 0) + quantityChange;
+
+        // Actualizar el stock del producto
+        const { error: updateError } = await supabase.from('products').update({ stock: newStock }).eq('id', productId);
+        if (updateError) {
+            throw new Error(`Error al actualizar el stock: ${updateError.message}`);
+        }
+        
+        // Insertar en el Kardex. Esta operación ahora pasa las políticas RLS.
+        const { error: movementError } = await supabase.from('inventory_movements').insert({
+            product_id: productId,
+            tienda_id: product.tienda_id,
+            movement_type: quantityChange > 0 ? (newUnitCost !== null ? 'compra' : 'ajuste') : 'ajuste',
+            quantity: quantityChange,
+            stock_after_movement: newStock,
+            related_invoice: reason,
+            costo_unitario_al_momento: newUnitCost 
+        });
+
+        if (movementError) {
+            throw new Error(`Error al registrar en Kardex: ${movementError.message}`);
+        }
+
+    } catch (error: any) {
+        return { error: `Error al ajustar el stock y Kardex: ${error.message}` };
+    }
+
 
     revalidatePath('/products');
     revalidatePath('/reports/inventory-movements');
