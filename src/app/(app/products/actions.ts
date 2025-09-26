@@ -19,7 +19,6 @@ export type ProductPayload = {
 
 
 export async function createManualProduct(productData: ProductPayload) {
-    // Usamos el cliente de Supabase estándar para llamar a la función RPC segura, que se ejecuta con permisos elevados en la BD.
     const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('create_product_with_stock', {
@@ -37,7 +36,6 @@ export async function createManualProduct(productData: ProductPayload) {
 
         if (error) {
             console.error('Error al llamar a RPC create_product_with_stock:', error);
-            // Devuelve un mensaje de error más específico si el código ya existe
             if (error.message.includes('duplicate key value violates unique constraint')) {
                 return { error: `El producto con el código '${productData.code}' ya existe en esta tienda.` };
             }
@@ -54,23 +52,55 @@ export async function createManualProduct(productData: ProductPayload) {
 }
 
 
-// ESTAS FUNCIONES SE RECONSTRUIRÁN EN PASOS POSTERIORES
-// Por ahora, las dejamos vacías o con una implementación mínima para evitar errores.
-
 export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
-     // Lógica a implementar
-    return { success: true };
+    const supabase = createSupabaseServerClient();
+    try {
+        const { error } = await supabase.rpc('update_product', {
+            p_id: id,
+            p_code: productData.code,
+            p_description: productData.description,
+            p_price: productData.price,
+            p_igv_type: productData.igv_type,
+            p_category: productData.category,
+            p_costo_unitario: productData.costo_unitario,
+            p_box_units: productData.box_units,
+            p_box_price: productData.box_price,
+            p_tienda_id: productData.tienda_id
+        });
+
+        if (error) {
+            console.error('Error en RPC update_product:', error);
+            throw new Error(error.message);
+        }
+
+        revalidatePath('/products');
+        return { success: true };
+    } catch (error: any) {
+        console.error('Error al actualizar el producto:', error);
+        return { error: `Error al actualizar el producto: ${error.message}` };
+    }
 }
 
 export async function deleteProduct(id: number) {
-    // Lógica a implementar
-    return { success: true };
+    const supabase = createSupabaseServerClient();
+    try {
+        const { error } = await supabase.rpc('delete_product', { p_id: id });
+        if (error) {
+            console.error('Error en RPC delete_product:', error);
+            throw new Error(error.message);
+        }
+        revalidatePath('/products');
+        return { success: true };
+    } catch (error: any) {
+        console.error('Error al eliminar producto:', error);
+        return { error: `Error al eliminar el producto: ${error.message}` };
+    }
 }
 
 export async function adjustStock(productId: number, quantityChange: number, reason: string, newUnitCost?: number | null) {
-    const supabase = createSupabaseServerClient(true); 
+    const supabase = createSupabaseServerClient();
     try {
-        const { data, error } = await supabase.rpc('adjust_product_stock', {
+        const { error } = await supabase.rpc('adjust_product_stock', {
             p_product_id: productId,
             p_quantity_change: quantityChange,
             p_reason: reason,
@@ -92,8 +122,24 @@ export async function adjustStock(productId: number, quantityChange: number, rea
 }
 
 export async function bulkUpsertProducts(products: any[]) {
-    // Lógica a implementar
-    return { data: [] };
+    const supabase = createSupabaseServerClient();
+    try {
+        const { data, error } = await supabase.rpc('bulk_upsert_products', {
+            products_json: products
+        });
+
+        if (error) {
+            console.error('Error en RPC bulk_upsert_products:', error);
+            throw new Error(`Error en la base de datos: ${error.message}`);
+        }
+
+        revalidatePath('/products');
+        revalidatePath('/reports/inventory-movements');
+        return { data };
+    } catch (error: any) {
+        console.error('Error en la función bulkUpsertProducts:', error);
+        return { error: `Ocurrió un error en el servidor: ${error.message}` };
+    }
 }
 
 
