@@ -112,7 +112,7 @@ export async function adjustStock(productId: number, quantityChange: number, rea
 
             if (costError) {
                 console.error('Error en RPC calculate_and_update_avg_cost:', costError);
-                throw new Error(costError.message);
+                throw new Error(`Error al calcular el costo promedio: ${costError.message}`);
             }
         } catch (error: any) {
             return { error: `Error al calcular el costo promedio: ${error.message}` };
@@ -138,7 +138,7 @@ export async function adjustStock(productId: number, quantityChange: number, rea
         const { error: movementError } = await supabase.from('inventory_movements').insert({
             product_id: productId,
             tienda_id: product.tienda_id,
-            movement_type: quantityChange > 0 ? (newUnitCost !== null ? 'compra' : 'ajuste') : 'ajuste',
+            movement_type: quantityChange > 0 ? (newUnitCost !== null && newUnitCost !== undefined ? 'compra' : 'ajuste') : 'ajuste',
             quantity: quantityChange,
             stock_after_movement: newStock,
             related_invoice: reason,
@@ -146,6 +146,7 @@ export async function adjustStock(productId: number, quantityChange: number, rea
         });
 
         if (movementError) {
+            console.error('Error al registrar en Kardex:', movementError)
             throw new Error(`Error al registrar en Kardex: ${movementError.message}`);
         }
 
