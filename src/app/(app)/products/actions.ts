@@ -99,27 +99,46 @@ export async function deleteProduct(id: number) {
 
 export async function adjustStock(productId: number, quantityChange: number, reason: string, newUnitCost?: number | null) {
     const supabase = createSupabaseServerClient();
-    try {
-        const { error } = await supabase.rpc('adjust_product_stock', {
-            p_product_id: productId,
-            p_quantity_change: quantityChange,
-            p_reason: reason,
-            p_new_unit_cost: newUnitCost
-        });
+    
+    // Si se provee un costo, es una COMPRA y usamos la función de promedio ponderado.
+    if (newUnitCost !== undefined && newUnitCost !== null) {
+        try {
+            const { error } = await supabase.rpc('register_purchase_and_update_cost', {
+                p_product_id: productId,
+                p_purchase_quantity: quantityChange,
+                p_purchase_cost: newUnitCost,
+                p_reason: reason
+            });
 
-        if (error) {
-            console.error('Error en RPC adjust_product_stock:', error);
-            throw new Error(error.message);
+            if (error) {
+                console.error('Error en RPC register_purchase_and_update_cost:', error);
+                throw new Error(error.message);
+            }
+        } catch (error: any) {
+            return { error: `Error al registrar la compra: ${error.message}` };
         }
-
-        revalidatePath('/products');
-        revalidatePath('/reports/inventory-movements');
-        return { success: true };
-
-    } catch (error: any) {
-        return { error: `Error al ajustar el stock: ${error.message}` };
+    } else { // Si NO se provee un costo, es un AJUSTE simple (ej. merma, conteo).
+        try {
+            const { error } = await supabase.rpc('adjust_product_stock', {
+                p_product_id: productId,
+                p_quantity_change: quantityChange,
+                p_reason: reason,
+                p_new_unit_cost: null // Se pasa null explícitamente.
+            });
+            if (error) {
+                console.error('Error en RPC adjust_product_stock:', error);
+                throw new Error(error.message);
+            }
+        } catch (error: any) {
+            return { error: `Error al ajustar el stock: ${error.message}` };
+        }
     }
+
+    revalidatePath('/products');
+    revalidatePath('/reports/inventory-movements');
+    return { success: true };
 }
+
 
 export async function bulkUpsertProducts(products: any[]) {
     const supabase = createSupabaseServerClient();
