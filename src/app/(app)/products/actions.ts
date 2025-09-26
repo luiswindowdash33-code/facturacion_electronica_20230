@@ -103,6 +103,7 @@ export async function adjustStock(productId: number, quantityChange: number, rea
     // Si se provee un costo, es una COMPRA y usamos la función de promedio ponderado.
     if (newUnitCost !== undefined && newUnitCost !== null) {
         try {
+            // Llamamos a la función que calcula el promedio ponderado.
             const { error } = await supabase.rpc('register_purchase_and_update_cost', {
                 p_product_id: productId,
                 p_purchase_quantity: quantityChange,
