@@ -100,7 +100,7 @@ export async function deleteProduct(id: number) {
 export async function adjustStock(productId: number, quantityChange: number, reason: string, newUnitCost?: number | null) {
     const supabase = createSupabaseServerClient();
     try {
-        const { error } = await supabase.rpc('adjust_product_stock_and_cost', {
+        const { error } = await supabase.rpc('adjust_product_stock', {
             p_product_id: productId,
             p_quantity_change: quantityChange,
             p_reason: reason,
@@ -108,14 +108,12 @@ export async function adjustStock(productId: number, quantityChange: number, rea
         });
 
         if (error) {
-            console.error('Error en RPC adjust_product_stock_and_cost:', error);
+            console.error('Error en RPC adjust_product_stock:', error);
             throw new Error(error.message);
         }
 
         revalidatePath('/products');
         revalidatePath('/reports/inventory-movements');
-        revalidatePath('/reports/inventory-report');
-        revalidatePath('/dashboard-pro');
         return { success: true };
 
     } catch (error: any) {
