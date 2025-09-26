@@ -308,6 +308,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       formaPago: { moneda: "PEN", tipo: "Contado" }, tipoMoneda: "PEN",
       client: { tipoDoc: clientDocType, numDoc: clientDoc, rznSocial: clientName },
       company: { ruc: companyData.ruc, razonSocial: companyData.razon_social, nombreComercial: companyData.name, sucursal_id: branchId, address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigueo: "150101" } },
+      tienda_id: branchId, // <-- DATO VITAL PARA EL KARDEX
       mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, valorVenta: mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas, subTotal: total, mtoImpVenta: total,
       details: items.map(item => {
         const isGravado = item.igv_type.startsWith('Gravado');
