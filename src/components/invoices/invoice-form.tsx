@@ -244,11 +244,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     if (pollingStatus !== 'idle') handleFullReset();
     let salePriceWithoutTax: number, quantity: number, description = product.description;
     if (selectionType === 'box' && product.box_price !== null && product.box_units !== null) {
-      salePriceWithoutTax = product.box_price;
+      salePriceWithoutTax = product.box_price / 1.18; // El precio de venta SIEMPRE viene con IGV
       quantity = product.box_units;
       description = `${product.description} (CAJA X ${product.box_units})`;
     } else {
-      salePriceWithoutTax = product.price;
+      salePriceWithoutTax = product.price / 1.18; // El precio de venta SIEMPRE viene con IGV
       quantity = 1;
     }
     const newItem: InvoiceItem = { id: `${product.id}_${Date.now()}`, code: product.code, description: description, quantity: quantity, unitPrice: salePriceWithoutTax, igv_type: product.igv_type };
@@ -307,8 +307,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       ublVersion: "2.1", tipoOperacion: "0101", tipoDoc: tipoDocCod, serie: fullSerie, correlativo: currentCorrelative, fechaEmision: formattedDate, fecVencimiento: formattedDate,
       formaPago: { moneda: "PEN", tipo: "Contado" }, tipoMoneda: "PEN",
       client: { tipoDoc: clientDocType, numDoc: clientDoc, rznSocial: clientName },
-      company: { ruc: companyData.ruc, razonSocial: companyData.razon_social, nombreComercial: companyData.name, sucursal_id: branchId, address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigueo: "150101" } },
-      tienda_id: branchId, // <-- DATO VITAL PARA EL KARDEX
+      company: { ruc: companyData.ruc, razonSocial: companyData.razon_social, nombreComercial: companyData.name, address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigueo: "150101" } },
+      tienda_id: Number(branchId),
       mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, valorVenta: mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas, subTotal: total, mtoImpVenta: total,
       details: items.map(item => {
         const isGravado = item.igv_type.startsWith('Gravado');
@@ -513,3 +513,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
