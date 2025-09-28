@@ -8,32 +8,33 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const startDate = startOfDay(dateRange.from).toISOString();
     const endDate = endOfDay(dateRange.to).toISOString();
     
-    // 1. Obtener todas las facturas y boletas de venta (excluir notas de crédito por ahora)
+    // 1. Obtener todas las facturas y boletas de venta
     let salesInvoicesQuery = supabase
         .from('FACTURACION SUNAT')
         .select('serie_correlativo, fecha_emision, subtotal, tipo_comprobante, doc_afectado')
         .gte('fecha_emision', startDate)
         .lte('fecha_emision', endDate)
-        .in('tipo_comprobante', ['01', '03']); // Solo facturas y boletas
+        .in('tipo_comprobante', ['01', '03']);
 
     if (tienda_id) {
         const { data: branch, error: branchError } = await supabase.from('empresas').select('serie_prefijo').eq('id', tienda_id).single();
         if (branch?.serie_prefijo) {
             salesInvoicesQuery = salesInvoicesQuery.or(`serie_correlativo.ilike.F${branch.serie_prefijo}%,serie_correlativo.ilike.B${branch.serie_prefijo}%`);
+        } else {
+             return { products: [], kpis: { totalSales: 0, grossProfit: 0, profitMargin: 0 }, salesByDay: {} };
         }
     }
     
     const { data: salesInvoices, error: salesInvoicesError } = await salesInvoicesQuery;
     if (salesInvoicesError) throw new Error(`Error al obtener comprobantes de venta: ${salesInvoicesError.message}`);
 
-    // Si no hay ventas, no hay nada que procesar.
     if (!salesInvoices || salesInvoices.length === 0) {
         return { products: [], kpis: { totalSales: 0, grossProfit: 0, profitMargin: 0 }, salesByDay: {} };
     }
 
     const salesInvoiceSerials = salesInvoices.map((inv: any) => inv.serie_correlativo);
 
-    // 2. Obtener los costos históricos de los productos vendidos desde el Kardex
+    // 2. Obtener todos los detalles de productos y costos de una sola vez
     const { data: saleMovements, error: movementsError } = await supabase
         .from('inventory_movements')
         .select('related_invoice, costo_unitario_al_momento, quantity, product_id, products(code, description, category)')
@@ -41,15 +42,24 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         .eq('movement_type', 'venta');
 
     if (movementsError) throw new Error(`Error al obtener movimientos de venta: ${movementsError.message}`);
+
+    const { data: productDetails, error: detailsError } = await supabase
+        .from('DETALLE_PRODUCTOS')
+        .select('serie_correlativo_factura, codigo_producto, total_linea')
+        .in('serie_correlativo_factura', salesInvoiceSerials);
+
+    if (detailsError) throw new Error(`Error al obtener detalles de productos: ${detailsError.message}`);
     
+    // Crear mapas para un acceso rápido
+    const invoiceMap = new Map(salesInvoices.map((inv: any) => [inv.serie_correlativo, inv]));
+    const productDetailMap = new Map(productDetails.map((pd: any) => [`${pd.serie_correlativo_factura}-${pd.codigo_producto}`, pd.total_linea]));
+
+    // 3. Procesar los datos en memoria
     const salesByDay: { [key: string]: { sales: number, profit: number } } = {};
     const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number } } = {};
 
-    const invoiceMap = new Map(salesInvoices.map((inv: any) => [inv.serie_correlativo, inv]));
-
-    // 3. Unir toda la información para calcular la ganancia por producto y por día
     for (const movement of saleMovements || []) {
-        if (!movement.products) continue; // Si no hay info del producto, saltar
+        if (!movement.products) continue;
 
         const invoice = invoiceMap.get(movement.related_invoice);
         if (!invoice) continue;
@@ -71,16 +81,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         }
         
         const costOfGoodsSold = (movement.costo_unitario_al_momento || 0) * Math.abs(movement.quantity);
-        
-        // El ingreso se obtiene desde la tabla de detalle de productos
-        const { data: productDetail, error: detailError } = await supabase
-            .from('DETALLE_PRODUCTOS')
-            .select('total_linea')
-            .eq('serie_correlativo_factura', movement.related_invoice)
-            .eq('codigo_producto', productInfo.code)
-            .single();
-        
-        const lineRevenue = detailError ? 0 : productDetail.total_linea;
+        const lineRevenue = productDetailMap.get(`${movement.related_invoice}-${productInfo.code}`) || 0;
 
         productAnalysis[productId].totalRevenue += lineRevenue;
         productAnalysis[productId].totalCost += costOfGoodsSold;
@@ -112,7 +113,6 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         const day = format(new Date(nc.fecha_emision), 'yyyy-MM-dd');
         if (!salesByDay[day]) salesByDay[day] = { sales: 0, profit: 0 };
         
-        // Obtener costo de la devolución
         const { data: ncMovements, error: ncMovementsError } = await supabase
             .from('inventory_movements')
             .select('costo_unitario_al_momento, quantity')
@@ -252,5 +252,3 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, topN
         throw error;
     }
 }
-
-    
