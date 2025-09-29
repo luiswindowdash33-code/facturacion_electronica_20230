@@ -11,7 +11,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     // 1. Obtener todas las facturas y boletas de venta del período
     let salesInvoicesQuery = supabase
         .from('FACTURACION SUNAT')
-        .select('serie_correlativo, fecha_emision, subtotal, tipo_comprobante, doc_afectado')
+        .select('serie_correlativo, fecha_emision, subtotal, tipo_comprobante')
         .gte('fecha_emision', startDate)
         .lte('fecha_emision', endDate)
         .in('tipo_comprobante', ['01', '03']);
