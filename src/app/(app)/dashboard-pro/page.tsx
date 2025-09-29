@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse } from "lucide-react";
+import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse, Store } from "lucide-react";
 import { format, subDays, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
 import { es } from 'date-fns/locale';
 import { Bar, BarChart, Line, LineChart, Tooltip, XAxis, YAxis, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
@@ -15,7 +15,10 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/
 import { getDashboardData } from './actions';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { supabaseClient } from '@/lib/supabaseClient';
+import type { Branch } from '@/app/(app)/empresas/page';
 
+const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 const formatCurrency = (value: number) => `S/ ${value.toLocaleString('es-PE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 const formatPercentage = (value: number) => `${value.toFixed(1)}%`;
@@ -53,7 +56,7 @@ function KpiCard({
 }) {
     const hasComparison = typeof comparisonValue === 'number' && !isNaN(comparisonValue);
     const isPositive = hasComparison && comparisonValue >= 0;
-    const isNeutral = hasComparison && comparisonValue === 0;
+    const isNeutral = hasComparison && Math.abs(comparisonValue) < 0.01;
     const TrendIcon = isPositive ? TrendingUp : TrendingDown;
 
     return (
@@ -98,7 +101,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
             const monthOrder = Array.from({length: 12}, (_, i) => format(new Date(2000, i, 1), 'MMM', {locale: es}));
               
             return monthOrder
-                .filter(month => monthlyData[month] !== undefined)
+                .filter(month => monthlyData[month] !== undefined && (monthlyData[month].Ventas > 0 || monthlyData[month].Ganancia > 0))
                 .map(month => ({
                     date: month.charAt(0).toUpperCase() + month.slice(1),
                     ...monthlyData[month]
@@ -119,10 +122,17 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                     <CardTitle>Tendencia de Ventas y Ganancias</CardTitle>
                     <CardDescription>Evolución de ingresos y rentabilidad.</CardDescription>
                 </div>
-                <div className="flex gap-2 flex-wrap">
-                    <Button size="sm" variant={dateRange === 'last_7_days' ? 'default' : 'outline'} onClick={() => onTimeRangeChange('last_7_days')}>Últimos 7 días</Button>
-                    <Button size="sm" variant={dateRange === 'last_30_days' ? 'default' : 'outline'} onClick={() => onTimeRangeChange('last_30_days')}>Últimos 30 días</Button>
-                    <Button size="sm" variant={dateRange === 'this_month' ? 'default' : 'outline'} onClick={() => onTimeRangeChange('this_month')}>Este Mes</Button>
+                 <div className="flex gap-2 flex-wrap">
+                    <Select value={dateRange} onValueChange={onTimeRangeChange}>
+                        <SelectTrigger className="w-full sm:w-[180px]">
+                            <SelectValue placeholder="Seleccionar período" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {Object.entries(dateRanges).map(([key, { label }]) => (
+                                <SelectItem key={key} value={key}>{label}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                 </div>
             </CardHeader>
             <CardContent>
@@ -143,9 +153,9 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                                 tick={{ fontSize: 12 }}
                             />
                             <YAxis hide={isMobile} tickFormatter={(value) => `S/${value / 1000}k`} tick={{ fontSize: 12 }} />
-                            <Tooltip content={<ChartTooltipContent indicator="dot" formatter={(value) => formatCurrency(value as number)} />} />
-                            <Line dataKey="Ventas" type="monotone" stroke="var(--color-chart-2)" strokeWidth={2} dot={false} connectNulls={true}/>
-                            <Line dataKey="Ganancia" type="monotone" stroke="var(--color-chart-1)" strokeWidth={2} dot={false} connectNulls={true}/>
+                            <Tooltip content={<ChartTooltipContent indicator="dot" formatter={(value, name) => `${name}: ${formatCurrency(value as number)}`} />} />
+                            <Line dataKey="Ventas" type="monotone" stroke="var(--color-chart-2)" strokeWidth={2.5} dot={false} connectNulls={true}/>
+                            <Line dataKey="Ganancia" type="monotone" stroke="var(--color-chart-1)" strokeWidth={2.5} dot={false} connectNulls={true}/>
                         </LineChart>
                     </ChartContainer>
                 )}
@@ -165,7 +175,13 @@ export default function DashboardProPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const handleGenerateReport = async (newPeriod: string) => {
+    // Estados para filtro de tienda
+    const [currentUser, setCurrentUser] = useState<any>(null);
+    const [branches, setBranches] = useState<Branch[]>([]);
+    const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
+    
+
+    const handleGenerateReport = useCallback(async (newPeriod: string, branchId: string) => {
         setPeriod(newPeriod);
         const rangeGenerator = dateRanges[newPeriod];
         if (!rangeGenerator) return;
@@ -177,7 +193,8 @@ export default function DashboardProPage() {
         setData(null);
 
         try {
-            const result = await getDashboardData(dateRange, topN, lowStockN, noMovementN);
+            const tiendaIdNum = branchId === 'all' ? undefined : Number(branchId);
+            const result = await getDashboardData(dateRange, topN, lowStockN, noMovementN, tiendaIdNum);
             
             if (isMobile) {
                 result.charts.byCategory.forEach((d: {name: string}) => d.name = truncateText(d.name, 12));
@@ -191,12 +208,38 @@ export default function DashboardProPage() {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [isMobile, lowStockN, noMovementN, topN]);
     
     useEffect(() => {
-        handleGenerateReport(period);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [period, topN, lowStockN, noMovementN, isMobile]);
+        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+        if (storedUser) {
+            const user = JSON.parse(storedUser);
+            setCurrentUser(user);
+            if (user.role === 'Colaborador' && user.tienda_id) {
+                setSelectedBranchId(user.tienda_id.toString());
+            }
+        }
+        
+        async function fetchBranches() {
+            const { data, error } = await supabaseClient.from('empresas').select('*');
+            if (error) {
+                setError("No se pudieron cargar las tiendas para el filtro.");
+            } else {
+                setBranches(data || []);
+            }
+        }
+        fetchBranches();
+    }, []);
+
+    useEffect(() => {
+        if (currentUser) {
+            handleGenerateReport(period, selectedBranchId);
+        }
+    }, [period, selectedBranchId, currentUser, handleGenerateReport]);
+
+    const onBranchChange = (branchId: string) => {
+        setSelectedBranchId(branchId);
+    };
 
     return (
         <div className="flex flex-col gap-6 p-4 md:p-8">
@@ -206,16 +249,22 @@ export default function DashboardProPage() {
                     <p className="text-muted-foreground">Análisis de ventas, rentabilidad y tendencias de inventario.</p>
                 </div>
                  <div className="w-full sm:w-auto">
-                    <Select value={period} onValueChange={handleGenerateReport}>
-                        <SelectTrigger className="w-full sm:w-[180px]">
-                            <SelectValue placeholder="Seleccionar período" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {Object.entries(dateRanges).map(([key, { label }]) => (
-                                <SelectItem key={key} value={key}>{label}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                    {currentUser?.role === 'Administrador' && (
+                         <div className="space-y-2">
+                            <Label htmlFor="branch-select" className="flex items-center gap-2 text-sm"><Store className="h-4 w-4"/> Filtrar por Tienda</Label>
+                            <Select value={selectedBranchId} onValueChange={onBranchChange}>
+                                <SelectTrigger id="branch-select" className="w-full sm:w-[220px]">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">Todas las tiendas</SelectItem>
+                                    {branches.map(branch => (
+                                        <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
                 </div>
             </header>
 
@@ -422,7 +471,7 @@ export default function DashboardProPage() {
                                                   : { top: 5, right: 30, left: 20, bottom: 5 }
                                               }
                                             >
-                                                <CartesianGrid strokeDasharray="3_3" vertical={isMobile} horizontal={!isMobile} />
+                                                <CartesianGrid strokeDasharray="3 3" vertical={isMobile} horizontal={!isMobile} />
                                                  {isMobile ? (
                                                     <>
                                                         <XAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} angle={-45} textAnchor="end" interval={0} tick={{ fontSize: 12 }} />
