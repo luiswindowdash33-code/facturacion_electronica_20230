@@ -91,7 +91,8 @@ export async function deleteProduct(id: number) {
         }
         revalidatePath('/products');
         return { success: true };
-    } catch (error: any) {
+    } catch (error: any)
+{
         console.error('Error al eliminar producto:', error);
         return { error: `Error al eliminar el producto: ${error.message}` };
     }
