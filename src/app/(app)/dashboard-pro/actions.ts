@@ -8,7 +8,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const startDate = startOfDay(dateRange.from).toISOString();
     const endDate = endOfDay(dateRange.to).toISOString();
     
-    // 1. Obtener todas las facturas y boletas de venta
+    // 1. Obtener todas las facturas y boletas de venta del período
     let salesInvoicesQuery = supabase
         .from('FACTURACION SUNAT')
         .select('serie_correlativo, fecha_emision, subtotal, tipo_comprobante, doc_afectado')
@@ -34,46 +34,49 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
     const salesInvoiceSerials = salesInvoices.map((inv: any) => inv.serie_correlativo);
 
-    // 2. Obtener todos los detalles de productos y costos de una sola vez
-    const { data: saleMovements, error: movementsError } = await supabase
-        .from('inventory_movements')
-        .select('related_invoice, costo_unitario_al_momento, quantity, product_id, products(code, description, category)')
-        .in('related_invoice', salesInvoiceSerials)
-        .eq('movement_type', 'venta');
-
-    if (movementsError) throw new Error(`Error al obtener movimientos de venta: ${movementsError.message}`);
-
+    // 2. Obtener todos los detalles de productos y los movimientos de costo de una sola vez
     const { data: productDetails, error: detailsError } = await supabase
         .from('DETALLE_PRODUCTOS')
         .select('serie_correlativo_factura, codigo_producto, total_linea')
         .in('serie_correlativo_factura', salesInvoiceSerials);
 
     if (detailsError) throw new Error(`Error al obtener detalles de productos: ${detailsError.message}`);
-    
-    // Crear mapas para un acceso rápido
-    const invoiceMap = new Map(salesInvoices.map((inv: any) => [inv.serie_correlativo, inv]));
-    const productDetailMap = new Map(productDetails.map((pd: any) => [`${pd.serie_correlativo_factura}-${pd.codigo_producto}`, pd.total_linea]));
 
-    // 3. Procesar los datos en memoria
+    const { data: saleMovements, error: movementsError } = await supabase
+        .from('inventory_movements')
+        .select('related_invoice, costo_unitario_al_momento, quantity, products(id, code, description, category)')
+        .in('related_invoice', salesInvoiceSerials)
+        .eq('movement_type', 'venta');
+
+    if (movementsError) throw new Error(`Error al obtener movimientos de venta: ${movementsError.message}`);
+    
+    // 3. Crear mapas para un acceso rápido y eficiente
+    const invoiceDateMap = new Map(salesInvoices.map((inv: any) => [inv.serie_correlativo, inv.fecha_emision]));
+    
     const salesByDay: { [key: string]: { sales: number, profit: number } } = {};
     const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number } } = {};
 
-    for (const movement of saleMovements || []) {
-        if (!movement.products) continue;
+    // 4. Procesar los datos en memoria uniendo la información
+    for (const detail of productDetails || []) {
+        const invoiceSerial = detail.serie_correlativo_factura;
+        const productCode = detail.codigo_producto;
+        const lineRevenue = detail.total_linea;
 
-        const invoice = invoiceMap.get(movement.related_invoice);
-        if (!invoice) continue;
+        const movement = (saleMovements || []).find(m => m.related_invoice === invoiceSerial && m.products?.code === productCode);
+        if (!movement || !movement.products) continue; // Si no hay movimiento de costo, no se puede calcular ganancia
 
-        const day = format(new Date(invoice.fecha_emision), 'yyyy-MM-dd');
+        const date = invoiceDateMap.get(invoiceSerial);
+        if (!date) continue;
+        
+        const day = format(new Date(date), 'yyyy-MM-dd');
         if (!salesByDay[day]) salesByDay[day] = { sales: 0, profit: 0 };
         
-        const productId = movement.product_id;
-        const productInfo = movement.products;
-
+        const productId = movement.products.id.toString();
+        
         if (!productAnalysis[productId]) {
             productAnalysis[productId] = { 
-                description: productInfo.description || 'N/A', 
-                category: productInfo.category || 'Sin Categoría',
+                description: movement.products.description || 'N/A', 
+                category: movement.products.category || 'Sin Categoría',
                 totalSold: 0, 
                 totalRevenue: 0, 
                 totalCost: 0 
@@ -81,8 +84,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         }
         
         const costOfGoodsSold = (movement.costo_unitario_al_momento || 0) * Math.abs(movement.quantity);
-        const lineRevenue = productDetailMap.get(`${movement.related_invoice}-${productInfo.code}`) || 0;
-
+        
         productAnalysis[productId].totalRevenue += lineRevenue;
         productAnalysis[productId].totalCost += costOfGoodsSold;
         productAnalysis[productId].totalSold += Math.abs(movement.quantity);
@@ -91,7 +93,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         salesByDay[day].profit += (lineRevenue - costOfGoodsSold);
     }
     
-    // 4. Procesar Notas de Crédito
+    // 5. Procesar Notas de Crédito
     let creditNotesQuery = supabase
         .from('FACTURACION SUNAT')
         .select('serie_correlativo, fecha_emision, subtotal, doc_afectado')
@@ -151,6 +153,9 @@ function calculateComparison(current: number, previous: number): number {
     }
     if (current === 0 && previous < 0) {
         return 100.0;
+    }
+    if (previous < 0 && current < 0) {
+        return ((current - previous) / Math.abs(previous)) * 100;
     }
     return ((current - previous) / Math.abs(previous)) * 100;
 }
