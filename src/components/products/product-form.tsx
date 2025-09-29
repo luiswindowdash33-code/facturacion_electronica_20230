@@ -63,7 +63,6 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
 
-        // Asignar tienda_id automáticamente si es colaborador
         const finalTiendaId = currentUser?.role === 'Administrador' 
             ? formData.tienda_id 
             : String(currentUser?.tienda_id || '');
@@ -73,15 +72,22 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
             return;
         }
 
+        // SOLUCIÓN: Aseguramos que todos los campos, incluyendo los de caja, se envíen siempre.
         const payload = {
             ...formData,
             price: parseFloat(formData.price) || 0,
             costo_unitario: formData.costo_unitario ? parseFloat(formData.costo_unitario) : 0,
-            stock_inicial: formData.stock_inicial ? parseInt(formData.stock_inicial, 10) : 0,
-            box_units: formData.box_units ? parseInt(formData.box_units, 10) : undefined,
-            box_price: formData.box_price ? parseFloat(formData.box_price) : undefined,
+            stock_inicial: isCreating ? (formData.stock_inicial ? parseInt(formData.stock_inicial, 10) : 0) : undefined,
+            box_units: formData.box_units ? parseInt(formData.box_units, 10) : 0,
+            box_price: formData.box_price ? parseFloat(formData.box_price) : 0,
             tienda_id: Number(finalTiendaId)
         };
+        
+        // Si no estamos creando, eliminamos el stock_inicial para no enviarlo.
+        if (!isCreating) {
+            delete (payload as any).stock_inicial;
+        }
+
         onSave(payload);
     };
 
