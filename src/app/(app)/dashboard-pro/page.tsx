@@ -272,13 +272,14 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
     );
 }
 
-const DonutChartLabel = ({ viewBox, label, value }: { viewBox?: any, label: string, value: string }) => {
-    if (viewBox && label && value) {
+const DonutChartLabel = ({ viewBox, label, value, total }: { viewBox?: any, label: string, value: string, total: number }) => {
+    if (viewBox && label && total) {
         const { cx, cy } = viewBox;
+        const formattedTotal = formatNumberCompact(total);
         return (
             <>
                 <text x={cx} y={cy - 8} textAnchor="middle" dominantBaseline="central" className="fill-foreground text-3xl font-bold">
-                    {value}
+                    {formattedTotal}
                 </text>
                  <text x={cx} y={cy + 12} textAnchor="middle" dominantBaseline="central" className="fill-muted-foreground text-sm">
                     {label}
@@ -478,7 +479,7 @@ export default function DashboardProPage() {
                                                 ))}
                                                 <LabelList 
                                                     dataKey="value"
-                                                    content={<DonutChartLabel label="SOLES" value={formatNumberCompact(totalCategorySales)} />} 
+                                                    content={<DonutChartLabel label="SOLES" value="" total={totalCategorySales} />} 
                                                     position="center" 
                                                 />
                                             </Pie>
@@ -619,3 +620,5 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+    
