@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -155,8 +155,8 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                             />
                             <YAxis hide={isMobile} tickFormatter={(value) => `S/${value / 1000}k`} tick={{ fontSize: 12 }} />
                             <Tooltip content={<ChartTooltipContent indicator="dot" formatter={(value, name) => `${name}: ${formatCurrency(value as number)}`} />} />
-                            <Line dataKey="Ventas" type="monotone" stroke="var(--color-chart-2)" strokeWidth={2.5} dot={false} connectNulls={true}/>
-                            <Line dataKey="Ganancia" type="monotone" stroke="var(--color-chart-1)" strokeWidth={2.5} dot={false} connectNulls={true}/>
+                            <Line dataKey="Ventas" type="monotone" stroke="blue" strokeWidth={2.5} dot={false} connectNulls={true}/>
+                            <Line dataKey="Ganancia" type="monotone" stroke="red" strokeWidth={2.5} dot={false} connectNulls={true}/>
                         </LineChart>
                     </ChartContainer>
                 )}
@@ -182,7 +182,7 @@ export default function DashboardProPage() {
     const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
     
 
-    const handleGenerateReport = React.useCallback(async (newPeriod: string, branchId: string) => {
+    const handleGenerateReport = useCallback(async (newPeriod: string, branchId: string) => {
         setPeriod(newPeriod);
         const rangeGenerator = dateRanges[newPeriod];
         if (!rangeGenerator) return;
