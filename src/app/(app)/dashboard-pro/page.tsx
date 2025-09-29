@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -28,6 +28,20 @@ const truncateText = (text: string, maxLength: number) => {
     if (text.length <= maxLength) return text;
     return `${text.substring(0, maxLength)}...`;
 }
+
+const formatNumberCompact = (value: number): string => {
+    if (value >= 1_000_000_000) {
+        return (value / 1_000_000_000).toFixed(1) + 'B';
+    }
+    if (value >= 1_000_000) {
+        return (value / 1_000_000).toFixed(1) + 'M';
+    }
+    if (value >= 1_000) {
+        return (value / 1_000).toFixed(1) + 'K';
+    }
+    return value.toFixed(2);
+};
+
 
 const dateRanges: { [key: string]: { label: string, range: () => { from: Date, to: Date } } } = {
     'last_7_days': { label: 'Últimos 7 días', range: () => ({ from: subDays(new Date(), 6), to: new Date() }) },
@@ -341,7 +355,7 @@ export default function DashboardProPage() {
         setSelectedBranchId(branchId);
     };
     
-    const totalCategorySales = useMemo(() => {
+    const totalCategorySales = React.useMemo(() => {
       if (!data?.charts?.byCategory) return 0;
       return data.charts.byCategory.reduce((acc: number, cat: { value: number }) => acc + cat.value, 0);
     }, [data]);
@@ -451,7 +465,7 @@ export default function DashboardProPage() {
                                                 nameKey="name"
                                                 cx="50%"
                                                 cy="50%"
-                                                innerRadius="60%"
+                                                innerRadius="70%"
                                                 outerRadius="80%"
                                                 paddingAngle={2}
                                                 startAngle={90}
@@ -462,7 +476,7 @@ export default function DashboardProPage() {
                                                 ))}
                                                 <LabelList 
                                                     dataKey="value"
-                                                    content={<DonutChartLabel label="SOLES" value={formatCurrency(totalCategorySales)} />} 
+                                                    content={<DonutChartLabel label="SOLES" value={formatNumberCompact(totalCategorySales)} />} 
                                                     position="center" 
                                                 />
                                             </Pie>
