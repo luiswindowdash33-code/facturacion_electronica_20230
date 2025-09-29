@@ -78,61 +78,37 @@ function KpiCard({
     );
 }
 
-function SalesTrendChart({ dateRange, onTimeRangeChange }: { dateRange: string, onTimeRangeChange: (range: string) => void }) {
+function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { data: any[], isLoading: boolean, dateRange: string, onTimeRangeChange: (range: string) => void }) {
     const isMobile = useIsMobile();
-    const [data, setData] = useState<any[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
 
-    const fetchData = async (rangeType: string) => {
-        setIsLoading(true);
-        const rangeGenerator = dateRanges[rangeType];
-        if (!rangeGenerator) {
-            setIsLoading(false);
-            return;
-        }
-
-        try {
-          const result = await getDashboardData(rangeGenerator.range(), 5, 5, 5);
-        
-          let chartData = result.charts.trend;
-
-          if (rangeType === 'this_year') {
-              const monthlyData: { [key: string]: { Ventas: number, Ganancia: number } } = {};
-              chartData.forEach(d => {
-                  const month = format(new Date(d.fullDate), 'MMM', { locale: es });
-                  if (!monthlyData[month]) {
-                      monthlyData[month] = { Ventas: 0, Ganancia: 0 };
-                  }
-                  monthlyData[month].Ventas += d.Ventas;
-                  monthlyData[month].Ganancia += d.Ganancia;
-              });
+    const chartData = React.useMemo(() => {
+        if (dateRange === 'this_year') {
+            const monthlyData: { [key: string]: { Ventas: number, Ganancia: number } } = {};
+            data.forEach(d => {
+                const month = format(new Date(d.fullDate), 'MMM', { locale: es });
+                if (!monthlyData[month]) {
+                    monthlyData[month] = { Ventas: 0, Ganancia: 0 };
+                }
+                monthlyData[month].Ventas += d.Ventas;
+                monthlyData[month].Ganancia += d.Ganancia;
+            });
               
-              const monthOrder = Array.from({length: 12}, (_, i) => format(new Date(2000, i, 1), 'MMM', {locale: es}));
+            const monthOrder = Array.from({length: 12}, (_, i) => format(new Date(2000, i, 1), 'MMM', {locale: es}));
               
-              chartData = monthOrder
-                  .filter(month => monthlyData[month] !== undefined)
-                  .map(month => ({
-                      date: month.charAt(0).toUpperCase() + month.slice(1),
-                      ...monthlyData[month]
-                  }));
-          }
-          
-          setData(chartData);
-        } catch (e) {
-          console.error("Error fetching trend data:", e);
-          setData([]);
-        } finally {
-          setIsLoading(false);
+            return monthOrder
+                .filter(month => monthlyData[month] !== undefined)
+                .map(month => ({
+                    date: month.charAt(0).toUpperCase() + month.slice(1),
+                    ...monthlyData[month]
+                }));
         }
-    };
+        return data;
+    }, [data, dateRange]);
 
-    useEffect(() => {
-        fetchData(dateRange);
-    }, [dateRange]);
 
     const tickInterval = isMobile 
-        ? Math.floor(data.length / 4) 
-        : (data.length > 10 ? Math.floor(data.length / 7) : 0);
+        ? Math.max(0, Math.floor(chartData.length / 4) -1)
+        : (chartData.length > 10 ? Math.floor(chartData.length / 7) : 0);
 
     return (
         <Card>
@@ -154,7 +130,7 @@ function SalesTrendChart({ dateRange, onTimeRangeChange }: { dateRange: string, 
                     </div>
                 ) : (
                     <ChartContainer config={{}} className="h-[300px] w-full">
-                        <LineChart accessibilityLayer data={data} margin={{ top: 5, right: isMobile ? 0 : 10, left: isMobile ? -20 : 10, bottom: 5 }}>
+                        <LineChart accessibilityLayer data={chartData} margin={{ top: 5, right: isMobile ? 0 : 10, left: isMobile ? -20 : 10, bottom: 5 }}>
                             <CartesianGrid vertical={false} />
                             <XAxis 
                                 dataKey="date" 
@@ -242,7 +218,7 @@ export default function DashboardProPage() {
                 </div>
             </header>
 
-            {isLoading && (
+            {isLoading && !data && (
                 <div className="flex flex-col items-center justify-center h-96 text-center">
                     <Loader2 className="mx-auto h-12 w-12 animate-spin text-primary" />
                     <p className="mt-4 text-lg font-semibold">Analizando datos...</p>
@@ -256,7 +232,7 @@ export default function DashboardProPage() {
                     <p className="text-muted-foreground">{error}</p>
                 </div>
             )}
-            {data && !isLoading && (
+            {data && (
                 <div className="space-y-6">
                     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                         <KpiCard title="Ventas Totales (sin IGV)" value={data.kpis.totalSales} icon={DollarSign} formatFn={formatCurrency} comparisonValue={data.kpis.totalSales_comparison} iconColor="text-violet-600" />
@@ -265,7 +241,12 @@ export default function DashboardProPage() {
                         <KpiCard title="Valor de Inventario" value={data.kpis.inventoryValue} icon={Warehouse} formatFn={formatCurrency} iconColor="text-amber-600" />
                     </div>
                     
-                    <SalesTrendChart dateRange={period} onTimeRangeChange={setPeriod} />
+                    <SalesTrendChart 
+                        data={data.charts.trend || []}
+                        isLoading={isLoading}
+                        dateRange={period} 
+                        onTimeRangeChange={setPeriod} 
+                    />
                     
                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                          <Card>
@@ -466,3 +447,5 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+    
