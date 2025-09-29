@@ -439,9 +439,9 @@ export default function DashboardProPage() {
                                                                 const data = payload[0].payload;
                                                                 return (
                                                                     <div className="overflow-hidden rounded-lg border bg-background shadow-sm">
-                                                                        <div className="grid grid-cols-2 text-center text-xs">
-                                                                            <div className="bg-black px-2 py-1 text-white font-bold uppercase">Categoría</div>
-                                                                            <div className="bg-black px-2 py-1 text-white font-bold uppercase">Venta</div>
+                                                                        <div className="grid grid-cols-2 text-center">
+                                                                            <div className="bg-black py-1 text-white font-bold uppercase text-xs">Categoría</div>
+                                                                            <div className="bg-black py-1 text-white font-bold uppercase text-xs">Venta</div>
                                                                         </div>
                                                                         <div className="grid grid-cols-2 text-center p-2">
                                                                             <div className="font-medium capitalize">{data.name}</div>
@@ -485,7 +485,7 @@ export default function DashboardProPage() {
                                                         return (
                                                             <TableRow key={cat.name}>
                                                                 <TableCell className="font-medium flex items-center gap-3">
-                                                                    <div className="h-3 w-3 rounded-[4px]" style={{ backgroundColor: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }}></div>
+                                                                    <div className="h-4 w-4 rounded-sm" style={{ backgroundColor: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }}></div>
                                                                     {cat.name}
                                                                 </TableCell>
                                                                 <TableCell className="text-right font-bold">{formatPercentage(percentage)}</TableCell>
