@@ -1,12 +1,8 @@
-
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
 import { startOfDay, endOfDay, subDays, format, eachDayOfInterval, differenceInDays } from 'date-fns';
 
-// =================================================================================
-// VERSIÓN CORREGIDA Y ROBUSTA
-// =================================================================================
 async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: Date }, tienda_id?: number) {
     const startDate = startOfDay(dateRange.from).toISOString();
     const endDate = endOfDay(dateRange.to).toISOString();
@@ -17,14 +13,12 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         .gte('fecha_emision', startDate)
         .lte('fecha_emision', endDate);
 
-    // Aplicar filtro de tienda si se proporciona
     if (tienda_id) {
         const { data: branch, error: branchError } = await supabase.from('empresas').select('serie_prefijo').eq('id', tienda_id).single();
         if (branch?.serie_prefijo) {
             const prefix = branch.serie_prefijo;
             invoicesQuery = invoicesQuery.or(`serie_correlativo.ilike.F${prefix}%,serie_correlativo.ilike.B${prefix}%,serie_correlativo.ilike.FF${prefix}%,serie_correlativo.ilike.BB${prefix}%`);
         } else {
-             // Si la tienda no tiene prefijo o no se encuentra, no se devolverán datos.
              return { products: [], kpis: { totalSales: 0, grossProfit: 0, profitMargin: 0 }, salesByDay: {} };
         }
     }
@@ -44,7 +38,6 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
          return { products: [], kpis: { totalSales: 0, grossProfit: 0, profitMargin: 0 }, salesByDay: {} };
     }
 
-    // Traer todos los detalles y movimientos en consultas masivas
     const { data: productDetails, error: detailsError } = await supabase
         .from('DETALLE_PRODUCTOS')
         .select('serie_correlativo_factura, codigo_producto, descripcion_producto, total_linea, cantidad')
@@ -58,16 +51,13 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         .eq('movement_type', 'venta');
     if (movementsError) throw new Error(`Error al obtener movimientos de venta: ${movementsError.message}`);
     
-    // Preparar mapas para uniones rápidas
     const invoiceDateMap = new Map(allInvoices.map(inv => [inv.serie_correlativo, inv.fecha_emision]));
     const salesByDay: { [key: string]: { sales: number, profit: number } } = {};
     const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number } } = {};
     
-    // Usar un Map con clave compuesta para una unión 100% segura
     const movementMap = new Map<string, any>();
     if (saleMovements) {
         for (const m of saleMovements) {
-            // La clave de unión robusta es el N° de Factura + el ID de producto
             if (m.product_id && m.related_invoice) {
                 const key = `${m.related_invoice}-${m.product_id}`;
                 movementMap.set(key, m);
@@ -75,18 +65,16 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         }
     }
     
-    // Procesar las ventas
     if (productDetails) {
         for (const detail of productDetails) {
             const invoiceSerial = detail.serie_correlativo_factura;
             const lineRevenue = detail.total_linea || 0;
 
-            // Encontrar el producto_id basado en el código para construir la clave del mapa
             const movementProductInfo = saleMovements?.find(m => m.related_invoice === invoiceSerial && m.products?.code === detail.codigo_producto);
             if (!movementProductInfo || !movementProductInfo.product_id) continue;
             
             const movement = movementMap.get(`${invoiceSerial}-${movementProductInfo.product_id}`);
-            if (!movement) continue; // Si no hay movimiento de costo, no podemos calcular ganancia.
+            if (!movement) continue;
 
             const date = invoiceDateMap.get(invoiceSerial);
             if (!date) continue;
@@ -97,10 +85,8 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             salesByDay[day].sales += lineRevenue;
             
             let costOfGoodsSold = 0;
-            // El costo es el costo guardado en el momento de la venta multiplicado por la cantidad vendida
-            if (movement.costo_unitario_al_momento) {
-                // La cantidad en el movimiento de venta es negativa, usamos Math.abs
-                costOfGoodsSold = (movement.costo_unitario_al_momento || 0) * Math.abs(movement.quantity || 0);
+            if (movement.costo_unitario_al_momento != null) {
+                costOfGoodsSold = (movement.costo_unitario_al_momento || 0) * Math.abs(detail.cantidad || 0);
                 const profit = lineRevenue - costOfGoodsSold;
                 salesByDay[day].profit += profit;
             }
@@ -117,16 +103,14 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             }
             productAnalysis[productId].totalRevenue += lineRevenue;
             productAnalysis[productId].totalCost += costOfGoodsSold;
-            productAnalysis[productId].totalSold += Math.abs(movement.quantity || detail.cantidad || 0);
+            productAnalysis[productId].totalSold += Math.abs(detail.cantidad || 0);
         }
     }
     
-    // Procesar las notas de crédito (devoluciones)
     for (const nc of creditNotes || []) {
         const day = format(new Date(nc.fecha_emision), 'yyyy-MM-dd');
         if (!salesByDay[day]) salesByDay[day] = { sales: 0, profit: 0 };
         
-        // Buscamos el costo de la mercadería devuelta
         const { data: ncMovements, error: ncMovementsError } = await supabase
             .from('inventory_movements')
             .select('costo_unitario_al_momento, quantity')
@@ -135,13 +119,10 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
         let costOfReturn = 0;
         if (!ncMovementsError && ncMovements) {
-            // El costo de la devolución es la suma de los costos de los productos devueltos
             costOfReturn = ncMovements.reduce((sum, mov) => sum + (mov.costo_unitario_al_momento || 0) * mov.quantity, 0);
         }
         
-        // Restamos el subtotal de la nota de crédito de las ventas del día
         salesByDay[day].sales -= nc.subtotal;
-        // Restamos la ganancia perdida (ingreso que se anula - costo que se recupera)
         salesByDay[day].profit -= (nc.subtotal - costOfReturn);
     }
 
@@ -271,5 +252,3 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, topN
         throw error;
     }
 }
-
-    
