@@ -117,7 +117,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                 </div>
                  <div className="flex gap-2 flex-wrap">
                     <Select value={dateRange} onValueChange={onTimeRangeChange}>
-                        <SelectTrigger className="w-full sm:w-[160px]">
+                        <SelectTrigger className="w-full sm:w-[180px]">
                             <SelectValue placeholder="Seleccionar período" />
                         </SelectTrigger>
                         <SelectContent>
@@ -160,24 +160,23 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                             content={
                               <ChartTooltipContent
                                 indicator="dot"
-                                hideLabel
-                                formatter={(value, name, item, index) => {
-                                  const payloadKey = name === "Ventas" ? "Ventas" : "Ganancia";
-                                  const a = (
+                                labelClassName="font-bold"
+                                formatter={(value, name) => {
+                                  const payloadKey = name as keyof typeof chartConfig;
+                                  return (
                                     <div className="flex min-w-[120px] items-center gap-2">
                                       <div
                                         className="h-3 w-3 rounded-full"
                                         style={{
-                                          backgroundColor: chartConfig[payloadKey as keyof typeof chartConfig].color
+                                          backgroundColor: chartConfig[payloadKey].color
                                         }}
                                       />
                                       <div className="flex w-full justify-between">
-                                        <span className="text-muted-foreground">{chartConfig[payloadKey as keyof typeof chartConfig].label}</span>
+                                        <span className="text-muted-foreground">{chartConfig[payloadKey].label}</span>
                                         <span className="font-bold">{formatCurrency(value as number)}</span>
                                       </div>
                                     </div>
                                   );
-                                  return a;
                                 }}
                               />
                             }
@@ -212,6 +211,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                             dataKey="Ventas"
                             type="natural"
                             fill="url(#fillVentas)"
+                            fillOpacity={0.4}
                             stroke="var(--color-Ventas)"
                             strokeWidth={2.5}
                             activeDot={{r: 6}}
@@ -223,6 +223,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                             dataKey="Ganancia"
                             type="natural"
                             fill="url(#fillGanancia)"
+                            fillOpacity={0.4}
                             stroke="var(--color-Ganancia)"
                             strokeWidth={2.5}
                             activeDot={{r: 6}}
@@ -251,7 +252,7 @@ export default function DashboardProPage() {
     // Estados para filtro de tienda
     const [currentUser, setCurrentUser] = useState<any>(null);
     const [branches, setBranches] = useState<Branch[]>([]);
-    const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
+    const [selectedBranchId, setSelectedBranchId]_useState<string>('all');
     
 
     const handleGenerateReport = useCallback(async (newPeriod: string, branchId: string) => {
@@ -515,5 +516,7 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+    
 
     
