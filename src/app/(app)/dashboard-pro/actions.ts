@@ -1,7 +1,7 @@
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
-import { startOfDay, endOfDay, subDays, format, eachDayOfInterval, differenceInDays } from 'date-fns';
+import { startOfDay, endOfDay, subDays, format, eachDayOfInterval, differenceInDays, startOfYear, endOfYear, getYear, parseISO, startOfMonth, endOfMonth, eachMonthOfInterval, getMonth, addMonths } from 'date-fns';
 
 async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: Date }, tienda_id?: number) {
     const startDate = startOfDay(dateRange.from).toISOString();
@@ -156,7 +156,7 @@ function calculateComparison(current: number, previous: number): number {
 }
 
 
-export async function getDashboardData(dateRange: { from: Date; to: Date }, topN: number = 5, lowStockN: number = 5, noMovementN: number = 5, tienda_id?: number) {
+export async function getDashboardData(dateRange: { from: Date; to: Date }, periodType: string, topN: number = 5, lowStockN: number = 5, noMovementN: number = 5, tienda_id?: number) {
     const supabase = createSupabaseServerClient();
     
     try {
@@ -178,17 +178,56 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, topN
             profitMargin_comparison: currentPeriodData.kpis.profitMargin - previousPeriodData.kpis.profitMargin,
         };
         
-        const dateInterval = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
-        const trendChartData = dateInterval.map(day => {
-            const formattedDay = format(day, 'yyyy-MM-dd');
-            const dayData = currentPeriodData.salesByDay[formattedDay];
-            return {
-                fullDate: formattedDay,
-                date: format(new Date(`${formattedDay}T00:00:00`), 'dd MMM'),
-                Ventas: dayData ? dayData.sales : 0,
-                Ganancia: dayData ? dayData.profit : 0
-            };
-        });
+        let trendChartData;
+
+        if (periodType === 'monthly') {
+            const monthlyData: { [key: number]: { Ventas: number; Ganancia: number } } = {};
+            Object.entries(currentPeriodData.salesByDay).forEach(([day, data]) => {
+                const month = getMonth(parseISO(day));
+                if (!monthlyData[month]) {
+                    monthlyData[month] = { Ventas: 0, Ganancia: 0 };
+                }
+                monthlyData[month].Ventas += data.sales;
+                monthlyData[month].Ganancia += data.profit;
+            });
+            const monthInterval = eachMonthOfInterval({ start: startOfYear(new Date()), end: endOfYear(new Date()) });
+            trendChartData = monthInterval.map(month => {
+                const monthIndex = getMonth(month);
+                const data = monthlyData[monthIndex] || { Ventas: 0, Ganancia: 0 };
+                return {
+                    date: format(month, 'MMM', { locale: (await import('date-fns/locale/es')).es }),
+                    Ventas: data.Ventas,
+                    Ganancia: data.Ganancia,
+                };
+            });
+        } else if (periodType === 'yearly') {
+            const yearlyData: { [key: number]: { Ventas: number; Ganancia: number } } = {};
+            Object.entries(currentPeriodData.salesByDay).forEach(([day, data]) => {
+                const year = getYear(parseISO(day));
+                if (!yearlyData[year]) {
+                    yearlyData[year] = { Ventas: 0, Ganancia: 0 };
+                }
+                yearlyData[year].Ventas += data.sales;
+                yearlyData[year].Ganancia += data.profit;
+            });
+            trendChartData = Object.entries(yearlyData).map(([year, data]) => ({
+                date: year,
+                Ventas: data.Ventas,
+                Ganancia: data.Ganancia,
+            }));
+        } else { // Daily
+            const dateInterval = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
+            trendChartData = dateInterval.map(day => {
+                const formattedDay = format(day, 'yyyy-MM-dd');
+                const dayData = currentPeriodData.salesByDay[formattedDay];
+                return {
+                    fullDate: formattedDay,
+                    date: format(new Date(`${formattedDay}T00:00:00`), 'dd MMM'),
+                    Ventas: dayData ? dayData.sales : 0,
+                    Ganancia: dayData ? dayData.profit : 0
+                };
+            });
+        }
         
         const salesByCategory: { [key: string]: number } = {};
         currentPeriodData.products.forEach(p => {

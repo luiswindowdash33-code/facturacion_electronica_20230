@@ -30,10 +30,10 @@ const truncateText = (text: string, maxLength: number) => {
 
 const dateRanges: { [key: string]: { label: string, range: () => { from: Date, to: Date } } } = {
     'last_7_days': { label: 'Últimos 7 días', range: () => ({ from: subDays(new Date(), 6), to: new Date() }) },
+    'last_15_days': { label: 'Últimos 15 días', range: () => ({ from: subDays(new Date(), 14), to: new Date() }) },
     'last_30_days': { label: 'Últimos 30 días', range: () => ({ from: subDays(new Date(), 29), to: new Date() }) },
-    'this_month': { label: 'Este Mes', range: () => ({ from: startOfMonth(new Date()), to: new Date() }) },
-    'last_month': { label: 'Mes Pasado', range: () => ({ from: startOfMonth(subDays(startOfMonth(new Date()), 1)), to: endOfMonth(subDays(startOfMonth(new Date()), 1)) }) },
-    'this_year': { label: 'Este Año', range: () => ({ from: startOfYear(new Date()), to: new Date() }) },
+    'monthly': { label: 'Meses (Año Actual)', range: () => ({ from: startOfYear(new Date()), to: endOfYear(new Date()) }) },
+    'yearly': { label: 'Años', range: () => ({ from: subDays(new Date(), 3 * 365), to: new Date() }) }, // Look back 3 years
 };
 
 
@@ -83,37 +83,18 @@ function KpiCard({
 
 function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { data: any[], isLoading: boolean, dateRange: string, onTimeRangeChange: (range: string) => void }) {
     const isMobile = useIsMobile();
-
+    
     const chartData = React.useMemo(() => {
-        if (!data) return [];
-        if (dateRange === 'this_year') {
-            const monthlyData: { [key: string]: { Ventas: number, Ganancia: number } } = {};
-            data.forEach(d => {
-                if (d.Ventas === 0 && d.Ganancia === 0) return;
-                const month = format(new Date(d.fullDate), 'MMM', { locale: es });
-                if (!monthlyData[month]) {
-                    monthlyData[month] = { Ventas: 0, Ganancia: 0 };
-                }
-                monthlyData[month].Ventas += d.Ventas || 0;
-                monthlyData[month].Ganancia += d.Ganancia || 0;
-            });
-              
-            const monthOrder = Array.from({length: 12}, (_, i) => format(new Date(2000, i, 1), 'MMM', {locale: es}));
-              
-            return monthOrder
-                .filter(month => monthlyData[month] !== undefined)
-                .map(month => ({
-                    date: month.charAt(0).toUpperCase() + month.slice(1),
-                    ...monthlyData[month]
-                }));
-        }
-        return data;
-    }, [data, dateRange]);
-
+        if (!data || data.length === 0) return [];
+        return data.map(d => ({
+            ...d,
+            date: d.date.charAt(0).toUpperCase() + d.date.slice(1)
+        }));
+    }, [data]);
 
     const tickInterval = isMobile 
         ? Math.max(0, Math.floor(chartData.length / 4) -1)
-        : (chartData.length > 10 ? Math.floor(chartData.length / 7) : 0);
+        : (chartData.length > 10 ? Math.floor(chartData.length / 10) : 0);
 
     return (
         <Card>
@@ -124,7 +105,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                 </div>
                  <div className="flex gap-2 flex-wrap">
                     <Select value={dateRange} onValueChange={onTimeRangeChange}>
-                        <SelectTrigger className="w-full sm:w-[180px]">
+                        <SelectTrigger className="w-full sm:w-[220px]">
                             <SelectValue placeholder="Seleccionar período" />
                         </SelectTrigger>
                         <SelectContent>
@@ -166,7 +147,6 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
 
 
 export default function DashboardProPage() {
-    const isMobile = useIsMobile();
     const [period, setPeriod] = useState<string>('last_7_days');
     const [topN, setTopN] = useState<number>(5);
     const [lowStockN, setLowStockN] = useState<number>(5);
@@ -194,7 +174,7 @@ export default function DashboardProPage() {
 
         try {
             const tiendaIdNum = branchId === 'all' ? undefined : Number(branchId);
-            const result = await getDashboardData(dateRange, topN, lowStockN, noMovementN, tiendaIdNum);
+            const result = await getDashboardData(dateRange, newPeriod, topN, lowStockN, noMovementN, tiendaIdNum);
             setData(result);
         } catch (e: any) {
             setError(e.message || "Ocurrió un error al generar el dashboard.");
