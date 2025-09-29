@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse, Store } from "lucide-react";
 import { format, subDays, startOfYear, endOfYear, getYear, parseISO } from "date-fns";
 import { es } from 'date-fns/locale';
-import { Area, AreaChart, Bar, BarChart, Line, LineChart, Tooltip, XAxis, YAxis, ResponsiveContainer, CartesianGrid, Legend, LabelList } from 'recharts';
+import { Area, AreaChart, Bar, BarChart, Line, LineChart, Tooltip, XAxis, YAxis, ResponsiveContainer, CartesianGrid, Legend, LabelList, Pie, PieChart, Cell } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { getDashboardData } from './actions';
 import { cn } from '@/lib/utils';
@@ -22,7 +22,6 @@ import { Label } from '@/components/ui/label';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 const formatCurrency = (value: number) => `S/ ${value.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const formatCurrencyShort = (value: number) => `${Math.round(value)}`;
 const formatPercentage = (value: number) => `${value.toFixed(1)}%`;
 const formatUnits = (value: number) => `${value.toLocaleString('es-PE')} und.`;
 const truncateText = (text: string, maxLength: number) => {
@@ -37,7 +36,7 @@ const dateRanges: { [key: string]: { label: string, range: () => { from: Date, t
     'monthly': { label: 'Meses (Año Actual)', range: () => ({ from: startOfYear(new Date()), to: endOfYear(new Date()) }) },
 };
 
-const CATEGORY_COLORS = ["#2563eb", "#f97316", "#16a34a", "#9333ea", "#eab308", "#64748b"];
+const CATEGORY_COLORS = ["#2563eb", "#f97316", "#16a34a", "#9333ea", "#eab308", "#64748b", "#dc2626", "#0891b2"];
 
 function KpiCard({ 
     title, 
@@ -157,7 +156,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                           />
                            <YAxis hide={isMobile} tickFormatter={(value) => `S/${value / 1000}k`} tick={{ fontSize: 12 }} />
                            <ChartTooltip
-                            cursor={{ stroke: 'black', strokeWidth: 3 }}
+                            cursor={{ stroke: 'black', strokeWidth: 2 }}
                             content={
                               <ChartTooltipContent
                                 indicator="dot"
@@ -257,24 +256,21 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
     );
 }
 
-const StackedBarLabel = (props: any) => {
-    const { x, y, width, height, value } = props;
-    if (value === 0 || height < 15) return null; 
-    return (
-        <text x={x + width / 2} y={y + height / 2} fill="#fff" textAnchor="middle" dy={4} fontSize={12} fontWeight="bold">
-            {formatCurrencyShort(value)}
-        </text>
-    );
-};
-
-const TotalLabel = (props: any) => {
-    const { x, y, width, value } = props;
-    if (value === 0) return null;
-    return (
-         <text x={x + width / 2} y={y - 8} fill="#000" textAnchor="middle" fontSize={14} fontWeight="bold">
-            {formatCurrencyShort(value)}
-        </text>
-    );
+const DonutChartLabel = ({ viewBox, label, value }: { viewBox?: any, label: string, value: string }) => {
+    if (viewBox && label && value) {
+        const { cx, cy } = viewBox;
+        return (
+            <>
+                <text x={cx} y={cy - 8} textAnchor="middle" dominantBaseline="central" className="fill-foreground text-3xl font-bold">
+                    {value}
+                </text>
+                 <text x={cx} y={cy + 12} textAnchor="middle" dominantBaseline="central" className="fill-muted-foreground text-sm">
+                    {label}
+                </text>
+            </>
+        );
+    }
+    return null;
 };
 
 
@@ -344,6 +340,11 @@ export default function DashboardProPage() {
     const onBranchChange = (branchId: string) => {
         setSelectedBranchId(branchId);
     };
+    
+    const totalCategorySales = useMemo(() => {
+      if (!data?.charts?.byCategory) return 0;
+      return data.charts.byCategory.reduce((acc: number, cat: { value: number }) => acc + cat.value, 0);
+    }, [data]);
 
     return (
         <div className="flex flex-col gap-6 p-4 md:p-8">
@@ -406,34 +407,58 @@ export default function DashboardProPage() {
                          <Card>
                             <CardHeader>
                                 <CardTitle>Ventas por Categoría</CardTitle>
-                                <CardDescription>Composición de ventas por día/mes.</CardDescription>
+                                <CardDescription>Composición de las ventas totales.</CardDescription>
                             </CardHeader>
-                             <CardContent className="pl-0">
-                                <ResponsiveContainer width="100%" height={350}>
-                                    <BarChart data={data.charts.byCategory} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                        <XAxis dataKey="date" tick={{ fontSize: 12 }} />
-                                        <YAxis tick={{ fontSize: 12 }} tickFormatter={(value) => `S/${value / 1000}k`} />
-                                        <Tooltip 
-                                            contentStyle={{
-                                                background: "hsl(var(--background))",
-                                                borderColor: "hsl(var(--border))",
-                                                borderRadius: "var(--radius)",
-                                            }}
-                                            cursor={{ fill: 'hsl(var(--muted))' }}
-                                        />
-                                        <Legend />
-                                        {data.charts.allCategories.map((category: string, index: number) => {
-                                            const isLast = index === data.charts.allCategories.length - 1;
+                             <CardContent>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 h-[350px]">
+                                     <ResponsiveContainer width="100%" height="100%">
+                                        <PieChart>
+                                            <Pie
+                                                data={data.charts.byCategory}
+                                                dataKey="value"
+                                                nameKey="name"
+                                                cx="50%"
+                                                cy="50%"
+                                                innerRadius="60%"
+                                                outerRadius="80%"
+                                                paddingAngle={2}
+                                                startAngle={90}
+                                                endAngle={-270}
+                                            >
+                                                {data.charts.byCategory.map((entry: any, index: number) => (
+                                                    <Cell key={`cell-${index}`} fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} className="stroke-background outline-none ring-0 focus:outline-none" />
+                                                ))}
+                                                <LabelList 
+                                                    dataKey="value"
+                                                    content={<DonutChartLabel label="SOLES" value={formatCurrency(totalCategorySales)} />} 
+                                                    position="center" 
+                                                />
+                                            </Pie>
+                                             <Tooltip
+                                                contentStyle={{
+                                                    background: "hsl(var(--background))",
+                                                    borderColor: "hsl(var(--border))",
+                                                    borderRadius: "var(--radius)",
+                                                }}
+                                                formatter={(value) => [formatCurrency(value as number), "Venta"]}
+                                            />
+                                        </PieChart>
+                                    </ResponsiveContainer>
+                                    <div className="flex flex-col justify-center space-y-2">
+                                        {data.charts.byCategory.length > 0 ? data.charts.byCategory.map((category: any, index: number) => {
+                                            const percentage = totalCategorySales > 0 ? (category.value / totalCategorySales) * 100 : 0;
                                             return (
-                                                <Bar key={category} dataKey={category} stackId="a" fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} radius={isLast ? [10, 10, 0, 0] : [0,0,0,0]}>
-                                                     <LabelList dataKey={category} content={<StackedBarLabel />} />
-                                                     {isLast && <LabelList dataKey="Ventas" content={<TotalLabel />} />}
-                                                </Bar>
+                                                <div key={index} className="flex items-center justify-between text-sm py-1 border-b border-dashed">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="h-3 w-3 rounded-full" style={{ backgroundColor: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }}></span>
+                                                        <span className="text-muted-foreground">{category.name}</span>
+                                                    </div>
+                                                    <span className="font-semibold">{formatPercentage(percentage)}</span>
+                                                </div>
                                             )
-                                        })}
-                                    </BarChart>
-                                </ResponsiveContainer>
+                                        }) : <div className="text-center text-muted-foreground">No hay datos de categorías</div>}
+                                    </div>
+                                </div>
                             </CardContent>
                         </Card>
                         <Card>
