@@ -438,10 +438,9 @@ export default function DashboardProPage() {
                                                         content={({ active, payload }) => {
                                                             if (active && payload && payload.length) {
                                                                 const data = payload[0].payload;
-                                                                const percentage = totalCategorySales > 0 ? (data.value / totalCategorySales) * 100 : 0;
                                                                 return (
                                                                     <div className="overflow-hidden rounded-lg border bg-background shadow-sm">
-                                                                        <div className="grid grid-cols-2 text-center">
+                                                                        <div className="grid grid-cols-2 text-center text-xs">
                                                                             <div className="bg-black px-3 py-1 text-white font-bold uppercase">Categoría</div>
                                                                             <div className="bg-black px-3 py-1 text-white font-bold uppercase">Venta</div>
                                                                         </div>
@@ -633,6 +632,8 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+    
 
     
 
