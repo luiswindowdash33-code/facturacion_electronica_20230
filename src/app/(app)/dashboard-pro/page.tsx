@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -30,16 +30,18 @@ const truncateText = (text: string, maxLength: number) => {
 }
 
 const formatNumberCompact = (value: number): string => {
-    if (value >= 1_000_000_000) {
-        return (value / 1_000_000_000).toFixed(1) + 'B';
+    if (value < 1000) {
+        return value.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
-    if (value >= 1_000_000) {
-        return (value / 1_000_000).toFixed(1) + 'M';
-    }
-    if (value >= 1_000) {
-        return (value / 1_000).toFixed(1) + 'K';
-    }
-    return value.toFixed(2);
+    
+    const formatter = new Intl.NumberFormat('en-US', {
+        notation: 'compact',
+        compactDisplay: 'short',
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1
+    });
+
+    return formatter.format(value);
 };
 
 
@@ -355,7 +357,7 @@ export default function DashboardProPage() {
         setSelectedBranchId(branchId);
     };
     
-    const totalCategorySales = React.useMemo(() => {
+    const totalCategorySales = useMemo(() => {
       if (!data?.charts?.byCategory) return 0;
       return data.charts.byCategory.reduce((acc: number, cat: { value: number }) => acc + cat.value, 0);
     }, [data]);
