@@ -45,6 +45,14 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         .in('serie_correlativo_factura', salesInvoiceSerials);
     if (detailsError) throw new Error(`Error al obtener detalles de productos: ${detailsError.message}`);
 
+    const productCodes = productDetails?.map(d => d.codigo_producto) || [];
+    const { data: relatedProducts, error: relatedProductsError } = await supabase
+        .from('products')
+        .select('id, code, category')
+        .in('code', productCodes);
+
+    const relatedProductsMap = new Map(relatedProducts?.map(p => [p.code, p]));
+
     const { data: saleMovements, error: movementsError } = await supabase
         .from('inventory_movements')
         .select('related_invoice, costo_unitario_al_momento, quantity, product_id, products(id, code, description, category)')
@@ -82,7 +90,8 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             let costOfGoodsSold = 0;
             // --- CORRECCIÓN: Buscar el movimiento por product_id y no por detail.products.id ---
             const relatedMovement = saleMovements.find(m => m.related_invoice === invoiceSerial && m.products?.code === detail.codigo_producto);
-            
+            const productCategory = relatedProductsMap.get(detail.codigo_producto)?.category;
+
             if (relatedMovement && relatedMovement.costo_unitario_al_momento != null) {
                 costOfGoodsSold = (relatedMovement.costo_unitario_al_momento || 0) * Math.abs(detail.cantidad || 0);
                 const profit = lineRevenue - costOfGoodsSold;
@@ -93,7 +102,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             if (!productAnalysis[analysisKey]) {
                  productAnalysis[analysisKey] = { 
                     description: detail.descripcion_producto || 'N/A', 
-                    category: relatedMovement?.products?.category || 'Sin Categoría',
+                    category: productCategory || 'Sin Categoría',
                     totalSold: 0, 
                     totalRevenue: 0, 
                     totalCost: 0 
@@ -195,7 +204,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
                 const monthIndex = getMonth(month);
                 const data = monthlyData[monthIndex] || { Ventas: 0, Ganancia: 0 };
                 return {
-                    date: format(month, 'MMM', { locale: (await import('date-fns/locale/es')).es }),
+                    date: format(month, 'MMM'),
                     Ventas: data.Ventas,
                     Ganancia: data.Ganancia,
                 };
@@ -267,7 +276,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         }
         const { data: recentMovements, error: recentMovementsError } = await movementsQuery;
         
-        if (recentMovementsError) throw new Error(`Error al obtener movimientos recientes: ${recentMovementsError.message}`);
+        if (recentMovementsError) throw new Error(`Error al obtener movimientos recientes: ${recentMoveentsError.message}`);
         
         const movedProductIds = new Set(recentMovements.map(m => m.product_id));
         const noMovementProducts = allProducts
