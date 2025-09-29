@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse } from "lucide-react";
 import { format, subDays, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
 import { es } from 'date-fns/locale';
-import { Bar, BarChart, Line, LineChart, Tooltip, Legend, XAxis, YAxis, ResponsiveContainer, CartesianGrid } from 'recharts';
+import { Bar, BarChart, Line, LineChart, Tooltip, XAxis, YAxis, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { getDashboardData } from './actions';
 import { cn } from '@/lib/utils';
@@ -142,7 +142,6 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                             />
                             <YAxis hide={isMobile} tickFormatter={(value) => `S/${value / 1000}k`} tick={{ fontSize: 12 }} />
                             <Tooltip content={<ChartTooltipContent indicator="dot" formatter={(value) => formatCurrency(value as number)} />} />
-                            <Legend />
                             <Line dataKey="Ventas" type="monotone" stroke="var(--color-chart-2)" strokeWidth={2} dot={false} />
                             <Line dataKey="Ganancia" type="monotone" stroke="var(--color-chart-1)" strokeWidth={2} dot={false} />
                         </LineChart>
@@ -421,7 +420,7 @@ export default function DashboardProPage() {
                                                   : { top: 5, right: 30, left: 20, bottom: 5 }
                                               }
                                             >
-                                                <CartesianGrid strokeDasharray="3 3" vertical={isMobile} horizontal={!isMobile} />
+                                                <CartesianGrid strokeDasharray="3_3" vertical={isMobile} horizontal={!isMobile} />
                                                  {isMobile ? (
                                                     <>
                                                         <XAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} angle={-45} textAnchor="end" interval={0} tick={{ fontSize: 12 }} />
@@ -447,5 +446,7 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+    
 
     
