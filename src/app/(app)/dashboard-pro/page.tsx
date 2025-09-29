@@ -34,7 +34,7 @@ const dateRanges: { [key: string]: { label: string, range: () => { from: Date, t
     'last_15_days': { label: 'Últimos 15 días', range: () => ({ from: subDays(new Date(), 14), to: new Date() }) },
     'last_30_days': { label: 'Últimos 30 días', range: () => ({ from: subDays(new Date(), 29), to: new Date() }) },
     'monthly': { label: 'Meses (Año Actual)', range: () => ({ from: startOfYear(new Date()), to: endOfYear(new Date()) }) },
-    'yearly': { label: 'Años', range: () => ({ from: subDays(new Date(), 3 * 365), to: new Date() }) }, // Look back 3 years
+    'yearly': { label: 'Años', range: () => ({ from: subDays(new Date(), 3 * 365), to: new Date() }) },
 };
 
 
@@ -117,7 +117,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                 </div>
                  <div className="flex gap-2 flex-wrap">
                     <Select value={dateRange} onValueChange={onTimeRangeChange}>
-                        <SelectTrigger className="w-full sm:w-[220px]">
+                        <SelectTrigger className="w-full sm:w-[180px]">
                             <SelectValue placeholder="Seleccionar período" />
                         </SelectTrigger>
                         <SelectContent>
@@ -204,18 +204,6 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                             </linearGradient>
                           </defs>
                           <Area
-                            dataKey="Ganancia"
-                            type="natural"
-                            fill="url(#fillGanancia)"
-                            stroke="var(--color-Ganancia)"
-                            stackId="a"
-                            strokeWidth={2.5}
-                            activeDot={{r: 6}}
-                            style={{
-                                filter: 'drop-shadow(0 4px 6px hsla(var(--chart-2), 0.3))'
-                            } as React.CSSProperties}
-                          />
-                          <Area
                             dataKey="Ventas"
                             type="natural"
                             fill="url(#fillVentas)"
@@ -227,7 +215,18 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                                 filter: 'drop-shadow(0 4px 6px hsla(var(--chart-1), 0.3))'
                             } as React.CSSProperties}
                           />
-                          <ChartLegend content={<ChartLegendContent />} />
+                          <Area
+                            dataKey="Ganancia"
+                            type="natural"
+                            fill="url(#fillGanancia)"
+                            stroke="var(--color-Ganancia)"
+                            stackId="a"
+                            strokeWidth={2.5}
+                            activeDot={{r: 6}}
+                            style={{
+                                filter: 'drop-shadow(0 4px 6px hsla(var(--chart-2), 0.3))'
+                            } as React.CSSProperties}
+                          />
                         </AreaChart>
                       </ChartContainer>
                 )}
