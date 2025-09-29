@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -9,8 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse, Store } from "lucide-react";
 import { format, subDays, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
 import { es } from 'date-fns/locale';
-import { Bar, BarChart, Line, LineChart, Tooltip, XAxis, YAxis, ResponsiveContainer, CartesianGrid } from 'recharts';
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { Area, AreaChart, Bar, BarChart, Line, LineChart, Tooltip, XAxis, YAxis, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from "@/components/ui/chart";
 import { getDashboardData } from './actions';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -95,7 +96,18 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
     const tickInterval = isMobile 
         ? Math.max(0, Math.floor(chartData.length / 4) -1)
         : (chartData.length > 10 ? Math.floor(chartData.length / 10) : 0);
-
+        
+    const chartConfig = {
+      Ventas: {
+        label: "Ventas",
+        color: "hsl(var(--chart-1))",
+      },
+      Ganancia: {
+        label: "Ganancia",
+        color: "hsl(var(--chart-2))",
+      },
+    } satisfies React.ComponentProps<typeof ChartContainer>["config"]
+    
     return (
         <Card>
             <CardHeader className="flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -122,23 +134,102 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     </div>
                 ) : (
-                    <ChartContainer config={{}} className="h-[300px] w-full">
-                        <LineChart accessibilityLayer data={chartData} margin={{ top: 5, right: isMobile ? 0 : 10, left: isMobile ? -20 : 10, bottom: 5 }}>
-                            <CartesianGrid vertical={false} />
-                            <XAxis 
-                                dataKey="date" 
-                                tickLine={false} 
-                                axisLine={false} 
-                                tickMargin={8}
-                                interval={tickInterval}
-                                tick={{ fontSize: 12 }}
-                            />
-                            <YAxis hide={isMobile} tickFormatter={(value) => `S/${value / 1000}k`} tick={{ fontSize: 12 }} />
-                            <Tooltip content={<ChartTooltipContent indicator="dot" formatter={(value, name) => `${name}: ${formatCurrency(value as number)}`} />} />
-                            <Line dataKey="Ventas" type="monotone" stroke="hsl(var(--primary))" strokeWidth={2.5} dot={false} connectNulls />
-                            <Line dataKey="Ganancia" type="monotone" stroke="hsl(var(--destructive))" strokeWidth={2.5} dot={false} connectNulls />
-                        </LineChart>
-                    </ChartContainer>
+                    <ChartContainer config={chartConfig} className="h-[300px] w-full">
+                        <AreaChart
+                          accessibilityLayer
+                          data={chartData}
+                          margin={{
+                            left: 12,
+                            right: 12,
+                          }}
+                        >
+                          <CartesianGrid vertical={false} />
+                          <XAxis
+                            dataKey="date"
+                            tickLine={false}
+                            axisLine={false}
+                            tickMargin={8}
+                            tickFormatter={(value) => value}
+                            interval={tickInterval}
+                            tick={{ fontSize: 12 }}
+                          />
+                           <YAxis hide={isMobile} tickFormatter={(value) => `S/${value / 1000}k`} tick={{ fontSize: 12 }} />
+                          <ChartTooltip
+                            cursor={false}
+                            content={
+                              <ChartTooltipContent
+                                indicator="dot"
+                                hideLabel
+                                formatter={(value, name, item) => (
+                                  <div className="flex min-w-[120px] items-center gap-2">
+                                    <div
+                                      className="h-3 w-3 rounded-full"
+                                      style={{
+                                        backgroundColor: chartConfig[name as keyof typeof chartConfig].color
+                                      }}
+                                    />
+                                    <div className="flex w-full justify-between">
+                                      <span className="text-muted-foreground">{chartConfig[name as keyof typeof chartConfig].label}</span>
+                                      <span className="font-bold">{formatCurrency(value as number)}</span>
+                                    </div>
+                                  </div>
+                                )}
+                              />
+                            }
+                          />
+                          <defs>
+                            <linearGradient id="fillVentas" x1="0" y1="0" x2="0" y2="1">
+                              <stop
+                                offset="5%"
+                                stopColor="var(--color-Ventas)"
+                                stopOpacity={0.8}
+                              />
+                              <stop
+                                offset="95%"
+                                stopColor="var(--color-Ventas)"
+                                stopOpacity={0.1}
+                              />
+                            </linearGradient>
+                            <linearGradient id="fillGanancia" x1="0" y1="0" x2="0" y2="1">
+                               <stop
+                                offset="5%"
+                                stopColor="var(--color-Ganancia)"
+                                stopOpacity={0.8}
+                              />
+                              <stop
+                                offset="95%"
+                                stopColor="var(--color-Ganancia)"
+                                stopOpacity={0.1}
+                              />
+                            </linearGradient>
+                          </defs>
+                          <Area
+                            dataKey="Ganancia"
+                            type="natural"
+                            fill="url(#fillGanancia)"
+                            stroke="var(--color-Ganancia)"
+                            stackId="a"
+                            strokeWidth={2.5}
+                            activeDot={{r: 6}}
+                            style={{
+                                filter: 'drop-shadow(0 4px 6px hsla(var(--chart-2), 0.3))'
+                            } as React.CSSProperties}
+                          />
+                          <Area
+                            dataKey="Ventas"
+                            type="natural"
+                            fill="url(#fillVentas)"
+                            stroke="var(--color-Ventas)"
+                            stackId="a"
+                            strokeWidth={2.5}
+                            activeDot={{r: 6}}
+                            style={{
+                                filter: 'drop-shadow(0 4px 6px hsla(var(--chart-1), 0.3))'
+                            } as React.CSSProperties}
+                          />
+                          <ChartLegend content={<ChartLegendContent />} />
+                        </AreaChart>
+                      </ChartContainer>
                 )}
             </CardContent>
         </Card>
@@ -422,5 +513,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
-    
