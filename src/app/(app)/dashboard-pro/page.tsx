@@ -156,7 +156,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                           />
                            <YAxis hide={isMobile} tickFormatter={(value) => `S/${value / 1000}k`} tick={{ fontSize: 12 }} />
                            <ChartTooltip
-                            cursor={{ stroke: 'black', strokeWidth: 2 }}
+                            cursor={{ stroke: 'black', strokeWidth: 3 }}
                             content={
                               <ChartTooltipContent
                                 indicator="dot"
@@ -538,3 +538,4 @@ export default function DashboardProPage() {
     
 
     
+
