@@ -38,7 +38,6 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
          return { products: [], kpis: { totalSales: 0, grossProfit: 0, profitMargin: 0 }, salesByDay: {} };
     }
 
-    // --- CORRECCIÓN: Obtener detalles de producto y movimientos por separado ---
     const { data: productDetails, error: detailsError } = await supabase
         .from('DETALLE_PRODUCTOS')
         .select('serie_correlativo_factura, codigo_producto, descripcion_producto, total_linea, cantidad')
@@ -59,21 +58,10 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         .in('related_invoice', salesInvoiceSerials)
         .eq('movement_type', 'venta');
     if (movementsError) throw new Error(`Error al obtener movimientos de venta: ${movementsError.message}`);
-    // --- FIN CORRECCIÓN ---
     
     const invoiceDateMap = new Map(allInvoices.map(inv => [inv.serie_correlativo, inv.fecha_emision]));
-    const salesByDay: { [key: string]: { sales: number, profit: number } } = {};
+    const salesByDay: { [key: string]: { sales: number, profit: number, categories: { [key: string]: number } } } = {};
     const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number } } = {};
-    
-    const movementMap = new Map<string, any>();
-    if (saleMovements) {
-        for (const m of saleMovements) {
-            if (m.product_id && m.related_invoice) {
-                const key = `${m.related_invoice}-${m.product_id}`;
-                movementMap.set(key, m);
-            }
-        }
-    }
     
     if (productDetails) {
         for (const detail of productDetails) {
@@ -84,31 +72,35 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             if (!date) continue;
 
             const day = format(new Date(date), 'yyyy-MM-dd');
-            if (!salesByDay[day]) salesByDay[day] = { sales: 0, profit: 0 };
+            if (!salesByDay[day]) salesByDay[day] = { sales: 0, profit: 0, categories: {} };
             salesByDay[day].sales += lineRevenue;
             
             let costOfGoodsSold = 0;
-            // --- CORRECCIÓN: Buscar el movimiento por product_id y no por detail.products.id ---
+            const productCategory = relatedProductsMap.get(detail.codigo_producto)?.category || 'Sin Categoría';
+
             const relatedMovement = saleMovements.find(m => m.related_invoice === invoiceSerial && m.products?.code === detail.codigo_producto);
-            const productCategory = relatedProductsMap.get(detail.codigo_producto)?.category;
 
             if (relatedMovement && relatedMovement.costo_unitario_al_momento != null) {
                 costOfGoodsSold = (relatedMovement.costo_unitario_al_momento || 0) * Math.abs(detail.cantidad || 0);
                 const profit = lineRevenue - costOfGoodsSold;
                 salesByDay[day].profit += profit;
             }
+            
+            if (!salesByDay[day].categories[productCategory]) {
+                salesByDay[day].categories[productCategory] = 0;
+            }
+            salesByDay[day].categories[productCategory] += lineRevenue;
 
             const analysisKey = detail.codigo_producto || `desc-${detail.descripcion_producto}`;
             if (!productAnalysis[analysisKey]) {
                  productAnalysis[analysisKey] = { 
                     description: detail.descripcion_producto || 'N/A', 
-                    category: productCategory || 'Sin Categoría',
+                    category: productCategory,
                     totalSold: 0, 
                     totalRevenue: 0, 
                     totalCost: 0 
                 };
             }
-            // --- FIN CORRECCIÓN ---
             productAnalysis[analysisKey].totalRevenue += lineRevenue;
             productAnalysis[analysisKey].totalCost += costOfGoodsSold;
             productAnalysis[analysisKey].totalSold += Math.abs(detail.cantidad || 0);
@@ -117,7 +109,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     
     for (const nc of creditNotes || []) {
         const day = format(new Date(nc.fecha_emision), 'yyyy-MM-dd');
-        if (!salesByDay[day]) salesByDay[day] = { sales: 0, profit: 0 };
+        if (!salesByDay[day]) salesByDay[day] = { sales: 0, profit: 0, categories: {} };
         
         const { data: ncMovements, error: ncMovementsError } = await supabase
             .from('inventory_movements')
@@ -188,9 +180,14 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         };
         
         let trendChartData;
+        let categoryChartData;
+        const allCategories = new Set<string>();
+        Object.values(currentPeriodData.salesByDay).forEach(day => {
+            Object.keys(day.categories).forEach(cat => allCategories.add(cat));
+        });
 
         if (periodType === 'monthly') {
-            const monthlyData: { [key: number]: { Ventas: number; Ganancia: number } } = {};
+            const monthlyData: { [key: number]: { Ventas: number; Ganancia: number, [key: string]: number } } = {};
             Object.entries(currentPeriodData.salesByDay).forEach(([day, data]) => {
                 const month = getMonth(parseISO(day));
                 if (!monthlyData[month]) {
@@ -198,55 +195,41 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
                 }
                 monthlyData[month].Ventas += data.sales;
                 monthlyData[month].Ganancia += data.profit;
+                Object.entries(data.categories).forEach(([cat, amount]) => {
+                    monthlyData[month][cat] = (monthlyData[month][cat] || 0) + amount;
+                });
             });
             const monthInterval = eachMonthOfInterval({ start: startOfYear(new Date()), end: endOfYear(new Date()) });
-            trendChartData = monthInterval.map(month => {
+            const chartData = monthInterval.map(month => {
                 const monthIndex = getMonth(month);
                 const data = monthlyData[monthIndex] || { Ventas: 0, Ganancia: 0 };
+                const categories = Object.fromEntries(Array.from(allCategories).map(cat => [cat, data[cat] || 0]));
                 return {
                     date: format(month, 'MMM'),
                     Ventas: data.Ventas,
                     Ganancia: data.Ganancia,
+                    ...categories,
                 };
             });
-        } else if (periodType === 'yearly') {
-            const yearlyData: { [key: number]: { Ventas: number; Ganancia: number } } = {};
-            Object.entries(currentPeriodData.salesByDay).forEach(([day, data]) => {
-                const year = getYear(parseISO(day));
-                if (!yearlyData[year]) {
-                    yearlyData[year] = { Ventas: 0, Ganancia: 0 };
-                }
-                yearlyData[year].Ventas += data.sales;
-                yearlyData[year].Ganancia += data.profit;
-            });
-            trendChartData = Object.entries(yearlyData).map(([year, data]) => ({
-                date: year,
-                Ventas: data.Ventas,
-                Ganancia: data.Ganancia,
-            }));
+            trendChartData = chartData;
+            categoryChartData = chartData;
         } else { // Daily
             const dateInterval = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
-            trendChartData = dateInterval.map(day => {
+            const chartData = dateInterval.map(day => {
                 const formattedDay = format(day, 'yyyy-MM-dd');
                 const dayData = currentPeriodData.salesByDay[formattedDay];
+                const categories = Object.fromEntries(Array.from(allCategories).map(cat => [cat, dayData?.categories[cat] || 0]));
                 return {
                     fullDate: formattedDay,
                     date: format(new Date(`${formattedDay}T00:00:00`), 'dd MMM'),
                     Ventas: dayData ? dayData.sales : 0,
-                    Ganancia: dayData ? dayData.profit : 0
+                    Ganancia: dayData ? dayData.profit : 0,
+                    ...categories
                 };
             });
+            trendChartData = chartData;
+            categoryChartData = chartData;
         }
-        
-        const salesByCategory: { [key: string]: number } = {};
-        currentPeriodData.products.forEach(p => {
-            const category = p.category || 'Sin Categoría';
-            salesByCategory[category] = (salesByCategory[category] || 0) + p.totalRevenue;
-        });
-        const categoryChartData = Object.entries(salesByCategory)
-            .map(([name, value]) => ({ name, value }))
-            .sort((a,b) => b.value - a.value)
-            .slice(0, 5);
 
         const mostProfitableProducts = [...currentPeriodData.products]
             .sort((a, b) => b.grossProfit - a.grossProfit)
@@ -276,7 +259,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         }
         const { data: recentMovements, error: recentMovementsError } = await movementsQuery;
         
-        if (recentMovementsError) throw new Error(`Error al obtener movimientos recientes: ${recentMoveentsError.message}`);
+        if (recentMovementsError) throw new Error(`Error al obtener movimientos recientes: ${recentMovementsError.message}`);
         
         const movedProductIds = new Set(recentMovements.map(m => m.product_id));
         const noMovementProducts = allProducts
@@ -289,6 +272,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
             charts: {
                 trend: trendChartData,
                 byCategory: categoryChartData,
+                allCategories: Array.from(allCategories),
                 mostProfitable: mostProfitableProducts,
                 lowStock: lowStockProducts,
                 noMovement: noMovementProducts,

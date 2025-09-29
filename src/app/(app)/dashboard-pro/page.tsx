@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse, Store } from "lucide-react";
 import { format, subDays, startOfYear, endOfYear, getYear, parseISO } from "date-fns";
 import { es } from 'date-fns/locale';
-import { Area, AreaChart, Bar, BarChart, Line, LineChart, Tooltip, XAxis, YAxis, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
+import { Area, AreaChart, Bar, BarChart, Line, LineChart, Tooltip, XAxis, YAxis, ResponsiveContainer, CartesianGrid, Legend, LabelList } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { getDashboardData } from './actions';
 import { cn } from '@/lib/utils';
@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 const formatCurrency = (value: number) => `S/ ${value.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const formatCurrencyShort = (value: number) => `${Math.round(value)}`;
 const formatPercentage = (value: number) => `${value.toFixed(1)}%`;
 const formatUnits = (value: number) => `${value.toLocaleString('es-PE')} und.`;
 const truncateText = (text: string, maxLength: number) => {
@@ -34,9 +35,9 @@ const dateRanges: { [key: string]: { label: string, range: () => { from: Date, t
     'last_15_days': { label: 'Últimos 15 días', range: () => ({ from: subDays(new Date(), 14), to: new Date() }) },
     'last_30_days': { label: 'Últimos 30 días', range: () => ({ from: subDays(new Date(), 29), to: new Date() }) },
     'monthly': { label: 'Meses (Año Actual)', range: () => ({ from: startOfYear(new Date()), to: endOfYear(new Date()) }) },
-    'yearly': { label: 'Años', range: () => ({ from: subDays(new Date(), 3 * 365), to: new Date() }) },
 };
 
+const CATEGORY_COLORS = ["#2563eb", "#f97316", "#16a34a", "#9333ea", "#eab308", "#64748b"];
 
 function KpiCard({ 
     title, 
@@ -247,6 +248,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                                 filter: 'drop-shadow(0 4px 6px hsla(var(--chart-2), 0.3))'
                             } as React.CSSProperties}
                           />
+                           <Legend />
                         </AreaChart>
                       </ChartContainer>
                 )}
@@ -254,6 +256,26 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
         </Card>
     );
 }
+
+const StackedBarLabel = (props: any) => {
+    const { x, y, width, height, value } = props;
+    if (value === 0 || height < 15) return null; 
+    return (
+        <text x={x + width / 2} y={y + height / 2} fill="#fff" textAnchor="middle" dy={4} fontSize={12} fontWeight="bold">
+            {formatCurrencyShort(value)}
+        </text>
+    );
+};
+
+const TotalLabel = (props: any) => {
+    const { x, y, width, value } = props;
+    if (value === 0) return null;
+    return (
+         <text x={x + width / 2} y={y - 8} fill="#000" textAnchor="middle" fontSize={14} fontWeight="bold">
+            {formatCurrencyShort(value)}
+        </text>
+    );
+};
 
 
 export default function DashboardProPage() {
@@ -265,7 +287,6 @@ export default function DashboardProPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    // Estados para filtro de tienda
     const [currentUser, setCurrentUser] = useState<any>(null);
     const [branches, setBranches] = useState<Branch[]>([]);
     const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
@@ -385,23 +406,34 @@ export default function DashboardProPage() {
                          <Card>
                             <CardHeader>
                                 <CardTitle>Ventas por Categoría</CardTitle>
-                                <CardDescription>Top 5 categorías por ingresos.</CardDescription>
+                                <CardDescription>Composición de ventas por día/mes.</CardDescription>
                             </CardHeader>
                              <CardContent className="pl-0">
-                                <ChartContainer config={{ value: { label: "Ventas" } }} className="h-[350px] w-full">
-                                     <BarChart 
-                                        accessibilityLayer 
-                                        data={data.charts.byCategory} 
-                                        layout="vertical"
-                                        margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
-                                     >
-                                        <CartesianGrid horizontal={false} />
-                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={100} tick={{ fontSize: 12 }} />
-                                        <XAxis type="number" dataKey="value" hide />
-                                        <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatCurrency(value as number)} hideIndicator />} />
-                                        <Bar dataKey="value" fill="hsl(var(--chart-2))" radius={4} />
+                                <ResponsiveContainer width="100%" height={350}>
+                                    <BarChart data={data.charts.byCategory} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                        <XAxis dataKey="date" tick={{ fontSize: 12 }} />
+                                        <YAxis tick={{ fontSize: 12 }} tickFormatter={(value) => `S/${value / 1000}k`} />
+                                        <Tooltip 
+                                            contentStyle={{
+                                                background: "hsl(var(--background))",
+                                                borderColor: "hsl(var(--border))",
+                                                borderRadius: "var(--radius)",
+                                            }}
+                                            cursor={{ fill: 'hsl(var(--muted))' }}
+                                        />
+                                        <Legend />
+                                        {data.charts.allCategories.map((category: string, index: number) => {
+                                            const isLast = index === data.charts.allCategories.length - 1;
+                                            return (
+                                                <Bar key={category} dataKey={category} stackId="a" fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} radius={isLast ? [10, 10, 0, 0] : [0,0,0,0]}>
+                                                     <LabelList dataKey={category} content={<StackedBarLabel />} />
+                                                     {isLast && <LabelList dataKey="Ventas" content={<TotalLabel />} />}
+                                                </Bar>
+                                            )
+                                        })}
                                     </BarChart>
-                                 </ChartContainer>
+                                </ResponsiveContainer>
                             </CardContent>
                         </Card>
                         <Card>
@@ -432,10 +464,12 @@ export default function DashboardProPage() {
                                         margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
                                       >
                                         <CartesianGrid horizontal={false} />
-                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} />
+                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} tickFormatter={(value) => truncateText(value, 15)} />
                                         <XAxis type="number" dataKey="Ganancia" hide />
                                         <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatCurrency(value as number)} hideIndicator />} />
-                                        <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={4} />
+                                        <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={4}>
+                                           <LabelList dataKey="name" content={<div />} />
+                                        </Bar>
                                     </BarChart>
                                 </ChartContainer>
                             </CardContent>
@@ -443,11 +477,11 @@ export default function DashboardProPage() {
                         <Card>
                             <Tabs defaultValue="lowStock" className="w-full">
                                 <CardHeader className="flex-row items-start justify-between gap-4">
-                                     <TabsList className="bg-slate-900 rounded-lg">
-                                        <TabsTrigger value="lowStock" className="text-white data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none rounded-md">
+                                     <TabsList className="grid w-full grid-cols-2">
+                                        <TabsTrigger value="lowStock">
                                             Bajo Stock
                                         </TabsTrigger>
-                                        <TabsTrigger value="noMovement" className="text-white data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none rounded-md">
+                                        <TabsTrigger value="noMovement">
                                             Sin Movimiento
                                         </TabsTrigger>
                                     </TabsList>
@@ -480,7 +514,7 @@ export default function DashboardProPage() {
                                               margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
                                             >
                                                 <CartesianGrid horizontal={false} />
-                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} />
+                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} tickFormatter={(value) => truncateText(value, 15)}/>
                                                 <XAxis type="number" dataKey="Stock" hide />
                                                 <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatUnits(value as number)} hideIndicator />} />
                                                 <Bar dataKey="Stock" fill="hsl(var(--chart-4))" radius={4} />
@@ -516,7 +550,7 @@ export default function DashboardProPage() {
                                               margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
                                             >
                                                 <CartesianGrid horizontal={false} />
-                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} />
+                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} tickFormatter={(value) => truncateText(value, 15)} />
                                                 <XAxis type="number" dataKey="value" hide />
                                                 <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatUnits(value as number)} hideIndicator />} />
                                                 <Bar dataKey="value" name="Stock" fill="hsl(var(--chart-5))" radius={4} />
@@ -532,10 +566,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
-    
-
-    
-
-    
-
