@@ -276,11 +276,10 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
 const DonutChartLabel = ({ viewBox, total }: { viewBox?: any, total: number }) => {
     if (viewBox) {
         const { cx, cy } = viewBox;
-        const formattedTotal = formatNumberCompact(total);
         return (
             <>
                 <text x={cx} y={cy - 8} textAnchor="middle" dominantBaseline="central" className="fill-foreground text-3xl font-bold">
-                    {formattedTotal}
+                    {formatNumberCompact(total)}
                 </text>
                  <text x={cx} y={cy + 12} textAnchor="middle" dominantBaseline="central" className="fill-muted-foreground text-sm">
                     SOLES
@@ -441,8 +440,8 @@ export default function DashboardProPage() {
                                                                 return (
                                                                     <div className="overflow-hidden rounded-lg border bg-background shadow-sm">
                                                                         <div className="grid grid-cols-2 text-center text-xs">
-                                                                            <div className="bg-black px-3 py-1 text-white font-bold uppercase">Categoría</div>
-                                                                            <div className="bg-black px-3 py-1 text-white font-bold uppercase">Venta</div>
+                                                                            <div className="bg-black px-2 py-1 text-white font-bold uppercase">Categoría</div>
+                                                                            <div className="bg-black px-2 py-1 text-white font-bold uppercase">Venta</div>
                                                                         </div>
                                                                         <div className="grid grid-cols-2 text-center p-2">
                                                                             <div className="font-medium capitalize">{data.name}</div>
@@ -460,7 +459,7 @@ export default function DashboardProPage() {
                                                         nameKey="name"
                                                         cx="50%"
                                                         cy="50%"
-                                                        innerRadius="75%"
+                                                        innerRadius="80%"
                                                         outerRadius="90%"
                                                         paddingAngle={2}
                                                         startAngle={90}
@@ -486,7 +485,7 @@ export default function DashboardProPage() {
                                                         return (
                                                             <TableRow key={cat.name}>
                                                                 <TableCell className="font-medium flex items-center gap-3">
-                                                                    <span className="h-4 w-4 rounded-full" style={{ backgroundColor: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }}></span>
+                                                                    <div className="h-3 w-3 rounded-[4px]" style={{ backgroundColor: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }}></div>
                                                                     {cat.name}
                                                                 </TableCell>
                                                                 <TableCell className="text-right font-bold">{formatPercentage(percentage)}</TableCell>
