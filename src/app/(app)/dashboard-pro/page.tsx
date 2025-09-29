@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -32,9 +32,11 @@ const truncateText = (text: string, maxLength: number) => {
 
 const formatNumberCompact = (value: number): string => {
     if (value < 1000) {
+        // Para números menores a 1000, simplemente formateamos a 2 decimales.
         return value.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
     
+    // Para números mayores o iguales a 1000, usamos la notación compacta.
     const formatter = new Intl.NumberFormat('en-US', {
         notation: 'compact',
         compactDisplay: 'short',
@@ -273,8 +275,8 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
     );
 }
 
-const DonutChartLabel = ({ viewBox, label, value, total }: { viewBox?: any, label: string, value: string, total: number }) => {
-    if (viewBox && label) {
+const DonutChartLabel = ({ viewBox, total }: { viewBox?: any, total: number }) => {
+    if (viewBox) {
         const { cx, cy } = viewBox;
         const formattedTotal = formatNumberCompact(total);
         return (
@@ -283,7 +285,7 @@ const DonutChartLabel = ({ viewBox, label, value, total }: { viewBox?: any, labe
                     {formattedTotal}
                 </text>
                  <text x={cx} y={cy + 12} textAnchor="middle" dominantBaseline="central" className="fill-muted-foreground text-sm">
-                    {label}
+                    SOLES
                 </text>
             </>
         );
@@ -359,7 +361,7 @@ export default function DashboardProPage() {
         setSelectedBranchId(branchId);
     };
     
-    const totalCategorySales = useMemo(() => {
+    const totalCategorySales = React.useMemo(() => {
       if (!data?.charts?.byCategory) return 0;
       return data.charts.byCategory.reduce((acc: number, cat: { value: number }) => acc + cat.value, 0);
     }, [data]);
@@ -441,31 +443,30 @@ export default function DashboardProPage() {
                                                                 const percentage = totalCategorySales > 0 ? (data.value / totalCategorySales) * 100 : 0;
                                                                 return (
                                                                     <div className="rounded-lg border bg-background shadow-sm overflow-hidden">
-                                                                        <div className="bg-black p-2">
-                                                                            <div className="grid grid-cols-2 gap-2">
-                                                                                <div className="flex flex-col">
-                                                                                    <span className="text-[0.70rem] uppercase text-white font-bold">
-                                                                                        Categoría
-                                                                                    </span>
-                                                                                </div>
-                                                                                <div className="flex flex-col">
-                                                                                    <span className="text-[0.70rem] uppercase text-white font-bold">
-                                                                                        Venta
-                                                                                    </span>
-                                                                                </div>
-                                                                            </div>
-                                                                        </div>
                                                                         <div className="p-2">
-                                                                            <div className="grid grid-cols-2 gap-2">
-                                                                                <div className="flex flex-col">
-                                                                                    <span className="font-bold text-foreground">
-                                                                                        {data.name}
-                                                                                    </span>
-                                                                                </div>
-                                                                                <div className="flex flex-col">
-                                                                                    <span className="font-bold">
-                                                                                        {formatCurrency(data.value)} ({formatPercentage(percentage)})
-                                                                                    </span>
+                                                                            <div className="grid grid-cols-1 gap-2 text-center mb-2">
+                                                                                <span className="font-bold text-lg text-foreground">
+                                                                                    {data.name}
+                                                                                </span>
+                                                                            </div>
+                                                                            <div className="bg-muted p-2 rounded-md">
+                                                                                <div className="grid grid-cols-2 gap-2 text-center">
+                                                                                    <div className="flex flex-col">
+                                                                                         <span className="text-xs uppercase text-muted-foreground">
+                                                                                            Venta
+                                                                                        </span>
+                                                                                        <span className="font-bold text-base text-foreground">
+                                                                                            {formatCurrency(data.value)}
+                                                                                        </span>
+                                                                                    </div>
+                                                                                    <div className="flex flex-col">
+                                                                                         <span className="text-xs uppercase text-muted-foreground">
+                                                                                            Porcentaje
+                                                                                        </span>
+                                                                                        <span className="font-bold text-base text-primary">
+                                                                                            {formatPercentage(percentage)}
+                                                                                        </span>
+                                                                                    </div>
                                                                                 </div>
                                                                             </div>
                                                                         </div>
@@ -492,7 +493,7 @@ export default function DashboardProPage() {
                                                         ))}
                                                         <LabelList 
                                                             dataKey="value"
-                                                            content={<DonutChartLabel label="SOLES" value="" total={totalCategorySales} />} 
+                                                            content={<DonutChartLabel total={totalCategorySales} />} 
                                                             position="center" 
                                                         />
                                                     </Pie>
@@ -660,3 +661,4 @@ export default function DashboardProPage() {
 
 
     
+
