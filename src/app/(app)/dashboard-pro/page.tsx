@@ -438,22 +438,16 @@ export default function DashboardProPage() {
                                                         content={({ active, payload }) => {
                                                             if (active && payload && payload.length) {
                                                                 const data = payload[0].payload;
+                                                                const percentage = totalCategorySales > 0 ? (data.value / totalCategorySales) * 100 : 0;
                                                                 return (
                                                                     <div className="overflow-hidden rounded-lg border bg-background shadow-sm">
-                                                                        <div className="bg-black px-3 py-1 text-center text-white">
-                                                                            <h3 className="font-bold capitalize">{data.name}</h3>
+                                                                        <div className="grid grid-cols-2 text-center">
+                                                                            <div className="bg-black px-3 py-1 text-white font-bold uppercase">Categoría</div>
+                                                                            <div className="bg-black px-3 py-1 text-white font-bold uppercase">Venta</div>
                                                                         </div>
-                                                                        <div className="p-2">
-                                                                            <div className="grid grid-cols-1 gap-2 text-center">
-                                                                                <div className="flex flex-col">
-                                                                                    <span className="text-xs uppercase text-muted-foreground">
-                                                                                        Venta
-                                                                                    </span>
-                                                                                    <span className="font-bold text-foreground">
-                                                                                        {formatCurrency(data.value)}
-                                                                                    </span>
-                                                                                </div>
-                                                                            </div>
+                                                                        <div className="grid grid-cols-2 text-center p-2">
+                                                                            <div className="font-medium capitalize">{data.name}</div>
+                                                                            <div className="font-bold">{formatCurrency(data.value)}</div>
                                                                         </div>
                                                                     </div>
                                                                 );
@@ -639,6 +633,8 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+    
 
     
 
