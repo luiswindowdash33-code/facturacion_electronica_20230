@@ -441,12 +441,12 @@ export default function DashboardProPage() {
                                                                 <div className="bg-black text-white p-2">
                                                                     <div className="grid grid-cols-2 gap-2">
                                                                         <div className="flex flex-col">
-                                                                            <span className="text-[0.70rem] uppercase text-gray-400">
+                                                                            <span className="text-[0.70rem] uppercase text-white font-bold">
                                                                                 Categoría
                                                                             </span>
                                                                         </div>
                                                                         <div className="flex flex-col">
-                                                                            <span className="text-[0.70rem] uppercase text-gray-400">
+                                                                            <span className="text-[0.70rem] uppercase text-white font-bold">
                                                                                 Venta
                                                                             </span>
                                                                         </div>
