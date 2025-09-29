@@ -40,9 +40,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
     const salesInvoiceSerials = salesInvoices.map(inv => inv.serie_correlativo);
 
-    if (salesInvoiceSerials.length === 0) {
-        // Puede que solo haya notas de crédito, procesamos eso.
-        // Por ahora, asumimos que si no hay ventas, no hay nada que mostrar.
+    if (salesInvoiceSerials.length === 0 && creditNotes.length === 0) {
          return { products: [], kpis: { totalSales: 0, grossProfit: 0, profitMargin: 0 }, salesByDay: {} };
     }
 
@@ -63,48 +61,64 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     if (movementsError) throw new Error(`Error al obtener movimientos de venta: ${movementsError.message}`);
     
     // =================================================================================
-    // PASO 3: PROCESAR DATOS EN MEMORIA DE FORMA EFICIENTE
+    // PASO 3: PROCESAR DATOS EN MEMORIA CON MAPS (LA SOLUCIÓN CORRECTA)
     // =================================================================================
     const invoiceDateMap = new Map(allInvoices.map(inv => [inv.serie_correlativo, inv.fecha_emision]));
     const salesByDay: { [key: string]: { sales: number, profit: number } } = {};
     const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number } } = {};
 
-    // Procesamos las ventas primero
-    for (const detail of productDetails || []) {
-        const invoiceSerial = detail.serie_correlativo_factura;
-        const productCode = detail.codigo_producto;
-        const lineRevenue = detail.total_linea; // Ingreso sin IGV
-
-        // Buscamos el costo asociado a esta línea de venta específica
-        const movement = (saleMovements || []).find(m => m.related_invoice === invoiceSerial && m.products?.code === productCode && Math.abs(m.quantity) === detail.cantidad);
-        if (!movement || !movement.products) continue; 
-
-        const date = invoiceDateMap.get(invoiceSerial);
-        if (!date) continue;
-        
-        const day = format(new Date(date), 'yyyy-MM-dd');
-        if (!salesByDay[day]) salesByDay[day] = { sales: 0, profit: 0 };
-        
-        const productId = movement.products.id.toString();
-        
-        if (!productAnalysis[productId]) {
-            productAnalysis[productId] = { 
-                description: movement.products.description || 'N/A', 
-                category: movement.products.category || 'Sin Categoría',
-                totalSold: 0, 
-                totalRevenue: 0, 
-                totalCost: 0 
-            };
+    // Pre-procesamos los movimientos en un Map para un acceso instantáneo
+    const movementMap = new Map<string, any>();
+    if (saleMovements) {
+        for (const m of saleMovements) {
+            if (m.products?.code) {
+                // Usamos una clave compuesta para garantizar la unicidad por factura y producto
+                const key = `${m.related_invoice}-${m.products.code}`;
+                movementMap.set(key, m);
+            }
         }
-        
-        const costOfGoodsSold = (movement.costo_unitario_al_momento || 0) * Math.abs(movement.quantity);
-        
-        productAnalysis[productId].totalRevenue += lineRevenue;
-        productAnalysis[productId].totalCost += costOfGoodsSold;
-        productAnalysis[productId].totalSold += Math.abs(movement.quantity);
-        
-        salesByDay[day].sales += lineRevenue;
-        salesByDay[day].profit += (lineRevenue - costOfGoodsSold);
+    }
+    
+    // Procesamos las ventas usando el Map
+    if (productDetails) {
+        for (const detail of productDetails) {
+            const invoiceSerial = detail.serie_correlativo_factura;
+            const productCode = detail.codigo_producto;
+            const lineRevenue = detail.total_linea || 0;
+
+            const movement = movementMap.get(`${invoiceSerial}-${productCode}`);
+            // Si no hay movimiento o costo, no podemos calcular la ganancia, pero sí contamos la venta
+            
+            const date = invoiceDateMap.get(invoiceSerial);
+            if (!date) continue;
+            
+            const day = format(new Date(date), 'yyyy-MM-dd');
+            if (!salesByDay[day]) salesByDay[day] = { sales: 0, profit: 0 };
+
+            // Siempre sumamos el ingreso
+            salesByDay[day].sales += lineRevenue;
+            
+            let costOfGoodsSold = 0;
+            if (movement && movement.costo_unitario_al_momento) {
+                costOfGoodsSold = (movement.costo_unitario_al_momento || 0) * Math.abs(movement.quantity || 0);
+                salesByDay[day].profit += (lineRevenue - costOfGoodsSold);
+            }
+
+            // Análisis de productos
+            const productId = movement?.products?.id.toString() || productCode;
+            if (!productAnalysis[productId]) {
+                 productAnalysis[productId] = { 
+                    description: movement?.products?.description || detail.descripcion_producto || 'N/A', 
+                    category: movement?.products?.category || 'Sin Categoría',
+                    totalSold: 0, 
+                    totalRevenue: 0, 
+                    totalCost: 0 
+                };
+            }
+            productAnalysis[productId].totalRevenue += lineRevenue;
+            productAnalysis[productId].totalCost += costOfGoodsSold;
+            productAnalysis[productId].totalSold += Math.abs(movement?.quantity || detail.cantidad || 0);
+        }
     }
     
     // Procesamos las Notas de Crédito y las restamos
@@ -189,12 +203,12 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, topN
         const dateInterval = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
         const trendChartData = dateInterval.map(day => {
             const formattedDay = format(day, 'yyyy-MM-dd');
-            const dayData = currentPeriodData.salesByDay[formattedDay] || { sales: 0, profit: 0 };
+            const dayData = currentPeriodData.salesByDay[formattedDay] || null;
             return {
                 fullDate: formattedDay,
                 date: format(new Date(`${formattedDay}T00:00:00`), 'dd MMM'),
-                Ventas: dayData.sales,
-                Ganancia: dayData.profit
+                Ventas: dayData ? dayData.sales : null,
+                Ganancia: dayData ? dayData.profit : null
             };
         });
         
@@ -234,7 +248,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, topN
         
         if (recentMovementsError) throw new Error(`Error al obtener movimientos recientes: ${recentMovementsError.message}`);
         
-        const movedProductIds = new Set(recentMovements.map(m => m.product_id));
+        const movedProductIds = new Set(recentMoveents.map(m => m.product_id));
         const noMovementProducts = allProducts
             .filter(p => !movedProductIds.has(p.id) && (p.stock || 0) > 0)
             .slice(0, noMovementN)
@@ -256,5 +270,3 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, topN
         throw error;
     }
 }
-
-    

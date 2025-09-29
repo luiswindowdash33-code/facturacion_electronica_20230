@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse } from "lucide-react";
 import { format, subDays, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
 import { es } from 'date-fns/locale';
-import { Bar, BarChart, Line, LineChart, Tooltip, XAxis, YAxis, ResponsiveContainer, CartesianGrid } from 'recharts';
+import { Bar, BarChart, Line, LineChart, Tooltip, XAxis, YAxis, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { getDashboardData } from './actions';
 import { cn } from '@/lib/utils';
@@ -82,15 +82,17 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
     const isMobile = useIsMobile();
 
     const chartData = React.useMemo(() => {
+        if (!data) return [];
         if (dateRange === 'this_year') {
             const monthlyData: { [key: string]: { Ventas: number, Ganancia: number } } = {};
             data.forEach(d => {
+                if (d.Ventas === null && d.Ganancia === null) return;
                 const month = format(new Date(d.fullDate), 'MMM', { locale: es });
                 if (!monthlyData[month]) {
                     monthlyData[month] = { Ventas: 0, Ganancia: 0 };
                 }
-                monthlyData[month].Ventas += d.Ventas;
-                monthlyData[month].Ganancia += d.Ganancia;
+                monthlyData[month].Ventas += d.Ventas || 0;
+                monthlyData[month].Ganancia += d.Ganancia || 0;
             });
               
             const monthOrder = Array.from({length: 12}, (_, i) => format(new Date(2000, i, 1), 'MMM', {locale: es}));
@@ -142,8 +144,8 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                             />
                             <YAxis hide={isMobile} tickFormatter={(value) => `S/${value / 1000}k`} tick={{ fontSize: 12 }} />
                             <Tooltip content={<ChartTooltipContent indicator="dot" formatter={(value) => formatCurrency(value as number)} />} />
-                            <Line dataKey="Ventas" type="monotone" stroke="var(--color-chart-2)" strokeWidth={2} dot={false} />
-                            <Line dataKey="Ganancia" type="monotone" stroke="var(--color-chart-1)" strokeWidth={2} dot={false} />
+                            <Line dataKey="Ventas" type="monotone" stroke="var(--color-chart-2)" strokeWidth={2} dot={false} connectNulls={true}/>
+                            <Line dataKey="Ganancia" type="monotone" stroke="var(--color-chart-1)" strokeWidth={2} dot={false} connectNulls={true}/>
                         </LineChart>
                     </ChartContainer>
                 )}
@@ -446,5 +448,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
-    
