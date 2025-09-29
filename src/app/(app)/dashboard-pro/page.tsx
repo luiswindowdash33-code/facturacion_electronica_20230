@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -32,11 +32,9 @@ const truncateText = (text: string, maxLength: number) => {
 
 const formatNumberCompact = (value: number): string => {
     if (value < 1000) {
-        // Para números menores a 1000, simplemente formateamos a 2 decimales.
         return value.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
     
-    // Para números mayores o iguales a 1000, usamos la notación compacta.
     const formatter = new Intl.NumberFormat('en-US', {
         notation: 'compact',
         compactDisplay: 'short',
@@ -361,7 +359,7 @@ export default function DashboardProPage() {
         setSelectedBranchId(branchId);
     };
     
-    const totalCategorySales = React.useMemo(() => {
+    const totalCategorySales = useMemo(() => {
       if (!data?.charts?.byCategory) return 0;
       return data.charts.byCategory.reduce((acc: number, cat: { value: number }) => acc + cat.value, 0);
     }, [data]);
@@ -432,7 +430,7 @@ export default function DashboardProPage() {
                              <CardContent className="flex flex-col items-center justify-center gap-4">
                                 {data.charts.byCategory.length > 0 ? (
                                     <>
-                                        <div className="h-[250px] w-full">
+                                        <div className="h-[300px] w-full">
                                             <ResponsiveContainer width="100%" height="100%">
                                                 <PieChart>
                                                     <Tooltip
@@ -482,7 +480,7 @@ export default function DashboardProPage() {
                                                         nameKey="name"
                                                         cx="50%"
                                                         cy="50%"
-                                                        innerRadius="70%"
+                                                        innerRadius="75%"
                                                         outerRadius="90%"
                                                         paddingAngle={2}
                                                         startAngle={90}
@@ -656,9 +654,3 @@ export default function DashboardProPage() {
 }
 
     
-
-    
-
-
-    
-
