@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { supabaseClient } from '@/lib/supabaseClient';
 import type { Branch } from '@/app/(app)/empresas/page';
+import { Label } from '@/components/ui/label';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -497,3 +498,5 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+    
