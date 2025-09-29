@@ -8,10 +8,10 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse, Store } from "lucide-react";
-import { format, subDays, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
+import { format, subDays, startOfYear, endOfYear } from "date-fns";
 import { es } from 'date-fns/locale';
 import { Area, AreaChart, Bar, BarChart, Line, LineChart, Tooltip, XAxis, YAxis, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from "@/components/ui/chart";
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { getDashboardData } from './actions';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -155,29 +155,36 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                             tick={{ fontSize: 12 }}
                           />
                            <YAxis hide={isMobile} tickFormatter={(value) => `S/${value / 1000}k`} tick={{ fontSize: 12 }} />
-                          <ChartTooltip
+                           <ChartTooltip
                             cursor={false}
                             content={
                               <ChartTooltipContent
                                 indicator="dot"
-                                labelClassName="font-bold"
-                                formatter={(value, name) => {
+                                formatter={(value, name, item) => {
                                   const payloadKey = name as keyof typeof chartConfig;
                                   return (
-                                    <div className="flex min-w-[120px] items-center gap-2">
+                                    <div className="flex items-center gap-2">
                                       <div
                                         className="h-3 w-3 rounded-full"
                                         style={{
-                                          backgroundColor: chartConfig[payloadKey].color
+                                          backgroundColor: chartConfig[payloadKey].color,
                                         }}
                                       />
                                       <div className="flex w-full justify-between">
-                                        <span className="text-muted-foreground">{chartConfig[payloadKey].label}</span>
+                                        <span className="text-muted-foreground">
+                                          {chartConfig[payloadKey].label}
+                                        </span>
                                         <span className="font-bold">{formatCurrency(value as number)}</span>
                                       </div>
                                     </div>
                                   );
                                 }}
+                                labelFormatter={(label, payload) => {
+                                  if (!payload || !payload.length) return null;
+                                  const fullDate = payload[0].payload?.fullDate;
+                                  return fullDate ? format(new Date(`${fullDate}T00:00:00`), "dd MMMM, yyyy", { locale: es }) : label;
+                                }}
+                                labelClassName="font-bold"
                               />
                             }
                           />
@@ -252,7 +259,7 @@ export default function DashboardProPage() {
     // Estados para filtro de tienda
     const [currentUser, setCurrentUser] = useState<any>(null);
     const [branches, setBranches] = useState<Branch[]>([]);
-    const [selectedBranchId, setSelectedBranchId]_useState<string>('all');
+    const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
     
 
     const handleGenerateReport = useCallback(async (newPeriod: string, branchId: string) => {
@@ -516,6 +523,8 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+    
 
     
 
