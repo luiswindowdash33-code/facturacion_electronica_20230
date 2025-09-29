@@ -63,6 +63,8 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
             p_igv_type: productData.igv_type,
             p_category: productData.category,
             p_costo_unitario: productData.costo_unitario,
+            p_box_units: productData.box_units,
+            p_box_price: productData.box_price,
             p_tienda_id: productData.tienda_id
         });
 
