@@ -38,9 +38,10 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
          return { products: [], kpis: { totalSales: 0, grossProfit: 0, profitMargin: 0 }, salesByDay: {} };
     }
 
+    // --- CORRECCIÓN: Obtener detalles de producto y movimientos por separado ---
     const { data: productDetails, error: detailsError } = await supabase
         .from('DETALLE_PRODUCTOS')
-        .select('serie_correlativo_factura, codigo_producto, descripcion_producto, total_linea, cantidad, products(id, category)')
+        .select('serie_correlativo_factura, codigo_producto, descripcion_producto, total_linea, cantidad')
         .in('serie_correlativo_factura', salesInvoiceSerials);
     if (detailsError) throw new Error(`Error al obtener detalles de productos: ${detailsError.message}`);
 
@@ -50,6 +51,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         .in('related_invoice', salesInvoiceSerials)
         .eq('movement_type', 'venta');
     if (movementsError) throw new Error(`Error al obtener movimientos de venta: ${movementsError.message}`);
+    // --- FIN CORRECCIÓN ---
     
     const invoiceDateMap = new Map(allInvoices.map(inv => [inv.serie_correlativo, inv.fecha_emision]));
     const salesByDay: { [key: string]: { sales: number, profit: number } } = {};
@@ -69,8 +71,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         for (const detail of productDetails) {
             const invoiceSerial = detail.serie_correlativo_factura;
             const lineRevenue = detail.total_linea || 0;
-            // @ts-ignore
-            const productId = detail.products?.id;
+            
             const date = invoiceDateMap.get(invoiceSerial);
             if (!date) continue;
 
@@ -79,25 +80,26 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             salesByDay[day].sales += lineRevenue;
             
             let costOfGoodsSold = 0;
-            // @ts-ignore
-            const movement = productId ? movementMap.get(`${invoiceSerial}-${productId}`) : undefined;
-            if (movement && movement.costo_unitario_al_momento != null) {
-                costOfGoodsSold = (movement.costo_unitario_al_momento || 0) * Math.abs(detail.cantidad || 0);
+            // --- CORRECCIÓN: Buscar el movimiento por product_id y no por detail.products.id ---
+            const relatedMovement = saleMovements.find(m => m.related_invoice === invoiceSerial && m.products?.code === detail.codigo_producto);
+            
+            if (relatedMovement && relatedMovement.costo_unitario_al_momento != null) {
+                costOfGoodsSold = (relatedMovement.costo_unitario_al_momento || 0) * Math.abs(detail.cantidad || 0);
                 const profit = lineRevenue - costOfGoodsSold;
                 salesByDay[day].profit += profit;
             }
 
-            const analysisKey = productId ? productId.toString() : `desc-${detail.descripcion_producto}`;
+            const analysisKey = detail.codigo_producto || `desc-${detail.descripcion_producto}`;
             if (!productAnalysis[analysisKey]) {
                  productAnalysis[analysisKey] = { 
                     description: detail.descripcion_producto || 'N/A', 
-                    // @ts-ignore
-                    category: detail.products?.category || 'Sin Categoría',
+                    category: relatedMovement?.products?.category || 'Sin Categoría',
                     totalSold: 0, 
                     totalRevenue: 0, 
                     totalCost: 0 
                 };
             }
+            // --- FIN CORRECCIÓN ---
             productAnalysis[analysisKey].totalRevenue += lineRevenue;
             productAnalysis[analysisKey].totalCost += costOfGoodsSold;
             productAnalysis[analysisKey].totalSold += Math.abs(detail.cantidad || 0);
@@ -249,5 +251,3 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, topN
         throw error;
     }
 }
-
-    
