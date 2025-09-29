@@ -120,27 +120,17 @@ export async function adjustStock(productId: number, quantityChange: number, rea
     } else {
         // Lógica para ajustes simples (sin cambio de costo)
         try {
-             const { data: product, error: productError } = await supabase.from('products').select('stock, tienda_id').eq('id', productId).single();
-             if (productError || !product) {
-                 throw new Error('No se pudo encontrar el producto para ajustar stock.');
-             }
-             
-             const newStock = (product.stock || 0) + quantityChange;
+             const { error } = await supabase.rpc('adjust_product_stock', {
+                p_product_id: productId,
+                p_quantity_change: quantityChange,
+                p_reason: reason,
+                p_new_unit_cost: null
+            });
 
-             // Actualizar stock
-             const { error: updateError } = await supabase.from('products').update({ stock: newStock }).eq('id', productId);
-             if (updateError) throw updateError;
-             
-             // Registrar en Kardex
-             const { error: movementError } = await supabase.from('inventory_movements').insert({
-                 product_id: productId,
-                 tienda_id: product.tienda_id,
-                 movement_type: 'ajuste',
-                 quantity: quantityChange,
-                 stock_after_movement: newStock,
-                 related_invoice: reason
-             });
-             if (movementError) throw movementError;
+             if (error) {
+                console.error('Error en RPC adjust_product_stock (ajuste simple):', error);
+                throw new Error(`Error en la base de datos al ajustar stock: ${error.message}`);
+            }
 
         } catch (error: any) {
             console.error('Error en ajuste de stock manual:', error);
