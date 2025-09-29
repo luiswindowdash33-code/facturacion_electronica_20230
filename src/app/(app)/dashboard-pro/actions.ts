@@ -71,11 +71,30 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             const lineRevenue = detail.total_linea || 0;
 
             const movementProductInfo = saleMovements?.find(m => m.related_invoice === invoiceSerial && m.products?.code === detail.codigo_producto);
-            if (!movementProductInfo || !movementProductInfo.product_id) continue;
+            if (!movementProductInfo || !movementProductInfo.product_id) {
+                const productIdFallback = `desc-${detail.descripcion_producto}`;
+                 if (!productAnalysis[productIdFallback]) {
+                    productAnalysis[productIdFallback] = { 
+                        description: detail.descripcion_producto || 'N/A', 
+                        category: 'Sin Categoría',
+                        totalSold: 0, 
+                        totalRevenue: 0, 
+                        totalCost: 0 
+                    };
+                }
+                productAnalysis[productIdFallback].totalRevenue += lineRevenue;
+                productAnalysis[productIdFallback].totalSold += Math.abs(detail.cantidad || 0);
+
+                const date = invoiceDateMap.get(invoiceSerial);
+                if (date) {
+                    const day = format(new Date(date), 'yyyy-MM-dd');
+                    if (!salesByDay[day]) salesByDay[day] = { sales: 0, profit: 0 };
+                    salesByDay[day].sales += lineRevenue;
+                }
+                continue;
+            };
             
             const movement = movementMap.get(`${invoiceSerial}-${movementProductInfo.product_id}`);
-            if (!movement) continue;
-
             const date = invoiceDateMap.get(invoiceSerial);
             if (!date) continue;
             
@@ -85,17 +104,17 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             salesByDay[day].sales += lineRevenue;
             
             let costOfGoodsSold = 0;
-            if (movement.costo_unitario_al_momento != null) {
+            if (movement && movement.costo_unitario_al_momento != null) {
                 costOfGoodsSold = (movement.costo_unitario_al_momento || 0) * Math.abs(detail.cantidad || 0);
                 const profit = lineRevenue - costOfGoodsSold;
                 salesByDay[day].profit += profit;
             }
 
-            const productId = movement.product_id.toString();
+            const productId = movementProductInfo.product_id.toString();
             if (!productAnalysis[productId]) {
                  productAnalysis[productId] = { 
-                    description: movement.products?.description || detail.descripcion_producto || 'N/A', 
-                    category: movement.products?.category || 'Sin Categoría',
+                    description: movementProductInfo.products?.description || detail.descripcion_producto || 'N/A', 
+                    category: movementProductInfo.products?.category || 'Sin Categoría',
                     totalSold: 0, 
                     totalRevenue: 0, 
                     totalCost: 0 
@@ -194,7 +213,8 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, topN
         
         const salesByCategory: { [key: string]: number } = {};
         currentPeriodData.products.forEach(p => {
-            salesByCategory[p.category] = (salesByCategory[p.category] || 0) + p.totalRevenue;
+            const category = p.category || 'Sin Categoría';
+            salesByCategory[category] = (salesByCategory[category] || 0) + p.totalRevenue;
         });
         const categoryChartData = Object.entries(salesByCategory)
             .map(([name, value]) => ({ name, value }))
@@ -217,7 +237,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, topN
         const inventoryValue = allProducts.reduce((sum, p) => sum + (p.stock || 0) * (p.costo_unitario || 0), 0);
 
         const lowStockProducts = allProducts
-            .filter(p => p.stock !== null && p.stock <= 5 && p.stock > 0)
+            .filter(p => p.stock !== null && p.stock > 0)
             .sort((a, b) => (a.stock || 0) - (b.stock || 0))
             .slice(0, lowStockN)
             .map(p => ({ name: p.description, Stock: p.stock }));
