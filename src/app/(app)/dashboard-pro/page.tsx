@@ -404,15 +404,47 @@ export default function DashboardProPage() {
                     />
                     
                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                         <Card>
+                         <Card className="lg:col-span-1">
                             <CardHeader>
                                 <CardTitle>Ventas por Categoría</CardTitle>
                                 <CardDescription>Composición de las ventas totales.</CardDescription>
                             </CardHeader>
-                             <CardContent>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 h-[350px]">
-                                     <ResponsiveContainer width="100%" height="100%">
+                             <CardContent className="flex items-center justify-center h-[350px]">
+                                {data.charts.byCategory.length > 0 ? (
+                                    <ResponsiveContainer width="100%" height="100%">
                                         <PieChart>
+                                            <Tooltip
+                                                cursor={{ fill: 'hsl(var(--muted))' }}
+                                                content={({ active, payload }) => {
+                                                    if (active && payload && payload.length) {
+                                                        const data = payload[0].payload;
+                                                        const percentage = totalCategorySales > 0 ? (data.value / totalCategorySales) * 100 : 0;
+                                                        return (
+                                                            <div className="rounded-lg border bg-background p-2 shadow-sm">
+                                                                <div className="grid grid-cols-2 gap-2">
+                                                                    <div className="flex flex-col">
+                                                                        <span className="text-[0.70rem] uppercase text-muted-foreground">
+                                                                            Categoría
+                                                                        </span>
+                                                                        <span className="font-bold text-foreground">
+                                                                            {data.name}
+                                                                        </span>
+                                                                    </div>
+                                                                    <div className="flex flex-col">
+                                                                        <span className="text-[0.70rem] uppercase text-muted-foreground">
+                                                                            Venta
+                                                                        </span>
+                                                                        <span className="font-bold">
+                                                                            {formatCurrency(data.value)} ({formatPercentage(percentage)})
+                                                                        </span>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    }
+                                                    return null;
+                                                }}
+                                            />
                                             <Pie
                                                 data={data.charts.byCategory}
                                                 dataKey="value"
@@ -434,31 +466,11 @@ export default function DashboardProPage() {
                                                     position="center" 
                                                 />
                                             </Pie>
-                                             <Tooltip
-                                                contentStyle={{
-                                                    background: "hsl(var(--background))",
-                                                    borderColor: "hsl(var(--border))",
-                                                    borderRadius: "var(--radius)",
-                                                }}
-                                                formatter={(value) => [formatCurrency(value as number), "Venta"]}
-                                            />
                                         </PieChart>
                                     </ResponsiveContainer>
-                                    <div className="flex flex-col justify-center space-y-2">
-                                        {data.charts.byCategory.length > 0 ? data.charts.byCategory.map((category: any, index: number) => {
-                                            const percentage = totalCategorySales > 0 ? (category.value / totalCategorySales) * 100 : 0;
-                                            return (
-                                                <div key={index} className="flex items-center justify-between text-sm py-1 border-b border-dashed">
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="h-3 w-3 rounded-full" style={{ backgroundColor: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }}></span>
-                                                        <span className="text-muted-foreground">{category.name}</span>
-                                                    </div>
-                                                    <span className="font-semibold">{formatPercentage(percentage)}</span>
-                                                </div>
-                                            )
-                                        }) : <div className="text-center text-muted-foreground">No hay datos de categorías</div>}
-                                    </div>
-                                </div>
+                                ) : (
+                                    <div className="text-center text-muted-foreground">No hay datos de categorías</div>
+                                )}
                             </CardContent>
                         </Card>
                         <Card>
