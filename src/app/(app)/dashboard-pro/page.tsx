@@ -18,6 +18,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { supabaseClient } from '@/lib/supabaseClient';
 import type { Branch } from '@/app/(app)/empresas/page';
 import { Label } from '@/components/ui/label';
+import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -426,77 +427,99 @@ export default function DashboardProPage() {
                                 <CardTitle>Ventas por Categoría</CardTitle>
                                 <CardDescription>Composición de las ventas totales.</CardDescription>
                             </CardHeader>
-                             <CardContent className="flex items-center justify-center h-[350px]">
+                             <CardContent className="flex flex-col items-center justify-center gap-4">
                                 {data.charts.byCategory.length > 0 ? (
-                                    <ResponsiveContainer width="100%" height="100%">
-                                        <PieChart>
-                                            <Tooltip
-                                                cursor={{ fill: 'hsl(var(--muted))' }}
-                                                content={({ active, payload }) => {
-                                                    if (active && payload && payload.length) {
-                                                        const data = payload[0].payload;
-                                                        const percentage = totalCategorySales > 0 ? (data.value / totalCategorySales) * 100 : 0;
+                                    <>
+                                        <div className="h-[250px] w-full">
+                                            <ResponsiveContainer width="100%" height="100%">
+                                                <PieChart>
+                                                    <Tooltip
+                                                        cursor={{ fill: 'hsl(var(--muted))' }}
+                                                        content={({ active, payload }) => {
+                                                            if (active && payload && payload.length) {
+                                                                const data = payload[0].payload;
+                                                                const percentage = totalCategorySales > 0 ? (data.value / totalCategorySales) * 100 : 0;
+                                                                return (
+                                                                    <div className="rounded-lg border bg-background shadow-sm overflow-hidden">
+                                                                        <div className="bg-black p-2">
+                                                                            <div className="grid grid-cols-2 gap-2">
+                                                                                <div className="flex flex-col">
+                                                                                    <span className="text-[0.70rem] uppercase text-white font-bold">
+                                                                                        Categoría
+                                                                                    </span>
+                                                                                </div>
+                                                                                <div className="flex flex-col">
+                                                                                    <span className="text-[0.70rem] uppercase text-white font-bold">
+                                                                                        Venta
+                                                                                    </span>
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+                                                                        <div className="p-2">
+                                                                            <div className="grid grid-cols-2 gap-2">
+                                                                                <div className="flex flex-col">
+                                                                                    <span className="font-bold text-foreground">
+                                                                                        {data.name}
+                                                                                    </span>
+                                                                                </div>
+                                                                                <div className="flex flex-col">
+                                                                                    <span className="font-bold">
+                                                                                        {formatCurrency(data.value)} ({formatPercentage(percentage)})
+                                                                                    </span>
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            }
+                                                            return null;
+                                                        }}
+                                                    />
+                                                    <Pie
+                                                        data={data.charts.byCategory}
+                                                        dataKey="value"
+                                                        nameKey="name"
+                                                        cx="50%"
+                                                        cy="50%"
+                                                        innerRadius="70%"
+                                                        outerRadius="90%"
+                                                        paddingAngle={2}
+                                                        startAngle={90}
+                                                        endAngle={-270}
+                                                    >
+                                                        {data.charts.byCategory.map((entry: any, index: number) => (
+                                                            <Cell key={`cell-${index}`} fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} className="stroke-background outline-none ring-0 focus:outline-none" />
+                                                        ))}
+                                                        <LabelList 
+                                                            dataKey="value"
+                                                            content={<DonutChartLabel label="SOLES" value="" total={totalCategorySales} />} 
+                                                            position="center" 
+                                                        />
+                                                    </Pie>
+                                                </PieChart>
+                                            </ResponsiveContainer>
+                                        </div>
+                                        <div className="w-full px-4">
+                                            <Table>
+                                                <TableBody>
+                                                    {data.charts.byCategory.map((cat: { name: string, value: number }, index: number) => {
+                                                        const percentage = totalCategorySales > 0 ? (cat.value / totalCategorySales) * 100 : 0;
                                                         return (
-                                                            <div className="rounded-lg border bg-background shadow-sm overflow-hidden">
-                                                                <div className="bg-black text-white p-2">
-                                                                    <div className="grid grid-cols-2 gap-2">
-                                                                        <div className="flex flex-col">
-                                                                            <span className="text-[0.70rem] uppercase text-white font-bold">
-                                                                                Categoría
-                                                                            </span>
-                                                                        </div>
-                                                                        <div className="flex flex-col">
-                                                                            <span className="text-[0.70rem] uppercase text-white font-bold">
-                                                                                Venta
-                                                                            </span>
-                                                                        </div>
-                                                                    </div>
-                                                                </div>
-                                                                <div className="p-2">
-                                                                    <div className="grid grid-cols-2 gap-2">
-                                                                         <div className="flex flex-col">
-                                                                            <span className="font-bold text-foreground">
-                                                                                {data.name}
-                                                                            </span>
-                                                                        </div>
-                                                                         <div className="flex flex-col">
-                                                                            <span className="font-bold">
-                                                                                {formatCurrency(data.value)} ({formatPercentage(percentage)})
-                                                                            </span>
-                                                                        </div>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        );
-                                                    }
-                                                    return null;
-                                                }}
-                                            />
-                                            <Pie
-                                                data={data.charts.byCategory}
-                                                dataKey="value"
-                                                nameKey="name"
-                                                cx="50%"
-                                                cy="50%"
-                                                innerRadius="70%"
-                                                outerRadius="80%"
-                                                paddingAngle={2}
-                                                startAngle={90}
-                                                endAngle={-270}
-                                            >
-                                                {data.charts.byCategory.map((entry: any, index: number) => (
-                                                    <Cell key={`cell-${index}`} fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} className="stroke-background outline-none ring-0 focus:outline-none" />
-                                                ))}
-                                                <LabelList 
-                                                    dataKey="value"
-                                                    content={<DonutChartLabel label="SOLES" value="" total={totalCategorySales} />} 
-                                                    position="center" 
-                                                />
-                                            </Pie>
-                                        </PieChart>
-                                    </ResponsiveContainer>
+                                                            <TableRow key={cat.name}>
+                                                                <TableCell className="font-medium flex items-center gap-3">
+                                                                    <span className="h-4 w-4 rounded-full" style={{ backgroundColor: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }}></span>
+                                                                    {cat.name}
+                                                                </TableCell>
+                                                                <TableCell className="text-right font-bold">{formatPercentage(percentage)}</TableCell>
+                                                            </TableRow>
+                                                        )
+                                                    })}
+                                                </TableBody>
+                                            </Table>
+                                        </div>
+                                    </>
                                 ) : (
-                                    <div className="text-center text-muted-foreground">No hay datos de categorías</div>
+                                    <div className="h-[350px] flex items-center justify-center text-center text-muted-foreground">No hay datos de categorías</div>
                                 )}
                             </CardContent>
                         </Card>
@@ -632,5 +655,8 @@ export default function DashboardProPage() {
 }
 
     
+
+    
+
 
     
