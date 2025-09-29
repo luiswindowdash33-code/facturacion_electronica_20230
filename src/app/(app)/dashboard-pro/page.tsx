@@ -437,23 +437,33 @@ export default function DashboardProPage() {
                                                         const data = payload[0].payload;
                                                         const percentage = totalCategorySales > 0 ? (data.value / totalCategorySales) * 100 : 0;
                                                         return (
-                                                            <div className="rounded-lg border bg-background p-2 shadow-sm">
-                                                                <div className="grid grid-cols-2 gap-2">
-                                                                    <div className="flex flex-col">
-                                                                        <span className="text-[0.70rem] uppercase text-muted-foreground">
-                                                                            Categoría
-                                                                        </span>
-                                                                        <span className="font-bold text-foreground">
-                                                                            {data.name}
-                                                                        </span>
+                                                            <div className="rounded-lg border bg-background shadow-sm overflow-hidden">
+                                                                <div className="bg-black text-white p-2">
+                                                                    <div className="grid grid-cols-2 gap-2">
+                                                                        <div className="flex flex-col">
+                                                                            <span className="text-[0.70rem] uppercase text-gray-400">
+                                                                                Categoría
+                                                                            </span>
+                                                                        </div>
+                                                                        <div className="flex flex-col">
+                                                                            <span className="text-[0.70rem] uppercase text-gray-400">
+                                                                                Venta
+                                                                            </span>
+                                                                        </div>
                                                                     </div>
-                                                                    <div className="flex flex-col">
-                                                                        <span className="text-[0.70rem] uppercase text-muted-foreground">
-                                                                            Venta
-                                                                        </span>
-                                                                        <span className="font-bold">
-                                                                            {formatCurrency(data.value)} ({formatPercentage(percentage)})
-                                                                        </span>
+                                                                </div>
+                                                                <div className="p-2">
+                                                                    <div className="grid grid-cols-2 gap-2">
+                                                                         <div className="flex flex-col">
+                                                                            <span className="font-bold text-foreground">
+                                                                                {data.name}
+                                                                            </span>
+                                                                        </div>
+                                                                         <div className="flex flex-col">
+                                                                            <span className="font-bold">
+                                                                                {formatCurrency(data.value)} ({formatPercentage(percentage)})
+                                                                            </span>
+                                                                        </div>
                                                                     </div>
                                                                 </div>
                                                             </div>
@@ -620,5 +630,7 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+    
 
     
