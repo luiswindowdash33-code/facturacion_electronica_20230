@@ -24,9 +24,10 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
     const [formData, setFormData] = useState({
         code: '',
         description: '',
-        price: '',
+        basePrice: '', // <-- NUEVO: Este es el precio SIN IGV (costo + ganancia)
+        price: '', // Este es el precio FINAL CON IGV que se guardará
         costo_unitario: '',
-        stock_inicial: '', // Nuevo campo para el stock inicial
+        stock_inicial: '',
         igv_type: 'Gravado - Operación Onerosa',
         category: '',
         box_units: '',
@@ -36,12 +37,14 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
     useEffect(() => {
         if (product) {
+            const basePrice = product.price ? (product.price / 1.18).toFixed(4) : '';
             setFormData({
                 code: product.code || '',
                 description: product.description || '',
+                basePrice: basePrice,
                 price: String(product.price || ''),
                 costo_unitario: String(product.costo_unitario || ''),
-                stock_inicial: '', // No se edita el stock inicial
+                stock_inicial: '',
                 igv_type: product.igv_type || 'Gravado - Operación Onerosa',
                 category: product.category || '',
                 box_units: String(product.box_units || ''),
@@ -50,6 +53,18 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
             });
         }
     }, [product]);
+
+    const handleBasePriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const basePriceValue = e.target.value;
+        setFormData(prev => {
+            const finalPrice = basePriceValue ? (parseFloat(basePriceValue) * 1.18).toFixed(2) : '';
+            return {
+                ...prev,
+                basePrice: basePriceValue,
+                price: finalPrice
+            };
+        });
+    };
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { id, value } = e.target;
@@ -72,7 +87,6 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
             return;
         }
 
-        // SOLUCIÓN: Aseguramos que todos los campos, incluyendo los de caja, se envíen siempre.
         const payload = {
             ...formData,
             price: parseFloat(formData.price) || 0,
@@ -83,7 +97,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
             tienda_id: Number(finalTiendaId)
         };
         
-        // Si no estamos creando, eliminamos el stock_inicial para no enviarlo.
+        delete (payload as any).basePrice;
         if (!isCreating) {
             delete (payload as any).stock_inicial;
         }
@@ -129,10 +143,14 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 </div>
 
                 <div className="space-y-2">
-                    <Label htmlFor="price">Precio de Venta (con IGV)</Label>
-                    <Input id="price" type="number" step="0.01" value={formData.price} onChange={handleChange} placeholder="0.00" required />
+                    <Label htmlFor="basePrice">Precio Base (Sin IGV)</Label>
+                    <Input id="basePrice" type="number" step="0.01" value={formData.basePrice} onChange={handleBasePriceChange} placeholder="0.00" required />
                 </div>
-                <div className="space-y-2">
+                 <div className="space-y-2">
+                    <Label htmlFor="price">Precio Final (Con IGV)</Label>
+                    <Input id="price" type="number" value={formData.price} readOnly placeholder="Se calcula solo" className="bg-muted/50 font-bold" />
+                </div>
+                <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="igv_type">Tipo de Afectación IGV</Label>
                     <Select value={formData.igv_type} onValueChange={(value) => handleSelectChange('igv_type', value)}>
                         <SelectTrigger id="igv_type">
