@@ -248,7 +248,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, topN
         
         if (recentMovementsError) throw new Error(`Error al obtener movimientos recientes: ${recentMovementsError.message}`);
         
-        const movedProductIds = new Set(recentMoveents.map(m => m.product_id));
+        const movedProductIds = new Set(recentMovements.map(m => m.product_id));
         const noMovementProducts = allProducts
             .filter(p => !movedProductIds.has(p.id) && (p.stock || 0) > 0)
             .slice(0, noMovementN)
@@ -270,3 +270,5 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, topN
         throw error;
     }
 }
+
+    
