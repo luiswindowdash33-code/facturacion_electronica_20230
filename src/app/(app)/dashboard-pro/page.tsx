@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse, Store } from "lucide-react";
-import { format, subDays, startOfYear, endOfYear } from "date-fns";
+import { format, subDays, startOfYear, endOfYear, getYear, parseISO } from "date-fns";
 import { es } from 'date-fns/locale';
 import { Area, AreaChart, Bar, BarChart, Line, LineChart, Tooltip, XAxis, YAxis, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
@@ -156,7 +156,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                           />
                            <YAxis hide={isMobile} tickFormatter={(value) => `S/${value / 1000}k`} tick={{ fontSize: 12 }} />
                            <ChartTooltip
-                            cursor={false}
+                            cursor={{ stroke: 'black', strokeWidth: 2 }}
                             content={
                               <ChartTooltipContent
                                 indicator="dot"
@@ -180,9 +180,18 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                                   );
                                 }}
                                 labelFormatter={(label, payload) => {
-                                  if (!payload || !payload.length) return null;
-                                  const fullDate = payload[0].payload?.fullDate;
-                                  return fullDate ? format(new Date(`${fullDate}T00:00:00`), "dd MMMM, yyyy", { locale: es }) : label;
+                                    if (!payload || payload.length === 0) return null;
+                                    const item = payload[0];
+                                    const fullDate = item.payload?.fullDate;
+
+                                    if (fullDate) {
+                                        try {
+                                            return format(parseISO(fullDate), "dd MMMM, yyyy", { locale: es });
+                                        } catch (e) {
+                                            return fullDate;
+                                        }
+                                    }
+                                    return label;
                                 }}
                                 labelClassName="font-bold"
                               />
