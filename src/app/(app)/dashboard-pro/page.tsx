@@ -20,7 +20,7 @@ import { Label } from '@/components/ui/label';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
-const formatCurrency = (value: number) => `S/ ${value.toLocaleString('es-PE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+const formatCurrency = (value: number) => `S/ ${value.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const formatPercentage = (value: number) => `${value.toFixed(1)}%`;
 const formatUnits = (value: number) => `${value.toLocaleString('es-PE')} und.`;
 const truncateText = (text: string, maxLength: number) => {
@@ -89,7 +89,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
         if (dateRange === 'this_year') {
             const monthlyData: { [key: string]: { Ventas: number, Ganancia: number } } = {};
             data.forEach(d => {
-                if (d.Ventas === null && d.Ganancia === null) return;
+                if (d.Ventas === 0 && d.Ganancia === 0) return;
                 const month = format(new Date(d.fullDate), 'MMM', { locale: es });
                 if (!monthlyData[month]) {
                     monthlyData[month] = { Ventas: 0, Ganancia: 0 };
@@ -101,7 +101,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
             const monthOrder = Array.from({length: 12}, (_, i) => format(new Date(2000, i, 1), 'MMM', {locale: es}));
               
             return monthOrder
-                .filter(month => monthlyData[month] !== undefined && (monthlyData[month].Ventas > 0 || monthlyData[month].Ganancia > 0))
+                .filter(month => monthlyData[month] !== undefined)
                 .map(month => ({
                     date: month.charAt(0).toUpperCase() + month.slice(1),
                     ...monthlyData[month]
@@ -154,8 +154,8 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                             />
                             <YAxis hide={isMobile} tickFormatter={(value) => `S/${value / 1000}k`} tick={{ fontSize: 12 }} />
                             <Tooltip content={<ChartTooltipContent indicator="dot" formatter={(value, name) => `${name}: ${formatCurrency(value as number)}`} />} />
-                            <Line dataKey="Ventas" type="monotone" stroke="blue" strokeWidth={2.5} dot={false} connectNulls={true}/>
-                            <Line dataKey="Ganancia" type="monotone" stroke="red" strokeWidth={2.5} dot={false} connectNulls={true}/>
+                            <Line dataKey="Ventas" type="monotone" stroke="hsl(var(--primary))" strokeWidth={2.5} dot={false} connectNulls />
+                            <Line dataKey="Ganancia" type="monotone" stroke="hsl(var(--destructive))" strokeWidth={2.5} dot={false} connectNulls />
                         </LineChart>
                     </ChartContainer>
                 )}
@@ -195,20 +195,13 @@ export default function DashboardProPage() {
         try {
             const tiendaIdNum = branchId === 'all' ? undefined : Number(branchId);
             const result = await getDashboardData(dateRange, topN, lowStockN, noMovementN, tiendaIdNum);
-            
-            if (isMobile) {
-                result.charts.byCategory.forEach((d: {name: string}) => d.name = truncateText(d.name, 12));
-                result.charts.mostProfitable.forEach((d: {name: string}) => d.name = truncateText(d.name, 12));
-                result.charts.lowStock.forEach((d: {name: string}) => d.name = truncateText(d.name, 12));
-                result.charts.noMovement.forEach((d: {name: string}) => d.name = truncateText(d.name, 12));
-            }
             setData(result);
         } catch (e: any) {
             setError(e.message || "Ocurrió un error al generar el dashboard.");
         } finally {
             setIsLoading(false);
         }
-    }, [isMobile, lowStockN, noMovementN, topN]);
+    }, [lowStockN, noMovementN, topN]);
     
     useEffect(() => {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
@@ -235,7 +228,7 @@ export default function DashboardProPage() {
         if (currentUser) {
             handleGenerateReport(period, selectedBranchId);
         }
-    }, [period, selectedBranchId, currentUser, handleGenerateReport]);
+    }, [period, selectedBranchId, currentUser, handleGenerateReport, topN, lowStockN, noMovementN]);
 
     const onBranchChange = (branchId: string) => {
         setSelectedBranchId(branchId);
@@ -305,30 +298,18 @@ export default function DashboardProPage() {
                                 <CardDescription>Top 5 categorías por ingresos.</CardDescription>
                             </CardHeader>
                              <CardContent className="pl-0">
-                                <ChartContainer config={{}} className="h-[350px] w-full">
+                                <ChartContainer config={{ value: { label: "Ventas" } }} className="h-[350px] w-full">
                                      <BarChart 
                                         accessibilityLayer 
                                         data={data.charts.byCategory} 
-                                        layout={isMobile ? "horizontal" : "vertical"} 
-                                        margin={isMobile 
-                                            ? { top: 5, right: 20, left: 10, bottom: 30 } 
-                                            : { top: 5, right: 30, left: 20, bottom: 5 }
-                                        }
+                                        layout="vertical"
+                                        margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
                                      >
-                                        <CartesianGrid strokeDasharray="3 3" vertical={isMobile} horizontal={!isMobile} />
-                                        {isMobile ? (
-                                            <>
-                                                <XAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} angle={-45} textAnchor="end" interval={0} tick={{ fontSize: 12 }} />
-                                                <YAxis type="number" hide={true} />
-                                            </>
-                                        ) : (
-                                            <>
-                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={100} tick={{ fontSize: 12 }} />
-                                                <XAxis type="number" dataKey="value" hide />
-                                            </>
-                                        )}
+                                        <CartesianGrid horizontal={false} />
+                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={100} tick={{ fontSize: 12 }} />
+                                        <XAxis type="number" dataKey="value" hide />
                                         <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatCurrency(value as number)} hideIndicator />} />
-                                        <Bar dataKey="value" fill="var(--color-chart-2)" radius={4} />
+                                        <Bar dataKey="value" fill="hsl(var(--chart-2))" radius={4} />
                                     </BarChart>
                                  </ChartContainer>
                             </CardContent>
@@ -353,30 +334,18 @@ export default function DashboardProPage() {
                                 </div>
                             </CardHeader>
                              <CardContent className="pl-0">
-                                <ChartContainer config={{}} className="h-[350px] w-full">
+                                <ChartContainer config={{ Ganancia: { label: "Ganancia" } }} className="h-[350px] w-full">
                                       <BarChart 
                                         accessibilityLayer 
                                         data={data.charts.mostProfitable} 
-                                        layout={isMobile ? "horizontal" : "vertical"} 
-                                        margin={isMobile 
-                                            ? { top: 5, right: 20, left: 10, bottom: 30 } 
-                                            : { top: 5, right: 30, left: 20, bottom: 5 }
-                                        }
+                                        layout="vertical"
+                                        margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
                                       >
-                                        <CartesianGrid strokeDasharray="3 3" vertical={isMobile} horizontal={!isMobile} />
-                                         {isMobile ? (
-                                            <>
-                                                <XAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} angle={-45} textAnchor="end" interval={0} tick={{ fontSize: 12 }} />
-                                                <YAxis type="number" dataKey="Ganancia" hide={true} />
-                                            </>
-                                        ) : (
-                                            <>
-                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} />
-                                                <XAxis type="number" dataKey="Ganancia" hide />
-                                            </>
-                                        )}
+                                        <CartesianGrid horizontal={false} />
+                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} />
+                                        <XAxis type="number" dataKey="Ganancia" hide />
                                         <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatCurrency(value as number)} hideIndicator />} />
-                                        <Bar dataKey="Ganancia" fill="var(--color-chart-1)" radius={4} />
+                                        <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={4} />
                                     </BarChart>
                                 </ChartContainer>
                             </CardContent>
@@ -413,30 +382,18 @@ export default function DashboardProPage() {
                                         </div>
                                     </div>
                                     <CardContent className="pl-0">
-                                        <ChartContainer config={{}} className="h-[250px] w-full">
+                                        <ChartContainer config={{ Stock: { label: "Stock" } }} className="h-[250px] w-full">
                                             <BarChart 
                                               accessibilityLayer 
                                               data={data.charts.lowStock} 
-                                              layout={isMobile ? "horizontal" : "vertical"} 
-                                              margin={isMobile 
-                                                  ? { top: 5, right: 20, left: 10, bottom: 30 } 
-                                                  : { top: 5, right: 30, left: 20, bottom: 5 }
-                                              }
+                                              layout="vertical"
+                                              margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
                                             >
-                                                <CartesianGrid strokeDasharray="3 3" vertical={isMobile} horizontal={!isMobile} />
-                                                 {isMobile ? (
-                                                    <>
-                                                        <XAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} angle={-45} textAnchor="end" interval={0} tick={{ fontSize: 12 }} />
-                                                        <YAxis type="number" dataKey="Stock" hide={true} />
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} />
-                                                        <XAxis type="number" dataKey="Stock" hide />
-                                                    </>
-                                                )}
+                                                <CartesianGrid horizontal={false} />
+                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} />
+                                                <XAxis type="number" dataKey="Stock" hide />
                                                 <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatUnits(value as number)} hideIndicator />} />
-                                                <Bar dataKey="Stock" fill="var(--color-chart-4)" radius={4} />
+                                                <Bar dataKey="Stock" fill="hsl(var(--chart-4))" radius={4} />
                                             </BarChart>
                                         </ChartContainer>
                                     </CardContent>
@@ -461,30 +418,18 @@ export default function DashboardProPage() {
                                         </div>
                                     </div>
                                      <CardContent className="pl-0">
-                                        <ChartContainer config={{}} className="h-[250px] w-full">
+                                        <ChartContainer config={{ value: { label: "Stock" } }} className="h-[250px] w-full">
                                             <BarChart 
                                               accessibilityLayer 
                                               data={data.charts.noMovement} 
-                                              layout={isMobile ? "horizontal" : "vertical"} 
-                                              margin={isMobile 
-                                                  ? { top: 5, right: 20, left: 10, bottom: 30 } 
-                                                  : { top: 5, right: 30, left: 20, bottom: 5 }
-                                              }
+                                              layout="vertical"
+                                              margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
                                             >
-                                                <CartesianGrid strokeDasharray="3 3" vertical={isMobile} horizontal={!isMobile} />
-                                                 {isMobile ? (
-                                                    <>
-                                                        <XAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} angle={-45} textAnchor="end" interval={0} tick={{ fontSize: 12 }} />
-                                                        <YAxis type="number" dataKey="value" hide={true} />
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} />
-                                                        <XAxis type="number" dataKey="value" hide />
-                                                    </>
-                                                )}
-                                                <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent label="Stock Actual" formatter={(value) => formatUnits(value as number)} hideIndicator />} />
-                                                <Bar dataKey="value" name="Stock" fill="var(--color-chart-5)" radius={4} />
+                                                <CartesianGrid horizontal={false} />
+                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} />
+                                                <XAxis type="number" dataKey="value" hide />
+                                                <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatUnits(value as number)} hideIndicator />} />
+                                                <Bar dataKey="value" name="Stock" fill="hsl(var(--chart-5))" radius={4} />
                                             </BarChart>
                                         </ChartContainer>
                                     </CardContent>
@@ -497,3 +442,5 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+    

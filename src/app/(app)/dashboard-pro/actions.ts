@@ -40,7 +40,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
     const { data: productDetails, error: detailsError } = await supabase
         .from('DETALLE_PRODUCTOS')
-        .select('serie_correlativo_factura, codigo_producto, descripcion_producto, total_linea, cantidad')
+        .select('serie_correlativo_factura, codigo_producto, descripcion_producto, total_linea, cantidad, products(id, category)')
         .in('serie_correlativo_factura', salesInvoiceSerials);
     if (detailsError) throw new Error(`Error al obtener detalles de productos: ${detailsError.message}`);
 
@@ -69,60 +69,38 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         for (const detail of productDetails) {
             const invoiceSerial = detail.serie_correlativo_factura;
             const lineRevenue = detail.total_linea || 0;
-
-            const movementProductInfo = saleMovements?.find(m => m.related_invoice === invoiceSerial && m.products?.code === detail.codigo_producto);
-            if (!movementProductInfo || !movementProductInfo.product_id) {
-                const productIdFallback = `desc-${detail.descripcion_producto}`;
-                 if (!productAnalysis[productIdFallback]) {
-                    productAnalysis[productIdFallback] = { 
-                        description: detail.descripcion_producto || 'N/A', 
-                        category: 'Sin Categoría',
-                        totalSold: 0, 
-                        totalRevenue: 0, 
-                        totalCost: 0 
-                    };
-                }
-                productAnalysis[productIdFallback].totalRevenue += lineRevenue;
-                productAnalysis[productIdFallback].totalSold += Math.abs(detail.cantidad || 0);
-
-                const date = invoiceDateMap.get(invoiceSerial);
-                if (date) {
-                    const day = format(new Date(date), 'yyyy-MM-dd');
-                    if (!salesByDay[day]) salesByDay[day] = { sales: 0, profit: 0 };
-                    salesByDay[day].sales += lineRevenue;
-                }
-                continue;
-            };
-            
-            const movement = movementMap.get(`${invoiceSerial}-${movementProductInfo.product_id}`);
+            // @ts-ignore
+            const productId = detail.products?.id;
             const date = invoiceDateMap.get(invoiceSerial);
             if (!date) continue;
-            
+
             const day = format(new Date(date), 'yyyy-MM-dd');
             if (!salesByDay[day]) salesByDay[day] = { sales: 0, profit: 0 };
-
             salesByDay[day].sales += lineRevenue;
             
             let costOfGoodsSold = 0;
+            // @ts-ignore
+            const movement = productId ? movementMap.get(`${invoiceSerial}-${productId}`) : undefined;
             if (movement && movement.costo_unitario_al_momento != null) {
                 costOfGoodsSold = (movement.costo_unitario_al_momento || 0) * Math.abs(detail.cantidad || 0);
                 const profit = lineRevenue - costOfGoodsSold;
                 salesByDay[day].profit += profit;
             }
 
-            const productId = movementProductInfo.product_id.toString();
-            if (!productAnalysis[productId]) {
-                 productAnalysis[productId] = { 
-                    description: movementProductInfo.products?.description || detail.descripcion_producto || 'N/A', 
-                    category: movementProductInfo.products?.category || 'Sin Categoría',
+            const analysisKey = productId ? productId.toString() : `desc-${detail.descripcion_producto}`;
+            if (!productAnalysis[analysisKey]) {
+                 productAnalysis[analysisKey] = { 
+                    description: detail.descripcion_producto || 'N/A', 
+                    // @ts-ignore
+                    category: detail.products?.category || 'Sin Categoría',
                     totalSold: 0, 
                     totalRevenue: 0, 
                     totalCost: 0 
                 };
             }
-            productAnalysis[productId].totalRevenue += lineRevenue;
-            productAnalysis[productId].totalCost += costOfGoodsSold;
-            productAnalysis[productId].totalSold += Math.abs(detail.cantidad || 0);
+            productAnalysis[analysisKey].totalRevenue += lineRevenue;
+            productAnalysis[analysisKey].totalCost += costOfGoodsSold;
+            productAnalysis[analysisKey].totalSold += Math.abs(detail.cantidad || 0);
         }
     }
     
@@ -198,16 +176,15 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, topN
             profitMargin_comparison: currentPeriodData.kpis.profitMargin - previousPeriodData.kpis.profitMargin,
         };
         
-        // CREACIÓN CORRECTA DE LOS DATOS PARA EL GRÁFICO
         const dateInterval = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
         const trendChartData = dateInterval.map(day => {
             const formattedDay = format(day, 'yyyy-MM-dd');
             const dayData = currentPeriodData.salesByDay[formattedDay];
             return {
                 fullDate: formattedDay,
-                date: format(new Date(`${formattedDay}T00:00:00`), 'dd MMM'), // Usar un formato consistente
-                Ventas: dayData ? dayData.sales : null, // Usar null para los días sin ventas
-                Ganancia: dayData ? dayData.profit : null // Usar null para los días sin ganancias
+                date: format(new Date(`${formattedDay}T00:00:00`), 'dd MMM'),
+                Ventas: dayData ? dayData.sales : 0,
+                Ganancia: dayData ? dayData.profit : 0
             };
         });
         
@@ -272,3 +249,5 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, topN
         throw error;
     }
 }
+
+    
