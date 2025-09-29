@@ -468,7 +468,7 @@ export default function DashboardProPage() {
                                         <XAxis type="number" dataKey="Ganancia" hide />
                                         <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatCurrency(value as number)} hideIndicator />} />
                                         <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={4}>
-                                           <LabelList dataKey="name" content={<div />} />
+                                           <LabelList dataKey="Ganancia" position="right" offset={8} className="fill-foreground text-xs" formatter={(value: number) => formatCurrency(value)} />
                                         </Bar>
                                     </BarChart>
                                 </ChartContainer>
