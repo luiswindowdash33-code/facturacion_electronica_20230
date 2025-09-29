@@ -274,7 +274,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
 }
 
 const DonutChartLabel = ({ viewBox, label, value, total }: { viewBox?: any, label: string, value: string, total: number }) => {
-    if (viewBox && label && total) {
+    if (viewBox && label) {
         const { cx, cy } = viewBox;
         const formattedTotal = formatNumberCompact(total);
         return (
