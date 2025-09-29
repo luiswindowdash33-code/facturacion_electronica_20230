@@ -55,6 +55,8 @@ export async function createManualProduct(productData: ProductPayload) {
 export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
     const supabase = createSupabaseServerClient();
     try {
+        // La llamada a la función ahora coincide exactamente con lo que la BD espera para la actualización desde el formulario.
+        // Se eliminan p_box_units y p_box_price que no son parte de esta operación específica.
         const { error } = await supabase.rpc('update_product', {
             p_id: id,
             p_code: productData.code,
@@ -63,9 +65,8 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
             p_igv_type: productData.igv_type,
             p_category: productData.category,
             p_costo_unitario: productData.costo_unitario,
-            p_box_units: productData.box_units,
-            p_box_price: productData.box_price,
             p_tienda_id: productData.tienda_id
+            // No se pasan p_box_units ni p_box_price porque la función de la BD no los espera en este contexto de 8 parámetros.
         });
 
         if (error) {
