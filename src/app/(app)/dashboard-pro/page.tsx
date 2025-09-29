@@ -117,7 +117,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                 </div>
                  <div className="flex gap-2 flex-wrap">
                     <Select value={dateRange} onValueChange={onTimeRangeChange}>
-                        <SelectTrigger className="w-full sm:w-[180px]">
+                        <SelectTrigger className="w-full sm:w-[160px]">
                             <SelectValue placeholder="Seleccionar período" />
                         </SelectTrigger>
                         <SelectContent>
@@ -141,6 +141,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                           margin={{
                             left: 12,
                             right: 12,
+                            top: 10,
                           }}
                         >
                           <CartesianGrid vertical={false} />
@@ -160,20 +161,30 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                               <ChartTooltipContent
                                 indicator="dot"
                                 hideLabel
-                                formatter={(value, name, item) => (
-                                  <div className="flex min-w-[120px] items-center gap-2">
-                                    <div
-                                      className="h-3 w-3 rounded-full"
-                                      style={{
-                                        backgroundColor: chartConfig[name as keyof typeof chartConfig].color
-                                      }}
-                                    />
-                                    <div className="flex w-full justify-between">
-                                      <span className="text-muted-foreground">{chartConfig[name as keyof typeof chartConfig].label}</span>
-                                      <span className="font-bold">{formatCurrency(value as number)}</span>
+                                formatter={(value, name, item, index) => {
+                                  const payloadKey = item.payload.Ventas > item.payload.Ganancia ? "Ventas" : "Ganancia";
+                                  const isFirst = name === payloadKey;
+                                  const a = (
+                                    <div className="flex min-w-[120px] items-center gap-2">
+                                      <div
+                                        className="h-3 w-3 rounded-full"
+                                        style={{
+                                          backgroundColor: chartConfig[name as keyof typeof chartConfig].color
+                                        }}
+                                      />
+                                      <div className="flex w-full justify-between">
+                                        <span className="text-muted-foreground">{chartConfig[name as keyof typeof chartConfig].label}</span>
+                                        <span className="font-bold">{formatCurrency(value as number)}</span>
+                                      </div>
                                     </div>
-                                  </div>
-                                )}
+                                  );
+
+                                  if (name === "Ventas") {
+                                    return a
+                                  } else {
+                                    return a;
+                                  }
+                                }}
                               />
                             }
                           />
