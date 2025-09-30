@@ -18,7 +18,8 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { supabaseClient } from '@/lib/supabaseClient';
 import type { Branch } from '@/app/(app)/empresas/page';
 import { Label } from '@/components/ui/label';
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableRow, TableHead, TableHeader } from '@/components/ui/table';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -291,6 +292,50 @@ const DonutChartLabel = ({ viewBox, total }: { viewBox?: any, total: number }) =
 };
 
 
+const CategoryTooltip = ({ active, payload }: any) => {
+  if (active && payload && payload.length) {
+    const data = payload[0].payload;
+    const totalCategoryValue = payload[0].value;
+    
+    return (
+      <div className="overflow-hidden rounded-lg border bg-background shadow-lg max-w-sm">
+        <div className="bg-black p-2 text-center text-white font-bold">
+          {data.name}
+        </div>
+        <div className="p-2 space-y-2">
+            <div className="flex justify-between font-bold text-base">
+                <span>Venta Total Categoría:</span>
+                <span>{formatCurrency(totalCategoryValue)}</span>
+            </div>
+            <p className="text-xs font-bold text-muted-foreground uppercase pt-2">Detalle de Productos</p>
+            <ScrollArea className="h-40">
+              <Table className="text-xs">
+                <TableHeader>
+                    <TableRow>
+                        <TableHead className="h-auto p-1">Producto</TableHead>
+                        <TableHead className="h-auto p-1 text-center">Cant.</TableHead>
+                        <TableHead className="h-auto p-1 text-right">Venta</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.products.map((product: any, index: number) => (
+                    <TableRow key={index}>
+                        <TableCell className="p-1">{truncateText(product.name, 25)}</TableCell>
+                        <TableCell className="p-1 text-center">{product.quantity}</TableCell>
+                        <TableCell className="p-1 text-right font-medium">{formatCurrency(product.revenue)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </ScrollArea>
+        </div>
+      </div>
+    );
+  }
+  return null;
+};
+
+
 export default function DashboardProPage() {
     const [period, setPeriod] = useState<string>('last_7_days');
     const [topN, setTopN] = useState<number>(5);
@@ -434,24 +479,7 @@ export default function DashboardProPage() {
                                                 <PieChart>
                                                     <Tooltip
                                                         cursor={{ fill: 'hsl(var(--muted))' }}
-                                                        content={({ active, payload }) => {
-                                                            if (active && payload && payload.length) {
-                                                                const data = payload[0].payload;
-                                                                return (
-                                                                    <div className="overflow-hidden rounded-lg border bg-background shadow-sm">
-                                                                        <div className="grid grid-cols-2 text-center">
-                                                                            <div className="bg-black py-1 text-white font-bold uppercase text-xs">Categoría</div>
-                                                                            <div className="bg-black py-1 text-white font-bold uppercase text-xs">Venta</div>
-                                                                        </div>
-                                                                        <div className="grid grid-cols-2 text-center p-2">
-                                                                            <div className="font-medium capitalize">{data.name}</div>
-                                                                            <div className="font-bold">{formatCurrency(data.value)}</div>
-                                                                        </div>
-                                                                    </div>
-                                                                );
-                                                            }
-                                                            return null;
-                                                        }}
+                                                        content={<CategoryTooltip />}
                                                     />
                                                     <Pie
                                                         data={data.charts.byCategory}
@@ -485,7 +513,7 @@ export default function DashboardProPage() {
                                                         return (
                                                             <TableRow key={cat.name}>
                                                                 <TableCell className="font-medium flex items-center gap-3">
-                                                                    <div className="h-4 w-4 rounded-sm" style={{ backgroundColor: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }}></div>
+                                                                    <div className="h-4 w-4 rounded-[4px]" style={{ backgroundColor: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }}></div>
                                                                     {cat.name}
                                                                 </TableCell>
                                                                 <TableCell className="text-right font-bold">{formatPercentage(percentage)}</TableCell>
@@ -521,22 +549,51 @@ export default function DashboardProPage() {
                                 </div>
                             </CardHeader>
                              <CardContent className="pl-0">
-                                <ChartContainer config={{ Ganancia: { label: "Ganancia" } }} className="h-[350px] w-full">
-                                      <BarChart 
-                                        accessibilityLayer 
+                                <ResponsiveContainer width="100%" height={350}>
+                                    <BarChart 
                                         data={data.charts.mostProfitable} 
                                         layout="vertical"
-                                        margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+                                        margin={{ top: 5, right: 50, left: 10, bottom: 5 }}
                                       >
-                                        <CartesianGrid horizontal={false} />
-                                        <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} tickFormatter={(value) => truncateText(value, 15)} />
-                                        <XAxis type="number" dataKey="Ganancia" hide />
-                                        <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatCurrency(value as number)} hideIndicator />} />
+                                        <CartesianGrid horizontal={false} strokeDasharray="3 3" />
+                                        <XAxis type="number" hide />
+                                        <YAxis dataKey="name" type="category" hide />
+                                        <Tooltip 
+                                            cursor={{fill: 'hsl(var(--muted))'}}
+                                            content={({ active, payload }) => {
+                                                if (active && payload && payload.length) {
+                                                    const data = payload[0].payload;
+                                                    return (
+                                                        <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-sm">
+                                                            <div className="bg-blue-600 p-2 text-white font-bold">{data.name}</div>
+                                                            <div className="p-2">
+                                                                <span className="font-semibold">Ganancia: </span>
+                                                                <span className="font-bold">{formatCurrency(data.Ganancia)}</span>
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                }
+                                                return null;
+                                            }}
+                                        />
                                         <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={4}>
-                                           <LabelList dataKey="Ganancia" position="right" offset={8} className="fill-foreground text-xs" formatter={(value: number) => formatCurrency(value)} />
+                                           <LabelList
+                                                dataKey="name"
+                                                position="insideLeft"
+                                                offset={10}
+                                                className="fill-white font-semibold"
+                                                formatter={(value: string) => truncateText(value, 20)}
+                                            />
+                                            <LabelList
+                                                dataKey="Ganancia"
+                                                position="right"
+                                                offset={8}
+                                                className="fill-foreground font-bold"
+                                                formatter={(value: number) => formatCurrency(value)}
+                                            />
                                         </Bar>
                                     </BarChart>
-                                </ChartContainer>
+                                </ResponsiveContainer>
                             </CardContent>
                         </Card>
                         <Card>
@@ -571,20 +628,51 @@ export default function DashboardProPage() {
                                         </div>
                                     </div>
                                     <CardContent className="pl-0">
-                                        <ChartContainer config={{ Stock: { label: "Stock" } }} className="h-[250px] w-full">
+                                        <ResponsiveContainer width="100%" height={250}>
                                             <BarChart 
-                                              accessibilityLayer 
                                               data={data.charts.lowStock} 
                                               layout="vertical"
-                                              margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+                                              margin={{ top: 5, right: 50, left: 10, bottom: 5 }}
                                             >
-                                                <CartesianGrid horizontal={false} />
-                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} tickFormatter={(value) => truncateText(value, 15)}/>
+                                                <CartesianGrid horizontal={false} strokeDasharray="3 3" />
                                                 <XAxis type="number" dataKey="Stock" hide />
-                                                <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatUnits(value as number)} hideIndicator />} />
-                                                <Bar dataKey="Stock" fill="hsl(var(--chart-4))" radius={4} />
+                                                <YAxis dataKey="name" type="category" hide/>
+                                                <Tooltip 
+                                                    cursor={{fill: 'hsl(var(--muted))'}}
+                                                    content={({ active, payload }) => {
+                                                        if (active && payload && payload.length) {
+                                                            const data = payload[0].payload;
+                                                            return (
+                                                                <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-sm">
+                                                                    <div className="bg-blue-600 p-2 text-white font-bold">{data.name}</div>
+                                                                    <div className="p-2">
+                                                                        <span className="font-semibold">Stock: </span>
+                                                                        <span className="font-bold">{formatUnits(data.Stock)}</span>
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        }
+                                                        return null;
+                                                    }}
+                                                />
+                                                <Bar dataKey="Stock" fill="hsl(var(--chart-4))" radius={4}>
+                                                    <LabelList
+                                                        dataKey="name"
+                                                        position="insideLeft"
+                                                        offset={10}
+                                                        className="fill-white font-semibold"
+                                                        formatter={(value: string) => truncateText(value, 20)}
+                                                    />
+                                                    <LabelList
+                                                        dataKey="Stock"
+                                                        position="right"
+                                                        offset={8}
+                                                        className="fill-foreground font-bold"
+                                                        formatter={(value: number) => formatUnits(value)}
+                                                    />
+                                                </Bar>
                                             </BarChart>
-                                        </ChartContainer>
+                                        </ResponsiveContainer>
                                     </CardContent>
                                 </TabsContent>
                                 <TabsContent value="noMovement">
@@ -607,20 +695,51 @@ export default function DashboardProPage() {
                                         </div>
                                     </div>
                                      <CardContent className="pl-0">
-                                        <ChartContainer config={{ value: { label: "Stock" } }} className="h-[250px] w-full">
+                                        <ResponsiveContainer width="100%" height={250}>
                                             <BarChart 
-                                              accessibilityLayer 
                                               data={data.charts.noMovement} 
                                               layout="vertical"
-                                              margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+                                              margin={{ top: 5, right: 50, left: 10, bottom: 5 }}
                                             >
-                                                <CartesianGrid horizontal={false} />
-                                                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tickMargin={10} width={120} tick={{ fontSize: 12 }} tickFormatter={(value) => truncateText(value, 15)} />
+                                                <CartesianGrid horizontal={false} strokeDasharray="3 3"/>
                                                 <XAxis type="number" dataKey="value" hide />
-                                                <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} content={<ChartTooltipContent formatter={(value) => formatUnits(value as number)} hideIndicator />} />
-                                                <Bar dataKey="value" name="Stock" fill="hsl(var(--chart-5))" radius={4} />
+                                                <YAxis dataKey="name" type="category" hide />
+                                                 <Tooltip 
+                                                    cursor={{fill: 'hsl(var(--muted))'}}
+                                                    content={({ active, payload }) => {
+                                                        if (active && payload && payload.length) {
+                                                            const data = payload[0].payload;
+                                                            return (
+                                                                <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-sm">
+                                                                    <div className="bg-blue-600 p-2 text-white font-bold">{data.name}</div>
+                                                                    <div className="p-2">
+                                                                        <span className="font-semibold">Stock: </span>
+                                                                        <span className="font-bold">{formatUnits(data.value)}</span>
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        }
+                                                        return null;
+                                                    }}
+                                                />
+                                                <Bar dataKey="value" name="Stock" fill="hsl(var(--chart-5))" radius={4}>
+                                                    <LabelList
+                                                        dataKey="name"
+                                                        position="insideLeft"
+                                                        offset={10}
+                                                        className="fill-white font-semibold"
+                                                        formatter={(value: string) => truncateText(value, 20)}
+                                                    />
+                                                    <LabelList
+                                                        dataKey="value"
+                                                        position="right"
+                                                        offset={8}
+                                                        className="fill-foreground font-bold"
+                                                        formatter={(value: number) => formatUnits(value)}
+                                                    />
+                                                </Bar>
                                             </BarChart>
-                                        </ChartContainer>
+                                        </ResponsiveContainer>
                                     </CardContent>
                                 </TabsContent>
                             </Tabs>
@@ -631,11 +750,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
-    
-
-    
-
-    
-
-    

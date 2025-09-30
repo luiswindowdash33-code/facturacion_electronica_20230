@@ -62,12 +62,16 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const invoiceDateMap = new Map(allInvoices.map(inv => [inv.serie_correlativo, inv.fecha_emision]));
     const salesByDay: { [key: string]: { sales: number, profit: number } } = {};
     const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number } } = {};
-    const salesByCategory: { [key: string]: number } = {};
+    
+    // CAMBIO: La estructura ahora contendrá el total y la lista de productos
+    const salesByCategory: { [key: string]: { total: number; products: { name: string; quantity: number; revenue: number }[] } } = {};
+
 
     if (productDetails) {
         for (const detail of productDetails) {
             const invoiceSerial = detail.serie_correlativo_factura;
             const lineRevenue = detail.total_linea || 0;
+            const quantitySold = Math.abs(detail.cantidad || 0);
             
             const date = invoiceDateMap.get(invoiceSerial);
             if (!date) continue;
@@ -79,16 +83,30 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             let costOfGoodsSold = 0;
             const productCategory = relatedProductsMap.get(detail.codigo_producto)?.category || 'Sin Categoría';
             
+            // CAMBIO: Inicializar la categoría con la nueva estructura
             if (!salesByCategory[productCategory]) {
-                salesByCategory[productCategory] = 0;
+                salesByCategory[productCategory] = { total: 0, products: [] };
             }
-            salesByCategory[productCategory] += lineRevenue;
+            salesByCategory[productCategory].total += lineRevenue;
+
+            // CAMBIO: Añadir el producto al detalle de la categoría
+            const existingProductIndex = salesByCategory[productCategory].products.findIndex(p => p.name === detail.descripcion_producto);
+            if (existingProductIndex > -1) {
+                salesByCategory[productCategory].products[existingProductIndex].quantity += quantitySold;
+                salesByCategory[productCategory].products[existingProductIndex].revenue += lineRevenue;
+            } else {
+                salesByCategory[productCategory].products.push({
+                    name: detail.descripcion_producto || 'N/A',
+                    quantity: quantitySold,
+                    revenue: lineRevenue,
+                });
+            }
 
 
             const relatedMovement = saleMovements.find(m => m.related_invoice === invoiceSerial && m.products?.code === detail.codigo_producto);
 
             if (relatedMovement && relatedMovement.costo_unitario_al_momento != null) {
-                costOfGoodsSold = (relatedMovement.costo_unitario_al_momento || 0) * Math.abs(detail.cantidad || 0);
+                costOfGoodsSold = (relatedMovement.costo_unitario_al_momento || 0) * quantitySold;
                 const profit = lineRevenue - costOfGoodsSold;
                 salesByDay[day].profit += profit;
             }
@@ -105,7 +123,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             }
             productAnalysis[analysisKey].totalRevenue += lineRevenue;
             productAnalysis[analysisKey].totalCost += costOfGoodsSold;
-            productAnalysis[analysisKey].totalSold += Math.abs(detail.cantidad || 0);
+            productAnalysis[analysisKey].totalSold += quantitySold;
         }
     }
     
@@ -128,16 +146,13 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
                 // Restar del total de la categoría
                 const category = mov.products?.category || 'Sin Categoría';
                 if (salesByCategory[category]) {
-                    // El subtotal de la NC es negativo, pero los costos son positivos
-                    // El total de la línea de la NC se calcula como el subtotal de la NC
-                    // dividido por el número de items. Hacemos una aproximación.
                     const affectedLineRevenue = nc.subtotal / ncMovements.length;
-                    salesByCategory[category] += affectedLineRevenue;
+                    salesByCategory[category].total += affectedLineRevenue;
                 }
             }
         }
         
-        salesByDay[day].sales += nc.subtotal; // El subtotal de la NC es negativo
+        salesByDay[day].sales += nc.subtotal; 
         salesByDay[day].profit += (nc.subtotal - costOfReturn);
     }
 
@@ -150,9 +165,11 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const grossProfit = Object.values(salesByDay).reduce((sum, day) => sum + day.profit, 0);
     const profitMargin = totalSales > 0 ? (grossProfit / totalSales) * 100 : 0;
     
-    const processedCategories = Object.entries(salesByCategory).map(([name, value]) => ({
+    // CAMBIO: Formatear la salida para el gráfico, manteniendo los datos detallados.
+    const processedCategories = Object.entries(salesByCategory).map(([name, data]) => ({
       name,
-      value
+      value: data.total,
+      products: data.products.sort((a, b) => b.revenue - a.revenue), // Ordenar productos por ingreso
     })).filter(cat => cat.value > 0).sort((a,b) => b.value - a.value);
 
     return {
