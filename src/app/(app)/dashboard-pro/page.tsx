@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse, Store } from "lucide-react";
+import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse, Store, ShoppingCart, Target, AlertCircle, ThumbsUp, CheckCircle } from "lucide-react";
 import { format, subDays, startOfYear, endOfYear, getYear, parseISO } from "date-fns";
 import { es } from 'date-fns/locale';
 import { Area, AreaChart, Bar, BarChart, Line, LineChart, Tooltip, XAxis, YAxis, ResponsiveContainer, CartesianGrid, Legend, LabelList, Pie, PieChart, Cell } from 'recharts';
@@ -21,6 +21,9 @@ import type { Branch } from '@/app/(app)/empresas/page';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableRow, TableHead, TableHeader } from '@/components/ui/table';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Progress } from '@/components/ui/progress';
+import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext } from '@/components/ui/pagination';
+
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -372,7 +375,7 @@ const CategoryTooltip = ({ active, payload }: any) => {
     return (
       <div className="overflow-hidden rounded-lg border bg-background shadow-lg max-w-sm">
         <div className="bg-black p-2 text-center text-white font-bold text-xs">
-          {data.name}
+          Ventas en {data.name}
         </div>
         <div className="p-2 space-y-2">
             <div className="flex justify-between font-bold text-base">
@@ -407,11 +410,135 @@ const CategoryTooltip = ({ active, payload }: any) => {
   return null;
 };
 
+function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: boolean }) {
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 5;
+
+    if (isLoading) {
+        return <div className="h-[450px] flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+    }
+    if (!analysis || analysis.products.length === 0) {
+        return <div className="h-[450px] flex items-center justify-center text-center text-muted-foreground">No hay datos de rotación para este período.</div>;
+    }
+
+    const { products, summary, recommendations } = analysis;
+    const totalPages = Math.ceil(products.length / itemsPerPage);
+    const paginatedProducts = products.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+    const topSeller = products[0]?.unitsSold || 0;
+
+    const getProgressColor = (value: number) => {
+        if (value > 66) return 'bg-green-500';
+        if (value > 33) return 'bg-yellow-500';
+        return 'bg-red-500';
+    }
+
+    const summaryItems = [
+      { icon: Target, label: "Mayor Rotación", value: summary.highestRotationProduct, subValue: `${summary.highestRotationValue}x`, color: "text-green-600" },
+      { icon: DollarSign, label: "Más Rentable", value: summary.mostProfitableProduct, subValue: formatCurrency(summary.mostProfitableValue), color: "text-blue-600" },
+      { icon: TrendingDown, label: "Más Lento", value: summary.slowestRotationProduct, subValue: `${summary.slowestRotationValue}x`, color: "text-red-600" },
+      { icon: Warehouse, label: "Exceso de Stock", value: summary.excessStockProduct, subValue: `${summary.excessStockDays} días`, color: "text-amber-600" },
+    ];
+    
+    const recommendationIcons = {
+        opportunity: <ThumbsUp className="h-5 w-5 text-green-500" />,
+        risk: <AlertCircle className="h-5 w-5 text-red-500" />,
+        optimization: <Coins className="h-5 w-5 text-blue-500" />,
+    };
+
+    return (
+        <div className="space-y-6">
+            <div>
+              <CardTitle>🔥 Top Productos por Rotación</CardTitle>
+              <div className="overflow-x-auto mt-4">
+                  <Table>
+                      <TableHeader>
+                          <TableRow>
+                              <TableHead className="w-2/12">Producto</TableHead>
+                              <TableHead className="text-center">Vendidas</TableHead>
+                              <TableHead className="w-2/12 text-center">Progreso</TableHead>
+                              <TableHead className="text-right">Total S/</TableHead>
+                              <TableHead className="text-center">Rotación</TableHead>
+                              <TableHead className="text-right">Margen S/</TableHead>
+                              <TableHead className="text-center">Días Stock</TableHead>
+                              <TableHead className="text-center">Tendencia</TableHead>
+                          </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                          {paginatedProducts.map((p: any) => {
+                              const progress = topSeller > 0 ? (p.unitsSold / topSeller) * 100 : 0;
+                              return (
+                                  <TableRow key={p.id}>
+                                      <TableCell className="font-medium">{p.name}</TableCell>
+                                      <TableCell className="text-center">{p.unitsSold}</TableCell>
+                                      <TableCell><Progress value={progress} indicatorClassName={getProgressColor(progress)} /></TableCell>
+                                      <TableCell className="text-right">{formatCurrency(p.totalRevenue)}</TableCell>
+                                      <TableCell className="text-center font-bold">{p.rotationRate.toFixed(1)}x</TableCell>
+                                      <TableCell className="text-right font-medium text-green-600">{formatCurrency(p.grossMargin)}</TableCell>
+                                      <TableCell className="text-center">{p.inventoryDays}</TableCell>
+                                      <TableCell className={cn("text-center font-semibold flex items-center justify-center gap-1", p.trend >= 0 ? "text-green-600" : "text-red-600")}>
+                                          {p.trend >= 0 ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
+                                          {p.trend.toFixed(0)}%
+                                      </TableCell>
+                                  </TableRow>
+                              )
+                          })}
+                      </TableBody>
+                  </Table>
+              </div>
+              {totalPages > 1 && (
+                  <div className="flex items-center justify-end pt-4">
+                      <Pagination>
+                          <PaginationContent>
+                              <PaginationItem>
+                                  <PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.max(1, p - 1)); }} className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''} />
+                              </PaginationItem>
+                              <PaginationItem><span className="text-sm p-2">{currentPage} de {totalPages}</span></PaginationItem>
+                              <PaginationItem>
+                                  <PaginationNext href="#" onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.min(totalPages, p + 1)); }} className={currentPage === totalPages ? 'pointer-events-none opacity-50' : ''} />
+                              </PaginationItem>
+                          </PaginationContent>
+                      </Pagination>
+                  </div>
+              )}
+            </div>
+            
+            <div>
+              <CardTitle>📊 Resumen Ejecutivo</CardTitle>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
+                  {summaryItems.map(item => (
+                    <Card key={item.label}>
+                      <CardHeader className="pb-2">
+                        <CardDescription className="flex items-center gap-2"><item.icon className={cn("h-4 w-4", item.color)} /> {item.label}</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                          <p className="font-bold text-lg truncate">{item.value}</p>
+                          <p className={cn("text-sm font-semibold", item.color)}>{item.subValue}</p>
+                      </CardContent>
+                    </Card>
+                  ))}
+              </div>
+            </div>
+
+            <div>
+              <CardTitle>🚨 Acciones Recomendadas</CardTitle>
+                <div className="space-y-3 mt-4">
+                    {recommendations.map((rec: any, index: number) => (
+                        <Alert key={index} className="flex items-start gap-3">
+                           {recommendationIcons[rec.type as keyof typeof recommendationIcons]}
+                           <div>
+                            <AlertTitle className="font-bold">{rec.title}</AlertTitle>
+                            <AlertDescription>{rec.description}</AlertDescription>
+                           </div>
+                        </Alert>
+                    ))}
+                </div>
+            </div>
+        </div>
+    );
+}
+
 export default function DashboardProPage() {
-    const [period, setPeriod] = useState<string>('last_7_days');
-    const [topN, setTopN] = useState<number>(5);
-    const [lowStockN, setLowStockN] = useState<number>(5);
-    const [noMovementN, setNoMovementN] = useState<number>(5);
+    const [period, setPeriod] = useState<string>('last_30_days');
     const [data, setData] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -433,14 +560,14 @@ export default function DashboardProPage() {
 
         try {
             const tiendaIdNum = branchId === 'all' ? undefined : Number(branchId);
-            const result = await getDashboardData(dateRange, newPeriod, topN, lowStockN, noMovementN, tiendaIdNum);
+            const result = await getDashboardData(dateRange, newPeriod, tiendaIdNum);
             setData(result);
         } catch (e: any) {
             setError(e.message || "Ocurrió un error al generar el dashboard.");
         } finally {
             setIsLoading(false);
         }
-    }, [lowStockN, noMovementN, topN]);
+    }, []);
     
     useEffect(() => {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
@@ -467,7 +594,7 @@ export default function DashboardProPage() {
         if (currentUser) {
             handleGenerateReport(period, selectedBranchId);
         }
-    }, [period, selectedBranchId, currentUser, handleGenerateReport, topN, lowStockN, noMovementN]);
+    }, [period, selectedBranchId, currentUser, handleGenerateReport]);
 
     const onBranchChange = (branchId: string) => {
         setSelectedBranchId(branchId);
@@ -536,7 +663,7 @@ export default function DashboardProPage() {
                         onTimeRangeChange={setPeriod} 
                     />
                     
-                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                          <Card className="lg:col-span-1">
                             <CardHeader>
                                 <CardTitle>Ventas por Categoría</CardTitle>
@@ -549,9 +676,8 @@ export default function DashboardProPage() {
                                             <ResponsiveContainer width="100%" height="100%">
                                                 <PieChart>
                                                     <Tooltip
-                                                        cursor={{ fill: 'hsl(var(--muted))' }}
-                                                        content={<CategoryTooltip />}
-                                                        position={{ y: -200 }}
+                                                        cursor={false}
+                                                        content={<div/>}
                                                     />
                                                     <Pie
                                                         data={data.charts.byCategory}
@@ -601,187 +727,8 @@ export default function DashboardProPage() {
                                 )}
                             </CardContent>
                         </Card>
-                        <Card>
-                             <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                                <div>
-                                    <CardTitle>Top {topN} Productos Rentables</CardTitle>
-                                    <CardDescription>Productos que generan más ganancia.</CardDescription>
-                                </div>
-                                <div className="w-full sm:w-[120px] shrink-0">
-                                    <Select value={String(topN)} onValueChange={(val) => setTopN(Number(val))}>
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="5">Top 5</SelectItem>
-                                            <SelectItem value="10">Top 10</SelectItem>
-                                            <SelectItem value="15">Top 15</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            </CardHeader>
-                             <CardContent className="pl-0">
-                                <ResponsiveContainer width="100%" height={350}>
-                                    <BarChart 
-                                        data={data.charts.mostProfitable} 
-                                        layout="vertical"
-                                        margin={{ left: 0, right: 20 }}
-                                      >
-                                        <CartesianGrid horizontal={false} strokeDasharray="3 3" />
-                                        <XAxis type="number" hide />
-                                        <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} width={120} tickFormatter={(value) => truncateText(value, 15)} />
-                                        <Tooltip
-                                            content={<ProfitTooltip />}
-                                            cursor={{fill: 'rgba(100, 116, 139, 0.1)'}}
-                                            isAnimationActive={false}
-                                            position={{y: 0}}
-                                        />
-                                        <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={[0, 4, 4, 0]}>
-                                           <LabelList
-                                                dataKey="Ganancia"
-                                                position="right"
-                                                offset={8}
-                                                className="fill-foreground font-semibold text-xs"
-                                                formatter={(value: number) => formatCurrency(value)}
-                                            />
-                                        </Bar>
-                                    </BarChart>
-                                </ResponsiveContainer>
-                            </CardContent>
-                        </Card>
-                        <Card>
-                            <Tabs defaultValue="lowStock" className="w-full">
-                                <CardHeader className="flex-row items-start justify-between gap-4">
-                                     <TabsList className="grid w-full grid-cols-2">
-                                        <TabsTrigger value="lowStock">
-                                            Bajo Stock
-                                        </TabsTrigger>
-                                        <TabsTrigger value="noMovement">
-                                            Sin Movimiento
-                                        </TabsTrigger>
-                                    </TabsList>
-                                </CardHeader>
-                                <TabsContent value="lowStock">
-                                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 px-6 pb-4">
-                                        <div>
-                                            <CardTitle>Top {lowStockN} con Bajo Stock</CardTitle>
-                                            <CardDescription>Productos que necesitan reposición.</CardDescription>
-                                        </div>
-                                         <div className="w-full sm:w-[120px] shrink-0">
-                                            <Select value={String(lowStockN)} onValueChange={(val) => setLowStockN(Number(val))}>
-                                                <SelectTrigger>
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="5">Top 5</SelectItem>
-                                                    <SelectItem value="10">Top 10</SelectItem>
-                                                    <SelectItem value="15">Top 15</SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-                                    </div>
-                                    <CardContent className="pl-0">
-                                        <ResponsiveContainer width="100%" height={250}>
-                                            <BarChart 
-                                              data={data.charts.lowStock} 
-                                              layout="vertical"
-                                              margin={{ left: 0, right: 20 }}
-                                            >
-                                                <CartesianGrid horizontal={false} strokeDasharray="3 3" />
-                                                <XAxis type="number" dataKey="Stock" hide />
-                                                <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} width={120} tickFormatter={(value) => truncateText(value, 15)} />
-                                                <Tooltip 
-                                                    cursor={{fill: 'hsl(var(--muted))'}}
-                                                    content={({ active, payload, label }) => {
-                                                        if (active && payload && payload.length) {
-                                                            const data = payload[0].payload;
-                                                            return (
-                                                                <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-sm">
-                                                                     <div className="bg-blue-600 p-2 px-3 text-white font-bold">{label}</div>
-                                                                     <div className="p-3 grid grid-cols-2 gap-x-4 gap-y-1">
-                                                                        <span className="font-semibold text-muted-foreground">Stock</span>
-                                                                        <span className="font-bold text-right">{formatUnits(data.Stock)}</span>
-                                                                    </div>
-                                                                </div>
-                                                            );
-                                                        }
-                                                        return null;
-                                                    }}
-                                                />
-                                                <Bar dataKey="Stock" fill="hsl(var(--chart-4))" radius={[0, 4, 4, 0]}>
-                                                    <LabelList
-                                                        dataKey="Stock"
-                                                        position="right"
-                                                        offset={8}
-                                                        className="fill-foreground font-semibold text-xs"
-                                                        formatter={(value: number) => formatUnits(value)}
-                                                    />
-                                                </Bar>
-                                            </BarChart>
-                                        </ResponsiveContainer>
-                                    </CardContent>
-                                </TabsContent>
-                                <TabsContent value="noMovement">
-                                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 px-6 pb-4">
-                                        <div>
-                                            <CardTitle>Top {noMovementN} Sin Movimiento</CardTitle>
-                                            <CardDescription>Productos sin ventas en últimos 30 días.</CardDescription>
-                                        </div>
-                                         <div className="w-full sm:w-[120px] shrink-0">
-                                            <Select value={String(noMovementN)} onValueChange={(val) => setNoMovementN(Number(val))}>
-                                                <SelectTrigger>
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="5">Top 5</SelectItem>
-                                                    <SelectItem value="10">Top 10</SelectItem>
-                                                    <SelectItem value="15">Top 15</SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-                                    </div>
-                                     <CardContent className="pl-0">
-                                        <ResponsiveContainer width="100%" height={250}>
-                                            <BarChart 
-                                              data={data.charts.noMovement} 
-                                              layout="vertical"
-                                               margin={{ left: 0, right: 20 }}
-                                            >
-                                                <CartesianGrid horizontal={false} strokeDasharray="3 3"/>
-                                                <XAxis type="number" dataKey="value" hide />
-                                                <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} width={120} tickFormatter={(value) => truncateText(value, 15)} />
-                                                 <Tooltip 
-                                                    cursor={{fill: 'hsl(var(--muted))'}}
-                                                    content={({ active, payload, label }) => {
-                                                        if (active && payload && payload.length) {
-                                                            const data = payload[0].payload;
-                                                            return (
-                                                                <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-sm">
-                                                                    <div className="bg-blue-600 p-2 px-3 text-white font-bold">{label}</div>
-                                                                    <div className="p-3 grid grid-cols-2 gap-x-4 gap-y-1">
-                                                                        <span className="font-semibold text-muted-foreground">Stock</span>
-                                                                        <span className="font-bold text-right">{formatUnits(data.value)}</span>
-                                                                    </div>
-                                                                </div>
-                                                            );
-                                                        }
-                                                        return null;
-                                                    }}
-                                                />
-                                                <Bar dataKey="value" name="Stock" fill="hsl(var(--chart-5))" radius={[0, 4, 4, 0]}>
-                                                    <LabelList
-                                                        dataKey="value"
-                                                        position="right"
-                                                        offset={8}
-                                                        className="fill-foreground font-semibold text-xs"
-                                                        formatter={(value: number) => formatUnits(value)}
-                                                    />
-                                                </Bar>
-                                            </BarChart>
-                                        </ResponsiveContainer>
-                                    </CardContent>
-                                </TabsContent>
-                            </Tabs>
+                        <Card className="lg:col-span-2">
+                             <RotationAnalysis analysis={data.charts.rotationAnalysis} isLoading={isLoading} />
                         </Card>
                     </div>
                 </div>
