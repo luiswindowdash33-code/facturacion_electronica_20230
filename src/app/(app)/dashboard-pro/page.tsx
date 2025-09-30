@@ -553,11 +553,11 @@ export default function DashboardProPage() {
                                     <BarChart 
                                         data={data.charts.mostProfitable} 
                                         layout="vertical"
-                                        margin={{ top: 5, right: 50, left: 10, bottom: 5 }}
+                                        margin={{ top: 5, right: 30, left: 50, bottom: 5 }}
                                       >
                                         <CartesianGrid horizontal={false} strokeDasharray="3 3" />
                                         <XAxis type="number" hide />
-                                        <YAxis dataKey="name" type="category" hide />
+                                        <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} width={120} tickFormatter={(value) => truncateText(value, 15)} />
                                         <Tooltip 
                                             cursor={{fill: 'hsl(var(--muted))'}}
                                             content={({ active, payload }) => {
@@ -578,17 +578,10 @@ export default function DashboardProPage() {
                                         />
                                         <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={4}>
                                            <LabelList
-                                                dataKey="name"
-                                                position="insideLeft"
-                                                offset={8}
-                                                className="fill-white font-semibold"
-                                                formatter={(value: string) => truncateText(value, 20)}
-                                            />
-                                            <LabelList
                                                 dataKey="Ganancia"
                                                 position="right"
                                                 offset={8}
-                                                className="fill-foreground font-semibold"
+                                                className="fill-foreground font-semibold text-xs"
                                                 formatter={(value: number) => formatCurrency(value)}
                                             />
                                         </Bar>
@@ -632,11 +625,11 @@ export default function DashboardProPage() {
                                             <BarChart 
                                               data={data.charts.lowStock} 
                                               layout="vertical"
-                                              margin={{ top: 5, right: 50, left: 10, bottom: 5 }}
+                                              margin={{ top: 5, right: 30, left: 50, bottom: 5 }}
                                             >
                                                 <CartesianGrid horizontal={false} strokeDasharray="3 3" />
                                                 <XAxis type="number" dataKey="Stock" hide />
-                                                <YAxis dataKey="name" type="category" hide/>
+                                                <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} width={120} tickFormatter={(value) => truncateText(value, 15)} />
                                                 <Tooltip 
                                                     cursor={{fill: 'hsl(var(--muted))'}}
                                                     content={({ active, payload }) => {
@@ -657,17 +650,10 @@ export default function DashboardProPage() {
                                                 />
                                                 <Bar dataKey="Stock" fill="hsl(var(--chart-4))" radius={4}>
                                                     <LabelList
-                                                        dataKey="name"
-                                                        position="insideLeft"
-                                                        offset={8}
-                                                        className="fill-white font-semibold"
-                                                        formatter={(value: string) => truncateText(value, 20)}
-                                                    />
-                                                    <LabelList
                                                         dataKey="Stock"
                                                         position="right"
                                                         offset={8}
-                                                        className="fill-foreground font-semibold"
+                                                        className="fill-foreground font-semibold text-xs"
                                                         formatter={(value: number) => formatUnits(value)}
                                                     />
                                                 </Bar>
@@ -699,11 +685,11 @@ export default function DashboardProPage() {
                                             <BarChart 
                                               data={data.charts.noMovement} 
                                               layout="vertical"
-                                              margin={{ top: 5, right: 50, left: 10, bottom: 5 }}
+                                              margin={{ top: 5, right: 30, left: 50, bottom: 5 }}
                                             >
                                                 <CartesianGrid horizontal={false} strokeDasharray="3 3"/>
                                                 <XAxis type="number" dataKey="value" hide />
-                                                <YAxis dataKey="name" type="category" hide />
+                                                <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} width={120} tickFormatter={(value) => truncateText(value, 15)} />
                                                  <Tooltip 
                                                     cursor={{fill: 'hsl(var(--muted))'}}
                                                     content={({ active, payload }) => {
@@ -724,17 +710,10 @@ export default function DashboardProPage() {
                                                 />
                                                 <Bar dataKey="value" name="Stock" fill="hsl(var(--chart-5))" radius={4}>
                                                     <LabelList
-                                                        dataKey="name"
-                                                        position="insideLeft"
-                                                        offset={8}
-                                                        className="fill-white font-semibold"
-                                                        formatter={(value: string) => truncateText(value, 20)}
-                                                    />
-                                                    <LabelList
                                                         dataKey="value"
                                                         position="right"
                                                         offset={8}
-                                                        className="fill-foreground font-semibold"
+                                                        className="fill-foreground font-semibold text-xs"
                                                         formatter={(value: number) => formatUnits(value)}
                                                     />
                                                 </Bar>
