@@ -342,17 +342,19 @@ const ProfitTooltip = ({ active, payload }: any) => {
         return (
             <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-lg w-96">
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
-                <div className="p-3 flex justify-around items-center text-center border-b">
-                     <div className="flex items-center gap-4 text-xs">
+                 <div className="p-3 flex justify-between items-center text-center border-b text-xs">
+                    <div className="flex-1">
                         <span className="font-semibold text-muted-foreground uppercase">Ganancia Total:</span>
-                        <span className="font-bold text-base">{formatCurrency(data.Ganancia)}</span>
-                        <span className="mx-2 text-muted-foreground">/</span>
+                        <p className="font-bold text-base">{formatCurrency(data.Ganancia)}</p>
+                    </div>
+                    <div className="w-px h-8 bg-border mx-2"></div>
+                    <div className="flex-1">
                         <span className="font-semibold text-muted-foreground uppercase">Cant. Vendidas:</span>
-                        <span className="font-bold text-base">{formatUnits(data.totalSold)}</span>
+                        <p className="font-bold text-base">{formatUnits(data.totalSold)}</p>
                     </div>
                 </div>
                 <div className="p-3 h-64">
-                     <ResponsiveContainer width="100%" height={300}>
+                     <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={data.monthlyProfitData} margin={{ top: 20, right: 10, left: 0, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} />
                             <XAxis 
@@ -381,7 +383,7 @@ const ProfitTooltip = ({ active, payload }: any) => {
                                     position="top"
                                     offset={4}
                                     className="fill-foreground font-semibold"
-                                    fontSize={14}
+                                    fontSize={12}
                                     formatter={(value: number) => value > 0 ? formatCurrency(value) : ''}
                                 />
                             </Bar>
@@ -775,6 +777,8 @@ export default function DashboardProPage() {
     );
 }
 
+
+    
 
     
 
