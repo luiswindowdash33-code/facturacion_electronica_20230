@@ -336,70 +336,6 @@ const CategoryTooltip = ({ active, payload }: any) => {
   return null;
 };
 
-const ProfitTooltip = ({ active, payload, coordinate }: any) => {
-    if (active && payload && payload.length) {
-        const data = payload[0].payload;
-
-        return (
-            <div
-                className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96 z-50"
-            >
-                <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
-                <div className="p-3 flex justify-around items-center text-center border-b border-slate-700 text-xs">
-                    <div>
-                        <span className="font-semibold text-slate-400 uppercase">Ganancia Total:</span>
-                        <p className="font-bold text-lg text-lime-400">{formatCurrency(data.Ganancia)}</p>
-                    </div>
-                    <div className="w-px h-8 bg-slate-700"></div>
-                    <div>
-                        <span className="font-semibold text-slate-400 uppercase">Cant. Vendidas:</span>
-                        <p className="font-bold text-lg text-lime-400">{formatUnits(data.totalSold)}</p>
-                    </div>
-                </div>
-                <div className="p-3 h-64">
-                    <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={data.monthlyProfitData} margin={{ top: 20, right: 10, left: 0, bottom: 5 }}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.2)" vertical={false} />
-                            <XAxis
-                                dataKey="month"
-                                tick={{ fontSize: 10, fill: '#FFFFFF' }}
-                                axisLine={false}
-                                tickLine={false}
-                                tickFormatter={(value) => value.charAt(0).toUpperCase() + value.slice(1)}
-                            />
-                            <YAxis hide />
-                            <Tooltip
-                                cursor={{ fill: 'rgba(100, 116, 139, 0.3)' }}
-                                contentStyle={{
-                                    fontSize: '10px',
-                                    padding: '4px 8px',
-                                    borderRadius: '6px',
-                                    border: '1px solid hsl(var(--border))',
-                                    background: 'hsl(var(--background))'
-                                }}
-                                labelStyle={{ fontWeight: 'bold' }}
-                                formatter={(value: number) => [formatCurrency(value), 'Ganancia']}
-                            />
-                            <Bar dataKey="Ganancia" fill="#86efac" radius={[2, 2, 0, 0]}>
-                                <LabelList
-                                    dataKey="Ganancia"
-                                    position="top"
-                                    offset={4}
-                                    className="fill-white font-semibold"
-                                    fontSize={14}
-                                    formatter={(value: number) => value > 0 ? formatCurrency(value) : ''}
-                                />
-                            </Bar>
-                        </BarChart>
-                    </ResponsiveContainer>
-                </div>
-            </div>
-        );
-    }
-    return null;
-};
-
-
 export default function DashboardProPage() {
     const [period, setPeriod] = useState<string>('last_7_days');
     const [topN, setTopN] = useState<number>(5);
@@ -622,11 +558,67 @@ export default function DashboardProPage() {
                                         <CartesianGrid horizontal={false} strokeDasharray="3 3" />
                                         <XAxis type="number" hide />
                                         <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} width={120} tickFormatter={(value) => truncateText(value, 15)} />
-                                        <Tooltip 
-                                            allowEscapeViewBox={{ x: true, y: true }}
-                                            isAnimationActive={false}
-                                            cursor={{fill: 'rgba(100, 116, 139, 0.3)'}}
-                                            content={<ProfitTooltip />}
+                                        <Tooltip
+                                            cursor={{ fill: 'hsl(var(--muted))' }}
+                                            content={({ active, payload }) => {
+                                                if (active && payload && payload.length) {
+                                                    const data = payload[0].payload;
+                                                    return (
+                                                        <div className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96 z-50">
+                                                            <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
+                                                            <div className="p-3 flex justify-around items-center text-center border-b border-slate-700 text-xs">
+                                                                <div>
+                                                                    <span className="font-semibold text-slate-400 uppercase">Ganancia Total:</span>
+                                                                    <p className="font-bold text-lg text-lime-400">{formatCurrency(data.Ganancia)}</p>
+                                                                </div>
+                                                                <div className="w-px h-8 bg-slate-700"></div>
+                                                                <div>
+                                                                    <span className="font-semibold text-slate-400 uppercase">Cant. Vendidas:</span>
+                                                                    <p className="font-bold text-lg text-lime-400">{formatUnits(data.totalSold)}</p>
+                                                                </div>
+                                                            </div>
+                                                            <div className="p-3 h-64">
+                                                                <ResponsiveContainer width="100%" height="100%">
+                                                                    <BarChart data={data.monthlyProfitData} margin={{ top: 20, right: 10, left: 0, bottom: 5 }}>
+                                                                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.2)" vertical={false} />
+                                                                        <XAxis
+                                                                            dataKey="month"
+                                                                            tick={{ fontSize: 10, fill: '#FFFFFF' }}
+                                                                            axisLine={false}
+                                                                            tickLine={false}
+                                                                            tickFormatter={(value) => value.charAt(0).toUpperCase() + value.slice(1)}
+                                                                        />
+                                                                        <YAxis hide />
+                                                                        <Tooltip
+                                                                            cursor={{ fill: 'rgba(100, 116, 139, 0.3)' }}
+                                                                            contentStyle={{
+                                                                                fontSize: '10px',
+                                                                                padding: '4px 8px',
+                                                                                borderRadius: '6px',
+                                                                                border: '1px solid hsl(var(--border))',
+                                                                                background: 'hsl(var(--background))'
+                                                                            }}
+                                                                            labelStyle={{ fontWeight: 'bold' }}
+                                                                            formatter={(value: number) => [formatCurrency(value), 'Ganancia']}
+                                                                        />
+                                                                        <Bar dataKey="Ganancia" fill="#86efac" radius={[2, 2, 0, 0]}>
+                                                                            <LabelList
+                                                                                dataKey="Ganancia"
+                                                                                position="top"
+                                                                                offset={4}
+                                                                                className="fill-white font-semibold"
+                                                                                fontSize={14}
+                                                                                formatter={(value: number) => value > 0 ? formatCurrency(value) : ''}
+                                                                            />
+                                                                        </Bar>
+                                                                    </BarChart>
+                                                                </ResponsiveContainer>
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                }
+                                                return null;
+                                            }}
                                         />
                                         <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={[0, 4, 4, 0]}>
                                            <LabelList
