@@ -299,12 +299,12 @@ const CategoryTooltip = ({ active, payload }: any) => {
     
     return (
       <div className="overflow-hidden rounded-lg border bg-background shadow-lg max-w-sm">
-        <div className="bg-black p-2 text-center text-white font-bold">
+        <div className="bg-black p-2 px-3 text-center text-white font-bold text-xs">
           {data.name}
         </div>
         <div className="p-2 space-y-2">
             <div className="flex justify-between font-bold text-base">
-                <span>Venta Total Categoría:</span>
+                <span>Venta Total:</span>
                 <span>{formatCurrency(totalCategoryValue)}</span>
             </div>
             <p className="text-xs font-bold text-muted-foreground uppercase pt-2">Detalle de Productos</p>
@@ -566,9 +566,9 @@ export default function DashboardProPage() {
                                                     return (
                                                         <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-sm">
                                                             <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
-                                                            <div className="p-3">
-                                                                <span className="font-semibold">Ganancia: </span>
-                                                                <span className="font-bold">{formatCurrency(data.Ganancia)}</span>
+                                                            <div className="p-3 grid grid-cols-2 gap-x-4 gap-y-1">
+                                                                <span className="font-semibold text-muted-foreground">Ganancia</span>
+                                                                <span className="font-bold text-right">{formatCurrency(data.Ganancia)}</span>
                                                             </div>
                                                         </div>
                                                     );
@@ -644,10 +644,10 @@ export default function DashboardProPage() {
                                                             const data = payload[0].payload;
                                                             return (
                                                                 <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-sm">
-                                                                    <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
-                                                                    <div className="p-3">
-                                                                        <span className="font-semibold">Stock: </span>
-                                                                        <span className="font-bold">{formatUnits(data.Stock)}</span>
+                                                                     <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
+                                                                     <div className="p-3 grid grid-cols-2 gap-x-4 gap-y-1">
+                                                                        <span className="font-semibold text-muted-foreground">Stock</span>
+                                                                        <span className="font-bold text-right">{formatUnits(data.Stock)}</span>
                                                                     </div>
                                                                 </div>
                                                             );
@@ -712,9 +712,9 @@ export default function DashboardProPage() {
                                                             return (
                                                                 <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-sm">
                                                                     <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
-                                                                    <div className="p-3">
-                                                                        <span className="font-semibold">Stock: </span>
-                                                                        <span className="font-bold">{formatUnits(data.value)}</span>
+                                                                    <div className="p-3 grid grid-cols-2 gap-x-4 gap-y-1">
+                                                                        <span className="font-semibold text-muted-foreground">Stock</span>
+                                                                        <span className="font-bold text-right">{formatUnits(data.value)}</span>
                                                                     </div>
                                                                 </div>
                                                             );
