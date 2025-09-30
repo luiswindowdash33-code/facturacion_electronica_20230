@@ -58,7 +58,7 @@ const ProfitTooltip = ({ active, payload, label, coordinate }: any) => {
                 style={{
                     position: 'absolute',
                     left: x,
-                    top: y - 20,
+                    top: y - 30,
                     transform: 'translateX(-50%) translateY(-100%)',
                     pointerEvents: 'none',
                 }}
@@ -419,7 +419,7 @@ export default function DashboardProPage() {
     const [currentUser, setCurrentUser] = useState<any>(null);
     const [branches, setBranches] = useState<Branch[]>([]);
     const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
-    const [tooltipPosition, setTooltipPosition] = useState<any>(null);
+    
     
 
     const handleGenerateReport = useCallback(async (newPeriod: string, branchId: string) => {
@@ -480,14 +480,6 @@ export default function DashboardProPage() {
       return data.charts.byCategory.reduce((acc: number, cat: { value: number }) => acc + cat.value, 0);
     }, [data]);
     
-    const handleChartMouseMove = (e: any) => {
-        if (e && e.activeTooltipIndex !== undefined && data?.charts?.mostProfitable) {
-            const y = e.chartY - 10;
-            const x = e.chartX;
-            
-            setTooltipPosition({ x, y });
-        }
-    };
 
 
     return (
@@ -644,9 +636,9 @@ export default function DashboardProPage() {
                                             content={<ProfitTooltip />}
                                             cursor={{fill: 'rgba(100, 116, 139, 0.1)'}}
                                             isAnimationActive={false}
-                                            position={tooltipPosition}
+                                            position={{y: 0}}
                                         />
-                                        <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={[0, 4, 4, 0]} onMouseMove={handleChartMouseMove}>
+                                        <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={[0, 4, 4, 0]}>
                                            <LabelList
                                                 dataKey="Ganancia"
                                                 position="right"
