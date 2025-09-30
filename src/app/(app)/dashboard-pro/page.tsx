@@ -58,7 +58,7 @@ const ProfitTooltip = ({ active, payload, label, coordinate }: any) => {
                 style={{
                     position: 'absolute',
                     left: x,
-                    top: y - 10,
+                    top: y - 20,
                     transform: 'translateX(-50%) translateY(-100%)',
                     pointerEvents: 'none',
                 }}
@@ -644,8 +644,9 @@ export default function DashboardProPage() {
                                             content={<ProfitTooltip />}
                                             cursor={{fill: 'rgba(100, 116, 139, 0.1)'}}
                                             isAnimationActive={false}
+                                            position={tooltipPosition}
                                         />
-                                        <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={[0, 4, 4, 0]}>
+                                        <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={[0, 4, 4, 0]} onMouseMove={handleChartMouseMove}>
                                            <LabelList
                                                 dataKey="Ganancia"
                                                 position="right"
