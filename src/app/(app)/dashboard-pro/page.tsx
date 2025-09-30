@@ -340,33 +340,33 @@ const ProfitTooltip = ({ active, payload }: any) => {
         const data = payload[0].payload;
         
         return (
-            <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-lg w-96">
+            <div className="overflow-hidden rounded-lg border bg-slate-900 text-sm shadow-lg w-96">
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
-                 <div className="p-3 flex justify-between items-center text-center border-b text-xs">
+                 <div className="p-3 flex justify-between items-center text-center border-b border-slate-700 text-xs">
                     <div className="flex-1">
-                        <span className="font-semibold text-muted-foreground uppercase">Ganancia Total:</span>
-                        <p className="font-bold text-base">{formatCurrency(data.Ganancia)}</p>
+                        <span className="font-semibold text-slate-400 uppercase">Ganancia Total:</span>
+                        <p className="font-bold text-lg text-lime-400">{formatCurrency(data.Ganancia)}</p>
                     </div>
-                    <div className="w-px h-8 bg-border mx-2"></div>
+                    <div className="w-px h-8 bg-slate-700 mx-2"></div>
                     <div className="flex-1">
-                        <span className="font-semibold text-muted-foreground uppercase">Cant. Vendidas:</span>
-                        <p className="font-bold text-base">{formatUnits(data.totalSold)}</p>
+                        <span className="font-semibold text-slate-400 uppercase">Cant. Vendidas:</span>
+                        <p className="font-bold text-lg text-lime-400">{formatUnits(data.totalSold)}</p>
                     </div>
                 </div>
                 <div className="p-3 h-64">
                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={data.monthlyProfitData} margin={{ top: 20, right: 10, left: 0, bottom: 5 }}>
-                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                        <BarChart data={data.monthlyProfitData} margin={{ top: 20, right: 10, left: -20, bottom: 5 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.2)" vertical={false} />
                             <XAxis 
                                 dataKey="month" 
-                                tick={{ fontSize: 10 }}
+                                tick={{ fontSize: 10, fill: '#FFFFFF' }}
                                 axisLine={false}
                                 tickLine={false}
                                 tickFormatter={(value) => value.charAt(0).toUpperCase() + value.slice(1)}
                             />
                             <YAxis hide />
                             <Tooltip 
-                                cursor={{fill: 'hsl(var(--muted))'}}
+                                cursor={{fill: 'rgba(100, 116, 139, 0.3)'}}
                                 contentStyle={{
                                     fontSize: '10px',
                                     padding: '4px 8px',
@@ -377,13 +377,13 @@ const ProfitTooltip = ({ active, payload }: any) => {
                                 labelStyle={{ fontWeight: 'bold' }}
                                 formatter={(value: number) => [formatCurrency(value), 'Ganancia']}
                             />
-                            <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={[2, 2, 0, 0]}>
+                            <Bar dataKey="Ganancia" fill="#86efac" radius={[2, 2, 0, 0]}>
                                 <LabelList
                                     dataKey="Ganancia"
                                     position="top"
                                     offset={4}
-                                    className="fill-foreground font-semibold"
-                                    fontSize={12}
+                                    className="fill-white font-semibold"
+                                    fontSize={14}
                                     formatter={(value: number) => value > 0 ? formatCurrency(value) : ''}
                                 />
                             </Bar>
