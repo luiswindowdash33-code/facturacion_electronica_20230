@@ -353,25 +353,34 @@ const ProfitTooltip = ({ active, payload }: any) => {
                     <span className="font-bold text-right">{formatPercentage(data.avgMargin)}</span>
                 </div>
                 <div className="px-3 pb-3">
-                    <p className="text-xs text-muted-foreground mb-1">Tendencia de Ganancia</p>
-                     <ResponsiveContainer width="100%" height={80}>
-                        <AreaChart data={data.trendData} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
-                            <defs>
-                                <linearGradient id="profitTrendFill" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="5%" stopColor="hsl(var(--chart-1))" stopOpacity={0.3}/>
-                                    <stop offset="95%" stopColor="hsl(var(--chart-1))" stopOpacity={0}/>
-                                </linearGradient>
-                            </defs>
+                    <p className="text-xs text-muted-foreground mb-1">Evolución de Ganancia en el Período</p>
+                     <ResponsiveContainer width="100%" height={100}>
+                        <LineChart data={data.trendData} margin={{ top: 5, right: 20, left: -10, bottom: 20 }}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
                             <XAxis 
                                 dataKey="date" 
-                                hide 
                                 tickFormatter={(value, index) => (index % tickInterval === 0 ? value : '')}
                                 tick={{ fontSize: 10 }}
                                 axisLine={false}
                                 tickLine={false}
+                                angle={-45}
+                                textAnchor="end"
+                                height={40}
                             />
-                            <Area type="monotone" dataKey="Ganancia" stroke="hsl(var(--chart-1))" fill="url(#profitTrendFill)" strokeWidth={2} />
-                        </AreaChart>
+                            <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                            <Tooltip 
+                                contentStyle={{
+                                    fontSize: '10px',
+                                    padding: '4px 8px',
+                                    borderRadius: '6px',
+                                    border: '1px solid hsl(var(--border))',
+                                    background: 'hsl(var(--background))'
+                                }}
+                                labelStyle={{ fontWeight: 'bold' }}
+                                formatter={(value: number) => [formatCurrency(value), 'Ganancia']}
+                            />
+                            <Line type="monotone" dataKey="Ganancia" stroke="hsl(var(--chart-1))" strokeWidth={2} dot={{r: 2}} activeDot={{r: 5}}/>
+                        </LineChart>
                     </ResponsiveContainer>
                 </div>
             </div>
@@ -760,3 +769,5 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+    
