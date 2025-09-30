@@ -172,7 +172,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                             interval={tickInterval}
                             tick={{ fontSize: 12 }}
                           />
-                           <YAxis hide={isMobile} tickFormatter={(value) => `S/${value / 1000}k`} tick={{ fontSize_12 }} />
+                           <YAxis hide={isMobile} tickFormatter={(value) => `S/${value / 1000}k`} tick={{ fontSize: 12 }} />
                            <ChartTooltip
                             cursor={{ stroke: 'black', strokeWidth: 2 }}
                             content={
