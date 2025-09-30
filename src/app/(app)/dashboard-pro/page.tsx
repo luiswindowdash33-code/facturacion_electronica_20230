@@ -340,10 +340,19 @@ const ProfitTooltip = ({ active, payload, coordinate }: any) => {
     if (active && payload && payload.length) {
         const data = payload[0].payload;
         
+        // This 'div' will now be absolutely positioned.
         return (
-            <div className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96 z-50">
+            <div 
+                className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96 z-50"
+                style={{
+                    position: 'fixed',
+                    top: coordinate.y - 150, // Adjust Y position to appear above
+                    left: coordinate.x + 20, // Adjust X to appear to the right
+                    pointerEvents: 'none', // Allow mouse events to pass through
+                }}
+            >
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
-                 <div className="p-3 flex justify-between items-center text-center border-b border-slate-700 text-xs">
+                <div className="p-3 flex justify-between items-center text-center border-b border-slate-700 text-xs">
                     <div className="flex-1">
                         <span className="font-semibold text-slate-400 uppercase">Ganancia Total:</span>
                         <p className="font-bold text-lg text-lime-400">{formatCurrency(data.Ganancia)}</p>
