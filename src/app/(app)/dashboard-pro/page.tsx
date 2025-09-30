@@ -465,7 +465,7 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
     }, [products]);
 
     const getProgressColor = (rate: number) => {
-        if (topRotatorValue === 0) return 'bg-red-500';
+        if (topRotatorValue === 0) return 'bg-slate-400';
         const percentageOfTop = rate / topRotatorValue;
         if (percentageOfTop > 0.66) return 'bg-green-500';
         if (percentageOfTop > 0.33) return 'bg-yellow-500';
@@ -484,6 +484,26 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
         opportunity: <ThumbsUp className="h-5 w-5 text-green-500" />,
         risk: <AlertCircle className="h-5 w-5 text-red-500" />,
         optimization: <Coins className="h-5 w-5 text-blue-500" />,
+    };
+
+    const renderTrend = (trend: number) => {
+      const isPositive = trend > 0;
+      const isNegative = trend < 0;
+      const TrendIcon = isPositive ? TrendingUp : TrendingDown;
+      const color = isPositive ? "text-green-600" : isNegative ? "text-red-600" : "text-muted-foreground";
+
+      return (
+        <div className={cn("text-center font-semibold flex items-center justify-center gap-1 py-1", color)}>
+          {!isFinite(trend) || Math.abs(trend) < 0.01 ? (
+            <span className="text-muted-foreground">0%</span>
+          ) : (
+            <>
+              <TrendIcon size={16} />
+              {trend.toFixed(0)}%
+            </>
+          )}
+        </div>
+      );
     };
 
     return (
@@ -531,12 +551,9 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
                                       <TableCell className="py-1"><Progress value={progress} indicatorClassName={getProgressColor(p.rotationRate)} /></TableCell>
                                       <TableCell className="text-right py-1">{formatCurrency(p.totalRevenue)}</TableCell>
                                       <TableCell className="text-center font-bold py-1">{isFinite(p.rotationRate) ? `${p.rotationRate.toFixed(1)}x` : 'N/A'}</TableCell>
-                                      <TableCell className="text-right font-medium text-green-600 py-1">{formatCurrency(p.grossMargin)}</TableCell>
+                                      <TableCell className={cn("text-right font-medium py-1", p.grossMargin >= 0 ? "text-green-600" : "text-red-600")}>{formatCurrency(p.grossMargin)}</TableCell>
                                       <TableCell className="text-center py-1">{p.inventoryDays}</TableCell>
-                                      <TableCell className={cn("text-center font-semibold flex items-center justify-center gap-1 py-1", p.trend >= 0 ? "text-green-600" : "text-red-600")}>
-                                          {p.trend >= 0 ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
-                                          {p.trend.toFixed(0)}%
-                                      </TableCell>
+                                      <TableCell>{renderTrend(p.trend)}</TableCell>
                                   </TableRow>
                               )
                           })}
