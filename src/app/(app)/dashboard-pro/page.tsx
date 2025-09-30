@@ -53,36 +53,16 @@ const ProfitTooltip = ({ active, payload, label, coordinate }: any) => {
         
         if (!coordinate) return null;
 
-        const containerWidth = 384; 
-        const tooltipWidth = containerWidth;
-        const screenWidth = window.innerWidth;
-        const spaceRight = screenWidth - coordinate.x;
-
-        let left = coordinate.x + 20; 
-        if (spaceRight < tooltipWidth + 20) {
-            left = coordinate.x - tooltipWidth - 20;
-        }
-
         return (
-            <div
-                className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96"
-                style={{
-                    position: 'absolute',
-                    top: `${coordinate.y}px`,
-                    left: `${left}px`,
-                    transform: 'translateY(-50%)',
-                    pointerEvents: 'none',
-                    zIndex: 1000,
-                }}
-            >
+            <div className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96">
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
-                <div className="p-3 flex justify-around items-center text-center border-b border-slate-700 text-xs">
-                    <div>
+                <div className="p-3 flex justify-between items-center text-center border-b border-slate-700 text-xs">
+                    <div className="flex-1 text-left px-2">
                         <span className="font-semibold text-slate-400 uppercase">Ganancia Total:</span>
                         <p className="font-bold text-lg text-lime-400">{formatCurrency(data.Ganancia)}</p>
                     </div>
                     <div className="w-px h-8 bg-slate-700"></div>
-                    <div>
+                    <div className="flex-1 text-left px-2">
                         <span className="font-semibold text-slate-400 uppercase">Cant. Vendidas:</span>
                         <p className="font-bold text-lg text-lime-400">{formatUnits(data.totalSold)}</p>
                     </div>
@@ -431,6 +411,7 @@ export default function DashboardProPage() {
     const [currentUser, setCurrentUser] = useState<any>(null);
     const [branches, setBranches] = useState<Branch[]>([]);
     const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
+    const [tooltipPosition, setTooltipPosition] = useState<any>(null);
     
 
     const handleGenerateReport = useCallback(async (newPeriod: string, branchId: string) => {
@@ -490,6 +471,24 @@ export default function DashboardProPage() {
       if (!data?.charts?.byCategory) return 0;
       return data.charts.byCategory.reduce((acc: number, cat: { value: number }) => acc + cat.value, 0);
     }, [data]);
+    
+    const handleChartMouseMove = (e: any) => {
+      if (e && e.activeTooltipIndex !== undefined && data?.charts?.mostProfitable) {
+        const index = e.activeTooltipIndex;
+        const chartData = data.charts.mostProfitable;
+        const isLastBar = index === chartData.length - 1;
+        
+        let x = e.chartX + 20; // Default position to the right
+        let y = e.chartY;
+
+        if (isLastBar) {
+            y = e.chartY - 150; // Move up for the last bar
+        }
+        
+        setTooltipPosition({ x, y });
+      }
+    };
+
 
     return (
         <div className="flex flex-col gap-6 p-4 md:p-8">
@@ -637,17 +636,20 @@ export default function DashboardProPage() {
                                         data={data.charts.mostProfitable} 
                                         layout="vertical"
                                         margin={{ left: 0, right: 20 }}
+                                        onMouseMove={handleChartMouseMove}
+                                        onMouseLeave={() => setTooltipPosition(null)}
                                       >
                                         <CartesianGrid horizontal={false} strokeDasharray="3 3" />
                                         <XAxis type="number" hide />
                                         <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} width={120} tickFormatter={(value) => truncateText(value, 15)} />
                                         <Tooltip
-                                            wrapperStyle={{ zIndex: 1000 }}
+                                            wrapperStyle={{ zIndex: 1000, pointerEvents: 'none' }}
                                             cursor={{ fill: 'rgba(100, 116, 139, 0.1)' }}
                                             content={<ProfitTooltip />}
                                             isAnimationActive={false}
                                             allowEscapeViewBox={{ x: true, y: true }}
                                             offset={20}
+                                            position={tooltipPosition || undefined}
                                         />
                                         <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={[0, 4, 4, 0]}>
                                            <LabelList
