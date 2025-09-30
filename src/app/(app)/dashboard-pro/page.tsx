@@ -54,7 +54,7 @@ const ProfitTooltip = ({ active, payload, label, coordinate }: any) => {
 
         return (
             <div 
-                className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96 z-50"
+                className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-80 z-50"
                 style={{
                     position: 'absolute',
                     left: x,
