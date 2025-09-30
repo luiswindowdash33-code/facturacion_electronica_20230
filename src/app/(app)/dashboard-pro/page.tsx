@@ -48,13 +48,22 @@ const formatNumberCompact = (value: number): string => {
 };
 
 const ProfitTooltip = ({ active, payload, label, coordinate }: any) => {
-    if (active && payload && payload.length) {
+    if (active && payload && payload.length && coordinate) {
         const data = payload[0].payload;
-        
-        if (!coordinate) return null;
+        const { x, y } = coordinate;
 
         return (
-            <div className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96 z-50">
+            <div 
+                className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96 z-50"
+                style={{
+                    position: 'absolute',
+                    left: x,
+                    top: y,
+                    transform: 'translateX(-50%) translateY(-100%)', // Mueve el tooltip hacia arriba
+                    pointerEvents: 'none',
+                    paddingBottom: '10px' // Espacio para que no se pegue al cursor
+                }}
+            >
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
                 <div className="p-3 flex justify-between items-center text-center border-b border-slate-700 text-xs">
                     <div className="flex-1 text-left px-2">
@@ -474,7 +483,7 @@ export default function DashboardProPage() {
     
     const handleChartMouseMove = (e: any) => {
         if (e && e.activeTooltipIndex !== undefined && data?.charts?.mostProfitable) {
-            const y = e.chartY - 150; 
+            const y = e.chartY - 10;
             const x = e.chartX;
             
             setTooltipPosition({ x, y });
@@ -628,20 +637,14 @@ export default function DashboardProPage() {
                                         data={data.charts.mostProfitable} 
                                         layout="vertical"
                                         margin={{ left: 0, right: 20 }}
-                                        onMouseMove={handleChartMouseMove}
-                                        onMouseLeave={() => setTooltipPosition(null)}
                                       >
                                         <CartesianGrid horizontal={false} strokeDasharray="3 3" />
                                         <XAxis type="number" hide />
                                         <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} width={120} tickFormatter={(value) => truncateText(value, 15)} />
                                         <Tooltip
-                                            wrapperStyle={{ zIndex: 1000, pointerEvents: 'none', position: 'absolute', top: tooltipPosition?.y, left: tooltipPosition?.x, transform: 'translateX(-50%) translateY(-100%)' }}
-                                            cursor={{ fill: 'rgba(100, 116, 139, 0.1)' }}
                                             content={<ProfitTooltip />}
+                                            cursor={{fill: 'rgba(100, 116, 139, 0.1)'}}
                                             isAnimationActive={false}
-                                            allowEscapeViewBox={{ x: true, y: true }}
-                                            offset={20}
-                                            position={tooltipPosition || undefined}
                                         />
                                         <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={[0, 4, 4, 0]}>
                                            <LabelList
