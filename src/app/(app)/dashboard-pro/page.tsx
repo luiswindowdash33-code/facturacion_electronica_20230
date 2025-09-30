@@ -335,6 +335,51 @@ const CategoryTooltip = ({ active, payload }: any) => {
   return null;
 };
 
+const ProfitTooltip = ({ active, payload }: any) => {
+    if (active && payload && payload.length) {
+        const data = payload[0].payload;
+        
+        const tickInterval = data.trendData.length > 10 ? Math.floor(data.trendData.length / 5) : 1;
+
+        return (
+            <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-lg w-80">
+                <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
+                <div className="p-3 grid grid-cols-2 gap-x-4 gap-y-1">
+                    <span className="font-semibold text-muted-foreground">Ganancia Total</span>
+                    <span className="font-bold text-right">{formatCurrency(data.Ganancia)}</span>
+                    <span className="font-semibold text-muted-foreground">Unidades Vendidas</span>
+                    <span className="font-bold text-right">{formatUnits(data.totalSold)}</span>
+                    <span className="font-semibold text-muted-foreground">Margen Promedio</span>
+                    <span className="font-bold text-right">{formatPercentage(data.avgMargin)}</span>
+                </div>
+                <div className="px-3 pb-3">
+                    <p className="text-xs text-muted-foreground mb-1">Tendencia de Ganancia</p>
+                     <ResponsiveContainer width="100%" height={80}>
+                        <AreaChart data={data.trendData} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
+                            <defs>
+                                <linearGradient id="profitTrendFill" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="5%" stopColor="hsl(var(--chart-1))" stopOpacity={0.3}/>
+                                    <stop offset="95%" stopColor="hsl(var(--chart-1))" stopOpacity={0}/>
+                                </linearGradient>
+                            </defs>
+                            <XAxis 
+                                dataKey="date" 
+                                hide 
+                                tickFormatter={(value, index) => (index % tickInterval === 0 ? value : '')}
+                                tick={{ fontSize: 10 }}
+                                axisLine={false}
+                                tickLine={false}
+                            />
+                            <Area type="monotone" dataKey="Ganancia" stroke="hsl(var(--chart-1))" fill="url(#profitTrendFill)" strokeWidth={2} />
+                        </AreaChart>
+                    </ResponsiveContainer>
+                </div>
+            </div>
+        );
+    }
+    return null;
+};
+
 
 export default function DashboardProPage() {
     const [period, setPeriod] = useState<string>('last_7_days');
@@ -560,21 +605,7 @@ export default function DashboardProPage() {
                                         <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} width={120} tickFormatter={(value) => truncateText(value, 15)} />
                                         <Tooltip 
                                             cursor={{fill: 'hsl(var(--muted))'}}
-                                            content={({ active, payload }) => {
-                                                if (active && payload && payload.length) {
-                                                    const data = payload[0].payload;
-                                                    return (
-                                                        <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-sm">
-                                                            <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
-                                                            <div className="p-3 grid grid-cols-2 gap-x-4 gap-y-1">
-                                                                <span className="font-semibold text-muted-foreground">Ganancia</span>
-                                                                <span className="font-bold text-right">{formatCurrency(data.Ganancia)}</span>
-                                                            </div>
-                                                        </div>
-                                                    );
-                                                }
-                                                return null;
-                                            }}
+                                            content={<ProfitTooltip />}
                                         />
                                         <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={4}>
                                            <LabelList

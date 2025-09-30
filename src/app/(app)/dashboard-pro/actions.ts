@@ -1,3 +1,4 @@
+
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
@@ -61,9 +62,9 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     
     const invoiceDateMap = new Map(allInvoices.map(inv => [inv.serie_correlativo, inv.fecha_emision]));
     const salesByDay: { [key: string]: { sales: number, profit: number } } = {};
-    const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number } } = {};
+    const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number, dailyProfit: { [date: string]: number } } } = {};
     
-    // CAMBIO: La estructura ahora contendrá el total y la lista de productos
+    // La estructura ahora contendrá el total y la lista de productos
     const salesByCategory: { [key: string]: { total: number; products: { name: string; quantity: number; revenue: number }[] } } = {};
 
 
@@ -83,13 +84,11 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             let costOfGoodsSold = 0;
             const productCategory = relatedProductsMap.get(detail.codigo_producto)?.category || 'Sin Categoría';
             
-            // CAMBIO: Inicializar la categoría con la nueva estructura
             if (!salesByCategory[productCategory]) {
                 salesByCategory[productCategory] = { total: 0, products: [] };
             }
             salesByCategory[productCategory].total += lineRevenue;
 
-            // CAMBIO: Añadir el producto al detalle de la categoría
             const existingProductIndex = salesByCategory[productCategory].products.findIndex(p => p.name === detail.descripcion_producto);
             if (existingProductIndex > -1) {
                 salesByCategory[productCategory].products[existingProductIndex].quantity += quantitySold;
@@ -102,12 +101,12 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
                 });
             }
 
-
             const relatedMovement = saleMovements.find(m => m.related_invoice === invoiceSerial && m.products?.code === detail.codigo_producto);
 
+            let profit = lineRevenue; // Default profit is revenue if no cost found
             if (relatedMovement && relatedMovement.costo_unitario_al_momento != null) {
                 costOfGoodsSold = (relatedMovement.costo_unitario_al_momento || 0) * quantitySold;
-                const profit = lineRevenue - costOfGoodsSold;
+                profit = lineRevenue - costOfGoodsSold;
                 salesByDay[day].profit += profit;
             }
 
@@ -118,12 +117,18 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
                     category: productCategory,
                     totalSold: 0, 
                     totalRevenue: 0, 
-                    totalCost: 0 
+                    totalCost: 0,
+                    dailyProfit: {}
                 };
             }
             productAnalysis[analysisKey].totalRevenue += lineRevenue;
             productAnalysis[analysisKey].totalCost += costOfGoodsSold;
             productAnalysis[analysisKey].totalSold += quantitySold;
+            
+            if (!productAnalysis[analysisKey].dailyProfit[day]) {
+                productAnalysis[analysisKey].dailyProfit[day] = 0;
+            }
+            productAnalysis[analysisKey].dailyProfit[day] += profit;
         }
     }
     
@@ -133,7 +138,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         
         const { data: ncMovements, error: ncMovementsError } = await supabase
             .from('inventory_movements')
-            .select('costo_unitario_al_momento, quantity, products(category)')
+            .select('costo_unitario_al_momento, quantity, products(category, code, description)')
             .eq('related_invoice', nc.serie_correlativo)
             .eq('movement_type', 'devolucion');
 
@@ -142,6 +147,18 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
              for (const mov of ncMovements) {
                 const returnCost = (mov.costo_unitario_al_momento || 0) * mov.quantity;
                 costOfReturn += returnCost;
+                
+                const returnedProfit = mov.quantity * (mov.costo_unitario_al_momento || 0) - (nc.subtotal / ncMovements.length); // Simplified
+
+                if (mov.products) {
+                    const analysisKey = mov.products.code || `desc-${mov.products.description}`;
+                    if (productAnalysis[analysisKey]) {
+                         if (!productAnalysis[analysisKey].dailyProfit[day]) {
+                            productAnalysis[analysisKey].dailyProfit[day] = 0;
+                        }
+                        productAnalysis[analysisKey].dailyProfit[day] -= returnedProfit;
+                    }
+                }
 
                 // Restar del total de la categoría
                 const category = mov.products?.category || 'Sin Categoría';
@@ -165,11 +182,10 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const grossProfit = Object.values(salesByDay).reduce((sum, day) => sum + day.profit, 0);
     const profitMargin = totalSales > 0 ? (grossProfit / totalSales) * 100 : 0;
     
-    // CAMBIO: Formatear la salida para el gráfico, manteniendo los datos detallados.
     const processedCategories = Object.entries(salesByCategory).map(([name, data]) => ({
       name,
       value: data.total,
-      products: data.products.sort((a, b) => b.revenue - a.revenue), // Ordenar productos por ingreso
+      products: data.products.sort((a, b) => b.revenue - a.revenue),
     })).filter(cat => cat.value > 0).sort((a,b) => b.value - a.value);
 
     return {
@@ -257,12 +273,29 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
             });
             trendChartData = chartData;
         }
+        
+        const dateInterval = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
 
         const mostProfitableProducts = [...currentPeriodData.products]
             .sort((a, b) => b.grossProfit - a.grossProfit)
             .slice(0, topN)
             .filter(p => p.grossProfit > 0)
-            .map(p => ({ name: p.description, Ganancia: p.grossProfit }));
+            .map(p => {
+                const trend = dateInterval.map(day => {
+                     const formattedDay = format(day, 'yyyy-MM-dd');
+                     return {
+                        date: format(new Date(`${formattedDay}T00:00:00`), 'dd MMM'),
+                        Ganancia: p.dailyProfit[formattedDay] || 0,
+                     };
+                });
+                return { 
+                    name: p.description, 
+                    Ganancia: p.grossProfit, 
+                    trendData: trend,
+                    totalSold: p.totalSold,
+                    avgMargin: p.totalRevenue > 0 ? ((p.totalRevenue - p.totalCost) / p.totalRevenue) * 100 : 0
+                }
+            });
 
         let productsQuery = supabase.from('products').select('id, description, stock, costo_unitario');
         if (tienda_id) {
