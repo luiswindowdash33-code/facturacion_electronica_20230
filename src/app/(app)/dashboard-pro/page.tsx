@@ -339,23 +339,10 @@ const CategoryTooltip = ({ active, payload }: any) => {
 const ProfitTooltip = ({ active, payload, coordinate }: any) => {
     if (active && payload && payload.length) {
         const data = payload[0].payload;
-        const tooltipWidth = 384; // w-96
-        let finalX = coordinate.x + 20; // Offset to the right
-        
-        // Prevent tooltip from going off the right edge of the screen
-        if (finalX + tooltipWidth > window.innerWidth) {
-            finalX = coordinate.x - tooltipWidth - 20; // Show on the left
-        }
 
         return (
             <div
                 className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96 z-50 pointer-events-none"
-                style={{
-                    position: 'absolute',
-                    top: `${coordinate.y}px`,
-                    left: `${finalX}px`,
-                    transform: 'translateY(-50%)', // Center vertically relative to cursor
-                }}
             >
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
                 <div className="p-3 flex justify-between items-center text-center border-b border-slate-700 text-xs">
@@ -795,3 +782,4 @@ export default function DashboardProPage() {
     );
 }
 
+    
