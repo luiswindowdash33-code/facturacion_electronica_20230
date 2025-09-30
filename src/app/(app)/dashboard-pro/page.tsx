@@ -349,8 +349,6 @@ const ProfitTooltip = ({ active, payload }: any) => {
                     <span className="font-bold text-right">{formatCurrency(data.Ganancia)}</span>
                     <span className="font-semibold text-muted-foreground">Unidades Vendidas</span>
                     <span className="font-bold text-right">{formatUnits(data.totalSold)}</span>
-                    <span className="font-semibold text-muted-foreground">Margen Promedio</span>
-                    <span className="font-bold text-right">{formatPercentage(data.avgMargin)}</span>
                 </div>
                 <div className="px-3 pb-3">
                     <p className="text-xs text-muted-foreground mb-1">Evolución de Ganancia en el Período</p>
@@ -769,5 +767,7 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+    
 
     

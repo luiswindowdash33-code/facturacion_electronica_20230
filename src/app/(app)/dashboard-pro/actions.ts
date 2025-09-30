@@ -292,8 +292,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
                     name: p.description, 
                     Ganancia: p.grossProfit, 
                     trendData: trend,
-                    totalSold: p.totalSold,
-                    avgMargin: p.totalRevenue > 0 ? ((p.totalRevenue - p.totalCost) / p.totalRevenue) * 100 : 0
+                    totalSold: p.totalSold
                 }
             });
 
@@ -342,5 +341,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         throw error;
     }
 }
+
+    
 
     
