@@ -474,8 +474,7 @@ export default function DashboardProPage() {
     
     const handleChartMouseMove = (e: any) => {
         if (e && e.activeTooltipIndex !== undefined && data?.charts?.mostProfitable) {
-            // Posiciona el tooltip siempre arriba de la barra
-            const y = e.chartY - 150; // Ajusta este valor para subir o bajar el tooltip
+            const y = e.chartY - 150; 
             const x = e.chartX;
             
             setTooltipPosition({ x, y });
@@ -636,7 +635,7 @@ export default function DashboardProPage() {
                                         <XAxis type="number" hide />
                                         <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} width={120} tickFormatter={(value) => truncateText(value, 15)} />
                                         <Tooltip
-                                            wrapperStyle={{ zIndex: 1000, pointerEvents: 'none' }}
+                                            wrapperStyle={{ zIndex: 1000, pointerEvents: 'none', position: 'absolute', top: tooltipPosition?.y, left: tooltipPosition?.x, transform: 'translateX(-50%) translateY(-100%)' }}
                                             cursor={{ fill: 'rgba(100, 116, 139, 0.1)' }}
                                             content={<ProfitTooltip />}
                                             isAnimationActive={false}
