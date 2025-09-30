@@ -342,16 +342,16 @@ const ProfitTooltip = ({ active, payload, coordinate }: any) => {
 
         return (
             <div
-                className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96 z-50 pointer-events-none"
+                className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96 z-50"
             >
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
-                <div className="p-3 flex justify-between items-center text-center border-b border-slate-700 text-xs">
-                    <div className="flex-1">
+                <div className="p-3 flex justify-around items-center text-center border-b border-slate-700 text-xs">
+                    <div>
                         <span className="font-semibold text-slate-400 uppercase">Ganancia Total:</span>
                         <p className="font-bold text-lg text-lime-400">{formatCurrency(data.Ganancia)}</p>
                     </div>
-                    <div className="w-px h-8 bg-slate-700 mx-2"></div>
-                    <div className="flex-1">
+                    <div className="w-px h-8 bg-slate-700"></div>
+                    <div>
                         <span className="font-semibold text-slate-400 uppercase">Cant. Vendidas:</span>
                         <p className="font-bold text-lg text-lime-400">{formatUnits(data.totalSold)}</p>
                     </div>
