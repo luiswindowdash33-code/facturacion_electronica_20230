@@ -343,13 +343,12 @@ const ProfitTooltip = ({ active, payload }: any) => {
             <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-lg w-96">
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
                 <div className="p-3 flex justify-around items-center text-center border-b">
-                    <div>
-                      <span className="text-xs font-semibold text-muted-foreground uppercase">Ganancia Total</span>
-                      <p className="font-bold text-lg">{formatCurrency(data.Ganancia)}</p>
-                    </div>
-                     <div>
-                      <span className="text-xs font-semibold text-muted-foreground uppercase">Cant. Vendidas</span>
-                      <p className="font-bold text-lg">{formatUnits(data.totalSold)}</p>
+                     <div className="flex items-center gap-4 text-xs">
+                        <span className="font-semibold text-muted-foreground uppercase">Ganancia Total:</span>
+                        <span className="font-bold text-base">{formatCurrency(data.Ganancia)}</span>
+                        <span className="mx-2 text-muted-foreground">/</span>
+                        <span className="font-semibold text-muted-foreground uppercase">Cant. Vendidas:</span>
+                        <span className="font-bold text-base">{formatUnits(data.totalSold)}</span>
                     </div>
                 </div>
                 <div className="p-3 h-64">
@@ -776,5 +775,7 @@ export default function DashboardProPage() {
     );
 }
 
+
+    
 
     
