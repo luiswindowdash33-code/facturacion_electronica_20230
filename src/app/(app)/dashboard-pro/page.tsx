@@ -340,17 +340,20 @@ const ProfitTooltip = ({ active, payload }: any) => {
         const data = payload[0].payload;
         
         return (
-            <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-lg w-80">
+            <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-lg w-96">
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
-                <div className="p-3 grid grid-cols-2 gap-x-4 gap-y-1">
-                    <span className="font-semibold text-muted-foreground">Ganancia Total</span>
-                    <span className="font-bold text-right">{formatCurrency(data.Ganancia)}</span>
-                    <span className="font-semibold text-muted-foreground">Unidades Vendidas</span>
-                    <span className="font-bold text-right">{formatUnits(data.totalSold)}</span>
+                <div className="p-3 grid grid-cols-2 gap-x-4 gap-y-1 border-b">
+                    <div>
+                      <span className="font-semibold text-muted-foreground">Ganancia Total</span>
+                      <p className="font-bold text-lg">{formatCurrency(data.Ganancia)}</p>
+                    </div>
+                     <div>
+                      <span className="font-semibold text-muted-foreground">Cant. Vendidas</span>
+                      <p className="font-bold text-lg">{formatUnits(data.totalSold)}</p>
+                    </div>
                 </div>
-                <div className="px-3 pb-3">
-                    <p className="text-xs text-muted-foreground mb-2">Ganancia por Mes (Año Actual)</p>
-                     <ResponsiveContainer width="100%" height={150}>
+                <div className="p-3 h-64">
+                     <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={data.monthlyProfitData} margin={{ top: 20, right: 10, left: -20, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} />
                             <XAxis 
@@ -378,8 +381,8 @@ const ProfitTooltip = ({ active, payload }: any) => {
                                     dataKey="Ganancia"
                                     position="top"
                                     offset={4}
-                                    className="fill-foreground"
-                                    fontSize={9}
+                                    className="fill-foreground font-semibold"
+                                    fontSize={12}
                                     formatter={(value: number) => value > 0 ? formatCurrency(value) : ''}
                                 />
                             </Bar>
@@ -610,7 +613,7 @@ export default function DashboardProPage() {
                                     <BarChart 
                                         data={data.charts.mostProfitable} 
                                         layout="vertical"
-                                        margin={{ top: 5, right: 30, left: -20, bottom: 5 }}
+                                        margin={{ left: -20 }}
                                       >
                                         <CartesianGrid horizontal={false} strokeDasharray="3 3" />
                                         <XAxis type="number" hide />
@@ -668,7 +671,7 @@ export default function DashboardProPage() {
                                             <BarChart 
                                               data={data.charts.lowStock} 
                                               layout="vertical"
-                                              margin={{ top: 5, right: 30, left: -20, bottom: 5 }}
+                                              margin={{ left: -20 }}
                                             >
                                                 <CartesianGrid horizontal={false} strokeDasharray="3 3" />
                                                 <XAxis type="number" dataKey="Stock" hide />
@@ -728,7 +731,7 @@ export default function DashboardProPage() {
                                             <BarChart 
                                               data={data.charts.noMovement} 
                                               layout="vertical"
-                                              margin={{ top: 5, right: 30, left: -20, bottom: 5 }}
+                                              margin={{ left: -20 }}
                                             >
                                                 <CartesianGrid horizontal={false} strokeDasharray="3 3"/>
                                                 <XAxis type="number" dataKey="value" hide />
