@@ -357,7 +357,6 @@ const ProfitTooltip = ({ active, payload }: any) => {
                             <CartesianGrid strokeDasharray="3 3" vertical={false} />
                             <XAxis 
                                 dataKey="date" 
-                                tickFormatter={(value, index) => (index % tickInterval === 0 ? value : '')}
                                 tick={{ fontSize: 10 }}
                                 axisLine={false}
                                 tickLine={false}
@@ -768,5 +767,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
-    
