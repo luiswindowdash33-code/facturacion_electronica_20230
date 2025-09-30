@@ -565,8 +565,8 @@ export default function DashboardProPage() {
                                                     const data = payload[0].payload;
                                                     return (
                                                         <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-sm">
-                                                            <div className="bg-blue-600 p-2 text-white font-bold">{data.name}</div>
-                                                            <div className="p-2">
+                                                            <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
+                                                            <div className="p-3">
                                                                 <span className="font-semibold">Ganancia: </span>
                                                                 <span className="font-bold">{formatCurrency(data.Ganancia)}</span>
                                                             </div>
@@ -580,7 +580,7 @@ export default function DashboardProPage() {
                                            <LabelList
                                                 dataKey="name"
                                                 position="insideLeft"
-                                                offset={10}
+                                                offset={8}
                                                 className="fill-white font-semibold"
                                                 formatter={(value: string) => truncateText(value, 20)}
                                             />
@@ -588,7 +588,7 @@ export default function DashboardProPage() {
                                                 dataKey="Ganancia"
                                                 position="right"
                                                 offset={8}
-                                                className="fill-foreground font-bold"
+                                                className="fill-foreground font-semibold"
                                                 formatter={(value: number) => formatCurrency(value)}
                                             />
                                         </Bar>
@@ -644,8 +644,8 @@ export default function DashboardProPage() {
                                                             const data = payload[0].payload;
                                                             return (
                                                                 <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-sm">
-                                                                    <div className="bg-blue-600 p-2 text-white font-bold">{data.name}</div>
-                                                                    <div className="p-2">
+                                                                    <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
+                                                                    <div className="p-3">
                                                                         <span className="font-semibold">Stock: </span>
                                                                         <span className="font-bold">{formatUnits(data.Stock)}</span>
                                                                     </div>
@@ -659,7 +659,7 @@ export default function DashboardProPage() {
                                                     <LabelList
                                                         dataKey="name"
                                                         position="insideLeft"
-                                                        offset={10}
+                                                        offset={8}
                                                         className="fill-white font-semibold"
                                                         formatter={(value: string) => truncateText(value, 20)}
                                                     />
@@ -667,7 +667,7 @@ export default function DashboardProPage() {
                                                         dataKey="Stock"
                                                         position="right"
                                                         offset={8}
-                                                        className="fill-foreground font-bold"
+                                                        className="fill-foreground font-semibold"
                                                         formatter={(value: number) => formatUnits(value)}
                                                     />
                                                 </Bar>
@@ -711,8 +711,8 @@ export default function DashboardProPage() {
                                                             const data = payload[0].payload;
                                                             return (
                                                                 <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-sm">
-                                                                    <div className="bg-blue-600 p-2 text-white font-bold">{data.name}</div>
-                                                                    <div className="p-2">
+                                                                    <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
+                                                                    <div className="p-3">
                                                                         <span className="font-semibold">Stock: </span>
                                                                         <span className="font-bold">{formatUnits(data.value)}</span>
                                                                     </div>
@@ -726,7 +726,7 @@ export default function DashboardProPage() {
                                                     <LabelList
                                                         dataKey="name"
                                                         position="insideLeft"
-                                                        offset={10}
+                                                        offset={8}
                                                         className="fill-white font-semibold"
                                                         formatter={(value: string) => truncateText(value, 20)}
                                                     />
@@ -734,7 +734,7 @@ export default function DashboardProPage() {
                                                         dataKey="value"
                                                         position="right"
                                                         offset={8}
-                                                        className="fill-foreground font-bold"
+                                                        className="fill-foreground font-semibold"
                                                         formatter={(value: number) => formatUnits(value)}
                                                     />
                                                 </Bar>
