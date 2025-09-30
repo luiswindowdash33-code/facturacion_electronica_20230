@@ -474,18 +474,9 @@ export default function DashboardProPage() {
     
     const handleChartMouseMove = (e: any) => {
         if (e && e.activeTooltipIndex !== undefined && data?.charts?.mostProfitable) {
-            const index = e.activeTooltipIndex;
-            const chartData = data.charts.mostProfitable;
-            const isLastBar = index === chartData.length - 1;
-
-            let x = e.chartX + 20; 
-            let y = e.chartY;
-
-            if (isLastBar) {
-                y = e.chartY - 150; 
-            } else {
-                y = e.chartY - 20;
-            }
+            // Posiciona el tooltip siempre arriba de la barra, pero al costado del cursor
+            const y = e.chartY - 150; // Ajusta este valor para subir o bajar el tooltip
+            const x = e.chartX + 20;
             
             setTooltipPosition({ x, y });
         }
