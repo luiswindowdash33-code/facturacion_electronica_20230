@@ -54,7 +54,7 @@ const ProfitTooltip = ({ active, payload, label, coordinate }: any) => {
         if (!coordinate) return null;
 
         return (
-            <div className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96">
+            <div className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96 z-50">
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
                 <div className="p-3 flex justify-between items-center text-center border-b border-slate-700 text-xs">
                     <div className="flex-1 text-left px-2">
@@ -473,20 +473,22 @@ export default function DashboardProPage() {
     }, [data]);
     
     const handleChartMouseMove = (e: any) => {
-      if (e && e.activeTooltipIndex !== undefined && data?.charts?.mostProfitable) {
-        const index = e.activeTooltipIndex;
-        const chartData = data.charts.mostProfitable;
-        const isLastBar = index === chartData.length - 1;
-        
-        let x = e.chartX + 20; // Default position to the right
-        let y = e.chartY;
+        if (e && e.activeTooltipIndex !== undefined && data?.charts?.mostProfitable) {
+            const index = e.activeTooltipIndex;
+            const chartData = data.charts.mostProfitable;
+            const isLastBar = index === chartData.length - 1;
 
-        if (isLastBar) {
-            y = e.chartY - 150; // Move up for the last bar
+            let x = e.chartX + 20; 
+            let y = e.chartY;
+
+            if (isLastBar) {
+                y = e.chartY - 150; 
+            } else {
+                y = e.chartY - 20;
+            }
+            
+            setTooltipPosition({ x, y });
         }
-        
-        setTooltipPosition({ x, y });
-      }
     };
 
 
