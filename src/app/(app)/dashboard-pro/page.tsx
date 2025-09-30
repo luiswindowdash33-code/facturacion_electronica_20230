@@ -375,7 +375,7 @@ const CategoryTooltip = ({ active, payload }: any) => {
     
     return (
       <div className="overflow-hidden rounded-lg border bg-background shadow-lg max-w-sm">
-        <div className="bg-black p-2 text-center text-white font-bold text-xs">
+        <div className="p-2 text-center font-bold text-xs">
           Ventas en {data.name}
         </div>
         <div className="p-2 space-y-2">
@@ -413,7 +413,7 @@ const CategoryTooltip = ({ active, payload }: any) => {
 
 function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: boolean }) {
     const [currentPage, setCurrentPage] = useState(1);
-    const itemsPerPage = 5;
+    const itemsPerPage = 7;
 
     if (isLoading) {
         return <div className="h-[450px] flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
@@ -425,11 +425,15 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
     const { products, summary, recommendations } = analysis;
     const totalPages = Math.ceil(products.length / itemsPerPage);
     const paginatedProducts = products.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
-    const topSeller = products[0]?.unitsSold || 0;
+    
+    const topSeller = useMemo(() => {
+        if (products.length === 0) return 0;
+        return Math.max(...products.map((p: any) => p.unitsSold));
+    }, [products]);
 
-    const getProgressColor = (value: number) => {
-        if (value > 66) return 'bg-green-500';
-        if (value > 33) return 'bg-yellow-500';
+    const getProgressColor = (rate: number) => {
+        if (rate > 1.5) return 'bg-green-500';
+        if (rate > 0.5) return 'bg-yellow-500';
         return 'bg-red-500';
     }
 
@@ -469,14 +473,14 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
                               const progress = topSeller > 0 ? (p.unitsSold / topSeller) * 100 : 0;
                               return (
                                   <TableRow key={p.id}>
-                                      <TableCell className="font-medium">{p.name}</TableCell>
-                                      <TableCell className="text-center">{p.unitsSold}</TableCell>
-                                      <TableCell><Progress value={progress} indicatorClassName={getProgressColor(progress)} /></TableCell>
-                                      <TableCell className="text-right">{formatCurrency(p.totalRevenue)}</TableCell>
-                                      <TableCell className="text-center font-bold">{p.rotationRate.toFixed(1)}x</TableCell>
-                                      <TableCell className="text-right font-medium text-green-600">{formatCurrency(p.grossMargin)}</TableCell>
-                                      <TableCell className="text-center">{p.inventoryDays}</TableCell>
-                                      <TableCell className={cn("text-center font-semibold flex items-center justify-center gap-1", p.trend >= 0 ? "text-green-600" : "text-red-600")}>
+                                      <TableCell className="font-medium py-2">{p.name}</TableCell>
+                                      <TableCell className="text-center py-2">{p.unitsSold}</TableCell>
+                                      <TableCell className="py-2"><Progress value={progress} indicatorClassName={getProgressColor(p.rotationRate)} /></TableCell>
+                                      <TableCell className="text-right py-2">{formatCurrency(p.totalRevenue)}</TableCell>
+                                      <TableCell className="text-center font-bold py-2">{p.rotationRate.toFixed(1)}x</TableCell>
+                                      <TableCell className="text-right font-medium text-green-600 py-2">{formatCurrency(p.grossMargin)}</TableCell>
+                                      <TableCell className="text-center py-2">{p.inventoryDays}</TableCell>
+                                      <TableCell className={cn("text-center font-semibold flex items-center justify-center gap-1 py-2", p.trend >= 0 ? "text-green-600" : "text-red-600")}>
                                           {p.trend >= 0 ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
                                           {p.trend.toFixed(0)}%
                                       </TableCell>
@@ -679,7 +683,7 @@ export default function DashboardProPage() {
                                                     <Tooltip
                                                         cursor={false}
                                                         content={<CategoryTooltip />}
-                                                        position={{ y: -150 }}
+                                                        position={{ y: -180 }}
                                                     />
                                                     <Pie
                                                         data={data.charts.byCategory}
@@ -738,5 +742,6 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
 
 
