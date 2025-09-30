@@ -2,7 +2,7 @@
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
-import { startOfDay, endOfDay, subDays, format, eachDayOfInterval, differenceInDays, startOfYear, endOfYear, getYear, parseISO, startOfMonth, endOfMonth, eachMonthOfInterval, getMonth, addMonths } from 'date-fns';
+import { startOfDay, endOfDay, subDays, format, eachDayOfInterval, differenceInDays, startOfYear, endOfYear, getMonth, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: Date }, tienda_id?: number) {
@@ -267,7 +267,6 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
             });
         }
         
-        // --- ROTATION ANALYSIS ---
         let productsQuery = supabase.from('products').select('id, code, description, stock');
         if (tienda_id) { productsQuery = productsQuery.eq('tienda_id', tienda_id); }
         const { data: allProducts, error: productsError } = await productsQuery;
@@ -284,42 +283,39 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         const rotationProducts = [];
         for (const product of allProducts) {
             const currentSales = currentPeriodData.products.find(p => p.description === product.description);
-            if (!currentSales || currentSales.totalSold <= 0) continue;
+            const unitsSold = currentSales?.totalSold ?? 0;
 
-            // Stock promedio (método diario)
             const dailyStocks: number[] = [];
             for (const day of eachDayOfInterval({ start: dateRange.from, end: dateRange.to })) {
                 const endOfDayISO = endOfDay(day).toISOString();
                 const lastMovementOfDay = allMovements.slice().reverse().find(m => m.product_id === product.id && m.created_at <= endOfDayISO);
-                dailyStocks.push(lastMovementOfDay?.stock_after_movement ?? 0);
+                dailyStocks.push(lastMovementOfDay?.stock_after_movement ?? product.stock ?? 0);
             }
-            const avgStock = dailyStocks.reduce((a, b) => a + b, 0) / dailyStocks.length;
+            const avgStock = dailyStocks.length > 0 ? dailyStocks.reduce((a, b) => a + b, 0) / dailyStocks.length : 0;
             
-            const rotationRate = avgStock > 0 ? currentSales.totalSold / avgStock : Infinity;
+            const rotationRate = avgStock > 0 ? unitsSold / avgStock : (unitsSold > 0 ? Infinity : 0);
             
-            const dailyAvgSales = currentSales.totalSold / daysDifference;
+            const dailyAvgSales = unitsSold / daysDifference;
             const inventoryDays = dailyAvgSales > 0 ? (product.stock || 0) / dailyAvgSales : Infinity;
 
             const previousSales = previousPeriodData.products.find(p => p.description === product.description);
-            const trend = calculateComparison(currentSales.totalRevenue, previousSales?.totalRevenue ?? 0);
+            const trend = calculateComparison(currentSales?.totalRevenue ?? 0, previousSales?.totalRevenue ?? 0);
             
             rotationProducts.push({
                 id: product.id,
                 name: product.description,
-                unitsSold: currentSales.totalSold,
-                totalRevenue: currentSales.totalRevenue,
+                unitsSold: unitsSold,
+                totalRevenue: currentSales?.totalRevenue ?? 0,
                 rotationRate,
-                grossMargin: currentSales.grossProfit,
+                grossMargin: currentSales?.grossProfit ?? 0,
                 inventoryDays: isFinite(inventoryDays) ? Math.round(inventoryDays) : '∞',
                 trend,
             });
         }
-
-        rotationProducts.sort((a,b) => b.rotationRate - a.rotationRate);
         
         const rotationSummary = {
-          highestRotationProduct: rotationProducts[0]?.name || '-',
-          highestRotationValue: rotationProducts[0]?.rotationRate.toFixed(1) || '0',
+          highestRotationProduct: [...rotationProducts].sort((a,b) => b.rotationRate - a.rotationRate)[0]?.name || '-',
+          highestRotationValue: [...rotationProducts].sort((a,b) => b.rotationRate - a.rotationRate)[0]?.rotationRate.toFixed(1) || '0',
           mostProfitableProduct: [...rotationProducts].sort((a,b) => b.grossMargin - a.grossMargin)[0]?.name || '-',
           mostProfitableValue: [...rotationProducts].sort((a,b) => b.grossMargin - a.grossMargin)[0]?.grossMargin || 0,
           slowestRotationProduct: [...rotationProducts].sort((a,b) => a.rotationRate - b.rotationRate)[0]?.name || '-',
@@ -329,19 +325,19 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         };
 
         const recommendations = [];
-        const topRotator = rotationProducts[0];
-        if (topRotator && topRotator.inventoryDays < 7) {
+        const topRotator = rotationProducts.sort((a,b) => b.rotationRate - a.rotationRate)[0];
+        if (topRotator && isFinite(topRotator.inventoryDays) && topRotator.inventoryDays < 7 && topRotator.rotationRate > 1) {
             recommendations.push({ type: 'opportunity', title: 'Aumentar Stock', description: `Considera comprar más de "${topRotator.name}". Se está vendiendo muy rápido (${topRotator.rotationRate.toFixed(1)}x) y podrías quedarte sin inventario.` });
         }
 
-        const slowMover = rotationProducts.find(p => p.rotationRate < 0.5 && p.inventoryDays > 45);
+        const slowMover = rotationProducts.sort((a, b) => a.rotationRate - b.rotationRate).find(p => p.rotationRate < 0.5 && isFinite(p.inventoryDays) && p.inventoryDays > 45);
         if (slowMover) {
             recommendations.push({ type: 'risk', title: 'Lanzar Promoción', description: `"${slowMover.name}" tiene una rotación muy baja y más de ${slowMover.inventoryDays} días de stock. Lanza una oferta para moverlo.` });
         }
         
-        const lowMarginHighVolume = rotationProducts.find(p => p.unitsSold > (allProducts.reduce((s, pr) => s + (pr.stock || 0), 0) / allProducts.length) && (p.grossMargin / p.totalRevenue) < 0.15);
+        const lowMarginHighVolume = rotationProducts.find(p => p.unitsSold > 0 && p.totalRevenue > 0 && (p.grossMargin / p.totalRevenue) < 0.15 && p.rotationRate > 1);
         if (lowMarginHighVolume) {
-             recommendations.push({ type: 'optimization', title: 'Revisar Margen', description: `"${lowMarginHighVolume.name}" es muy popular pero su margen es bajo. Revisa su costo o ajusta el precio de venta.` });
+             recommendations.push({ type: 'optimization', title: 'Revisar Margen', description: `"${lowMarginHighVolume.name}" es popular pero su margen es bajo. Revisa su costo o ajusta el precio de venta.` });
         }
         
         return { 
@@ -361,3 +357,5 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         throw error;
     }
 }
+
+    

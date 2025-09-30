@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse, Store, ShoppingCart, Target, AlertCircle, ThumbsUp, CheckCircle } from "lucide-react";
+import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse, Store, ShoppingCart, Target, AlertCircle, ThumbsUp, CheckCircle, ChevronDown, Rocket, Turtle, Banknote } from "lucide-react";
 import { format, subDays, startOfYear, endOfYear, getYear, parseISO } from "date-fns";
 import { es } from 'date-fns/locale';
 import { Area, AreaChart, Bar, BarChart, Line, LineChart, Tooltip, XAxis, YAxis, ResponsiveContainer, CartesianGrid, Legend, LabelList, Pie, PieChart, Cell } from 'recharts';
@@ -24,6 +24,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Progress } from '@/components/ui/progress';
 import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext } from '@/components/ui/pagination';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -375,8 +376,8 @@ const CategoryTooltip = ({ active, payload }: any) => {
     
     return (
       <div className="overflow-hidden rounded-lg border bg-background shadow-lg max-w-sm">
-        <div className="p-2 text-center font-bold text-xs">
-          Ventas en {data.name}
+        <div className="p-2 text-center font-bold text-xs border-b">
+          {data.name}
         </div>
         <div className="p-2 space-y-2">
             <div className="flex justify-between font-bold text-base">
@@ -411,8 +412,11 @@ const CategoryTooltip = ({ active, payload }: any) => {
   return null;
 };
 
+type SortKey = "rotationRate" | "grossMargin" | "unitsSold" | "inventoryDays" | "default";
+
 function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: boolean }) {
     const [currentPage, setCurrentPage] = useState(1);
+    const [sortKey, setSortKey] = useState<SortKey>('default');
     const itemsPerPage = 7;
 
     if (isLoading) {
@@ -423,8 +427,29 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
     }
 
     const { products, summary, recommendations } = analysis;
-    const totalPages = Math.ceil(products.length / itemsPerPage);
-    const paginatedProducts = products.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+    const sortedProducts = useMemo(() => {
+        const prods = [...products];
+        switch (sortKey) {
+            case 'rotationRate':
+                return prods.sort((a,b) => b.rotationRate - a.rotationRate);
+            case 'grossMargin':
+                return prods.sort((a,b) => b.grossMargin - a.grossMargin);
+            case 'unitsSold':
+                return prods.sort((a,b) => b.unitsSold - a.unitsSold);
+            case 'inventoryDays': // Slowest movers
+                return prods.sort((a, b) => {
+                    const daysA = isFinite(a.inventoryDays) ? a.inventoryDays : -1;
+                    const daysB = isFinite(b.inventoryDays) ? b.inventoryDays : -1;
+                    return daysB - daysA;
+                });
+            default:
+                 return prods.sort((a,b) => b.rotationRate - a.rotationRate);
+        }
+    }, [products, sortKey]);
+
+    const totalPages = Math.ceil(sortedProducts.length / itemsPerPage);
+    const paginatedProducts = sortedProducts.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
     
     const topSeller = useMemo(() => {
         if (products.length === 0) return 0;
@@ -438,9 +463,9 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
     }
 
     const summaryItems = [
-      { icon: Target, label: "Mayor Rotación", value: summary.highestRotationProduct, subValue: `${summary.highestRotationValue}x`, color: "text-green-600" },
-      { icon: DollarSign, label: "Más Rentable", value: summary.mostProfitableProduct, subValue: formatCurrency(summary.mostProfitableValue), color: "text-blue-600" },
-      { icon: TrendingDown, label: "Más Lento", value: summary.slowestRotationProduct, subValue: `${summary.slowestRotationValue}x`, color: "text-red-600" },
+      { icon: Rocket, label: "Mayor Rotación", value: summary.highestRotationProduct, subValue: `${summary.highestRotationValue}x`, color: "text-green-600" },
+      { icon: Banknote, label: "Más Rentable", value: summary.mostProfitableProduct, subValue: formatCurrency(summary.mostProfitableValue), color: "text-blue-600" },
+      { icon: Turtle, label: "Más Lento", value: summary.slowestRotationProduct, subValue: `${summary.slowestRotationValue}x`, color: "text-red-600" },
       { icon: Warehouse, label: "Exceso de Stock", value: summary.excessStockProduct, subValue: `${summary.excessStockDays} días`, color: "text-amber-600" },
     ];
     
@@ -453,7 +478,23 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
     return (
         <div className="space-y-6">
             <div>
-              <CardTitle>🔥 Top Productos por Rotación</CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle>🔥 Top Productos por Rotación</CardTitle>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm">
+                      Vistas Rápidas
+                      <ChevronDown className="ml-2 h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => setSortKey('default')}>Ver Todos (por Rotación)</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSortKey('grossMargin')}>🏆 Los Más Rentables</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSortKey('unitsSold')}>🚀 Los Más Vendidos</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSortKey('inventoryDays')}>📦 Con Exceso de Stock</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
               <div className="overflow-x-auto mt-4">
                   <Table>
                       <TableHeader>
@@ -473,14 +514,14 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
                               const progress = topSeller > 0 ? (p.unitsSold / topSeller) * 100 : 0;
                               return (
                                   <TableRow key={p.id}>
-                                      <TableCell className="font-medium py-2">{p.name}</TableCell>
-                                      <TableCell className="text-center py-2">{p.unitsSold}</TableCell>
-                                      <TableCell className="py-2"><Progress value={progress} indicatorClassName={getProgressColor(p.rotationRate)} /></TableCell>
-                                      <TableCell className="text-right py-2">{formatCurrency(p.totalRevenue)}</TableCell>
-                                      <TableCell className="text-center font-bold py-2">{p.rotationRate.toFixed(1)}x</TableCell>
-                                      <TableCell className="text-right font-medium text-green-600 py-2">{formatCurrency(p.grossMargin)}</TableCell>
-                                      <TableCell className="text-center py-2">{p.inventoryDays}</TableCell>
-                                      <TableCell className={cn("text-center font-semibold flex items-center justify-center gap-1 py-2", p.trend >= 0 ? "text-green-600" : "text-red-600")}>
+                                      <TableCell className="font-medium py-1">{p.name}</TableCell>
+                                      <TableCell className="text-center py-1">{p.unitsSold}</TableCell>
+                                      <TableCell className="py-1"><Progress value={progress} indicatorClassName={getProgressColor(p.rotationRate)} /></TableCell>
+                                      <TableCell className="text-right py-1">{formatCurrency(p.totalRevenue)}</TableCell>
+                                      <TableCell className="text-center font-bold py-1">{isFinite(p.rotationRate) ? `${p.rotationRate.toFixed(1)}x` : 'N/A'}</TableCell>
+                                      <TableCell className="text-right font-medium text-green-600 py-1">{formatCurrency(p.grossMargin)}</TableCell>
+                                      <TableCell className="text-center py-1">{p.inventoryDays}</TableCell>
+                                      <TableCell className={cn("text-center font-semibold flex items-center justify-center gap-1 py-1", p.trend >= 0 ? "text-green-600" : "text-red-600")}>
                                           {p.trend >= 0 ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
                                           {p.trend.toFixed(0)}%
                                       </TableCell>
@@ -527,7 +568,7 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
             <div>
               <CardTitle>🚨 Acciones Recomendadas</CardTitle>
                 <div className="space-y-3 mt-4">
-                    {recommendations.map((rec: any, index: number) => (
+                    {recommendations.length > 0 ? recommendations.map((rec: any, index: number) => (
                         <Alert key={index} className="flex items-start gap-3">
                            {recommendationIcons[rec.type as keyof typeof recommendationIcons]}
                            <div>
@@ -535,7 +576,15 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
                             <AlertDescription>{rec.description}</AlertDescription>
                            </div>
                         </Alert>
-                    ))}
+                    )) : (
+                        <Alert variant="default" className="flex items-center gap-3 bg-green-50 border-green-200 text-green-800">
+                            <CheckCircle className="h-5 w-5 text-green-600"/>
+                            <div>
+                                <AlertTitle className="font-bold">¡Todo en Orden!</AlertTitle>
+                                <AlertDescription>No se han detectado oportunidades o riesgos críticos en este momento.</AlertDescription>
+                            </div>
+                        </Alert>
+                    )}
                 </div>
             </div>
         </div>
@@ -745,3 +794,6 @@ export default function DashboardProPage() {
 
 
 
+
+
+    
