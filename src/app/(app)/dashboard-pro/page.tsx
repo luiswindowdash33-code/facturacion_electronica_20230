@@ -553,7 +553,7 @@ export default function DashboardProPage() {
                                     <BarChart 
                                         data={data.charts.mostProfitable} 
                                         layout="vertical"
-                                        margin={{ top: 5, right: 30, left: 50, bottom: 5 }}
+                                        margin={{ top: 5, right: 30, left: 5, bottom: 5 }}
                                       >
                                         <CartesianGrid horizontal={false} strokeDasharray="3 3" />
                                         <XAxis type="number" hide />
@@ -625,7 +625,7 @@ export default function DashboardProPage() {
                                             <BarChart 
                                               data={data.charts.lowStock} 
                                               layout="vertical"
-                                              margin={{ top: 5, right: 30, left: 50, bottom: 5 }}
+                                              margin={{ top: 5, right: 30, left: 5, bottom: 5 }}
                                             >
                                                 <CartesianGrid horizontal={false} strokeDasharray="3 3" />
                                                 <XAxis type="number" dataKey="Stock" hide />
@@ -685,7 +685,7 @@ export default function DashboardProPage() {
                                             <BarChart 
                                               data={data.charts.noMovement} 
                                               layout="vertical"
-                                              margin={{ top: 5, right: 30, left: 50, bottom: 5 }}
+                                              margin={{ top: 5, right: 30, left: 5, bottom: 5 }}
                                             >
                                                 <CartesianGrid horizontal={false} strokeDasharray="3 3"/>
                                                 <XAxis type="number" dataKey="value" hide />
