@@ -341,7 +341,7 @@ const ProfitTooltip = ({ active, payload, coordinate }: any) => {
         const data = payload[0].payload;
         
         return (
-            <div className="overflow-hidden rounded-lg border bg-slate-900 text-sm shadow-lg w-96 z-50">
+            <div className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96 z-50">
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
                  <div className="p-3 flex justify-between items-center text-center border-b border-slate-700 text-xs">
                     <div className="flex-1">
@@ -615,15 +615,15 @@ export default function DashboardProPage() {
                                     <BarChart 
                                         data={data.charts.mostProfitable} 
                                         layout="vertical"
-                                        margin={{ left: 0 }}
+                                        margin={{ left: 0, right: 20 }}
                                       >
                                         <CartesianGrid horizontal={false} strokeDasharray="3 3" />
                                         <XAxis type="number" hide />
                                         <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} width={120} tickFormatter={(value) => truncateText(value, 15)} />
                                         <Tooltip 
-                                            cursor={{fill: 'hsl(var(--muted))'}}
+                                            cursor={{fill: 'rgba(100, 116, 139, 0.3)'}}
                                             content={<ProfitTooltip />}
-                                            position={{ x: 130, y: 0 }}
+                                            position={{ y: 0 }}
                                         />
                                         <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={[0, 4, 4, 0]}>
                                            <LabelList
