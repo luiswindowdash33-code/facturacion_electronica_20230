@@ -353,7 +353,7 @@ const ProfitTooltip = ({ active, payload }: any) => {
                 </div>
                 <div className="p-3 h-64">
                      <ResponsiveContainer width="100%" height={300}>
-                        <BarChart data={data.monthlyProfitData} margin={{ top: 20, right: 10, left: -20, bottom: 5 }}>
+                        <BarChart data={data.monthlyProfitData} margin={{ top: 20, right: 10, left: 0, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} />
                             <XAxis 
                                 dataKey="month" 
@@ -775,6 +775,8 @@ export default function DashboardProPage() {
     );
 }
 
+
+    
 
     
 
