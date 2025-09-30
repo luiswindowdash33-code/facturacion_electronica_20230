@@ -412,7 +412,7 @@ const CategoryTooltip = ({ active, payload }: any) => {
   return null;
 };
 
-type SortKey = "rotationRate" | "grossMargin" | "unitsSold" | "inventoryDays" | "default";
+type SortKey = "rotationRate" | "grossMargin" | "unitsSold" | "inventoryDays" | "default" | "slowest";
 
 function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: boolean }) {
     const [currentPage, setCurrentPage] = useState(1);
@@ -437,7 +437,9 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
                 return prods.sort((a,b) => b.grossMargin - a.grossMargin);
             case 'unitsSold':
                 return prods.sort((a,b) => b.unitsSold - a.unitsSold);
-            case 'inventoryDays': // Slowest movers
+            case 'slowest':
+                 return prods.sort((a, b) => a.rotationRate - b.rotationRate);
+            case 'inventoryDays':
                 return prods.sort((a, b) => {
                     const daysA = isFinite(a.inventoryDays) ? a.inventoryDays : -1;
                     const daysB = isFinite(b.inventoryDays) ? b.inventoryDays : -1;
@@ -491,6 +493,7 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
                     <DropdownMenuItem onSelect={() => setSortKey('default')}>Ver Todos (por Rotación)</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setSortKey('grossMargin')}>🏆 Los Más Rentables</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setSortKey('unitsSold')}>🚀 Los Más Vendidos</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSortKey('slowest')}>🐌 Los Más Lentos</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setSortKey('inventoryDays')}>📦 Con Exceso de Stock</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -499,14 +502,14 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
                   <Table>
                       <TableHeader>
                           <TableRow>
-                              <TableHead className="w-2/12">Producto</TableHead>
-                              <TableHead className="text-center">Vendidas</TableHead>
-                              <TableHead className="w-2/12 text-center">Progreso</TableHead>
-                              <TableHead className="text-right">Total S/</TableHead>
-                              <TableHead className="text-center">Rotación</TableHead>
-                              <TableHead className="text-right">Margen S/</TableHead>
-                              <TableHead className="text-center">Días Stock</TableHead>
-                              <TableHead className="text-center">Tendencia</TableHead>
+                              <TableHead className="w-[20%]">Producto</TableHead>
+                              <TableHead className="w-[10%] text-center">Vendidas</TableHead>
+                              <TableHead className="w-[15%] text-center">Progreso</TableHead>
+                              <TableHead className="w-[10%] text-right">Total S/</TableHead>
+                              <TableHead className="w-[10%] text-center">Rotación</TableHead>
+                              <TableHead className="w-[10%] text-right">Margen S/</TableHead>
+                              <TableHead className="w-[10%] text-center">Días Stock</TableHead>
+                              <TableHead className="w-[15%] text-center">Tendencia</TableHead>
                           </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -791,9 +794,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
-
-
-
-
-    
