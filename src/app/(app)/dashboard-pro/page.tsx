@@ -457,12 +457,21 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
         if (products.length === 0) return 0;
         return Math.max(...products.map((p: any) => p.unitsSold));
     }, [products]);
+    
+    const topRotatorValue = useMemo(() => {
+        if (products.length === 0) return 0;
+        const rates = products.map((p: any) => p.rotationRate).filter((r: number) => isFinite(r) && r > 0);
+        return Math.max(...rates, 0);
+    }, [products]);
 
     const getProgressColor = (rate: number) => {
-        if (rate > 1.5) return 'bg-green-500';
-        if (rate > 0.5) return 'bg-yellow-500';
+        if (topRotatorValue === 0) return 'bg-red-500';
+        const percentageOfTop = rate / topRotatorValue;
+        if (percentageOfTop > 0.66) return 'bg-green-500';
+        if (percentageOfTop > 0.33) return 'bg-yellow-500';
         return 'bg-red-500';
     }
+
 
     const summaryItems = [
       { icon: Rocket, label: "Mayor Rotación", value: summary.highestRotationProduct, subValue: `${summary.highestRotationValue}x`, color: "text-green-600" },
