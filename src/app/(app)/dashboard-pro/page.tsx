@@ -339,7 +339,7 @@ const ProfitTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
         const data = payload[0].payload;
         
-        const tickInterval = data.trendData.length > 10 ? Math.floor(data.trendData.length / 5) : 1;
+        const tickInterval = data.trendData.length > 10 ? Math.floor(data.trendData.length / 5) : 0;
 
         return (
             <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-lg w-80">
@@ -364,6 +364,7 @@ const ProfitTooltip = ({ active, payload }: any) => {
                                 angle={-45}
                                 textAnchor="end"
                                 height={40}
+                                interval={tickInterval}
                             />
                             <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
                             <Tooltip 
@@ -767,5 +768,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
-    
