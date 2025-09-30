@@ -59,9 +59,9 @@ const ProfitTooltip = ({ active, payload, label, coordinate }: any) => {
                     position: 'absolute',
                     left: x,
                     top: y,
-                    transform: 'translateX(-50%) translateY(-100%)', // Mueve el tooltip hacia arriba
+                    transform: 'translateX(-50%) translateY(-100%)',
                     pointerEvents: 'none',
-                    paddingBottom: '10px' // Espacio para que no se pegue al cursor
+                    paddingBottom: '10px'
                 }}
             >
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
