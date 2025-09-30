@@ -2,7 +2,7 @@
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
-import { startOfDay, endOfDay, subDays, format, eachDayOfInterval, differenceInDays, startOfYear, endOfYear, getMonth, parseISO } from 'date-fns';
+import { startOfDay, endOfDay, subDays, format, eachDayOfInterval, differenceInDays, startOfYear, endOfYear, getMonth, parseISO, eachMonthOfInterval } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: Date }, tienda_id?: number) {
@@ -200,13 +200,8 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
 function calculateComparison(current: number, previous: number): number {
     if (previous === 0) {
-        return current > 0 ? 100.0 : 0;
-    }
-    if (current === 0 && previous < 0) {
-        return 100.0;
-    }
-    if (previous < 0 && current < 0) {
-        return ((current - previous) / Math.abs(previous)) * 100;
+        if (current > 0) return 100.0;
+        return 0;
     }
     return ((current - previous) / Math.abs(previous)) * 100;
 }
