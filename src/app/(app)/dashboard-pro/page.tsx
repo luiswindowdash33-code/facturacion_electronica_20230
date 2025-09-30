@@ -339,20 +339,28 @@ const CategoryTooltip = ({ active, payload }: any) => {
 const ProfitTooltip = ({ active, payload, coordinate }: any) => {
     if (active && payload && payload.length) {
         const data = payload[0].payload;
+        const tooltipWidth = 384; // w-96
+        const tooltipHeight = 256; // aproximado, h-64
+        const offsetX = 20;
+
+        let finalX = coordinate.x + offsetX;
         
-        // This 'div' will now be absolutely positioned.
+        // Evitar que el tooltip se salga por la derecha
+        if (finalX + tooltipWidth > window.innerWidth) {
+            finalX = coordinate.x - tooltipWidth - offsetX;
+        }
+
         return (
             <div 
-                className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96 z-50"
+                className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96 z-50 pointer-events-none"
                 style={{
                     position: 'fixed',
-                    top: coordinate.y - 150, // Adjust Y position to appear above
-                    left: coordinate.x + 20, // Adjust X to appear to the right
-                    pointerEvents: 'none', // Allow mouse events to pass through
+                    top: `${coordinate.y - tooltipHeight / 2}px`, // Centrar verticalmente
+                    left: `${finalX}px`,
                 }}
             >
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
-                <div className="p-3 flex justify-between items-center text-center border-b border-slate-700 text-xs">
+                 <div className="p-3 flex justify-between items-center text-center border-b border-slate-700 text-xs">
                     <div className="flex-1">
                         <span className="font-semibold text-slate-400 uppercase">Ganancia Total:</span>
                         <p className="font-bold text-lg text-lime-400">{formatCurrency(data.Ganancia)}</p>
@@ -630,9 +638,10 @@ export default function DashboardProPage() {
                                         <XAxis type="number" hide />
                                         <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} width={120} tickFormatter={(value) => truncateText(value, 15)} />
                                         <Tooltip 
+                                            allowEscapeViewBox={{ x: true, y: true }}
+                                            position={{ y: 0 }}
                                             cursor={{fill: 'rgba(100, 116, 139, 0.3)'}}
                                             content={<ProfitTooltip />}
-                                            position={{ y: 0 }}
                                         />
                                         <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={[0, 4, 4, 0]}>
                                            <LabelList
@@ -683,7 +692,7 @@ export default function DashboardProPage() {
                                             <BarChart 
                                               data={data.charts.lowStock} 
                                               layout="vertical"
-                                              margin={{ left: -20 }}
+                                              margin={{ left: 0, right: 20 }}
                                             >
                                                 <CartesianGrid horizontal={false} strokeDasharray="3 3" />
                                                 <XAxis type="number" dataKey="Stock" hide />
@@ -743,7 +752,7 @@ export default function DashboardProPage() {
                                             <BarChart 
                                               data={data.charts.noMovement} 
                                               layout="vertical"
-                                              margin={{ left: -20 }}
+                                               margin={{ left: 0, right: 20 }}
                                             >
                                                 <CartesianGrid horizontal={false} strokeDasharray="3 3"/>
                                                 <XAxis type="number" dataKey="value" hide />
@@ -787,5 +796,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
-    
