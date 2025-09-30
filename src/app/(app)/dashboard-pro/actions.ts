@@ -3,6 +3,7 @@
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
 import { startOfDay, endOfDay, subDays, format, eachDayOfInterval, differenceInDays, startOfYear, endOfYear, getYear, parseISO, startOfMonth, endOfMonth, eachMonthOfInterval, getMonth, addMonths } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: Date }, tienda_id?: number) {
     const startDate = startOfDay(dateRange.from).toISOString();
@@ -252,7 +253,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
                 const monthIndex = getMonth(month);
                 const data = monthlyData[monthIndex] || { Ventas: 0, Ganancia: 0 };
                 return {
-                    date: format(month, 'MMM'),
+                    date: format(month, 'MMM', { locale: es }),
                     Ventas: data.Ventas,
                     Ganancia: data.Ganancia,
                 };
@@ -266,7 +267,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
                 const dayData = currentPeriodData.salesByDay[formattedDay];
                 return {
                     fullDate: formattedDay,
-                    date: format(new Date(`${formattedDay}T00:00:00`), 'dd MMM'),
+                    date: format(new Date(`${formattedDay}T00:00:00`), 'dd MMM', { locale: es }),
                     Ventas: dayData ? dayData.sales : 0,
                     Ganancia: dayData ? dayData.profit : 0,
                 };
@@ -281,17 +282,24 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
             .slice(0, topN)
             .filter(p => p.grossProfit > 0)
             .map(p => {
-                const trend = dateInterval.map(day => {
-                     const formattedDay = format(day, 'yyyy-MM-dd');
-                     return {
-                        date: format(new Date(`${formattedDay}T00:00:00`), 'dd MMM'),
-                        Ganancia: p.dailyProfit[formattedDay] || 0,
-                     };
-                });
+                const monthlyProfit: { [key: number]: number } = {};
+                for (const day in p.dailyProfit) {
+                    const monthIndex = getMonth(parseISO(day));
+                    if (!monthlyProfit[monthIndex]) {
+                        monthlyProfit[monthIndex] = 0;
+                    }
+                    monthlyProfit[monthIndex] += p.dailyProfit[day];
+                }
+
+                const monthlyProfitData = Array.from({ length: 12 }, (_, i) => ({
+                    month: format(new Date(2000, i, 1), 'MMM', { locale: es }),
+                    Ganancia: monthlyProfit[i] || 0,
+                }));
+                
                 return { 
                     name: p.description, 
                     Ganancia: p.grossProfit, 
-                    trendData: trend,
+                    monthlyProfitData,
                     totalSold: p.totalSold
                 }
             });
@@ -341,7 +349,3 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         throw error;
     }
 }
-
-    
-
-    

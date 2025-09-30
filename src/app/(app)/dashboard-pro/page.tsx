@@ -339,8 +339,6 @@ const ProfitTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
         const data = payload[0].payload;
         
-        const tickInterval = data.trendData.length > 10 ? Math.floor(data.trendData.length / 5) : 0;
-
         return (
             <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-lg w-80">
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
@@ -351,22 +349,20 @@ const ProfitTooltip = ({ active, payload }: any) => {
                     <span className="font-bold text-right">{formatUnits(data.totalSold)}</span>
                 </div>
                 <div className="px-3 pb-3">
-                    <p className="text-xs text-muted-foreground mb-1">Evolución de Ganancia en el Período</p>
-                     <ResponsiveContainer width="100%" height={100}>
-                        <LineChart data={data.trendData} margin={{ top: 5, right: 20, left: -10, bottom: 20 }}>
+                    <p className="text-xs text-muted-foreground mb-2">Ganancia por Mes (Año Actual)</p>
+                     <ResponsiveContainer width="100%" height={150}>
+                        <BarChart data={data.monthlyProfitData} margin={{ top: 20, right: 10, left: -20, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} />
                             <XAxis 
-                                dataKey="date" 
+                                dataKey="month" 
                                 tick={{ fontSize: 10 }}
                                 axisLine={false}
                                 tickLine={false}
-                                angle={-45}
-                                textAnchor="end"
-                                height={40}
-                                interval={tickInterval}
+                                tickFormatter={(value) => value.charAt(0).toUpperCase() + value.slice(1)}
                             />
                             <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
                             <Tooltip 
+                                cursor={{fill: 'hsl(var(--muted))'}}
                                 contentStyle={{
                                     fontSize: '10px',
                                     padding: '4px 8px',
@@ -377,8 +373,17 @@ const ProfitTooltip = ({ active, payload }: any) => {
                                 labelStyle={{ fontWeight: 'bold' }}
                                 formatter={(value: number) => [formatCurrency(value), 'Ganancia']}
                             />
-                            <Line type="monotone" dataKey="Ganancia" stroke="hsl(var(--chart-1))" strokeWidth={2} dot={{r: 2}} activeDot={{r: 5}}/>
-                        </LineChart>
+                            <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={[2, 2, 0, 0]}>
+                                <LabelList
+                                    dataKey="Ganancia"
+                                    position="top"
+                                    offset={4}
+                                    className="fill-foreground"
+                                    fontSize={9}
+                                    formatter={(value: number) => value > 0 ? formatCurrency(value) : ''}
+                                />
+                            </Bar>
+                        </BarChart>
                     </ResponsiveContainer>
                 </div>
             </div>
