@@ -299,7 +299,7 @@ const CategoryTooltip = ({ active, payload }: any) => {
     
     return (
       <div className="overflow-hidden rounded-lg border bg-background shadow-lg max-w-sm">
-        <div className="bg-black p-2 px-3 text-center text-white font-bold text-xs">
+        <div className="bg-black p-2 text-center text-white font-bold text-xs">
           {data.name}
         </div>
         <div className="p-2 space-y-2">
@@ -616,7 +616,7 @@ export default function DashboardProPage() {
                                             cursor={{fill: 'hsl(var(--muted))'}}
                                             content={<ProfitTooltip />}
                                         />
-                                        <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={4}>
+                                        <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={[0, 4, 4, 0]}>
                                            <LabelList
                                                 dataKey="Ganancia"
                                                 position="right"
@@ -688,7 +688,7 @@ export default function DashboardProPage() {
                                                         return null;
                                                     }}
                                                 />
-                                                <Bar dataKey="Stock" fill="hsl(var(--chart-4))" radius={4}>
+                                                <Bar dataKey="Stock" fill="hsl(var(--chart-4))" radius={[0, 4, 4, 0]}>
                                                     <LabelList
                                                         dataKey="Stock"
                                                         position="right"
@@ -748,7 +748,7 @@ export default function DashboardProPage() {
                                                         return null;
                                                     }}
                                                 />
-                                                <Bar dataKey="value" name="Stock" fill="hsl(var(--chart-5))" radius={4}>
+                                                <Bar dataKey="value" name="Stock" fill="hsl(var(--chart-5))" radius={[0, 4, 4, 0]}>
                                                     <LabelList
                                                         dataKey="value"
                                                         position="right"
