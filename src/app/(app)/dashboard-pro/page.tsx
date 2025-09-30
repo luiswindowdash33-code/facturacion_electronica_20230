@@ -342,19 +342,19 @@ const ProfitTooltip = ({ active, payload }: any) => {
         return (
             <div className="overflow-hidden rounded-lg border bg-background text-sm shadow-lg w-96">
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
-                <div className="p-3 grid grid-cols-2 gap-x-4 gap-y-1 border-b">
+                <div className="p-3 flex justify-around items-center text-center border-b">
                     <div>
-                      <span className="font-semibold text-muted-foreground">Ganancia Total</span>
+                      <span className="text-xs font-semibold text-muted-foreground uppercase">Ganancia Total</span>
                       <p className="font-bold text-lg">{formatCurrency(data.Ganancia)}</p>
                     </div>
                      <div>
-                      <span className="font-semibold text-muted-foreground">Cant. Vendidas</span>
+                      <span className="text-xs font-semibold text-muted-foreground uppercase">Cant. Vendidas</span>
                       <p className="font-bold text-lg">{formatUnits(data.totalSold)}</p>
                     </div>
                 </div>
                 <div className="p-3 h-64">
                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={data.monthlyProfitData} margin={{ top: 20, right: 10, left: -20, bottom: 5 }}>
+                        <BarChart data={data.monthlyProfitData} margin={{ top: 20, right: 10, left: -10, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} />
                             <XAxis 
                                 dataKey="month" 
