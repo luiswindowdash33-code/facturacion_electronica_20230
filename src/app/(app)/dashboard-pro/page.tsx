@@ -574,7 +574,7 @@ export default function DashboardProPage() {
                                                 <PieChart onMouseMove={handlePieChartMouseMove} onMouseLeave={() => setCategoryTooltipData(null)}>
                                                     <Tooltip
                                                         cursor={false}
-                                                        content={<></>}
+                                                        content={<div />}
                                                     />
                                                     <Pie
                                                         data={data.charts.byCategory}
@@ -812,4 +812,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
