@@ -23,6 +23,7 @@ import { Table, TableBody, TableCell, TableRow, TableHead, TableHeader } from '@
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Progress } from '@/components/ui/progress';
 import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext } from '@/components/ui/pagination';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -677,7 +678,8 @@ export default function DashboardProPage() {
                                                 <PieChart>
                                                     <Tooltip
                                                         cursor={false}
-                                                        content={<div/>}
+                                                        content={<CategoryTooltip />}
+                                                        position={{ y: -150 }}
                                                     />
                                                     <Pie
                                                         data={data.charts.byCategory}
@@ -727,7 +729,7 @@ export default function DashboardProPage() {
                                 )}
                             </CardContent>
                         </Card>
-                        <Card className="lg:col-span-2">
+                        <Card className="lg:col-span-2 p-6">
                              <RotationAnalysis analysis={data.charts.rotationAnalysis} isLoading={isLoading} />
                         </Card>
                     </div>
@@ -736,4 +738,5 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
 
