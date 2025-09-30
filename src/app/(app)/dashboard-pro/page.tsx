@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -335,12 +336,12 @@ const CategoryTooltip = ({ active, payload }: any) => {
   return null;
 };
 
-const ProfitTooltip = ({ active, payload }: any) => {
+const ProfitTooltip = ({ active, payload, coordinate }: any) => {
     if (active && payload && payload.length) {
         const data = payload[0].payload;
         
         return (
-            <div className="overflow-hidden rounded-lg border bg-slate-900 text-sm shadow-lg w-96">
+            <div className="overflow-hidden rounded-lg border bg-slate-900 text-sm shadow-lg w-96 z-50">
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
                  <div className="p-3 flex justify-between items-center text-center border-b border-slate-700 text-xs">
                     <div className="flex-1">
@@ -614,7 +615,7 @@ export default function DashboardProPage() {
                                     <BarChart 
                                         data={data.charts.mostProfitable} 
                                         layout="vertical"
-                                        margin={{ left: -20 }}
+                                        margin={{ left: 0 }}
                                       >
                                         <CartesianGrid horizontal={false} strokeDasharray="3 3" />
                                         <XAxis type="number" hide />
@@ -622,6 +623,7 @@ export default function DashboardProPage() {
                                         <Tooltip 
                                             cursor={{fill: 'hsl(var(--muted))'}}
                                             content={<ProfitTooltip />}
+                                            position={{ x: 130, y: 0 }}
                                         />
                                         <Bar dataKey="Ganancia" fill="hsl(var(--chart-1))" radius={[0, 4, 4, 0]}>
                                            <LabelList
@@ -776,12 +778,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
-
-    
-
-    
-
-    
-
-    
