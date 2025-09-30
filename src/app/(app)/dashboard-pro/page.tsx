@@ -420,7 +420,7 @@ export default function DashboardProPage() {
     const [branches, setBranches] = useState<Branch[]>([]);
     const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
     
-    
+    const [categoryTooltipData, setCategoryTooltipData] = useState<any>(null);
 
     const handleGenerateReport = useCallback(async (newPeriod: string, branchId: string) => {
         setPeriod(newPeriod);
@@ -480,6 +480,17 @@ export default function DashboardProPage() {
       return data.charts.byCategory.reduce((acc: number, cat: { value: number }) => acc + cat.value, 0);
     }, [data]);
     
+    const handlePieChartMouseMove = (state: any) => {
+      if (state.isTooltipActive) {
+        setCategoryTooltipData({
+          active: true,
+          payload: state.activePayload,
+          coordinate: { x: state.activeCoordinate.x, y: state.activeCoordinate.y },
+        });
+      } else {
+        setCategoryTooltipData(null);
+      }
+    };
 
 
     return (
@@ -545,15 +556,25 @@ export default function DashboardProPage() {
                                 <CardTitle>Ventas por Categoría</CardTitle>
                                 <CardDescription>Composición de las ventas totales.</CardDescription>
                             </CardHeader>
-                             <CardContent className="flex flex-col items-center justify-center gap-4">
+                             <CardContent className="flex flex-col items-center justify-center gap-4 relative">
                                 {data.charts.byCategory.length > 0 ? (
                                     <>
+                                        {categoryTooltipData && (
+                                            <div
+                                            className="z-10 absolute left-1/2 -translate-x-1/2 top-0 pointer-events-none"
+                                            style={{
+                                                transform: `translate(-50%, -110%)`
+                                            }}
+                                            >
+                                            <CategoryTooltip {...categoryTooltipData} />
+                                            </div>
+                                        )}
                                         <div className="h-[300px] w-full">
                                             <ResponsiveContainer width="100%" height="100%">
-                                                <PieChart>
+                                                <PieChart onMouseMove={handlePieChartMouseMove} onMouseLeave={() => setCategoryTooltipData(null)}>
                                                     <Tooltip
-                                                        cursor={{ fill: 'hsl(var(--muted))' }}
-                                                        content={<CategoryTooltip />}
+                                                        cursor={false}
+                                                        content={<></>}
                                                     />
                                                     <Pie
                                                         data={data.charts.byCategory}
