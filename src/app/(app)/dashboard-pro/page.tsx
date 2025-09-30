@@ -58,10 +58,9 @@ const ProfitTooltip = ({ active, payload, label, coordinate }: any) => {
                 style={{
                     position: 'absolute',
                     left: x,
-                    top: y,
+                    top: y - 10,
                     transform: 'translateX(-50%) translateY(-100%)',
                     pointerEvents: 'none',
-                    paddingBottom: '10px'
                 }}
             >
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
@@ -799,3 +798,4 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
