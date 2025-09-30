@@ -353,8 +353,8 @@ const ProfitTooltip = ({ active, payload }: any) => {
                     </div>
                 </div>
                 <div className="p-3 h-64">
-                     <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={data.monthlyProfitData} margin={{ top: 20, right: 10, left: -10, bottom: 5 }}>
+                     <ResponsiveContainer width="100%" height={300}>
+                        <BarChart data={data.monthlyProfitData} margin={{ top: 20, right: 10, left: -20, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} />
                             <XAxis 
                                 dataKey="month" 
@@ -363,7 +363,7 @@ const ProfitTooltip = ({ active, payload }: any) => {
                                 tickLine={false}
                                 tickFormatter={(value) => value.charAt(0).toUpperCase() + value.slice(1)}
                             />
-                            <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                            <YAxis hide />
                             <Tooltip 
                                 cursor={{fill: 'hsl(var(--muted))'}}
                                 contentStyle={{
@@ -382,7 +382,7 @@ const ProfitTooltip = ({ active, payload }: any) => {
                                     position="top"
                                     offset={4}
                                     className="fill-foreground font-semibold"
-                                    fontSize={12}
+                                    fontSize={14}
                                     formatter={(value: number) => value > 0 ? formatCurrency(value) : ''}
                                 />
                             </Bar>
@@ -775,3 +775,6 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+
+    
