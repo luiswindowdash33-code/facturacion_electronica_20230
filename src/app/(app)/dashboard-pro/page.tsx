@@ -379,7 +379,7 @@ const CategoryTooltip = ({ active, payload }: any) => {
                 <span>Venta Total:</span>
                 <span>{formatCurrency(totalCategoryValue)}</span>
             </div>
-            <p className="text-xs font-bold text-muted-foreground uppercase pt-2">Detalle de Productos</p>
+            
             <ScrollArea className="h-40">
               <Table className="text-xs">
                 <TableHeader>
@@ -551,7 +551,7 @@ export default function DashboardProPage() {
                                                     <Tooltip
                                                         cursor={{ fill: 'hsl(var(--muted))' }}
                                                         content={<CategoryTooltip />}
-                                                        position={{ y: -150 }}
+                                                        position={{ y: -200 }}
                                                     />
                                                     <Pie
                                                         data={data.charts.byCategory}
