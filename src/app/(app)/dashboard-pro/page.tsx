@@ -340,27 +340,25 @@ const ProfitTooltip = ({ active, payload, coordinate }: any) => {
     if (active && payload && payload.length) {
         const data = payload[0].payload;
         const tooltipWidth = 384; // w-96
-        const tooltipHeight = 256; // aproximado, h-64
-        const offsetX = 20;
-
-        let finalX = coordinate.x + offsetX;
+        let finalX = coordinate.x + 20; // Offset to the right
         
-        // Evitar que el tooltip se salga por la derecha
+        // Prevent tooltip from going off the right edge of the screen
         if (finalX + tooltipWidth > window.innerWidth) {
-            finalX = coordinate.x - tooltipWidth - offsetX;
+            finalX = coordinate.x - tooltipWidth - 20; // Show on the left
         }
 
         return (
-            <div 
+            <div
                 className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-96 z-50 pointer-events-none"
                 style={{
-                    position: 'fixed',
-                    top: `${coordinate.y - tooltipHeight / 2}px`, // Centrar verticalmente
+                    position: 'absolute',
+                    top: `${coordinate.y}px`,
                     left: `${finalX}px`,
+                    transform: 'translateY(-50%)', // Center vertically relative to cursor
                 }}
             >
                 <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
-                 <div className="p-3 flex justify-between items-center text-center border-b border-slate-700 text-xs">
+                <div className="p-3 flex justify-between items-center text-center border-b border-slate-700 text-xs">
                     <div className="flex-1">
                         <span className="font-semibold text-slate-400 uppercase">Ganancia Total:</span>
                         <p className="font-bold text-lg text-lime-400">{formatCurrency(data.Ganancia)}</p>
@@ -372,19 +370,19 @@ const ProfitTooltip = ({ active, payload, coordinate }: any) => {
                     </div>
                 </div>
                 <div className="p-3 h-64">
-                     <ResponsiveContainer width="100%" height="100%">
+                    <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={data.monthlyProfitData} margin={{ top: 20, right: 10, left: 0, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.2)" vertical={false} />
-                            <XAxis 
-                                dataKey="month" 
+                            <XAxis
+                                dataKey="month"
                                 tick={{ fontSize: 10, fill: '#FFFFFF' }}
                                 axisLine={false}
                                 tickLine={false}
                                 tickFormatter={(value) => value.charAt(0).toUpperCase() + value.slice(1)}
                             />
                             <YAxis hide />
-                            <Tooltip 
-                                cursor={{fill: 'rgba(100, 116, 139, 0.3)'}}
+                            <Tooltip
+                                cursor={{ fill: 'rgba(100, 116, 139, 0.3)' }}
                                 contentStyle={{
                                     fontSize: '10px',
                                     padding: '4px 8px',
@@ -639,7 +637,7 @@ export default function DashboardProPage() {
                                         <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} width={120} tickFormatter={(value) => truncateText(value, 15)} />
                                         <Tooltip 
                                             allowEscapeViewBox={{ x: true, y: true }}
-                                            position={{ y: 0 }}
+                                            isAnimationActive={false}
                                             cursor={{fill: 'rgba(100, 116, 139, 0.3)'}}
                                             content={<ProfitTooltip />}
                                         />
@@ -796,3 +794,4 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
