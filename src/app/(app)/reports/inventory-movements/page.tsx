@@ -39,11 +39,13 @@ interface Movement {
 }
 
 const movementTypeConfig = {
-    venta: { label: "Venta", icon: ShoppingCart, color: "text-red-500", badge: "bg-red-100 text-red-800" },
-    compra: { label: "Compra", icon: ArrowDown, color: "text-green-500", badge: "bg-green-100 text-green-800" },
-    ajuste: { label: "Ajuste", icon: SlidersHorizontal, color: "text-blue-500", badge: "bg-blue-100 text-blue-800" },
-    devolucion: { label: "Devolución", icon: RefreshCw, color: "text-yellow-600", badge: "bg-yellow-100 text-yellow-800" },
-}
+    venta: { label: "Venta", icon: ShoppingCart, badge: "bg-red-600 text-white" },
+    compra: { label: "Compra", icon: ArrowDown, badge: "bg-blue-600 text-white" },
+    ajuste: { label: "Ajuste", icon: SlidersHorizontal, badge: "bg-gray-500 text-white" },
+    devolucion: { label: "Devolución", icon: RefreshCw, badge: "bg-yellow-500 text-black" },
+    stock_inicial_nuevo: { label: "Stock Inicial", icon: Package, badge: "bg-orange-500 text-white" },
+    stock_inicial_masivo: { label: "Carga Inicial", icon: Upload, badge: "bg-green-600 text-white" },
+};
 
 
 export default function InventoryMovementsPage() {
@@ -131,6 +133,18 @@ export default function InventoryMovementsPage() {
         return `S/ ${amount.toFixed(2)}`;
     };
 
+    const getMovementConfig = (movement: Movement) => {
+        if (movement.movement_type === 'ajuste') {
+            if (movement.related_invoice.includes('Stock Inicial (Producto Nuevo)')) {
+                return movementTypeConfig.stock_inicial_nuevo;
+            }
+            if (movement.related_invoice.includes('Carga masiva inicial')) {
+                return movementTypeConfig.stock_inicial_masivo;
+            }
+        }
+        return movementTypeConfig[movement.movement_type] || movementTypeConfig.ajuste;
+    }
+
     return (
         <div className="flex flex-col gap-6 p-4 md:p-8">
             <header>
@@ -147,28 +161,28 @@ export default function InventoryMovementsPage() {
                 <p className="text-muted-foreground">Historial de todas las entradas y salidas de stock.</p>
             </header>
 
-            <Card>
+            <Card className="bg-slate-900">
                 <CardContent className="p-6">
                     <div className="flex flex-col md:flex-row items-end gap-4">
                         <div className="flex-1 w-full space-y-2">
-                           <Label>Buscar</Label>
+                           <Label className="text-white">Buscar</Label>
                             <Input 
                                 placeholder="Buscar por producto, código o documento..."
-                                className="w-full"
+                                className="w-full bg-slate-800 border-slate-700 text-white placeholder:text-slate-400"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />
                         </div>
                          <div className="flex-1 w-full space-y-2">
-                            <Label htmlFor="date">Rango de Fechas</Label>
+                            <Label htmlFor="date" className="text-white">Rango de Fechas</Label>
                             <Popover>
                                 <PopoverTrigger asChild>
                                 <Button
                                     id="date"
                                     variant={"outline"}
                                     className={cn(
-                                    "w-full justify-start text-left font-normal",
-                                    !dateRange && "text-muted-foreground"
+                                    "w-full justify-start text-left font-normal bg-slate-800 border-slate-700 text-white hover:bg-slate-700 hover:text-white",
+                                    !dateRange && "text-slate-400"
                                     )}
                                 >
                                     <CalendarIcon className="mr-2 h-4 w-4" />
@@ -203,11 +217,15 @@ export default function InventoryMovementsPage() {
                           Filtrar
                         </Button>
                     </div>
+                </CardContent>
+            </Card>
 
-                    <div className="overflow-x-auto mt-6">
+             <Card>
+                <CardContent className="p-0">
+                    <div className="overflow-x-auto">
                         <Table>
                             <TableHeader>
-                                <TableRow>
+                                <TableRow className="bg-slate-100 hover:bg-slate-100">
                                     <TableHead>Fecha y Hora</TableHead>
                                     <TableHead>Producto</TableHead>
                                     <TableHead>Tipo</TableHead>
@@ -249,9 +267,7 @@ export default function InventoryMovementsPage() {
                                     </TableRow>
                                 ) : (
                                     filteredMovements.map((movement) => {
-                                        const config = movementTypeConfig[movement.movement_type] || { label: movement.movement_type, icon: FileText, color: "text-gray-500", badge: "bg-gray-100" };
-                                        
-                                        // CORRECTED LOGIC
+                                        const config = getMovementConfig(movement);
                                         const isOutgoing = movement.movement_type === 'venta' || (movement.movement_type === 'ajuste' && movement.quantity < 0);
                                         const displayQuantity = Math.abs(movement.quantity);
                                         const sign = isOutgoing ? '-' : '+';
@@ -264,13 +280,13 @@ export default function InventoryMovementsPage() {
                                                     <div className="text-xs text-muted-foreground">{movement.products?.code || ''}</div>
                                                 </TableCell>
                                                 <TableCell>
-                                                    <Badge variant="outline" className={cn("font-normal", config.badge)}>
-                                                        <config.icon className={cn("h-3 w-3 mr-1.5", config.color)} />
+                                                    <Badge variant="default" className={cn("font-semibold border-transparent", config.badge)}>
+                                                        <config.icon className="h-3 w-3 mr-1.5" />
                                                         {config.label}
                                                     </Badge>
                                                 </TableCell>
                                                 <TableCell>{movement.related_invoice}</TableCell>
-                                                <TableCell className={cn("text-center font-mono", isOutgoing ? "text-red-600" : "text-green-600")}>
+                                                <TableCell className={cn("text-center font-mono", isOutgoing ? "text-red-500" : "text-green-500")}>
                                                   <div className={cn("font-bold text-lg")}>{sign}{displayQuantity}</div>
                                                 </TableCell>
                                                 <TableCell className="text-right font-mono">{formatCurrency(movement.costo_unitario_al_momento)}</TableCell>
@@ -286,5 +302,6 @@ export default function InventoryMovementsPage() {
             </Card>
         </div>
     );
+}
 
     
