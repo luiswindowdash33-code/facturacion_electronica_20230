@@ -378,7 +378,7 @@ const CategoryTooltip = ({ active, payload }: any) => {
       <div 
         className="overflow-hidden rounded-lg border bg-background shadow-lg max-w-sm z-50"
         style={{
-          transform: 'translateY(-30px)',
+          transform: 'translateX(20px) translateY(-40px)',
           pointerEvents: 'none',
         }}
       >
