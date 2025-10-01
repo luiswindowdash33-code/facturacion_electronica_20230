@@ -164,7 +164,7 @@ export default function CashReportPage() {
             [{ content: '(=) GRAN TOTAL DE VENTAS', styles: { fontStyle: 'bold' } }, { content: `S/ ${grandTotal.toFixed(2)}`, styles: { fontStyle: 'bold' } }],
         ],
         theme: 'plain',
-        styles: { fontSize: 10, cellPadding: 2 },
+        styles: { fontSize: 10, cellPadding: 2, textColor: [0,0,0] },
         columnStyles: { 1: { halign: 'right' } },
     });
     finalY = (doc as any).lastAutoTable.finalY + 10;
@@ -184,7 +184,7 @@ export default function CashReportPage() {
             [{ content: '(=) DIFERENCIA', styles: { fontStyle: 'bold' } }, { content: 'S/ _________________', styles: { fontStyle: 'bold' } }],
         ],
         theme: 'plain',
-        styles: { fontSize: 10, cellPadding: 2 },
+        styles: { fontSize: 10, cellPadding: 2, textColor: [0,0,0] },
         columnStyles: { 1: { halign: 'right' } },
     });
     finalY = (doc as any).lastAutoTable.finalY + 10;
@@ -197,8 +197,11 @@ export default function CashReportPage() {
 
     const tableBody = detailedInvoices.map(inv => {
         const paymentBreakdown = inv.payments.map(p => `${p.method.charAt(0).toUpperCase() + p.method.slice(1)}: S/ ${p.amount.toFixed(2)}`).join('\n');
+        const emissionDate = new Date(inv.fecha_emision);
         return [
-            `${inv.serie_correlativo}\n(${format(new Date(inv.fecha_emision), 'HH:mm')})`,
+            format(emissionDate, 'dd/MM/yyyy'),
+            format(emissionDate, 'HH:mm:ss'),
+            inv.serie_correlativo,
             inv.cliente_nombre,
             `S/ ${inv.total.toFixed(2)}`,
             paymentBreakdown
@@ -210,24 +213,25 @@ export default function CashReportPage() {
 
     autoTable(doc, {
         startY: finalY,
-        head: [['Documento (Hora)', 'Cliente', 'Total Factura', 'Desglose de Pago']],
+        head: [['Fecha', 'Hora', 'Documento', 'Cliente', 'Total Factura', 'Desglose de Pago']],
         body: tableBody,
         foot: [
-            [{ content: 'Total Ventas:', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/ ${grandTotal.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }],
-            [{ content: 'Efectivo:', colSpan: 3, styles: { halign: 'right' } }, { content: `S/ ${cashIncome.toFixed(2)}`, styles: { halign: 'right' } }],
-            [{ content: 'Tarjeta:', colSpan: 3, styles: { halign: 'right' } }, { content: `S/ ${cardIncome.toFixed(2)}`, styles: { halign: 'right' } }],
-            [{ content: 'Yape:', colSpan: 3, styles: { halign: 'right' } }, { content: `S/ ${yapeIncome.toFixed(2)}`, styles: { halign: 'right' } }],
-            [{ content: 'Plin:', colSpan: 3, styles: { halign: 'right' } }, { content: `S/ ${plinIncome.toFixed(2)}`, styles: { halign: 'right' } }],
-            [{ content: 'Total Pagado:', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/ ${totalPagado.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }],
-            [{ content: 'Diferencia:', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold', fillColor: '#f8d7da', textColor: '#721c24' } }, { content: `S/ ${diferencia.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', fillColor: '#f8d7da', textColor: '#721c24' } }],
+            [{ content: 'Total Ventas:', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/ ${grandTotal.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }],
+            [{ content: 'Efectivo:', colSpan: 4, styles: { halign: 'right' } }, { content: `S/ ${cashIncome.toFixed(2)}`, styles: { halign: 'right' } }],
+            [{ content: 'Tarjeta:', colSpan: 4, styles: { halign: 'right' } }, { content: `S/ ${cardIncome.toFixed(2)}`, styles: { halign: 'right' } }],
+            [{ content: 'Yape:', colSpan: 4, styles: { halign: 'right' } }, { content: `S/ ${yapeIncome.toFixed(2)}`, styles: { halign: 'right' } }],
+            [{ content: 'Plin:', colSpan: 4, styles: { halign: 'right' } }, { content: `S/ ${plinIncome.toFixed(2)}`, styles: { halign: 'right' } }],
+            [{ content: 'Total Pagado:', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/ ${totalPagado.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }],
+            [{ content: 'Diferencia:', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/ ${diferencia.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }],
         ],
         theme: 'striped',
-        headStyles: { fillColor: [41, 128, 185], textColor: 255, fontSize: 9 },
-        bodyStyles: { fontSize: 8, cellPadding: 2 },
-        footStyles: { fontSize: 8, cellPadding: 1 },
+        headStyles: { fillColor: [22, 22, 22], textColor: 255, fontSize: 9 },
+        bodyStyles: { fontSize: 8, cellPadding: 2, textColor: [0,0,0] },
+        footStyles: { fontSize: 8, cellPadding: 1, fillColor: [255, 255, 255], textColor: [0,0,0] },
+        alternateRowStyles: { fillColor: [242, 242, 242] },
         columnStyles: { 
-            2: { halign: 'right' },
-            3: { cellWidth: 50 } 
+            4: { halign: 'right' },
+            5: { cellWidth: 50 } 
         },
     });
 
@@ -508,5 +512,3 @@ function StatCard({ title, icon: Icon, value, className }: { title: string; icon
     </Card>
   );
 }
-
-    
