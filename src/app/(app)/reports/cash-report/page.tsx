@@ -225,13 +225,13 @@ export default function CashReportPage() {
             [{ content: 'Diferencia:', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/ ${diferencia.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', fillColor: [0, 0, 0], textColor: [255, 255, 255] } }],
         ],
         theme: 'striped',
-        headStyles: { fillColor: [22, 22, 22], textColor: 255, fontSize: 9 },
+        headStyles: { fillColor: [22, 22, 22], textColor: 255, fontSize: 10 },
         bodyStyles: { fontSize: 9, cellPadding: 2, textColor: [0,0,0] },
-        footStyles: { fontSize: 8, cellPadding: 1, fillColor: [255, 255, 255], textColor: [0,0,0] },
+        footStyles: { fontSize: 10, cellPadding: 2, fillColor: [255, 255, 255], textColor: [0,0,0] },
         alternateRowStyles: { fillColor: [242, 242, 242] },
         columnStyles: { 
             4: { halign: 'right' },
-            5: { cellWidth: 50 } 
+            5: { cellWidth: 40 } 
         },
     });
 
