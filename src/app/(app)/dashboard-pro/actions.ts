@@ -250,9 +250,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         };
         
         let trendChartData;
-        let stackedBarChartData: any[] = [];
-        const allCategories = new Set<string>();
-
+        
         if (periodType === 'monthly') {
             const monthlyData: { [key: number]: { Ventas: number; Ganancia: number } } = {};
             Object.entries(currentPeriodData.salesByDay).forEach(([day, data]) => {
@@ -269,19 +267,6 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
                 const data = monthlyData[monthIndex] || { Ventas: 0, Ganancia: 0 };
                 return { date: format(month, 'MMM', { locale: es }), Ventas: data.Ventas, Ganancia: data.Ganancia };
             });
-
-            // Prepare data for stacked bar chart
-            Object.values(currentPeriodData.salesByCategoryByMonth).forEach(cats => Object.keys(cats).forEach(c => allCategories.add(c)));
-
-            stackedBarChartData = trendChartData.map(monthData => {
-                const monthSales = currentPeriodData.salesByCategoryByMonth[monthData.date.toLowerCase()] || {};
-                const entry: { [key: string]: any } = { name: monthData.date };
-                allCategories.forEach(cat => {
-                    entry[cat] = monthSales[cat] || 0;
-                });
-                return entry;
-            });
-
         } else {
             const dateInterval = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
             trendChartData = dateInterval.map(day => {
@@ -294,8 +279,32 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
                     Ganancia: dayData ? dayData.profit : 0,
                 };
             });
-             // No stacked bar chart for daily/weekly views for simplicity
         }
+        
+        // --- START: Logic for Stacked Bar Chart (isolated) ---
+        const getStackedBarChartData = async () => {
+            const yearlyData = await fetchAndProcessData(supabase, { from: startOfYear(new Date()), to: endOfYear(new Date()) }, tienda_id);
+            const allCategories = new Set<string>();
+            Object.values(yearlyData.salesByCategoryByMonth).forEach(cats => Object.keys(cats).forEach(c => allCategories.add(c)));
+
+            const monthInterval = eachMonthOfInterval({ start: startOfYear(new Date()), end: endOfYear(new Date()) });
+            const trendData = monthInterval.map(month => ({ date: format(month, 'MMM', { locale: es }) }));
+
+            const chartData = trendData.map(monthData => {
+                const monthSales = yearlyData.salesByCategoryByMonth[monthData.date.toLowerCase()] || {};
+                const entry: { [key: string]: any } = { name: monthData.date };
+                allCategories.forEach(cat => {
+                    entry[cat] = monthSales[cat] || 0;
+                });
+                return entry;
+            });
+            return {
+                data: chartData,
+                categories: Array.from(allCategories)
+            };
+        };
+        const stackedBarChartData = await getStackedBarChartData();
+        // --- END: Logic for Stacked Bar Chart ---
         
         let productsQuery = supabase.from('products').select('id, code, description, stock');
         if (tienda_id) { productsQuery = productsQuery.eq('tienda_id', tienda_id); }
@@ -375,10 +384,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
             charts: {
                 trend: trendChartData,
                 byCategory: currentPeriodData.salesByCategory,
-                byCategoryByMonth: {
-                    data: stackedBarChartData,
-                    categories: Array.from(allCategories)
-                },
+                byCategoryByMonth: stackedBarChartData,
                 rotationAnalysis: {
                     products: rotationProducts,
                     summary: rotationSummary,
