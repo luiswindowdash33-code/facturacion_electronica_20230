@@ -179,25 +179,25 @@ export function RecentInvoices() {
   return (
     <>
       <Card>
-        <CardHeader>
+        <CardHeader className="bg-slate-900 text-white">
           <CardTitle>Comprobantes Recientes</CardTitle>
-          <CardDescription>
+          <CardDescription className="text-slate-300">
             Un resumen de tus facturas y boletas más recientes desde Supabase.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead>F. Emisión</TableHead>
-                  <TableHead>Cliente</TableHead>
-                  <TableHead>Documento</TableHead>
-                  <TableHead>Total</TableHead>
-                  <TableHead>PAGO</TableHead>
-                  <TableHead>SUNAT</TableHead>
-                  <TableHead className="text-center">Imprimir</TableHead>
-                  <TableHead className="text-center">XML</TableHead>
-                  <TableHead className="text-center">CDR</TableHead>
+                <TableRow className="bg-blue-600 hover:bg-blue-700">
+                  <TableHead className="text-white">F. Emisión</TableHead>
+                  <TableHead className="text-white">Cliente</TableHead>
+                  <TableHead className="text-white">Documento</TableHead>
+                  <TableHead className="text-white">Total</TableHead>
+                  <TableHead className="text-white">PAGO</TableHead>
+                  <TableHead className="text-white">SUNAT</TableHead>
+                  <TableHead className="text-center text-white">Imprimir</TableHead>
+                  <TableHead className="text-center text-white">XML</TableHead>
+                  <TableHead className="text-center text-white">CDR</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -299,3 +299,5 @@ export function RecentInvoices() {
     </>
   );
 }
+
+    
