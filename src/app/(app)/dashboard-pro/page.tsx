@@ -63,7 +63,7 @@ const ProfitTooltip = ({ active, payload, coordinate }: any) => {
                 style={{
                     position: 'absolute',
                     left: '50%',
-                    top: y - 30,
+                    top: y,
                     transform: 'translateX(-50%) translateY(-100%)',
                     pointerEvents: 'none',
                 }}
@@ -378,7 +378,7 @@ const CategoryTooltip = ({ active, payload }: any) => {
       <div 
         className="overflow-hidden rounded-lg border bg-background shadow-lg max-w-sm z-50"
         style={{
-          transform: 'translateX(20px) translateY(-160px)',
+          transform: 'translateX(20px) translateY(-200px)',
           pointerEvents: 'none',
         }}
       >
@@ -829,6 +829,7 @@ export default function DashboardProPage() {
     
 
     
+
 
 
 
