@@ -342,7 +342,6 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                                 filter: 'drop-shadow(0 4px 6px hsla(var(--chart-2), 0.3))'
                             } as React.CSSProperties}
                           />
-                           <Legend />
                         </AreaChart>
                       </ChartContainer>
                 )}
@@ -631,6 +630,7 @@ export default function DashboardProPage() {
     const [currentUser, setCurrentUser] = useState<any>(null);
     const [branches, setBranches] = useState<Branch[]>([]);
     const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
+    const isMobile = useIsMobile();
     
     const handleGenerateReport = useCallback(async (newPeriod: string, branchId: string) => {
         setPeriod(newPeriod);
@@ -820,12 +820,11 @@ export default function DashboardProPage() {
                                                     <BarChart data={data.charts.byCategoryByMonth.data}>
                                                         <CartesianGrid strokeDasharray="3 3" />
                                                         <XAxis dataKey="name" />
-                                                        <YAxis tickFormatter={(value) => `S/${Number(value) / 1000}k`} />
+                                                        <YAxis hide={isMobile} tickFormatter={(value) => `S/${Number(value) / 1000}k`} />
                                                         <Tooltip
                                                             formatter={(value:any, name:any) => [formatCurrency(value), name]}
                                                             cursor={{fill: 'rgba(100, 116, 139, 0.1)'}}
                                                         />
-                                                        <Legend />
                                                         {data.charts.byCategoryByMonth.categories.map((cat: string, index: number) => (
                                                             <Bar key={cat} dataKey={cat} stackId="a" fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} />
                                                         ))}
