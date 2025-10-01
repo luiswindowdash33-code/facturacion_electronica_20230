@@ -14,6 +14,7 @@ import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import { useToast } from '@/hooks/use-toast';
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
+import { cn } from '@/lib/utils';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -225,13 +226,19 @@ export function RecentInvoices() {
                     <TableCell>{formatCurrency(invoice.total)}</TableCell>
                     <TableCell>
                       { invoice.tipo_comprobante !== '07' &&
-                        <Badge variant={invoice.forma_pago === 'Contado' ? 'default' : 'secondary'} className={invoice.forma_pago === 'Contado' ? 'bg-green-500/20 text-green-700 border-green-500/20' : 'bg-yellow-500/20 text-yellow-700 border-yellow-500/20'}>
+                        <Badge variant={invoice.forma_pago === 'Contado' ? 'default' : 'secondary'} className={cn(
+                          invoice.forma_pago === 'Contado' ? 'bg-orange-600 text-white' : 'bg-yellow-500/20 text-yellow-700 border-yellow-500/20',
+                          'border-transparent'
+                        )}>
                           {invoice.forma_pago === 'Contado' ? 'Pagado' : 'Pendiente'}
                         </Badge>
                       }
                     </TableCell>
                     <TableCell>
-                      <Badge variant={invoice.sunat_success ? 'default' : 'destructive'} className={invoice.sunat_success ? 'bg-green-500/20 text-green-700 border-green-500/20' : 'bg-red-500/20 text-red-700 border-red-500/20'}>
+                      <Badge variant={invoice.sunat_success ? 'default' : 'destructive'} className={cn(
+                        invoice.sunat_success ? 'bg-green-600 text-white' : 'bg-red-500/20 text-red-700 border-red-500/20',
+                        'border-transparent'
+                      )}>
                           {invoice.sunat_success ? <CheckCircle className="h-3 w-3 mr-1"/> : <AlertCircle className="h-3 w-3 mr-1"/>}
                           {invoice.sunat_success ? 'Aceptado' : 'Error'}
                       </Badge>
@@ -299,5 +306,3 @@ export function RecentInvoices() {
     </>
   );
 }
-
-    
