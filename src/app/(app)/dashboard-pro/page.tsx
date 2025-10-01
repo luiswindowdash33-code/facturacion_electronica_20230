@@ -351,21 +351,17 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
     );
 }
 
-const DonutChartLabel = ({ viewBox, total }: { viewBox?: any, total: number }) => {
-    if (viewBox) {
-        const { cx, cy } = viewBox;
-        return (
-            <>
-                <text x={cx} y={cy - 8} textAnchor="middle" dominantBaseline="central" className="fill-foreground text-3xl font-bold">
-                    {formatNumberCompact(total)}
-                </text>
-                 <text x={cx} y={cy + 12} textAnchor="middle" dominantBaseline="central" className="fill-muted-foreground text-sm">
-                    SOLES
-                </text>
-            </>
-        );
-    }
-    return null;
+const DonutChartLabel = ({ total }: { total: number }) => {
+    return (
+        <div className="flex flex-col items-center justify-center">
+            <p className="text-3xl font-bold text-foreground">
+                {formatNumberCompact(total)}
+            </p>
+            <p className="text-sm text-muted-foreground">
+                SOLES
+            </p>
+        </div>
+    );
 };
 
 
@@ -785,7 +781,7 @@ export default function DashboardProPage() {
                                                 </Pie>
                                                 <foreignObject x="50%" y="50%" width="100" height="100" style={{transform: 'translate(-50px, -50px)'}}>
                                                      <div className="w-full h-full flex flex-col items-center justify-center">
-                                                          <DonutChartLabel viewBox={{cx: 50, cy: 50}} total={totalCategorySales} />
+                                                          <DonutChartLabel total={totalCategorySales} />
                                                      </div>
                                                 </foreignObject>
                                             </PieChart>
@@ -854,3 +850,6 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+
+    
