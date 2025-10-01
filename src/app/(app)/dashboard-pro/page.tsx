@@ -808,7 +808,7 @@ export default function DashboardProPage() {
                                                 </CardContent>
                                             </Card>
                                         </div>
-                                         {data.charts.byCategoryByMonth?.data && data.charts.byCategoryByMonth.data.length > 0 && period === 'monthly' && (
+                                         {data.charts.byCategoryByMonth?.data && data.charts.byCategoryByMonth.data.length > 0 && (
                                             <div className="w-full mt-6">
                                                 <Card>
                                                 <CardHeader>
