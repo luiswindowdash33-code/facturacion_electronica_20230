@@ -206,16 +206,16 @@ export default function ConsultasPage() {
           <p className="text-muted-foreground">Busque comprobantes por RUC/DNI del cliente o por número de documento.</p>
         </header>
 
-        <Card>
+        <Card className="bg-slate-900">
           <CardContent className="p-6">
             <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
               <div className="md:col-span-2 space-y-2">
-                <Label htmlFor="ruc">RUC / DNI Cliente</Label>
-                <Input id="ruc" placeholder="Ingrese el RUC o DNI" value={ruc} onChange={(e) => setRuc(e.target.value)} />
+                <Label htmlFor="ruc" className="text-white">RUC / DNI Cliente</Label>
+                <Input id="ruc" placeholder="Ingrese el RUC o DNI" value={ruc} onChange={(e) => setRuc(e.target.value)} className="bg-slate-800 border-slate-700 text-white placeholder:text-slate-400" />
               </div>
               <div className="md:col-span-2 space-y-2">
-                <Label htmlFor="serie-correlativo">Serie y Correlativo</Label>
-                <Input id="serie-correlativo" placeholder="Ej: F001-123" value={serieCorrelativo} onChange={(e) => setSerieCorrelativo(e.target.value)} />
+                <Label htmlFor="serie-correlativo" className="text-white">Serie y Correlativo</Label>
+                <Input id="serie-correlativo" placeholder="Ej: F001-123" value={serieCorrelativo} onChange={(e) => setSerieCorrelativo(e.target.value)} className="bg-slate-800 border-slate-700 text-white placeholder:text-slate-400" />
               </div>
               <div className="md:col-span-1">
                 <Button className="w-full" onClick={handleSearch} disabled={isLoading}>
@@ -228,20 +228,20 @@ export default function ConsultasPage() {
         </Card>
         
         <Card>
-          <CardContent className="p-6">
+          <CardContent className="p-0">
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>F. Emisión</TableHead>
-                    <TableHead>RUC</TableHead>
-                    <TableHead>Cliente</TableHead>
-                    <TableHead>Documento</TableHead>
-                    <TableHead>Total</TableHead>
-                    <TableHead>PAGO</TableHead>
-                    <TableHead>SUNAT</TableHead>
-                    <TableHead className="text-center">Imprimir</TableHead>
-                    <TableHead className="text-center">XML</TableHead>
-                    <TableHead className="text-center">CDR</TableHead>
+                  <TableRow className="bg-blue-600 hover:bg-blue-700">
+                    <TableHead className="text-white">F. Emisión</TableHead>
+                    <TableHead className="text-white">RUC</TableHead>
+                    <TableHead className="text-white">Cliente</TableHead>
+                    <TableHead className="text-white">Documento</TableHead>
+                    <TableHead className="text-white">Total</TableHead>
+                    <TableHead className="text-white">PAGO</TableHead>
+                    <TableHead className="text-white">SUNAT</TableHead>
+                    <TableHead className="text-center text-white">Imprimir</TableHead>
+                    <TableHead className="text-center text-white">XML</TableHead>
+                    <TableHead className="text-center text-white">CDR</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
