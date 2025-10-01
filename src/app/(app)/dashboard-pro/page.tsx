@@ -787,24 +787,6 @@ export default function DashboardProPage() {
                                                 </PieChart>
                                             </ResponsiveContainer>
                                         </div>
-                                        <div className="w-full px-4">
-                                            <Table>
-                                                <TableBody>
-                                                    {data.charts.byCategory.map((cat: { name: string, value: number }, index: number) => {
-                                                        const percentage = totalCategorySales > 0 ? (cat.value / totalCategorySales) * 100 : 0;
-                                                        return (
-                                                            <TableRow key={cat.name}>
-                                                                <TableCell className="font-medium flex items-center gap-3">
-                                                                    <div className="h-4 w-4 rounded-[4px]" style={{ backgroundColor: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }}></div>
-                                                                    {cat.name}
-                                                                </TableCell>
-                                                                <TableCell className="text-right font-bold">{formatPercentage(percentage)}</TableCell>
-                                                            </TableRow>
-                                                        )
-                                                    })}
-                                                </TableBody>
-                                            </Table>
-                                        </div>
                                     </>
                                 ) : (
                                     <div className="h-[350px] flex items-center justify-center text-center text-muted-foreground">No hay datos de categorías</div>
