@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Search, Loader2, AlertTriangle, CalendarIcon, DollarSign, CreditCard, Smartphone, ChevronDown, FileMinus, Download } from "lucide-react";
+import { Search, Loader2, AlertTriangle, CalendarIcon, DollarSign, CreditCard, Smartphone, ChevronDown, FileMinus, Download, FileText } from "lucide-react";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -18,7 +18,8 @@ import { getCashReportByDateRange } from './actions';
 import { Badge } from '@/components/ui/badge';
 import type { DateRange } from "react-day-picker";
 import { Input } from '@/components/ui/input';
-import * as XLSX from 'xlsx';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
 
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -74,18 +75,14 @@ export default function CashReportPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openCollapsible, setOpenCollapsible] = useState<string | null>(null);
-  const [tiendaId, setTiendaId] = useState<number | undefined>(undefined);
+  const [currentUser, setCurrentUser] = useState<any>(null);
   const [initialBalance, setInitialBalance] = useState('0');
 
   useEffect(() => {
     const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
     if (storedUser) {
         const user = JSON.parse(storedUser);
-        if (user.role === 'Colaborador') {
-            setTiendaId(user.tienda_id);
-        } else {
-            setTiendaId(undefined); // Admin
-        }
+        setCurrentUser(user);
     }
   }, []);
 
@@ -101,6 +98,7 @@ export default function CashReportPage() {
     setDetailedInvoices([]);
 
     try {
+      const tiendaId = currentUser?.role === 'Colaborador' ? currentUser.tienda_id : undefined;
       const { data, error: fetchError } = await getCashReportByDateRange({from: date.from, to: date.to}, tiendaId);
 
       if (fetchError) {
@@ -119,92 +117,113 @@ export default function CashReportPage() {
     }
   };
   
-   const handleDownloadExcel = async () => {
+  const handleDownloadPdf = () => {
     if (!reportSummary) return;
 
-    const { saveAs } = (await import('file-saver'));
-
+    const doc = new jsPDF();
     const balance = parseFloat(initialBalance) || 0;
     const cashIncome = reportSummary['Efectivo'] || 0;
-    const expectedInCash = balance + cashIncome;
     const cardIncome = reportSummary['Tarjeta'] || 0;
-    const digitalIncome = (reportSummary['Yape'] || 0) + (reportSummary['Plin'] || 0);
-    const grandTotal = cashIncome + cardIncome + digitalIncome;
-    const reportDate = date?.from ? format(date.from, 'dd-MM-yyyy') : 'reporte';
-    const filename = `Cierre_Caja_${reportDate}.xlsx`;
+    const yapeIncome = reportSummary['Yape'] || 0;
+    const plinIncome = reportSummary['Plin'] || 0;
+    const grandTotal = cashIncome + cardIncome + yapeIncome + plinIncome;
+    const expectedInCash = balance + cashIncome;
 
-    // Section 1: Summary
-    const summaryData = [
-      ["REPORTE DE CIERRE DE CAJA", date?.from ? format(date.from, "dd/MM/yyyy") : ''],
-      [],
-      ["RESUMEN DE INGRESOS"],
-      ["Saldo Inicial en Efectivo (Sencillo)", balance],
-      ["(+) Ingresos en Efectivo", cashIncome],
-      ["(=) Total Esperado en Caja", { t:'n', v: expectedInCash, z: '"S/" #,##0.00' }],
-      [],
-      ["(+) Ingresos con Tarjeta", cardIncome],
-      ["(+) Ingresos con Yape/Plin", digitalIncome],
-      ["(=) GRAN TOTAL DE VENTAS", { t:'n', v: grandTotal, z: '"S/" #,##0.00' }],
-    ];
+    const reportDate = format(new Date(), 'dd/MM/yyyy HH:mm');
+    const period = date?.from ? `${format(date.from, 'dd/MM/yyyy')} - ${format(date.to ?? date.from, 'dd/MM/yyyy')}` : 'N/A';
+    const storeName = currentUser?.empresas?.name || 'Todas las Tiendas';
 
-    // Section 2: Details
-    const detailsHeader = ["DETALLE DE COMPROBANTES"];
-    const detailsTable = [
-      ["Fecha", "Documento", "Cliente", "Total (S/)", "Método de Pago"],
-      ...detailedInvoices.map(inv => [
-        formatDate(inv.fecha_emision),
-        inv.serie_correlativo,
-        inv.cliente_nombre,
-        inv.total,
-        inv.payments.map(p => p.method).join(', ')
-      ])
-    ];
+    let finalY = 20;
 
-    // Section 3: Manual Closing
-    const closingData = [
-        ["CUADRE DE CAJA MANUAL"],
-        ["Total Esperado en Caja", { t:'n', v: expectedInCash, z: '"S/" #,##0.00' }],
-        ["Dinero Contado Realmente", null],
-        ["Diferencia (Sobrante/Faltante)", { f: `B${summaryData.length + 4} - B${summaryData.length + 3}`, z: '"S/" #,##0.00' }],
-    ];
-
-    const ws = XLSX.utils.aoa_to_sheet([]);
+    // --- HEADER ---
+    doc.setFontSize(18);
+    doc.setFont("helvetica", "bold");
+    doc.text("REPORTE DE CIERRE DE CAJA", doc.internal.pageSize.getWidth() / 2, finalY, { align: 'center' });
+    finalY += 10;
     
-    // Append all sections to the worksheet
-    XLSX.utils.sheet_add_aoa(ws, summaryData, { origin: 'A1' });
-    const nextRow = summaryData.length + 2;
-    XLSX.utils.sheet_add_aoa(ws, [detailsHeader], { origin: `A${nextRow}` });
-    XLSX.utils.sheet_add_aoa(ws, detailsTable, { origin: `A${nextRow + 1}` });
-    const closingRow = nextRow + detailsTable.length + 2;
-    XLSX.utils.sheet_add_aoa(ws, closingData, { origin: `A${closingRow}`});
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.text(`Tienda: ${storeName}`, 14, finalY);
+    doc.text(`Fecha del Reporte: ${reportDate}`, doc.internal.pageSize.getWidth() - 14, finalY, { align: 'right' });
+    finalY += 5;
+    doc.text(`Período Consultado: ${period}`, 14, finalY);
+    finalY += 10;
 
-    // Styling
-    ws['!cols'] = [{ wch: 40 }, { wch: 20 }];
-    const boldStyle = { font: { bold: true }};
-    ws['A1'].s = { font: { bold: true, sz: 16 }};
-    ws['A3'].s = boldStyle;
-    ws['A6'].s = boldStyle;
-    ws['A10'].s = boldStyle;
-    ws[`A${nextRow}`].s = boldStyle;
-    ws[`A${closingRow}`].s = boldStyle;
-    ws[`B4`].s = { numFmt: '"S/" #,##0.00', font: { bold: true } };
-    ws[`B5`].s = { numFmt: '"S/" #,##0.00' };
-    ws[`B8`].s = { numFmt: '"S/" #,##0.00' };
-    ws[`B9`].s = { numFmt: '"S/" #,##0.00' };
-    ws[`A${closingRow + 3}`].s = { ...boldStyle, numFmt: '"S/" #,##0.00' };
+    // --- RESUMEN DE INGRESOS ---
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "bold");
+    doc.text("1. RESUMEN DE INGRESOS", 14, finalY);
+    finalY += 7;
+    (doc as any).autoTable({
+        startY: finalY,
+        body: [
+            ['(+) Ingresos en Efectivo', `S/ ${cashIncome.toFixed(2)}`],
+            ['(+) Ingresos con Tarjeta', `S/ ${cardIncome.toFixed(2)}`],
+            ['(+) Ingresos con Yape', `S/ ${yapeIncome.toFixed(2)}`],
+            ['(+) Ingresos con Plin', `S/ ${plinIncome.toFixed(2)}`],
+            [{ content: '(=) GRAN TOTAL DE VENTAS', styles: { fontStyle: 'bold' } }, { content: `S/ ${grandTotal.toFixed(2)}`, styles: { fontStyle: 'bold' } }],
+        ],
+        theme: 'plain',
+        styles: { fontSize: 10, cellPadding: 2 },
+        columnStyles: { 1: { halign: 'right' } },
+    });
+    finalY = (doc as any).lastAutoTable.finalY + 10;
 
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Cierre de Caja");
-    const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'binary' });
+    // --- CUADRE DE CAJA ---
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "bold");
+    doc.text("2. CUADRE DE CAJA EN EFECTIVO", 14, finalY);
+    finalY += 7;
+    (doc as any).autoTable({
+        startY: finalY,
+        body: [
+            ['(+) Saldo Inicial (Sencillo)', `S/ ${balance.toFixed(2)}`],
+            ['(+) Ingresos en Efectivo del día', `S/ ${cashIncome.toFixed(2)}`],
+            [{ content: '(=) Total Esperado en Caja', styles: { fontStyle: 'bold' } }, { content: `S/ ${expectedInCash.toFixed(2)}`, styles: { fontStyle: 'bold' } }],
+            ['(-) Dinero Contado Realmente', 'S/ _________________'],
+            [{ content: '(=) DIFERENCIA', styles: { fontStyle: 'bold' } }, { content: 'S/ _________________', styles: { fontStyle: 'bold' } }],
+        ],
+        theme: 'plain',
+        styles: { fontSize: 10, cellPadding: 2 },
+        columnStyles: { 1: { halign: 'right' } },
+    });
+    finalY = (doc as any).lastAutoTable.finalY + 10;
 
-    function s2ab(s: any) {
-        const buf = new ArrayBuffer(s.length);
-        const view = new Uint8Array(buf);
-        for (let i = 0; i < s.length; i++) view[i] = s.charCodeAt(i) & 0xFF;
-        return buf;
-    }
+    // --- DETALLE DE MOVIMIENTOS ---
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "bold");
+    doc.text("3. DETALLE DE MOVIMIENTOS", 14, finalY);
+    finalY += 7;
 
-    saveAs(new Blob([s2ab(wbout)], { type: "application/octet-stream" }), filename);
+    const paymentMethodsToIterate = ['Efectivo', 'Tarjeta', 'Yape', 'Plin'];
+    paymentMethodsToIterate.forEach(method => {
+      const invoicesForMethod = detailedInvoices.filter(inv => inv.payments.some(p => p.method.toLowerCase() === method.toLowerCase()));
+      if (invoicesForMethod.length > 0) {
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "bold");
+        doc.text(`Ingresos con ${method}`, 14, finalY);
+        finalY += 5;
+        (doc as any).autoTable({
+            startY: finalY,
+            head: [['Documento', 'Hora', 'Cliente', 'Total']],
+            body: invoicesForMethod.map(inv => [
+                inv.serie_correlativo,
+                format(new Date(inv.fecha_emision), 'HH:mm'),
+                inv.cliente_nombre,
+                `S/ ${inv.total.toFixed(2)}`
+            ]),
+            theme: 'striped',
+            headStyles: { fillColor: [41, 128, 185], textColor: 255, fontSize: 9 },
+            bodyStyles: { fontSize: 8 },
+            columnStyles: { 3: { halign: 'right' } },
+            didDrawPage: (data: any) => { finalY = data.cursor.y; }
+        });
+        finalY = (doc as any).lastAutoTable.finalY + 10;
+      }
+    });
+
+    const filename = `Cierre_Caja_${format(new Date(), 'yyyy-MM-dd')}.pdf`;
+    doc.save(filename);
   };
 
 
@@ -224,7 +243,6 @@ export default function CashReportPage() {
   
   const formatCurrency = (amount: number | null | undefined) => {
     if (amount === null || amount === undefined) return 'S/ 0.00';
-    // For credit notes, total is negative, but we display it as positive for clarity.
     return `S/ ${Math.abs(amount).toFixed(2)}`;
   };
 
@@ -304,9 +322,9 @@ export default function CashReportPage() {
                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                 Generar Reporte
                 </Button>
-                 <Button className="w-full" onClick={handleDownloadExcel} disabled={!reportSummary || isLoading}>
-                    <Download className="mr-2 h-4 w-4" />
-                    Excel
+                 <Button className="w-full" variant="secondary" onClick={handleDownloadPdf} disabled={!reportSummary || isLoading}>
+                    <FileText className="mr-2 h-4 w-4" />
+                    PDF
                 </Button>
             </div>
           </div>
