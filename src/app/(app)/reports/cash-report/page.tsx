@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Search, Loader2, AlertTriangle, CalendarIcon, DollarSign, CreditCard, Smartphone, ChevronDown, FileMinus, Download, FileText } from "lucide-react";
+import { Search, Loader2, AlertTriangle, CalendarIcon, DollarSign, CreditCard, Smartphone, ChevronDown, FileMinus, FileText } from "lucide-react";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -19,7 +19,7 @@ import { Badge } from '@/components/ui/badge';
 import type { DateRange } from "react-day-picker";
 import { Input } from '@/components/ui/input';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -154,7 +154,7 @@ export default function CashReportPage() {
     doc.setFont("helvetica", "bold");
     doc.text("1. RESUMEN DE INGRESOS", 14, finalY);
     finalY += 7;
-    (doc as any).autoTable({
+    autoTable(doc, {
         startY: finalY,
         body: [
             ['(+) Ingresos en Efectivo', `S/ ${cashIncome.toFixed(2)}`],
@@ -174,7 +174,7 @@ export default function CashReportPage() {
     doc.setFont("helvetica", "bold");
     doc.text("2. CUADRE DE CAJA EN EFECTIVO", 14, finalY);
     finalY += 7;
-    (doc as any).autoTable({
+    autoTable(doc,{
         startY: finalY,
         body: [
             ['(+) Saldo Inicial (Sencillo)', `S/ ${balance.toFixed(2)}`],
@@ -189,37 +189,33 @@ export default function CashReportPage() {
     });
     finalY = (doc as any).lastAutoTable.finalY + 10;
 
-    // --- DETALLE DE MOVIMIENTOS ---
+    // --- DETALLE DE COMPROBANTES ---
     doc.setFontSize(12);
     doc.setFont("helvetica", "bold");
-    doc.text("3. DETALLE DE MOVIMIENTOS", 14, finalY);
+    doc.text("3. DETALLE DE COMPROBANTES", 14, finalY);
     finalY += 7;
 
-    const paymentMethodsToIterate = ['Efectivo', 'Tarjeta', 'Yape', 'Plin'];
-    paymentMethodsToIterate.forEach(method => {
-      const invoicesForMethod = detailedInvoices.filter(inv => inv.payments.some(p => p.method.toLowerCase() === method.toLowerCase()));
-      if (invoicesForMethod.length > 0) {
-        doc.setFontSize(10);
-        doc.setFont("helvetica", "bold");
-        doc.text(`Ingresos con ${method}`, 14, finalY);
-        finalY += 5;
-        (doc as any).autoTable({
-            startY: finalY,
-            head: [['Documento', 'Hora', 'Cliente', 'Total']],
-            body: invoicesForMethod.map(inv => [
-                inv.serie_correlativo,
-                format(new Date(inv.fecha_emision), 'HH:mm'),
-                inv.cliente_nombre,
-                `S/ ${inv.total.toFixed(2)}`
-            ]),
-            theme: 'striped',
-            headStyles: { fillColor: [41, 128, 185], textColor: 255, fontSize: 9 },
-            bodyStyles: { fontSize: 8 },
-            columnStyles: { 3: { halign: 'right' } },
-            didDrawPage: (data: any) => { finalY = data.cursor.y; }
-        });
-        finalY = (doc as any).lastAutoTable.finalY + 10;
-      }
+    const tableBody = detailedInvoices.map(inv => {
+        const paymentBreakdown = inv.payments.map(p => `${p.method}: S/ ${p.amount.toFixed(2)}`).join('\n');
+        return [
+            `${inv.serie_correlativo}\n(${format(new Date(inv.fecha_emision), 'HH:mm')})`,
+            inv.cliente_nombre,
+            `S/ ${inv.total.toFixed(2)}`,
+            paymentBreakdown
+        ];
+    });
+
+    autoTable(doc, {
+        startY: finalY,
+        head: [['Documento (Hora)', 'Cliente', 'Total Factura', 'Desglose de Pago']],
+        body: tableBody,
+        theme: 'striped',
+        headStyles: { fillColor: [41, 128, 185], textColor: 255, fontSize: 9 },
+        bodyStyles: { fontSize: 8, cellPadding: 2 },
+        columnStyles: { 
+            2: { halign: 'right' },
+            3: { cellWidth: 50 } 
+        },
     });
 
     const filename = `Cierre_Caja_${format(new Date(), 'yyyy-MM-dd')}.pdf`;
@@ -324,7 +320,7 @@ export default function CashReportPage() {
                 </Button>
                  <Button className="w-full" variant="secondary" onClick={handleDownloadPdf} disabled={!reportSummary || isLoading}>
                     <FileText className="mr-2 h-4 w-4" />
-                    PDF
+                    Descargar PDF
                 </Button>
             </div>
           </div>
@@ -499,3 +495,5 @@ function StatCard({ title, icon: Icon, value, className }: { title: string; icon
     </Card>
   );
 }
+
+    
