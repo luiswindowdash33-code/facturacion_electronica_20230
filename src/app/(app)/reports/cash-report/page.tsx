@@ -222,11 +222,11 @@ export default function CashReportPage() {
             [{ content: 'Yape:', colSpan: 4, styles: { halign: 'right' } }, { content: `S/ ${yapeIncome.toFixed(2)}`, styles: { halign: 'right' } }],
             [{ content: 'Plin:', colSpan: 4, styles: { halign: 'right' } }, { content: `S/ ${plinIncome.toFixed(2)}`, styles: { halign: 'right' } }],
             [{ content: 'Total Pagado:', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/ ${totalPagado.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }],
-            [{ content: 'Diferencia:', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/ ${diferencia.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }],
+            [{ content: 'Diferencia:', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/ ${diferencia.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', fillColor: [0, 0, 0], textColor: [255, 255, 255] } }],
         ],
         theme: 'striped',
         headStyles: { fillColor: [22, 22, 22], textColor: 255, fontSize: 9 },
-        bodyStyles: { fontSize: 8, cellPadding: 2, textColor: [0,0,0] },
+        bodyStyles: { fontSize: 9, cellPadding: 2, textColor: [0,0,0] },
         footStyles: { fontSize: 8, cellPadding: 1, fillColor: [255, 255, 255], textColor: [0,0,0] },
         alternateRowStyles: { fillColor: [242, 242, 242] },
         columnStyles: { 
