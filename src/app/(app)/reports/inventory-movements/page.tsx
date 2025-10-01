@@ -225,14 +225,14 @@ export default function InventoryMovementsPage() {
                     <div className="overflow-x-auto">
                         <Table>
                             <TableHeader>
-                                <TableRow className="bg-slate-100 hover:bg-slate-100">
-                                    <TableHead>Fecha y Hora</TableHead>
-                                    <TableHead>Producto</TableHead>
-                                    <TableHead>Tipo</TableHead>
-                                    <TableHead>Documento/Razón</TableHead>
-                                    <TableHead className="text-center">Cantidad</TableHead>
-                                    <TableHead className="text-right">Costo Unitario</TableHead>
-                                    <TableHead className="text-center">Stock Final</TableHead>
+                                <TableRow className="bg-blue-600 hover:bg-blue-700">
+                                    <TableHead className="text-white">Fecha y Hora</TableHead>
+                                    <TableHead className="text-white">Producto</TableHead>
+                                    <TableHead className="text-white">Tipo</TableHead>
+                                    <TableHead className="text-white">Documento/Razón</TableHead>
+                                    <TableHead className="text-center text-white">Cantidad</TableHead>
+                                    <TableHead className="text-right text-white">Costo Unitario</TableHead>
+                                    <TableHead className="text-center text-white">Stock Final</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -266,14 +266,14 @@ export default function InventoryMovementsPage() {
                                         </TableCell>
                                     </TableRow>
                                 ) : (
-                                    filteredMovements.map((movement) => {
+                                    filteredMovements.map((movement, index) => {
                                         const config = getMovementConfig(movement);
                                         const isOutgoing = movement.movement_type === 'venta' || (movement.movement_type === 'ajuste' && movement.quantity < 0);
                                         const displayQuantity = Math.abs(movement.quantity);
                                         const sign = isOutgoing ? '-' : '+';
                                         
                                         return (
-                                            <TableRow key={movement.id}>
+                                            <TableRow key={movement.id} className={cn(index % 2 !== 0 && 'bg-slate-50')}>
                                                 <TableCell>{formatDate(movement.created_at)}</TableCell>
                                                 <TableCell>
                                                     <div className="font-medium">{movement.products?.description || 'N/A'}</div>
@@ -303,4 +303,3 @@ export default function InventoryMovementsPage() {
         </div>
     );
 }
-
