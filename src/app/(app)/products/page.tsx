@@ -227,14 +227,14 @@ export default function ProductsPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-slate-900 hover:bg-slate-800">
-                    <TableHead className="text-white">CÓDIGO</TableHead>
+                    <TableHead className="text-white w-[120px]">CÓDIGO</TableHead>
                     <TableHead className="text-white">DESCRIPCIÓN</TableHead>
-                    <TableHead className="text-white">CATEGORÍA</TableHead>
-                    <TableHead className="text-white w-[250px]">TIENDA</TableHead>
+                    <TableHead className="text-white w-[150px]">CATEGORÍA</TableHead>
+                    <TableHead className="text-white w-[180px] text-center">TIENDA</TableHead>
                     <TableHead className="text-center text-white w-[100px]">STOCK</TableHead>
                     <TableHead className="text-right text-white">COSTO UNITARIO</TableHead>
                     <TableHead className="text-right text-white">PRECIO VENTA</TableHead>
-                    <TableHead className="text-center text-white">ACCIONES</TableHead>
+                    <TableHead className="text-center text-white w-[220px]">ACCIONES</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -276,7 +276,7 @@ export default function ProductsPage() {
                           <TableCell>{product.code}</TableCell>
                           <TableCell className="font-medium">{product.description}</TableCell>
                           <TableCell>{product.category || '-'}</TableCell>
-                          <TableCell>
+                          <TableCell className="text-center">
                             {product.empresas?.name ? (
                               <Badge className={cn("text-white border-transparent", branchColor)}>{product.empresas.name}</Badge>
                             ) : (
