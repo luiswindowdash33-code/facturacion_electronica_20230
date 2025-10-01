@@ -227,14 +227,14 @@ export default function ProductsPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-slate-900 hover:bg-slate-800">
-                    <TableHead className="text-white w-[150px]">CÓDIGO</TableHead>
+                    <TableHead className="text-white">CÓDIGO</TableHead>
                     <TableHead className="text-white">DESCRIPCIÓN</TableHead>
-                    <TableHead className="text-white w-[180px]">CATEGORÍA</TableHead>
+                    <TableHead className="text-white">CATEGORÍA</TableHead>
                     <TableHead className="text-white w-[250px]">TIENDA</TableHead>
                     <TableHead className="text-center text-white w-[100px]">STOCK</TableHead>
-                    <TableHead className="text-right text-white w-[150px]">COSTO UNITARIO</TableHead>
-                    <TableHead className="text-right text-white w-[150px]">PRECIO VENTA</TableHead>
-                    <TableHead className="text-center text-white w-[200px]">ACCIONES</TableHead>
+                    <TableHead className="text-right text-white">COSTO UNITARIO</TableHead>
+                    <TableHead className="text-right text-white">PRECIO VENTA</TableHead>
+                    <TableHead className="text-center text-white">ACCIONES</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
