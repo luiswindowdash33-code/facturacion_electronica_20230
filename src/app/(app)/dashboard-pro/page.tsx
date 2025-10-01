@@ -755,7 +755,7 @@ export default function DashboardProPage() {
                              <CardContent className="flex flex-col items-center justify-center gap-4">
                                 {data.charts.byCategory.length > 0 ? (
                                     <>
-                                        <div className="h-[300px] w-full">
+                                        <div className="h-[300px] w-full border-2 border-red-500">
                                             <ResponsiveContainer width="100%" height="100%">
                                                 <PieChart>
                                                     <Tooltip
