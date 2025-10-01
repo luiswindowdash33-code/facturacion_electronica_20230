@@ -627,7 +627,7 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
 }
 
 export default function DashboardProPage() {
-    const [period, setPeriod] = useState<string>('last_30_days');
+    const [period, setPeriod] = useState<string>('monthly');
     const [data, setData] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -761,33 +761,35 @@ export default function DashboardProPage() {
                              <CardContent className="flex flex-col items-center justify-center gap-4">
                                 {data.charts.byCategory.length > 0 ? (
                                     <div className="flex flex-col items-center w-full">
-                                        <PieChart width={350} height={300}>
-                                            <Tooltip
-                                                position={{ y: 0 }}
-                                                content={<CategoryTooltip />}
-                                            />
-                                            <Pie
-                                                data={data.charts.byCategory}
-                                                dataKey="value"
-                                                nameKey="name"
-                                                cx="50%"
-                                                cy="50%"
-                                                innerRadius="80%"
-                                                outerRadius="90%"
-                                                paddingAngle={2}
-                                                startAngle={90}
-                                                endAngle={-270}
-                                            >
-                                                {data.charts.byCategory.map((entry: any, index: number) => (
-                                                    <Cell key={`cell-${index}`} fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} className="stroke-background outline-none ring-0 focus:outline-none" />
-                                                ))}
-                                                <LabelList 
-                                                    dataKey="value"
-                                                    content={<DonutChartLabel total={totalCategorySales} />} 
-                                                    position="center" 
+                                        <ResponsiveContainer width="100%" height={300}>
+                                            <PieChart>
+                                                <Tooltip
+                                                    position={{ y: 0 }}
+                                                    content={<CategoryTooltip />}
                                                 />
-                                            </Pie>
-                                        </PieChart>
+                                                <Pie
+                                                    data={data.charts.byCategory}
+                                                    dataKey="value"
+                                                    nameKey="name"
+                                                    cx="50%"
+                                                    cy="50%"
+                                                    innerRadius="60%"
+                                                    outerRadius="80%"
+                                                    paddingAngle={2}
+                                                    startAngle={90}
+                                                    endAngle={-270}
+                                                >
+                                                    {data.charts.byCategory.map((entry: any, index: number) => (
+                                                        <Cell key={`cell-${index}`} fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} className="stroke-background outline-none ring-0 focus:outline-none" />
+                                                    ))}
+                                                </Pie>
+                                                <foreignObject x="50%" y="50%" width="100" height="100" style={{transform: 'translate(-50px, -50px)'}}>
+                                                     <div className="w-full h-full flex flex-col items-center justify-center">
+                                                          <DonutChartLabel viewBox={{cx: 50, cy: 50}} total={totalCategorySales} />
+                                                     </div>
+                                                </foreignObject>
+                                            </PieChart>
+                                        </ResponsiveContainer>
                                         <div className="grid grid-cols-2 gap-6 mt-6 p-4 w-full">
                                             <Card>
                                                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -810,6 +812,33 @@ export default function DashboardProPage() {
                                                 </CardContent>
                                             </Card>
                                         </div>
+                                         {data.charts.byCategoryByMonth?.data && data.charts.byCategoryByMonth.data.length > 0 && period === 'monthly' && (
+                                            <div className="w-full mt-6">
+                                                <Card>
+                                                <CardHeader>
+                                                    <CardTitle>Ventas por Categoría (Mensual)</CardTitle>
+                                                    <CardDescription>Desglose mensual de ventas por categoría.</CardDescription>
+                                                </CardHeader>
+                                                <CardContent>
+                                                    <ResponsiveContainer width="100%" height={300}>
+                                                    <BarChart data={data.charts.byCategoryByMonth.data}>
+                                                        <CartesianGrid strokeDasharray="3 3" />
+                                                        <XAxis dataKey="name" />
+                                                        <YAxis tickFormatter={(value) => `S/${Number(value) / 1000}k`} />
+                                                        <Tooltip
+                                                            formatter={(value:any, name:any) => [formatCurrency(value), name]}
+                                                            cursor={{fill: 'rgba(100, 116, 139, 0.1)'}}
+                                                        />
+                                                        <Legend />
+                                                        {data.charts.byCategoryByMonth.categories.map((cat: string, index: number) => (
+                                                            <Bar key={cat} dataKey={cat} stackId="a" fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} />
+                                                        ))}
+                                                    </BarChart>
+                                                    </ResponsiveContainer>
+                                                </CardContent>
+                                                </Card>
+                                            </div>
+                                            )}
                                     </div>
                                 ) : (
                                     <div className="h-[350px] flex items-center justify-center text-center text-muted-foreground">No hay datos de categorías</div>
@@ -825,12 +854,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
-    
-
-    
-
-
-
-
-
