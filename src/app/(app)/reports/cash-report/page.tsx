@@ -278,19 +278,19 @@ export default function CashReportPage() {
         <p className="text-muted-foreground">Consulte los totales de venta por método de pago para un rango de fechas.</p>
       </header>
 
-      <Card>
+      <Card className="bg-slate-900">
         <CardContent className="p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
             <div className="grid gap-2">
-              <Label htmlFor="date">Rango de Fechas</Label>
+              <Label htmlFor="date" className="text-white">Rango de Fechas</Label>
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
                     id="date"
                     variant={"outline"}
                     className={cn(
-                      "w-full justify-start text-left font-normal",
-                      !date && "text-muted-foreground"
+                      "w-full justify-start text-left font-normal bg-slate-800 border-slate-700 text-white hover:bg-slate-700 hover:text-white",
+                      !date && "text-slate-400"
                     )}
                   >
                     <CalendarIcon className="mr-2 h-4 w-4" />
@@ -321,13 +321,14 @@ export default function CashReportPage() {
               </Popover>
             </div>
              <div className="grid gap-2">
-                <Label htmlFor="initial-balance">Saldo Inicial Efectivo (S/)</Label>
+                <Label htmlFor="initial-balance" className="text-white">Saldo Inicial Efectivo (S/)</Label>
                 <Input
                     id="initial-balance"
                     type="number"
                     value={initialBalance}
                     onChange={(e) => setInitialBalance(e.target.value)}
                     placeholder="Ej: 100.00"
+                    className="bg-slate-800 border-slate-700 text-white placeholder:text-slate-400"
                 />
             </div>
             <div className="flex gap-2">
@@ -512,3 +513,5 @@ function StatCard({ title, icon: Icon, value, className }: { title: string; icon
     </Card>
   );
 }
+
+    
