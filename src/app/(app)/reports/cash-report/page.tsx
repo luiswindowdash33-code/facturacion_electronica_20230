@@ -19,7 +19,6 @@ import { Badge } from '@/components/ui/badge';
 import type { DateRange } from "react-day-picker";
 import { Input } from '@/components/ui/input';
 import * as XLSX from 'xlsx';
-import { saveAs } from 'file-saver';
 
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -120,8 +119,10 @@ export default function CashReportPage() {
     }
   };
   
-   const handleDownloadExcel = () => {
+   const handleDownloadExcel = async () => {
     if (!reportSummary) return;
+
+    const { saveAs } = (await import('file-saver'));
 
     const balance = parseFloat(initialBalance) || 0;
     const cashIncome = reportSummary['Efectivo'] || 0;
@@ -134,7 +135,7 @@ export default function CashReportPage() {
 
     // Section 1: Summary
     const summaryData = [
-      ["REPORTE DE CIERRE DE CAJA", format(date?.from || new Date(), "dd/MM/yyyy")],
+      ["REPORTE DE CIERRE DE CAJA", date?.from ? format(date.from, "dd/MM/yyyy") : ''],
       [],
       ["RESUMEN DE INGRESOS"],
       ["Saldo Inicial en Efectivo (Sencillo)", balance],
@@ -480,5 +481,3 @@ function StatCard({ title, icon: Icon, value, className }: { title: string; icon
     </Card>
   );
 }
-
-    
