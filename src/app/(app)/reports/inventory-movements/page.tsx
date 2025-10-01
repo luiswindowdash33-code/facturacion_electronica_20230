@@ -7,14 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Loader2, AlertTriangle, History, ArrowDown, ArrowUp, ShoppingCart, FileText, Package, CalendarIcon, Search, SlidersHorizontal, RefreshCw, Upload } from "lucide-react";
-import { format, startOfDay, endOfDay } from 'date-fns';
+import { Loader2, AlertTriangle, History, ArrowDown, ShoppingCart, SlidersHorizontal, RefreshCw, Upload, Package, CalendarIcon, Search } from "lucide-react";
+import { format, startOfDay, endOfDay, subDays } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { getInventoryMovements } from './actions';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import type { Product } from '../../products/page';
 import type { DateRange } from "react-day-picker";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -50,14 +49,16 @@ const movementTypeConfig = {
 
 export default function InventoryMovementsPage() {
     const [allMovements, setAllMovements] = useState<Movement[]>([]);
-    const [filteredMovements, setFilteredMovements] = useState<Movement[]>([]);
     
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [currentUser, setCurrentUser] = useState<any>(null);
 
     const [searchTerm, setSearchTerm] = useState('');
-    const [dateRange, setDateRange] = useState<DateRange | undefined>();
+    const [dateRange, setDateRange] = useState<DateRange | undefined>({
+        from: subDays(new Date(), 4),
+        to: new Date(),
+    });
 
     useEffect(() => {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
@@ -66,24 +67,30 @@ export default function InventoryMovementsPage() {
         }
     }, []);
 
-    const fetchData = React.useCallback(async () => {
+    const fetchData = React.useCallback(async (filters: { dateRange?: DateRange, searchTerm?: string }) => {
         if (!currentUser) return;
 
         setLoading(true);
         setError(null);
         try {
-            // @ts-ignore
-            const movementsResult = await getInventoryMovements({});
+            const movementsResult = await getInventoryMovements({ dateRange: filters.dateRange });
             if (movementsResult.error) throw new Error(movementsResult.error);
             let movements = movementsResult.data || [];
             
-            // Client-side filtering for user's store if not admin
             if (currentUser.role !== 'Administrador' && currentUser.tienda_id) {
                 movements = movements.filter(m => m.products?.tienda_id === currentUser.tienda_id);
             }
 
+            // Aplicar filtro de búsqueda si existe
+            if (filters.searchTerm) {
+                 movements = movements.filter(m => 
+                    m.products?.description.toLowerCase().includes(filters.searchTerm!.toLowerCase()) ||
+                    m.products?.code.toLowerCase().includes(filters.searchTerm!.toLowerCase()) ||
+                    (m.related_invoice && m.related_invoice.toLowerCase().includes(filters.searchTerm!.toLowerCase()))
+                );
+            }
+
             setAllMovements(movements);
-            setFilteredMovements(movements);
         } catch (e: any) {
             setError(e.message);
         } finally {
@@ -93,34 +100,12 @@ export default function InventoryMovementsPage() {
 
     useEffect(() => {
         if(currentUser) {
-            fetchData();
+            fetchData({ dateRange });
         }
     }, [currentUser, fetchData]);
 
     const handleFilter = () => {
-        let movements = [...allMovements];
-        
-        // Filter by Date Range
-        if (dateRange?.from) {
-            const startDate = startOfDay(dateRange.from);
-            const endDate = dateRange.to ? endOfDay(dateRange.to) : endOfDay(dateRange.from);
-
-            movements = movements.filter(m => {
-                const movementDate = new Date(m.created_at);
-                return movementDate >= startDate && movementDate <= endDate;
-            });
-        }
-        
-        // Filter by Search Term
-        if (searchTerm) {
-            movements = movements.filter(m => 
-                m.products?.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                m.products?.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                (m.related_invoice && m.related_invoice.toLowerCase().includes(searchTerm.toLowerCase()))
-            );
-        }
-
-        setFilteredMovements(movements);
+        fetchData({ dateRange, searchTerm });
     };
     
     const formatDate = (dateString: string | null) => {
@@ -253,20 +238,20 @@ export default function InventoryMovementsPage() {
                                             </div>
                                         </TableCell>
                                     </TableRow>
-                                ) : filteredMovements.length === 0 ? (
+                                ) : allMovements.length === 0 ? (
                                     <TableRow>
                                         <TableCell colSpan={7} className="h-48 text-center">
                                             <div className="flex flex-col items-center gap-2">
                                                 <History className="h-8 w-8 text-muted-foreground"/>
                                                 <p className="font-semibold">No se encontraron movimientos</p>
                                                 <p className="text-muted-foreground text-sm">
-                                                    {searchTerm || dateRange ? "Pruebe con otros filtros." : "Aún no se han registrado movimientos de stock."}
+                                                    {searchTerm || dateRange ? "Pruebe con otros filtros." : "No hay movimientos en los últimos 5 días."}
                                                 </p>
                                             </div>
                                         </TableCell>
                                     </TableRow>
                                 ) : (
-                                    filteredMovements.map((movement, index) => {
+                                    allMovements.map((movement, index) => {
                                         const config = getMovementConfig(movement);
                                         const isOutgoing = movement.movement_type === 'venta' || (movement.movement_type === 'ajuste' && movement.quantity < 0);
                                         const displayQuantity = Math.abs(movement.quantity);

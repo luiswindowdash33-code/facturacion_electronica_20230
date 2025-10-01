@@ -1,20 +1,29 @@
+
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
+import { subDays, startOfDay, endOfDay } from 'date-fns';
 
 export async function getInventoryMovements(filters: { dateRange?: { from: Date, to: Date }}) {
     const supabase = createSupabaseServerClient();
     try {
-        // Step 1: Fetch all movements within the date range
+        let range = filters.dateRange;
+        // Si no se provee un rango, por defecto se usan los últimos 5 días.
+        if (!range) {
+            const to = endOfDay(new Date());
+            const from = startOfDay(subDays(new Date(), 4)); // 5 días incluyendo hoy
+            range = { from, to };
+        }
+
         let movementsQuery = supabase
             .from('inventory_movements')
             .select('id, created_at, quantity, stock_after_movement, movement_type, related_invoice, product_id, costo_unitario_al_momento')
             .order('created_at', { ascending: false });
 
-        if (filters.dateRange?.from && filters.dateRange?.to) {
+        if (range?.from && range?.to) {
             movementsQuery = movementsQuery
-                .gte('created_at', filters.dateRange.from.toISOString())
-                .lte('created_at', filters.dateRange.to.toISOString());
+                .gte('created_at', range.from.toISOString())
+                .lte('created_at', range.to.toISOString());
         }
 
         const { data: movements, error: movementsError } = await movementsQuery;
@@ -28,15 +37,12 @@ export async function getInventoryMovements(filters: { dateRange?: { from: Date,
             return { data: [] };
         }
 
-        // Step 2: Get the unique product IDs from the movements
         const productIds = [...new Set(movements.map(m => m.product_id).filter(id => id !== null))];
 
         if (productIds.length === 0) {
-            // This case might happen if all movements have a null product_id
             return { data: movements.map(m => ({...m, products: null})) };
         }
 
-        // Step 3: Fetch the corresponding products in a single query
         const { data: products, error: productsError } = await supabase
             .from('products')
             .select('id, code, description, tienda_id, category')
@@ -47,14 +53,13 @@ export async function getInventoryMovements(filters: { dateRange?: { from: Date,
             throw new Error(`Error al obtener los productos: ${productsError.message}`);
         }
 
-        // Step 4: Join them in code using a Map for efficiency
         const productMap = new Map(products.map(p => [p.id, p]));
 
         const joinedData = movements.map(movement => {
             const productInfo = movement.product_id ? productMap.get(movement.product_id) : null;
             return {
                 ...movement,
-                products: productInfo || null // Attach product info or null if not found
+                products: productInfo || null
             };
         });
 
