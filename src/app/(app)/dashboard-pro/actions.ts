@@ -11,7 +11,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     
     let invoicesQuery = supabase
         .from('FACTURACION SUNAT')
-        .select('serie_correlativo, fecha_emision, subtotal, tipo_comprobante, doc_afectado')
+        .select('serie_correlativo, fecha_emision, subtotal, tipo_comprobante, doc_afectado, cliente_nombre, Ruc')
         .gte('fecha_emision', startDate)
         .lte('fecha_emision', endDate);
 
@@ -21,7 +21,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             const prefix = branch.serie_prefijo;
             invoicesQuery = invoicesQuery.or(`serie_correlativo.ilike.F${prefix}%,serie_correlativo.ilike.B${prefix}%,serie_correlativo.ilike.FF${prefix}%,serie_correlativo.ilike.BB${prefix}%`);
         } else {
-             return { products: [], kpis: { totalSales: 0, grossProfit: 0, profitMargin: 0 }, salesByDay: {}, salesByCategory: [] };
+             return { products: [], kpis: { totalSales: 0, grossProfit: 0, profitMargin: 0, totalProducts: 0, totalClients: 0 }, salesByDay: {}, salesByCategory: [] };
         }
     }
     
@@ -29,15 +29,18 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     if (invoicesError) throw new Error(`Error al obtener comprobantes: ${invoicesError.message}`);
 
     if (!allInvoices || allInvoices.length === 0) {
-        return { products: [], kpis: { totalSales: 0, grossProfit: 0, profitMargin: 0 }, salesByDay: {}, salesByCategory: [] };
+        return { products: [], kpis: { totalSales: 0, grossProfit: 0, profitMargin: 0, totalProducts: 0, totalClients: 0 }, salesByDay: {}, salesByCategory: [] };
     }
 
     const salesInvoices = allInvoices.filter(inv => inv.tipo_comprobante === '01' || inv.tipo_comprobante === '03');
     const creditNotes = allInvoices.filter(inv => inv.tipo_comprobante === '07');
     const salesInvoiceSerials = salesInvoices.map(inv => inv.serie_correlativo);
 
+    const totalClients = new Set(salesInvoices.map(inv => inv.Ruc)).size;
+
+
     if (salesInvoiceSerials.length === 0 && creditNotes.length === 0) {
-         return { products: [], kpis: { totalSales: 0, grossProfit: 0, profitMargin: 0 }, salesByDay: {}, salesByCategory: [] };
+         return { products: [], kpis: { totalSales: 0, grossProfit: 0, profitMargin: 0, totalProducts: 0, totalClients }, salesByDay: {}, salesByCategory: [] };
     }
 
     const { data: productDetails, error: detailsError } = await supabase
@@ -45,6 +48,8 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         .select('serie_correlativo_factura, codigo_producto, descripcion_producto, total_linea, cantidad')
         .in('serie_correlativo_factura', salesInvoiceSerials);
     if (detailsError) throw new Error(`Error al obtener detalles de productos: ${detailsError.message}`);
+    
+    const totalProducts = productDetails ? new Set(productDetails.map(d => d.codigo_producto)).size : 0;
 
     const productCodes = productDetails?.map(d => d.codigo_producto) || [];
     const { data: relatedProducts, error: relatedProductsError } = await supabase
@@ -191,7 +196,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
     return {
         products: processedProducts,
-        kpis: { totalSales, grossProfit, profitMargin },
+        kpis: { totalSales, grossProfit, profitMargin, totalProducts, totalClients },
         salesByDay,
         salesByCategory: processedCategories,
     };
@@ -226,6 +231,8 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
             totalSales: currentPeriodData.kpis.totalSales,
             grossProfit: currentPeriodData.kpis.grossProfit,
             profitMargin: currentPeriodData.kpis.profitMargin,
+            totalProducts: currentPeriodData.kpis.totalProducts,
+            totalClients: currentPeriodData.kpis.totalClients,
             totalSales_comparison: calculateComparison(currentPeriodData.kpis.totalSales, previousPeriodData.kpis.totalSales),
             grossProfit_comparison: calculateComparison(currentPeriodData.kpis.grossProfit, previousPeriodData.kpis.grossProfit),
             profitMargin_comparison: currentPeriodData.kpis.profitMargin - previousPeriodData.kpis.profitMargin,

@@ -52,7 +52,7 @@ const formatNumberCompact = (value: number): string => {
     return formatter.format(value);
 };
 
-const ProfitTooltip = ({ active, payload, label, coordinate }: any) => {
+const ProfitTooltip = ({ active, payload, coordinate }: any) => {
     if (active && payload && payload.length && coordinate) {
         const data = payload[0].payload;
         const { x, y } = coordinate;
@@ -761,7 +761,7 @@ export default function DashboardProPage() {
                                                     <Tooltip
                                                         cursor={false}
                                                         content={<CategoryTooltip />}
-                                                        position={{ y: -180 }}
+                                                        position={{ y: 0 }}
                                                     />
                                                     <Pie
                                                         data={data.charts.byCategory}
@@ -787,14 +787,14 @@ export default function DashboardProPage() {
                                                 </PieChart>
                                             </ResponsiveContainer>
                                         </div>
-                                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+                                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6 border-2 border-red-500 p-4">
                                             <Card>
                                                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                                                     <CardTitle className="text-sm font-medium">Total de Productos</CardTitle>
                                                     <ShoppingCart className="h-4 w-4 text-muted-foreground" />
                                                 </CardHeader>
                                                 <CardContent>
-                                                    <div className="text-2xl font-bold">-</div>
+                                                    <div className="text-2xl font-bold">{data.kpis.totalProducts}</div>
                                                     <p className="text-xs text-muted-foreground">Productos únicos en el período</p>
                                                 </CardContent>
                                             </Card>
@@ -804,7 +804,7 @@ export default function DashboardProPage() {
                                                     <Users className="h-4 w-4 text-muted-foreground" />
                                                 </CardHeader>
                                                 <CardContent>
-                                                    <div className="text-2xl font-bold">-</div>
+                                                    <div className="text-2xl font-bold">{data.kpis.totalClients}</div>
                                                     <p className="text-xs text-muted-foreground">Clientes únicos en el período</p>
                                                 </CardContent>
                                             </Card>
@@ -824,3 +824,5 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+    
