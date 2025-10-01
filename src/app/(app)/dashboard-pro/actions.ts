@@ -170,7 +170,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
                 const category = mov.products?.category || 'Sin Categoría';
                 if (salesByCategory[category]) {
                     const affectedLineRevenue = nc.subtotal / ncMovements.length;
-                    salesByCategory[category].total += affectedLineRevenue;
+                    salesByCategory[category].total -= affectedLineRevenue;
                 }
             }
         }
