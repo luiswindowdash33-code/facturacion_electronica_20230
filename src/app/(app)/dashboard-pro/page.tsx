@@ -378,7 +378,7 @@ const CategoryTooltip = ({ active, payload }: any) => {
       <div 
         className="overflow-hidden rounded-lg border bg-background shadow-lg max-w-sm z-50"
         style={{
-          transform: 'translateX(20px) translateY(-120px)',
+          transform: 'translateX(20px) translateY(-160px)',
           pointerEvents: 'none',
         }}
       >
@@ -829,5 +829,6 @@ export default function DashboardProPage() {
     
 
     
+
 
 
