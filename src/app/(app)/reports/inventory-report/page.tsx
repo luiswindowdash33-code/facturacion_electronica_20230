@@ -10,6 +10,8 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { Loader2, AlertTriangle, Warehouse, DollarSign, Search } from "lucide-react";
 import { getInventoryReport } from './actions';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -95,32 +97,37 @@ export default function InventoryReportPage() {
                 <h1 className="text-3xl font-bold tracking-tight mt-4">Reporte de Inventario Valorizado</h1>
                 <p className="text-muted-foreground">Consulta el stock actual y el valor total de tu mercadería.</p>
             </header>
-
-            <Card>
-                <CardHeader>
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                        <CardTitle>Resumen de Inventario</CardTitle>
-                        <div className="relative w-full sm:w-64">
-                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                placeholder="Buscar por producto o código..."
-                                className="pl-8"
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                            />
+            
+            <Card className="bg-slate-900">
+                <CardContent className="p-6">
+                    <div className="flex flex-col md:flex-row items-end gap-4">
+                        <div className="flex-1 w-full space-y-2">
+                           <Label className="text-white">Buscar Producto</Label>
+                            <div className="relative">
+                                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+                                <Input 
+                                    placeholder="Buscar por producto o código..."
+                                    className="w-full bg-slate-800 border-slate-700 text-white placeholder:text-slate-400 pl-8"
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                />
+                            </div>
                         </div>
                     </div>
-                </CardHeader>
-                <CardContent>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardContent className="p-0">
                     <div className="overflow-x-auto">
                         <Table>
                             <TableHeader>
-                                <TableRow>
-                                    <TableHead>CÓDIGO</TableHead>
-                                    <TableHead>DESCRIPCIÓN</TableHead>
-                                    <TableHead className="text-center">STOCK ACTUAL</TableHead>
-                                    <TableHead className="text-right">COSTO UNITARIO</TableHead>
-                                    <TableHead className="text-right">VALOR TOTAL</TableHead>
+                                <TableRow className="bg-blue-600 hover:bg-blue-700">
+                                    <TableHead className="text-white">CÓDIGO</TableHead>
+                                    <TableHead className="text-white">DESCRIPCIÓN</TableHead>
+                                    <TableHead className="text-center text-white">STOCK ACTUAL</TableHead>
+                                    <TableHead className="text-right text-white">COSTO UNITARIO</TableHead>
+                                    <TableHead className="text-right text-white">VALOR TOTAL</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -154,12 +161,12 @@ export default function InventoryReportPage() {
                                         </TableCell>
                                     </TableRow>
                                 ) : (
-                                    filteredProducts.map((product) => {
+                                    filteredProducts.map((product, index) => {
                                         const stock = product.stock || 0;
                                         const cost = product.costo_unitario || 0;
                                         const totalValue = stock * cost;
                                         return (
-                                            <TableRow key={product.code}>
+                                            <TableRow key={product.code} className={cn(index % 2 !== 0 && 'bg-slate-50')}>
                                                 <TableCell>{product.code}</TableCell>
                                                 <TableCell className="font-medium">{product.description}</TableCell>
                                                 <TableCell className="text-center">{stock}</TableCell>
