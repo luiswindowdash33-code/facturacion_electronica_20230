@@ -767,7 +767,7 @@ export default function DashboardProPage() {
                                     <div className="flex flex-col items-center w-full">
                                         <PieChart width={350} height={300}>
                                             <Tooltip
-                                                cursor={false}
+                                                position={{ y: 0 }}
                                                 content={<CategoryTooltip />}
                                             />
                                             <Pie
