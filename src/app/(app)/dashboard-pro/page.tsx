@@ -369,20 +369,16 @@ const DonutChartLabel = ({ viewBox, total }: { viewBox?: any, total: number }) =
 };
 
 
-const CategoryTooltip = ({ active, payload, coordinate }: any) => {
-  if (active && payload && payload.length && coordinate) {
+const CategoryTooltip = ({ active, payload }: any) => {
+  if (active && payload && payload.length) {
     const data = payload[0].payload;
     const totalCategoryValue = payload[0].value;
-    const { y } = coordinate;
     
     return (
       <div 
         className="overflow-hidden rounded-lg border bg-background shadow-lg max-w-sm z-50"
         style={{
-          position: 'absolute',
-          left: '50%',
-          top: y,
-          transform: 'translateX(-50%) translateY(-100%) translateY(-10px)',
+          transform: 'translateY(-10px)',
           pointerEvents: 'none',
         }}
       >
