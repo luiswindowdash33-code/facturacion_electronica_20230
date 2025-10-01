@@ -10,13 +10,17 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Search, Loader2, AlertTriangle, CalendarIcon, DollarSign, CreditCard, Smartphone, ChevronDown, FileMinus } from "lucide-react";
+import { Search, Loader2, AlertTriangle, CalendarIcon, DollarSign, CreditCard, Smartphone, ChevronDown, FileMinus, Download } from "lucide-react";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { getCashReportByDateRange } from './actions';
 import { Badge } from '@/components/ui/badge';
 import type { DateRange } from "react-day-picker";
+import { Input } from '@/components/ui/input';
+import * as XLSX from 'xlsx';
+import { saveAs } from 'file-saver';
+
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -72,6 +76,7 @@ export default function CashReportPage() {
   const [error, setError] = useState<string | null>(null);
   const [openCollapsible, setOpenCollapsible] = useState<string | null>(null);
   const [tiendaId, setTiendaId] = useState<number | undefined>(undefined);
+  const [initialBalance, setInitialBalance] = useState('0');
 
   useEffect(() => {
     const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
@@ -114,6 +119,93 @@ export default function CashReportPage() {
       setIsLoading(false);
     }
   };
+  
+   const handleDownloadExcel = () => {
+    if (!reportSummary) return;
+
+    const balance = parseFloat(initialBalance) || 0;
+    const cashIncome = reportSummary['Efectivo'] || 0;
+    const expectedInCash = balance + cashIncome;
+    const cardIncome = reportSummary['Tarjeta'] || 0;
+    const digitalIncome = (reportSummary['Yape'] || 0) + (reportSummary['Plin'] || 0);
+    const grandTotal = cashIncome + cardIncome + digitalIncome;
+    const reportDate = date?.from ? format(date.from, 'dd-MM-yyyy') : 'reporte';
+    const filename = `Cierre_Caja_${reportDate}.xlsx`;
+
+    // Section 1: Summary
+    const summaryData = [
+      ["REPORTE DE CIERRE DE CAJA", format(date?.from || new Date(), "dd/MM/yyyy")],
+      [],
+      ["RESUMEN DE INGRESOS"],
+      ["Saldo Inicial en Efectivo (Sencillo)", balance],
+      ["(+) Ingresos en Efectivo", cashIncome],
+      ["(=) Total Esperado en Caja", { t:'n', v: expectedInCash, z: '"S/" #,##0.00' }],
+      [],
+      ["(+) Ingresos con Tarjeta", cardIncome],
+      ["(+) Ingresos con Yape/Plin", digitalIncome],
+      ["(=) GRAN TOTAL DE VENTAS", { t:'n', v: grandTotal, z: '"S/" #,##0.00' }],
+    ];
+
+    // Section 2: Details
+    const detailsHeader = ["DETALLE DE COMPROBANTES"];
+    const detailsTable = [
+      ["Fecha", "Documento", "Cliente", "Total (S/)", "Método de Pago"],
+      ...detailedInvoices.map(inv => [
+        formatDate(inv.fecha_emision),
+        inv.serie_correlativo,
+        inv.cliente_nombre,
+        inv.total,
+        inv.payments.map(p => p.method).join(', ')
+      ])
+    ];
+
+    // Section 3: Manual Closing
+    const closingData = [
+        ["CUADRE DE CAJA MANUAL"],
+        ["Total Esperado en Caja", { t:'n', v: expectedInCash, z: '"S/" #,##0.00' }],
+        ["Dinero Contado Realmente", null],
+        ["Diferencia (Sobrante/Faltante)", { f: `B${summaryData.length + 4} - B${summaryData.length + 3}`, z: '"S/" #,##0.00' }],
+    ];
+
+    const ws = XLSX.utils.aoa_to_sheet([]);
+    
+    // Append all sections to the worksheet
+    XLSX.utils.sheet_add_aoa(ws, summaryData, { origin: 'A1' });
+    const nextRow = summaryData.length + 2;
+    XLSX.utils.sheet_add_aoa(ws, [detailsHeader], { origin: `A${nextRow}` });
+    XLSX.utils.sheet_add_aoa(ws, detailsTable, { origin: `A${nextRow + 1}` });
+    const closingRow = nextRow + detailsTable.length + 2;
+    XLSX.utils.sheet_add_aoa(ws, closingData, { origin: `A${closingRow}`});
+
+    // Styling
+    ws['!cols'] = [{ wch: 40 }, { wch: 20 }];
+    const boldStyle = { font: { bold: true }};
+    ws['A1'].s = { font: { bold: true, sz: 16 }};
+    ws['A3'].s = boldStyle;
+    ws['A6'].s = boldStyle;
+    ws['A10'].s = boldStyle;
+    ws[`A${nextRow}`].s = boldStyle;
+    ws[`A${closingRow}`].s = boldStyle;
+    ws[`B4`].s = { numFmt: '"S/" #,##0.00', font: { bold: true } };
+    ws[`B5`].s = { numFmt: '"S/" #,##0.00' };
+    ws[`B8`].s = { numFmt: '"S/" #,##0.00' };
+    ws[`B9`].s = { numFmt: '"S/" #,##0.00' };
+    ws[`A${closingRow + 3}`].s = { ...boldStyle, numFmt: '"S/" #,##0.00' };
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Cierre de Caja");
+    const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'binary' });
+
+    function s2ab(s: any) {
+        const buf = new ArrayBuffer(s.length);
+        const view = new Uint8Array(buf);
+        for (let i = 0; i < s.length; i++) view[i] = s.charCodeAt(i) & 0xFF;
+        return buf;
+    }
+
+    saveAs(new Blob([s2ab(wbout)], { type: "application/octet-stream" }), filename);
+  };
+
 
   const totalGeneral = reportSummary ? Object.values(reportSummary).reduce((sum, amount) => sum + amount, 0) : 0;
   const orderedPaymentMethods = ['Efectivo', 'Tarjeta', 'Yape', 'Plin'];
@@ -156,8 +248,8 @@ export default function CashReportPage() {
 
       <Card>
         <CardContent className="p-6">
-          <div className="flex flex-col sm:flex-row items-end gap-4">
-            <div className="grid gap-2 flex-1 w-full">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+            <div className="grid gap-2">
               <Label htmlFor="date">Rango de Fechas</Label>
               <Popover>
                 <PopoverTrigger asChild>
@@ -196,10 +288,26 @@ export default function CashReportPage() {
                 </PopoverContent>
               </Popover>
             </div>
-            <Button className="w-full sm:w-auto" onClick={handleGenerateReport} disabled={isLoading}>
-              {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-              Generar Reporte
-            </Button>
+             <div className="grid gap-2">
+                <Label htmlFor="initial-balance">Saldo Inicial Efectivo (S/)</Label>
+                <Input
+                    id="initial-balance"
+                    type="number"
+                    value={initialBalance}
+                    onChange={(e) => setInitialBalance(e.target.value)}
+                    placeholder="Ej: 100.00"
+                />
+            </div>
+            <div className="flex gap-2">
+                <Button className="w-full" onClick={handleGenerateReport} disabled={isLoading}>
+                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+                Generar Reporte
+                </Button>
+                 <Button className="w-full" onClick={handleDownloadExcel} disabled={!reportSummary || isLoading}>
+                    <Download className="mr-2 h-4 w-4" />
+                    Excel
+                </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -372,3 +480,5 @@ function StatCard({ title, icon: Icon, value, className }: { title: string; icon
     </Card>
   );
 }
+
+    
