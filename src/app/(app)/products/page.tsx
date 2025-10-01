@@ -18,6 +18,8 @@ import { StockCorrectionForm } from "@/components/products/stock-correction-form
 import type { Branch } from "../empresas/page";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
+import { cn } from "@/lib/utils";
+
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -38,6 +40,16 @@ export type Product = {
     name: string;
   } | null;
 };
+
+const BRANCH_COLORS = [
+  "bg-blue-600",
+  "bg-green-600",
+  "bg-purple-600",
+  "bg-orange-600",
+  "bg-pink-600",
+  "bg-teal-600",
+  "bg-indigo-600",
+];
 
 export default function ProductsPage() {
   const { toast } = useToast();
@@ -214,15 +226,15 @@ export default function ProductsPage() {
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>CÓDIGO</TableHead>
-                    <TableHead>DESCRIPCIÓN</TableHead>
-                    <TableHead>CATEGORÍA</TableHead>
-                    <TableHead>TIENDA</TableHead>
-                    <TableHead className="text-center">STOCK</TableHead>
-                    <TableHead className="text-right">COSTO UNITARIO</TableHead>
-                    <TableHead className="text-right">PRECIO VENTA</TableHead>
-                    <TableHead className="text-center">ACCIONES</TableHead>
+                  <TableRow className="bg-slate-900 hover:bg-slate-800">
+                    <TableHead className="text-white">CÓDIGO</TableHead>
+                    <TableHead className="text-white">DESCRIPCIÓN</TableHead>
+                    <TableHead className="text-white">CATEGORÍA</TableHead>
+                    <TableHead className="text-white">TIENDA</TableHead>
+                    <TableHead className="text-center text-white">STOCK</TableHead>
+                    <TableHead className="text-right text-white">COSTO UNITARIO</TableHead>
+                    <TableHead className="text-right text-white">PRECIO VENTA</TableHead>
+                    <TableHead className="text-center text-white">ACCIONES</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -254,55 +266,61 @@ export default function ProductsPage() {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    products.map((product) => (
-                      <TableRow key={product.id}>
-                        <TableCell>{product.code}</TableCell>
-                        <TableCell className="font-medium">{product.description}</TableCell>
-                        <TableCell>{product.category || '-'}</TableCell>
-                        <TableCell>
-                          {product.empresas?.name ? (
-                            <Badge variant="outline">{product.empresas.name}</Badge>
-                          ) : (
-                            <Badge variant="destructive">Sin Asignar</Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-center">{product.stock ?? 0}</TableCell>
-                        <TableCell className="text-right font-medium text-blue-600">{formatCurrency(product.costo_unitario)}</TableCell>
-                        <TableCell className="text-right font-semibold">{formatCurrency(product.price)}</TableCell>
-                        <TableCell>
-                          <div className="flex gap-2 justify-center">
-                            <Button size="icon" variant="outline" onClick={() => handleOpenPurchaseModal(product)} title="Registrar Compra">
-                              <ArrowDown className="h-4 w-4 text-green-600" />
-                            </Button>
-                             <Button size="icon" variant="outline" onClick={() => handleOpenCorrectionModal(product)} title="Ajustar Stock">
-                              <SlidersHorizontal className="h-4 w-4 text-blue-600" />
-                            </Button>
-                            <Button size="icon" variant="outline" onClick={() => handleEdit(product)} title="Editar Producto">
-                              <FilePenLine className="h-4 w-4" />
-                            </Button>
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button size="icon" variant="destructive" title="Eliminar Producto">
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>¿Está seguro de eliminar?</AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    Esta acción es permanente. Se eliminará el producto "{product.description}".
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                  <AlertDialogAction onClick={() => handleDelete(product.id)}>Eliminar</AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))
+                    products.map((product) => {
+                      const branchColor = product.tienda_id
+                        ? BRANCH_COLORS[(product.tienda_id - 1) % BRANCH_COLORS.length]
+                        : "bg-gray-400";
+                      
+                      return (
+                        <TableRow key={product.id}>
+                          <TableCell>{product.code}</TableCell>
+                          <TableCell className="font-medium">{product.description}</TableCell>
+                          <TableCell>{product.category || '-'}</TableCell>
+                          <TableCell>
+                            {product.empresas?.name ? (
+                              <Badge className={cn("text-white border-transparent", branchColor)}>{product.empresas.name}</Badge>
+                            ) : (
+                              <Badge variant="destructive">Sin Asignar</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-center">{product.stock ?? 0}</TableCell>
+                          <TableCell className="text-right font-medium text-blue-600">{formatCurrency(product.costo_unitario)}</TableCell>
+                          <TableCell className="text-right font-semibold">{formatCurrency(product.price)}</TableCell>
+                          <TableCell>
+                            <div className="flex gap-2 justify-center">
+                              <Button size="icon" variant="outline" onClick={() => handleOpenPurchaseModal(product)} title="Registrar Compra">
+                                <ArrowDown className="h-4 w-4 text-green-600" />
+                              </Button>
+                               <Button size="icon" variant="outline" onClick={() => handleOpenCorrectionModal(product)} title="Ajustar Stock">
+                                <SlidersHorizontal className="h-4 w-4 text-blue-600" />
+                              </Button>
+                              <Button size="icon" variant="outline" onClick={() => handleEdit(product)} title="Editar Producto">
+                                <FilePenLine className="h-4 w-4" />
+                              </Button>
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button size="icon" variant="destructive" title="Eliminar Producto">
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>¿Está seguro de eliminar?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      Esta acción es permanente. Se eliminará el producto "{product.description}".
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => handleDelete(product.id)}>Eliminar</AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })
                   )}
                 </TableBody>
               </Table>
