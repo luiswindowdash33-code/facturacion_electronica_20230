@@ -754,40 +754,36 @@ export default function DashboardProPage() {
                             </CardHeader>
                              <CardContent className="flex flex-col items-center justify-center gap-4">
                                 {data.charts.byCategory.length > 0 ? (
-                                    <>
-                                        <div className="h-[300px] w-full border-2 border-red-500">
-                                            <ResponsiveContainer width="100%" height="100%">
-                                                <PieChart>
-                                                    <Tooltip
-                                                        cursor={false}
-                                                        content={<CategoryTooltip />}
-                                                        position={{ y: 0 }}
-                                                    />
-                                                    <Pie
-                                                        data={data.charts.byCategory}
-                                                        dataKey="value"
-                                                        nameKey="name"
-                                                        cx="50%"
-                                                        cy="50%"
-                                                        innerRadius="80%"
-                                                        outerRadius="90%"
-                                                        paddingAngle={2}
-                                                        startAngle={90}
-                                                        endAngle={-270}
-                                                    >
-                                                        {data.charts.byCategory.map((entry: any, index: number) => (
-                                                            <Cell key={`cell-${index}`} fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} className="stroke-background outline-none ring-0 focus:outline-none" />
-                                                        ))}
-                                                        <LabelList 
-                                                            dataKey="value"
-                                                            content={<DonutChartLabel total={totalCategorySales} />} 
-                                                            position="center" 
-                                                        />
-                                                    </Pie>
-                                                </PieChart>
-                                            </ResponsiveContainer>
-                                        </div>
-                                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6 border-2 border-red-500 p-4">
+                                    <div className="flex flex-col items-center w-full">
+                                        <PieChart width={350} height={300}>
+                                            <Tooltip
+                                                cursor={false}
+                                                content={<CategoryTooltip />}
+                                                position={{ y: 0 }}
+                                            />
+                                            <Pie
+                                                data={data.charts.byCategory}
+                                                dataKey="value"
+                                                nameKey="name"
+                                                cx="50%"
+                                                cy="50%"
+                                                innerRadius="80%"
+                                                outerRadius="90%"
+                                                paddingAngle={2}
+                                                startAngle={90}
+                                                endAngle={-270}
+                                            >
+                                                {data.charts.byCategory.map((entry: any, index: number) => (
+                                                    <Cell key={`cell-${index}`} fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} className="stroke-background outline-none ring-0 focus:outline-none" />
+                                                ))}
+                                                <LabelList 
+                                                    dataKey="value"
+                                                    content={<DonutChartLabel total={totalCategorySales} />} 
+                                                    position="center" 
+                                                />
+                                            </Pie>
+                                        </PieChart>
+                                        <div className="grid grid-cols-2 gap-6 mt-6 p-4 w-full">
                                             <Card>
                                                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                                                     <CardTitle className="text-sm font-medium">Total de Productos</CardTitle>
@@ -809,7 +805,7 @@ export default function DashboardProPage() {
                                                 </CardContent>
                                             </Card>
                                         </div>
-                                    </>
+                                    </div>
                                 ) : (
                                     <div className="h-[350px] flex items-center justify-center text-center text-muted-foreground">No hay datos de categorías</div>
                                 )}
