@@ -31,7 +31,7 @@ function MobileHeader({ onSidebarToggle, isSheetOpen, setSheetOpen }: { onSideba
          <div className="bg-primary text-primary-foreground rounded-lg p-1.5">
           <Gem className="h-5 w-5" />
         </div>
-        <span className="font-semibold text-lg">FacturaPro</span>
+        <span className="font-semibold text-lg">FacturaPro33</span>
       </div>
     </header>
   )

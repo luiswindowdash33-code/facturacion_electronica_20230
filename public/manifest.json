@@ -1,21 +1,22 @@
+
 {
-  "name": "FacturaPro",
-  "short_name": "FacturaPro",
-  "description": "Sistema de Facturación Profesional",
-  "start_url": "/dashboard",
-  "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#A855F7",
-  "icons": [
-    {
-      "src": "/icons/icon-192x192.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "/icons/icon-512x512.png",
-      "sizes": "512x512",
-      "type": "image/png"
-    }
-  ]
+    "name": "FacturaPro33",
+    "short_name": "FacturaPro33",
+    "description": "Sistema de Facturación Profesional",
+    "start_url": "/",
+    "display": "standalone",
+    "background_color": "#A855F7",
+    "theme_color": "#A855F7",
+    "icons": [
+        {
+            "src": "/icon-192x192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "/icon-512x512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        }
+    ]
 }

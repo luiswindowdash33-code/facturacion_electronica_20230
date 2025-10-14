@@ -58,7 +58,7 @@ export default function LoginPage() {
                 <div className="bg-primary text-primary-foreground rounded-lg p-2">
                     <Gem className="h-6 w-6" />
                 </div>
-                <span className="font-bold text-2xl tracking-tight">FacturaPro</span>
+                <span className="font-bold text-2xl tracking-tight">FacturaPro33</span>
             </div>
             <CardTitle className="text-2xl">Iniciar Sesión</CardTitle>
             <CardDescription>
