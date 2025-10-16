@@ -151,9 +151,9 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
   );
 
  const MobileSidebarPage = () => (
-    <div className="md:hidden relative flex flex-col h-full w-full bg-background">
-        <header className="absolute top-0 left-0 right-0 z-10 flex-shrink-0 bg-primary h-36 rounded-b-[360px]">
-            <div className="p-4 flex items-center gap-2">
+    <div className="md:hidden flex flex-col h-full w-full bg-background">
+        <header className="bg-primary p-4 h-28 rounded-b-[360px]">
+            <div className="flex items-center gap-2">
                 <div className="bg-white/20 text-primary-foreground rounded-lg p-1.5">
                     <Gem className="h-5 w-5" />
                 </div>
@@ -211,7 +211,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
             })}
         </main>
         
-        <footer className="absolute bottom-0 left-0 right-0 z-10 flex-shrink-0 bg-primary text-primary-foreground p-4 shadow-top space-y-4 rounded-t-3xl">
+        <footer className="bg-primary text-primary-foreground p-4 shadow-top space-y-4 rounded-t-3xl">
           <div className="flex items-center justify-between w-full">
               <div className="flex items-center gap-3">
                   <Avatar className='h-8 w-8'>
