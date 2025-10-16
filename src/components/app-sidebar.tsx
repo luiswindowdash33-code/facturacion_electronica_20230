@@ -151,8 +151,8 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
   );
 
  const MobileSidebarPage = () => (
-    <div className="md:hidden flex flex-col h-full w-full bg-background">
-        <header className="relative flex-shrink-0 bg-primary h-36 rounded-b-[360px]">
+    <div className="md:hidden relative flex flex-col h-full w-full bg-background">
+        <header className="absolute top-0 left-0 right-0 z-10 flex-shrink-0 bg-primary h-36 rounded-b-[360px]">
             <div className="p-4 flex items-center gap-2">
                 <div className="bg-white/20 text-primary-foreground rounded-lg p-1.5">
                     <Gem className="h-5 w-5" />
@@ -161,7 +161,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
             </div>
         </header>
         
-        <main className="flex-1 overflow-y-auto px-4 space-y-3 pt-16">
+        <main className="flex-1 overflow-y-auto px-4 space-y-3 pt-24 pb-32">
              {NAV_LINKS.map((link) => {
                 const LinkIcon = iconMapping[link.href] || link.icon;
                 const color = iconColors[link.href] || 'text-primary';
@@ -211,7 +211,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
             })}
         </main>
         
-        <footer className="flex-shrink-0 bg-primary text-primary-foreground p-4 shadow-top space-y-4 rounded-t-3xl">
+        <footer className="absolute bottom-0 left-0 right-0 z-10 flex-shrink-0 bg-primary text-primary-foreground p-4 shadow-top space-y-4 rounded-t-3xl">
           <div className="flex items-center justify-between w-full">
               <div className="flex items-center gap-3">
                   <Avatar className='h-8 w-8'>
