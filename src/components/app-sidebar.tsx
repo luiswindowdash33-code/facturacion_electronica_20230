@@ -8,6 +8,7 @@ import {
   SidebarHeader,
   SidebarContent,
   SidebarFooter,
+  SidebarMenu,
 } from '@/components/ui/sidebar';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { NAV_LINKS } from '@/lib/constants';
@@ -106,7 +107,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
                     <ul className='ml-4 mt-2 border-l border-sidebar-border pl-4 space-y-2'>
                     {link.subLinks.map((subLink) => (
                         <li key={subLink.href}>
-                        <Link href={subLink.href} onClick={handleLinkClick} className={cn("flex items-center gap-2 rounded-md p-1.5 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground", pathname === subLink.href && 'text-sidebar-primary-foreground font-semibold')}>
+                        <Link href={subLink.href} onClick={() => handleLinkClick(subLink.href)} className={cn("flex items-center gap-2 rounded-md p-1.5 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground", pathname === subLink.href && 'text-sidebar-primary-foreground font-semibold')}>
                             <subLink.icon className="h-5 w-5" />
                             <span>{subLink.label}</span>
                         </Link>
