@@ -152,7 +152,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
 
  const MobileSidebarPage = () => (
     <div className="md:hidden flex flex-col h-full w-full bg-background overflow-x-hidden">
-        <header className="bg-primary p-4 h-48 rounded-b-full">
+        <header className="bg-primary p-4 h-56 rounded-b-full w-[150%] -ml-[25%]">
             <div className="flex items-center gap-2 max-w-sm mx-auto pl-4">
                 <div className="bg-white/20 text-primary-foreground rounded-lg p-1.5">
                     <Gem className="h-5 w-5" />
@@ -161,7 +161,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
             </div>
         </header>
         
-        <main className="flex-1 overflow-y-auto px-4 space-y-3 pt-36 pb-32">
+        <main className="flex-1 overflow-y-auto px-4 space-y-3 pt-40 pb-32">
              {NAV_LINKS.map((link) => {
                 const LinkIcon = iconMapping[link.href] || link.icon;
                 const color = iconColors[link.href] || 'text-primary';
