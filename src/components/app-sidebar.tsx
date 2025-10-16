@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/sidebar';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { NAV_LINKS } from '@/lib/constants';
-import { Gem, LogOut, Moon, ChevronDown, UserCog, Briefcase, AreaChart, LayoutDashboard, Users, Box, FileText } from 'lucide-react';
+import { Gem, LogOut, Moon, ChevronDown, UserCog, Briefcase, AreaChart, LayoutDashboard, Users, Box, FileText, Switch as SwitchIcon } from 'lucide-react';
 import { Switch } from './ui/switch';
 import { Separator } from './ui/separator';
 import { cn } from '@/lib/utils';
@@ -150,23 +150,18 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
     </Sidebar>
   );
 
-  const MobileSidebarPage = () => (
-    <div className="md:hidden flex flex-col h-full w-full bg-muted/30">
-        <header className="relative flex-shrink-0 bg-primary text-primary-foreground h-28">
+ const MobileSidebarPage = () => (
+    <div className="md:hidden flex flex-col h-full w-full bg-background">
+        <header className="relative flex-shrink-0 bg-primary text-primary-foreground h-28 rounded-b-3xl">
             <div className="p-4 flex items-center gap-2">
                 <div className="bg-white/20 text-primary-foreground rounded-lg p-1.5">
                     <Gem className="h-5 w-5" />
                 </div>
                 <span className="font-semibold text-lg">FacturaPro33</span>
             </div>
-            <div className="absolute bottom-0 left-0 w-full h-12">
-              <svg viewBox="0 0 1440 100" preserveAspectRatio="none" className="w-full h-full fill-current text-primary">
-                  <path d="M0 0 C 480 100, 960 100, 1440 0 L 1440 100 L 0 100 Z"></path>
-              </svg>
-            </div>
         </header>
         
-        <main className="flex-1 overflow-y-auto px-4 pt-10 space-y-3">
+        <main className="flex-1 overflow-y-auto px-4 space-y-3 pt-8">
              {NAV_LINKS.map((link) => {
                 const LinkIcon = iconMapping[link.href] || link.icon;
                 const color = iconColors[link.href] || 'text-primary';
@@ -216,7 +211,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
             })}
         </main>
         
-        <footer className="relative flex-shrink-0 bg-primary text-primary-foreground p-4 shadow-top space-y-4 rounded-t-3xl">
+        <footer className="flex-shrink-0 bg-primary text-primary-foreground p-4 shadow-top space-y-4 rounded-t-3xl">
           <div className="flex items-center justify-between w-full">
               <div className="flex items-center gap-3">
                   <Avatar className='h-8 w-8'>
@@ -242,5 +237,3 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
     </>
   );
 }
-
-    
