@@ -161,7 +161,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
             </div>
         </header>
         
-        <main className="flex-1 overflow-y-auto px-4 space-y-3 pt-40 pb-32">
+        <main className="flex-1 overflow-y-auto px-4 space-y-3 pt-32 pb-32">
              {NAV_LINKS.map((link) => {
                 const LinkIcon = iconMapping[link.href] || link.icon;
                 const color = iconColors[link.href] || 'text-primary';
