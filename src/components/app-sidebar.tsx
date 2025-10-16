@@ -151,15 +151,17 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
   );
 
  const MobileSidebarPage = () => (
-    <div className="md:hidden flex flex-col h-full w-full bg-background">
-        <header className="bg-primary p-4 h-48 rounded-b-full">
-            <div className="flex items-center gap-2">
-                <div className="bg-white/20 text-primary-foreground rounded-lg p-1.5">
-                    <Gem className="h-5 w-5" />
-                </div>
-                <span className="font-semibold text-lg text-primary-foreground">FacturaPro33</span>
-            </div>
-        </header>
+    <div className="md:hidden flex flex-col h-full w-full bg-background overflow-x-hidden">
+        <div className='relative w-full'>
+          <header className="bg-primary p-4 h-48 rounded-b-full w-[150%] absolute left-1/2 -translate-x-1/2">
+              <div className="flex items-center gap-2 max-w-sm mx-auto pl-4">
+                  <div className="bg-white/20 text-primary-foreground rounded-lg p-1.5">
+                      <Gem className="h-5 w-5" />
+                  </div>
+                  <span className="font-semibold text-lg text-primary-foreground">FacturaPro33</span>
+              </div>
+          </header>
+        </div>
         
         <main className="flex-1 overflow-y-auto px-4 space-y-3 pt-32 pb-32">
              {NAV_LINKS.map((link) => {
