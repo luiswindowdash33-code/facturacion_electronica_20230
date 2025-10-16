@@ -237,5 +237,3 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
     </>
   );
 }
-
-    
