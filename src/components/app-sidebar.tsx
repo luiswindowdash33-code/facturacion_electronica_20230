@@ -152,22 +152,17 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
   const MobileSidebarPage = () => (
     <div className="md:hidden flex flex-col h-full w-full bg-muted/30">
         {/* Cabecera Fija con Curva */}
-        <header className="flex-shrink-0 bg-primary text-primary-foreground relative h-28">
-            <div className="p-4 flex items-center gap-2 relative z-10">
+        <header className="flex-shrink-0 bg-primary text-primary-foreground h-28 rounded-b-3xl">
+            <div className="p-4 flex items-center gap-2">
                 <div className="bg-white/20 text-primary-foreground rounded-lg p-1.5">
                     <Gem className="h-5 w-5" />
                 </div>
                 <span className="font-semibold text-lg">FacturaPro33</span>
             </div>
-            <div className="absolute bottom-0 left-0 w-full h-16 text-primary z-0">
-                <svg viewBox="0 0 1440 120" preserveAspectRatio="none" className="w-full h-full fill-current">
-                    <path d="M1440 120H0V0c0 66.27 53.73 120 120 120h1200c66.27 0 120-53.73 120-120v120z" />
-                </svg>
-            </div>
         </header>
         
         {/* Contenido Desplazable */}
-        <main className="flex-1 overflow-y-auto p-4 space-y-3 -mt-10">
+        <main className="flex-1 overflow-y-auto p-4 space-y-3 -mt-12">
              {NAV_LINKS.map((link) => {
                 const LinkIcon = iconMapping[link.href] || link.icon;
                 const color = iconColors[link.href] || 'text-primary';
@@ -219,7 +214,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
         
         {/* Pie de Página Fijo */}
         <footer className="flex-shrink-0 bg-primary text-primary-foreground p-4 shadow-top space-y-4 rounded-t-3xl">
-            <div className="flex items-center justify-between w-full">
+             <div className="flex items-center justify-between w-full">
                 <div className='flex items-center gap-2'>
                     <Moon className="h-5 w-5"/>
                     <span>Dark Mode</span>
@@ -242,3 +237,5 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
     </>
   );
 }
+
+    
