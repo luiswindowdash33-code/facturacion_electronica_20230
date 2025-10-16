@@ -149,19 +149,30 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
   const MobileSidebarPage = () => (
     <div className="md:hidden flex flex-col h-full w-full bg-muted/30">
         {/* Cabecera Fija */}
-        <header className="flex-shrink-0 bg-primary text-primary-foreground p-4 flex items-center gap-2 shadow-md">
-             <div className="bg-white/20 text-primary-foreground rounded-lg p-1.5">
-                <Gem className="h-5 w-5" />
+        <header className="flex-shrink-0 bg-primary text-primary-foreground shadow-md relative h-28">
+            <div className="absolute top-0 left-0 w-full h-full z-0">
+                <svg viewBox="0 0 100 20" preserveAspectRatio="none" className="w-full h-full">
+                    <path d="M0 0 H100 V10 C 50 20, 50 0, 0 10 Z" fill="hsl(var(--primary))" />
+                </svg>
             </div>
-            <span className="font-semibold text-lg">FacturaPro33</span>
+            <div className="relative z-10 p-4 flex items-center gap-2">
+                <div className="bg-white/20 text-primary-foreground rounded-lg p-1.5">
+                    <Gem className="h-5 w-5" />
+                </div>
+                <span className="font-semibold text-lg">FacturaPro33</span>
+            </div>
         </header>
         
         {/* Contenido Desplazable */}
-        <main className="flex-1 overflow-y-auto p-4 space-y-3">
+        <main className="flex-1 overflow-y-auto p-4 space-y-3 -mt-12 relative z-10">
              {NAV_LINKS.map((link) => {
                 const LinkIcon = iconMapping[link.href] || link.icon;
                 const color = iconColors[link.href] || 'text-primary';
                 
+                 if (currentUser?.role !== 'Administrador' && (link.href === '/users' || link.href === '/empresas')) {
+                    return null;
+                }
+
                 return link.subLinks ? (
                     <Collapsible key={link.href} open={openMenu === link.href} onOpenChange={() => setOpenMenu(openMenu === link.href ? null : link.href)}>
                         <Card className="overflow-hidden shadow-sm">

@@ -21,7 +21,7 @@ function MobileHeader({ onSidebarToggle, isSheetOpen, setSheetOpen }: { onSideba
           </Button>
         </SheetTrigger>
         {/* El contenido del Sheet ahora es la página completa del menú */}
-        <SheetContent side="left" className="p-0 w-full max-w-full sm:max-w-full">
+        <SheetContent side="left" className="p-0 w-full max-w-full sm:max-w-full [&>button]:-right-full">
            <SheetHeader>
             <SheetTitle className="sr-only">Menú Principal</SheetTitle>
           </SheetHeader>
