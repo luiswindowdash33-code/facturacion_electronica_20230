@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/sidebar';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { NAV_LINKS } from '@/lib/constants';
-import { Gem, LogOut, Moon, ChevronDown, UserCog, Briefcase, AreaChart, LayoutDashboard } from 'lucide-react';
+import { Gem, LogOut, Moon, ChevronDown, UserCog, Briefcase, AreaChart, LayoutDashboard, Users, Box, FileText } from 'lucide-react';
 import { Switch } from './ui/switch';
 import { Separator } from './ui/separator';
 import { cn } from '@/lib/utils';
@@ -28,10 +28,10 @@ interface AppSidebarProps {
 const iconMapping: { [key: string]: React.ElementType } = {
   '/dashboard': LayoutDashboard,
   '/dashboard-pro': LayoutDashboard,
-  '/invoices': NAV_LINKS.find(l => l.href === '/invoices')?.icon,
-  '/products': NAV_LINKS.find(l => l.href === '/products')?.icon,
+  '/invoices': FileText,
+  '/products': Box,
   '/reports': AreaChart,
-  '/clients': NAV_LINKS.find(l => l.href === '/clients')?.icon,
+  '/clients': Users,
   '/empresas': Briefcase,
   '/users': UserCog,
 };
@@ -111,10 +111,10 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
                     <ul className='ml-4 mt-2 border-l border-sidebar-border pl-4 space-y-2'>
                     {link.subLinks.map((subLink) => (
                         <li key={subLink.href}>
-                        <Link href={subLink.href} onClick={() => handleLinkClick(subLink.href)} className={cn("flex items-center gap-2 rounded-md p-1.5 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground", pathname === subLink.href && 'text-sidebar-primary-foreground font-semibold')}>
+                        <button onClick={() => handleLinkClick(subLink.href)} className={cn("flex items-center gap-2 rounded-md p-1.5 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground w-full text-left", pathname === subLink.href && 'text-sidebar-primary-foreground font-semibold')}>
                             <subLink.icon className="h-5 w-5" />
                             <span>{subLink.label}</span>
-                        </Link>
+                        </button>
                         </li>
                     ))}
                     </ul>
@@ -122,10 +122,10 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
                 </Collapsible>
             ) : (
                 <li key={link.href}>
-                  <Link href={link.href} onClick={() => handleLinkClick(link.href)} className={cn("flex items-center gap-2 rounded-md p-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent", pathname === link.href && 'bg-sidebar-primary text-sidebar-primary-foreground')}>
+                  <button onClick={() => handleLinkClick(link.href)} className={cn("flex items-center gap-2 rounded-md p-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent w-full text-left", pathname === link.href && 'bg-sidebar-primary text-sidebar-primary-foreground')}>
                       <link.icon className="h-5 w-5" />
                       <span>{link.label}</span>
-                  </Link>
+                  </button>
                 </li>
             )
             })}
@@ -153,13 +153,8 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
   const MobileSidebarPage = () => (
     <div className="md:hidden flex flex-col h-full w-full bg-muted/30">
         {/* Cabecera Fija */}
-        <header className="flex-shrink-0 bg-primary text-primary-foreground shadow-md relative h-28">
-            <div className="absolute top-0 left-0 w-full h-full z-0">
-                <svg viewBox="0 0 100 20" preserveAspectRatio="none" className="w-full h-full">
-                    <path d="M0 0 H100 V10 C 50 20, 50 0, 0 10 Z" fill="hsl(var(--primary))" />
-                </svg>
-            </div>
-            <div className="relative z-10 p-4 flex items-center gap-2">
+        <header className="flex-shrink-0 bg-primary text-primary-foreground relative h-24 rounded-b-3xl">
+            <div className="p-4 flex items-center gap-2">
                 <div className="bg-white/20 text-primary-foreground rounded-lg p-1.5">
                     <Gem className="h-5 w-5" />
                 </div>
@@ -168,7 +163,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
         </header>
         
         {/* Contenido Desplazable */}
-        <main className="flex-1 overflow-y-auto p-4 space-y-3 -mt-12 relative z-10">
+        <main className="flex-1 overflow-y-auto p-4 space-y-3 -mt-10 relative z-10">
              {NAV_LINKS.map((link) => {
                 const LinkIcon = iconMapping[link.href] || link.icon;
                 const color = iconColors[link.href] || 'text-primary';
@@ -219,7 +214,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
         </main>
         
         {/* Pie de Página Fijo */}
-        <footer className="flex-shrink-0 bg-primary text-primary-foreground p-4 shadow-top space-y-4">
+        <footer className="flex-shrink-0 bg-primary text-primary-foreground p-4 shadow-top space-y-4 rounded-t-3xl">
             <div className="flex items-center justify-between w-full">
                 <div className='flex items-center gap-2'>
                     <Moon className="h-5 w-5"/>
@@ -236,8 +231,6 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
     </div>
   );
 
-  // El componente AppSidebar ahora decide qué versión mostrar.
-  // En el layout, el contenedor (Sheet) para móvil simplemente mostrará la versión de página completa.
   return (
     <>
       <DesktopSidebar />
