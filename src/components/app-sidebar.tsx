@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/sidebar';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { NAV_LINKS } from '@/lib/constants';
-import { Gem, LogOut, Moon, ChevronDown, Users, FileText, Box, UserCog, Briefcase, AreaChart, LayoutDashboard } from 'lucide-react';
+import { Gem, LogOut, Moon, ChevronDown, UserCog, Briefcase, AreaChart, LayoutDashboard } from 'lucide-react';
 import { Switch } from './ui/switch';
 import { Separator } from './ui/separator';
 import { cn } from '@/lib/utils';
@@ -28,10 +28,10 @@ interface AppSidebarProps {
 const iconMapping: { [key: string]: React.ElementType } = {
   '/dashboard': LayoutDashboard,
   '/dashboard-pro': LayoutDashboard,
-  '/invoices': FileText,
-  '/products': Box,
+  '/invoices': NAV_LINKS.find(l => l.href === '/invoices')?.icon,
+  '/products': NAV_LINKS.find(l => l.href === '/products')?.icon,
   '/reports': AreaChart,
-  '/clients': Users,
+  '/clients': NAV_LINKS.find(l => l.href === '/clients')?.icon,
   '/empresas': Briefcase,
   '/users': UserCog,
 };
@@ -91,8 +91,12 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu className="gap-4 mt-8">
-            {NAV_LINKS.map((link) => (
-            link.subLinks ? (
+            {NAV_LINKS.map((link) => {
+               if (currentUser?.role !== 'Administrador' && (link.href === '/users' || link.href === '/empresas')) {
+                    return null;
+                }
+            
+            return link.subLinks ? (
                 <Collapsible key={link.href} open={openMenu === link.href} onOpenChange={() => setOpenMenu(openMenu === link.href ? null : link.href)}>
                 <CollapsibleTrigger asChild>
                     <button className={cn("flex w-full items-center justify-between rounded-md p-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent", pathname.startsWith(link.href) && 'bg-sidebar-accent')}>
@@ -124,7 +128,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
                   </Link>
                 </li>
             )
-            ))}
+            })}
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter className='flex-col items-start gap-4'>
