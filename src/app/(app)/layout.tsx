@@ -20,10 +20,8 @@ function MobileHeader({ onSidebarToggle, isSheetOpen, setSheetOpen }: { onSideba
             <span className="sr-only">Abrir/cerrar menú</span>
           </Button>
         </SheetTrigger>
-        <SheetContent side="left" className="sm:max-w-xs p-0">
-          <SheetHeader className="p-4 sr-only">
-             <SheetTitle>Menú Principal</SheetTitle>
-          </SheetHeader>
+        {/* El contenido del Sheet ahora es la página completa del menú */}
+        <SheetContent side="left" className="p-0 w-full max-w-full sm:max-w-full">
           <AppSidebar onLinkClick={() => setSheetOpen(false)} />
         </SheetContent>
       </Sheet>
@@ -70,12 +68,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       const user = JSON.parse(storedUser);
       setCurrentUser(user);
       
-      // Store active branch ID and prefix for global access
       if(user.tienda_id && user.empresas?.serie_prefijo) {
         localStorage.setItem('activeBranchId', user.tienda_id);
         localStorage.setItem('activeBranchPrefix', user.empresas.serie_prefijo);
       } else if (user.role === 'Administrador') {
-        // For admin, clear any previous branch info.
         localStorage.removeItem('activeBranchId');
         localStorage.removeItem('activeBranchPrefix');
       }
@@ -89,11 +85,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const hasAccess = currentUser?.role === 'Administrador' || !isAdminPage;
 
   if (!isClient) {
-    return null; // O un esqueleto de carga
+    return null;
   }
   
   if (!currentUser) {
-    return null; // O un esqueleto de carga mientras se redirige
+    return null;
   }
 
   return (

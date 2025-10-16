@@ -7,25 +7,44 @@ import {
   Sidebar,
   SidebarHeader,
   SidebarContent,
-  SidebarMenu,
-  SidebarMenuItem,
-  SidebarMenuButton,
   SidebarFooter,
 } from '@/components/ui/sidebar';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { NAV_LINKS } from '@/lib/constants';
-import { Gem, LogOut, Moon, ChevronDown } from 'lucide-react';
+import { Gem, LogOut, Moon, ChevronDown, Users, FileText, Box, UserCog, Briefcase, AreaChart, LayoutDashboard } from 'lucide-react';
 import { Switch } from './ui/switch';
 import { Separator } from './ui/separator';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
-import { ScrollArea } from './ui/scroll-area';
+import { Card, CardContent } from './ui/card';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 interface AppSidebarProps {
   onLinkClick?: () => void;
 }
+
+const iconMapping: { [key: string]: React.ElementType } = {
+  '/dashboard': LayoutDashboard,
+  '/dashboard-pro': LayoutDashboard,
+  '/invoices': FileText,
+  '/products': Box,
+  '/reports': AreaChart,
+  '/clients': Users,
+  '/empresas': Briefcase,
+  '/users': UserCog,
+};
+
+const iconColors: { [key: string]: string } = {
+  '/dashboard': 'text-sky-500',
+  '/dashboard-pro': 'text-indigo-500',
+  '/invoices': 'text-blue-500',
+  '/products': 'text-amber-500',
+  '/reports': 'text-fuchsia-500',
+  '/clients': 'text-teal-500',
+  '/empresas': 'text-rose-500',
+  '/users': 'text-slate-500',
+};
 
 export function AppSidebar({ onLinkClick }: AppSidebarProps) {
   const pathname = usePathname();
@@ -43,7 +62,6 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
     if(NAV_LINKS.some(link => link.href === parentPath && link.subLinks)) {
       setOpenMenu(parentPath);
     }
-
   }, [pathname]);
 
   const handleLogout = () => {
@@ -52,103 +70,162 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
     router.push('/login');
   };
 
-  const handleLinkClick = () => {
+  const handleLinkClick = (href: string) => {
     if (onLinkClick) {
       onLinkClick();
     }
+    router.push(href);
   }
 
-  return (
-      <Sidebar>
-        <SidebarHeader className="relative">
-          <div className="flex items-center gap-2">
-             <div className="bg-primary text-primary-foreground rounded-lg p-1.5">
-              <Gem className="h-5 w-5" />
-            </div>
-            <span className="font-semibold text-lg">FacturaPro33</span>
+  // --- RENDERIZADO PARA PANTALLAS GRANDES ---
+  const DesktopSidebar = () => (
+    <Sidebar className="hidden md:flex">
+      <SidebarHeader>
+        <div className="flex items-center gap-2">
+          <div className="bg-primary text-primary-foreground rounded-lg p-1.5">
+            <Gem className="h-5 w-5" />
           </div>
-        </SidebarHeader>
-        <ScrollArea className="flex-1">
-          <SidebarContent>
-            <SidebarMenu className="gap-4 mt-8">
-              {NAV_LINKS.map((link) => (
-                link.subLinks ? (
-                  <Collapsible key={link.href} open={openMenu === link.href} onOpenChange={() => setOpenMenu(openMenu === link.href ? null : link.href)}>
-                    <CollapsibleTrigger asChild>
-                      <SidebarMenuButton
-                        isActive={pathname.startsWith(link.href)}
-                        className="justify-between"
-                      >
-                        <div className="flex items-center gap-2">
-                          <link.icon className="h-5 w-5" />
-                          <span>{link.label}</span>
-                        </div>
-                        <ChevronDown className={cn("h-4 w-4 transition-transform", openMenu === link.href && "rotate-180")} />
-                      </SidebarMenuButton>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent>
-                      <ul className='ml-4 mt-2 border-l border-border pl-4 space-y-2'>
-                        {link.subLinks.map((subLink) => (
-                          <li key={subLink.href}>
-                            <SidebarMenuButton
-                              asChild
-                              isActive={pathname === subLink.href}
-                              variant='ghost'
-                              className='h-auto py-1.5'
-                              onClick={handleLinkClick}
-                            >
-                              <Link href={subLink.href}>
-                                <subLink.icon className="h-5 w-5" />
-                                <span>{subLink.label}</span>
-                              </Link>
-                            </SidebarMenuButton>
-                          </li>
-                        ))}
-                      </ul>
-                    </CollapsibleContent>
-                  </Collapsible>
-                ) : (
-                  <SidebarMenuItem key={link.href}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={pathname === link.href}
-                      onClick={handleLinkClick}
-                    >
-                      <Link href={link.href}>
+          <span className="font-semibold text-lg">FacturaPro33</span>
+        </div>
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarMenu className="gap-4 mt-8">
+            {NAV_LINKS.map((link) => (
+            link.subLinks ? (
+                <Collapsible key={link.href} open={openMenu === link.href} onOpenChange={() => setOpenMenu(openMenu === link.href ? null : link.href)}>
+                <CollapsibleTrigger asChild>
+                    <button className={cn("flex w-full items-center justify-between rounded-md p-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent", pathname.startsWith(link.href) && 'bg-sidebar-accent')}>
+                    <div className="flex items-center gap-2">
                         <link.icon className="h-5 w-5" />
                         <span>{link.label}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )
-              ))}
-            </SidebarMenu>
-          </SidebarContent>
-        </ScrollArea>
-        <SidebarFooter className='flex-col items-start gap-4'>
-            <Separator className="bg-sidebar-border/50" />
-             <div className="flex items-center justify-between w-full">
+                    </div>
+                    <ChevronDown className={cn("h-4 w-4 transition-transform", openMenu === link.href && "rotate-180")} />
+                    </button>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                    <ul className='ml-4 mt-2 border-l border-sidebar-border pl-4 space-y-2'>
+                    {link.subLinks.map((subLink) => (
+                        <li key={subLink.href}>
+                        <Link href={subLink.href} onClick={handleLinkClick} className={cn("flex items-center gap-2 rounded-md p-1.5 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground", pathname === subLink.href && 'text-sidebar-primary-foreground font-semibold')}>
+                            <subLink.icon className="h-5 w-5" />
+                            <span>{subLink.label}</span>
+                        </Link>
+                        </li>
+                    ))}
+                    </ul>
+                </CollapsibleContent>
+                </Collapsible>
+            ) : (
+                <li key={link.href}>
+                  <Link href={link.href} onClick={() => handleLinkClick(link.href)} className={cn("flex items-center gap-2 rounded-md p-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent", pathname === link.href && 'bg-sidebar-primary text-sidebar-primary-foreground')}>
+                      <link.icon className="h-5 w-5" />
+                      <span>{link.label}</span>
+                  </Link>
+                </li>
+            )
+            ))}
+        </SidebarMenu>
+      </SidebarContent>
+      <SidebarFooter className='flex-col items-start gap-4'>
+          <Separator className="bg-sidebar-border/50" />
+            <div className="flex items-center justify-between w-full">
+            <div className='flex items-center gap-2'>
+                <Moon className="h-5 w-5"/>
+                <span>Dark Mode</span>
+            </div>
+            <Switch id="dark-mode-desktop" />
+          </div>
+          <Separator className="bg-sidebar-border/50"/>
+        <button onClick={handleLogout} className="flex items-center gap-2 w-full p-2 rounded-md hover:bg-sidebar-accent">
+          <LogOut className="h-5 w-5" />
+          <span>Cerrar sesión</span>
+        </button>
+      </SidebarFooter>
+    </Sidebar>
+  );
+
+  // --- RENDERIZADO PARA PANTALLAS PEQUEÑAS (EL NUEVO DISEÑO) ---
+  const MobileSidebarPage = () => (
+    <div className="md:hidden flex flex-col h-full w-full bg-muted/30">
+        {/* Cabecera Fija */}
+        <header className="flex-shrink-0 bg-primary text-primary-foreground p-4 flex items-center gap-2 shadow-md">
+             <div className="bg-white/20 text-primary-foreground rounded-lg p-1.5">
+                <Gem className="h-5 w-5" />
+            </div>
+            <span className="font-semibold text-lg">FacturaPro33</span>
+        </header>
+        
+        {/* Contenido Desplazable */}
+        <main className="flex-1 overflow-y-auto p-4 space-y-3">
+             {NAV_LINKS.map((link) => {
+                const LinkIcon = iconMapping[link.href] || link.icon;
+                const color = iconColors[link.href] || 'text-primary';
+                
+                return link.subLinks ? (
+                    <Collapsible key={link.href} open={openMenu === link.href} onOpenChange={() => setOpenMenu(openMenu === link.href ? null : link.href)}>
+                        <Card className="overflow-hidden shadow-sm">
+                            <CollapsibleTrigger className="w-full">
+                                <div className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted/50">
+                                    <div className="flex items-center gap-4">
+                                        <LinkIcon className={cn("h-6 w-6", color)} />
+                                        <span className="font-semibold">{link.label}</span>
+                                    </div>
+                                    <ChevronDown className={cn("h-5 w-5 text-muted-foreground transition-transform", openMenu === link.href && "rotate-180")} />
+                                </div>
+                            </CollapsibleTrigger>
+                            <CollapsibleContent>
+                                <div className="bg-muted/50 p-4 border-t">
+                                    <ul className="space-y-3">
+                                        {link.subLinks.map(sublink => (
+                                            <li key={sublink.href}>
+                                                <button onClick={() => handleLinkClick(sublink.href)} className="flex items-center gap-3 w-full text-left text-muted-foreground hover:text-foreground">
+                                                    <sublink.icon className="h-5 w-5" />
+                                                    <span>{sublink.label}</span>
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            </CollapsibleContent>
+                        </Card>
+                    </Collapsible>
+                ) : (
+                    <Card key={link.href} className="shadow-sm">
+                         <button onClick={() => handleLinkClick(link.href)} className="w-full">
+                            <CardContent className="p-4 flex items-center gap-4 hover:bg-muted/50">
+                                <LinkIcon className={cn("h-6 w-6", color)} />
+                                <span className="font-semibold">{link.label}</span>
+                            </CardContent>
+                        </button>
+                    </Card>
+                );
+            })}
+        </main>
+        
+        {/* Pie de Página Fijo */}
+        <footer className="flex-shrink-0 bg-primary text-primary-foreground p-4 shadow-top space-y-4">
+            <div className="flex items-center justify-between w-full">
                 <div className='flex items-center gap-2'>
                     <Moon className="h-5 w-5"/>
                     <span>Dark Mode</span>
                 </div>
-                <Switch id="dark-mode" />
+                <Switch id="dark-mode-mobile" />
             </div>
-            <Separator className="bg-sidebar-border/50"/>
-          <div className="flex items-center gap-3 w-full">
-            {currentUser ? (
-                 <button onClick={handleLogout} className="flex items-center gap-2 w-full">
-                    <LogOut className="h-5 w-5" />
-                    <span>Cerrar sesión</span>
-                </button>
-            ): (
-                 <button disabled className="flex items-center gap-2 w-full opacity-50 cursor-not-allowed">
-                    <LogOut className="h-5 w-5" />
-                    <span>Cerrar sesión</span>
-                </button>
-            )}
-          </div>
-        </SidebarFooter>
-      </Sidebar>
+             <Separator className="bg-white/20"/>
+             <button onClick={handleLogout} className="flex items-center justify-center gap-2 w-full p-2 rounded-md bg-white/10 hover:bg-white/20">
+                <LogOut className="h-5 w-5" />
+                <span>Cerrar Sesión</span>
+            </button>
+        </footer>
+    </div>
+  );
+
+  // El componente AppSidebar ahora decide qué versión mostrar.
+  // En el layout, el contenedor (Sheet) para móvil simplemente mostrará la versión de página completa.
+  return (
+    <>
+      <DesktopSidebar />
+      <MobileSidebarPage />
+    </>
   );
 }
