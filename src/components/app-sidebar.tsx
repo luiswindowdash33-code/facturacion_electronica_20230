@@ -152,7 +152,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
 
  const MobileSidebarPage = () => (
     <div className="md:hidden flex flex-col h-full w-full bg-background">
-        <header className="bg-primary p-4 h-36 rounded-b-[360px]">
+        <header className="bg-primary p-4 h-40 rounded-b-full">
             <div className="flex items-center gap-2">
                 <div className="bg-white/20 text-primary-foreground rounded-lg p-1.5">
                     <Gem className="h-5 w-5" />
