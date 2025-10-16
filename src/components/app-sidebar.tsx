@@ -151,7 +151,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
   // --- RENDERIZADO PARA PANTALLAS PEQUEÑAS (EL NUEVO DISEÑO) ---
   const MobileSidebarPage = () => (
     <div className="md:hidden flex flex-col h-full w-full bg-muted/30">
-        {/* Cabecera Fija */}
+        {/* Cabecera Fija con Curva */}
         <header className="flex-shrink-0 bg-primary text-primary-foreground relative h-28">
             <div className="p-4 flex items-center gap-2 relative z-10">
                 <div className="bg-white/20 text-primary-foreground rounded-lg p-1.5">
@@ -167,7 +167,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
         </header>
         
         {/* Contenido Desplazable */}
-        <main className="flex-1 overflow-y-auto p-4 pt-8 space-y-3 relative z-10">
+        <main className="flex-1 overflow-y-auto p-4 space-y-3 -mt-10">
              {NAV_LINKS.map((link) => {
                 const LinkIcon = iconMapping[link.href] || link.icon;
                 const color = iconColors[link.href] || 'text-primary';
