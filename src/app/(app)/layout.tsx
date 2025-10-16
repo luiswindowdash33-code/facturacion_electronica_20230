@@ -22,6 +22,9 @@ function MobileHeader({ onSidebarToggle, isSheetOpen, setSheetOpen }: { onSideba
         </SheetTrigger>
         {/* El contenido del Sheet ahora es la página completa del menú */}
         <SheetContent side="left" className="p-0 w-full max-w-full sm:max-w-full">
+           <SheetHeader>
+            <SheetTitle className="sr-only">Menú Principal</SheetTitle>
+          </SheetHeader>
           <AppSidebar onLinkClick={() => setSheetOpen(false)} />
         </SheetContent>
       </Sheet>
