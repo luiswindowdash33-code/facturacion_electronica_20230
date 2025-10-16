@@ -162,7 +162,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
         </header>
         
         {/* Contenido Desplazable */}
-        <main className="flex-1 overflow-y-auto p-4 space-y-3 -mt-4 relative z-10">
+        <main className="flex-1 overflow-y-auto p-4 space-y-3 pt-8 relative z-10">
              {NAV_LINKS.map((link) => {
                 const LinkIcon = iconMapping[link.href] || link.icon;
                 const color = iconColors[link.href] || 'text-primary';
