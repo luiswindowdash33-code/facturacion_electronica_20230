@@ -2,9 +2,9 @@
 import { createClient } from '@supabase/supabase-js';
 import 'dotenv/config'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://anwtbacaozvwcoidircn.supabase.co';
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFud3RiYWNhb3p2d2NvaWRpcmNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTE0MDQ3NjksImV4cCI6MjA2Njk4MDc2OX0.57NMXjxLowHfAGEJhD8XpYJbQvtg2q1rnN3zb0Zss8o';
-const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFud3RiYWNhb3p2d2NvaWRpcmNuIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1MTQwNDc2OSwiZXhwIjoyMDY2OTgwNzY5fQ.L--g2h-aCin9k8I3a3IbW2Vz2sIQ_LzwtLg48sY3f8c';
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://szwohgtsyymoeayxxcvz.supabase.co';
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN6d29oZ3RzeXltb2VheXh4Y3Z6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA3NDYwMzYsImV4cCI6MjA3NjMyMjAzNn0.o_7QMVg9dzMugKk5onJbMufOGI2qXZ1JGcA3F5WwOXE';
+const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN6d29oZ3RzeXltb2VheXh4Y3Z6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2MDc0NjAzNiwiZXhwIjoyMDc2MzIyMDM2fQ.8J4KgJcWl-HtKrIdHIUxL8gr3_TP-7BY5-8lnG2mCfs';
 
 // Este cliente es seguro para usar en el código del lado del cliente.
 export const supabaseClient = createClient(supabaseUrl, supabaseAnonKey);
