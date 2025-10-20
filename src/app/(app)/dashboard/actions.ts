@@ -30,7 +30,7 @@ export async function getDashboardStats(tienda_id?: number) {
 
     // 1. Get all invoices for today
     let invoicesQuery = supabase
-      .from('FACTURACION SUNAT')
+      .from('FACTURACION_SUNAT')
       .select('serie_correlativo, tipo_comprobante')
       .gte('fecha_emision', todayStart)
       .lte('fecha_emision', todayEnd);

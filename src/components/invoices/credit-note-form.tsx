@@ -302,7 +302,7 @@ export function CreditNoteForm() {
         const intervalId = setInterval(async () => {
             attempts++;
             try {
-                const { data, error } = await supabaseClient.from('FACTURACION SUNAT').select('sunat_success, pdf_url, xml_request_base64').eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo).maybeSingle();
+                const { data, error } = await supabaseClient.from('FACTURACION_SUNAT').select('sunat_success, pdf_url, xml_request_base64').eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo).maybeSingle();
                 if (error) throw error;
                 if (data) {
                     if (data.sunat_success === true) {
@@ -378,7 +378,7 @@ export function CreditNoteForm() {
                                     <Label htmlFor="affected-document">Serie y Correlativo</Label>
                                     <div className="flex gap-2">
                                         <Input id="affected-serie" placeholder="F001" value={searchValues.serie} onChange={(e) => setSearchValues(prev => ({ ...prev, serie: e.target.value }))} disabled={isLoading || pollingStatus !== 'idle'} />
-                                        <Input id="affected-correlative" placeholder="Correlativo" value={searchValues.correlativo} onChange={(e) => setSearchValues(prev => ({ ...prev, correlativo: e.target.value }))} disabled={isLoading || pollingStatus !== 'idle'} />
+                                        <Input id="affected-correlativo" placeholder="Correlativo" value={searchValues.correlativo} onChange={(e) => setSearchValues(prev => ({ ...prev, correlativo: e.target.value }))} disabled={isLoading || pollingStatus !== 'idle'} />
                                         <Button type="button" variant="outline" size="icon" className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" onClick={handleSearchInvoice} disabled={isSearching || isLoading || pollingStatus !== 'idle'}>
                                             {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}
                                         </Button>

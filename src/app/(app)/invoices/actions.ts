@@ -30,7 +30,7 @@ export async function getCorrelative(tipoDocCod: string, currentSeriePrefix: str
 export async function getInvoiceDetails(serieCorrelativo: string) {
   try {
     const { data: invoiceData, error: invoiceError } = await supabaseClient
-      .from('FACTURACION SUNAT')
+      .from('FACTURACION_SUNAT')
       .select('cliente_nombre, Ruc, total, subtotal, igv')
       .eq('serie_correlativo', serieCorrelativo)
       .single();
@@ -68,7 +68,7 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
 export async function findInvoices({ ruc, serieCorrelativo }: { ruc?: string; serieCorrelativo?: string }) {
   try {
     let query = supabaseClient
-      .from('FACTURACION SUNAT')
+      .from('FACTURACION_SUNAT')
       .select('id, fecha_emision, Ruc, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante, pdf_url')
       .order('fecha_emision', { ascending: false });
 

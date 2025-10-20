@@ -220,7 +220,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const intervalId = setInterval(async () => {
       attempts++;
       try {
-        const { data, error } = await supabaseClient.from('FACTURACION SUNAT').select('sunat_success, pdf_url, xml_request_base64').eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo).maybeSingle();
+        const { data, error } = await supabaseClient.from('FACTURACION_SUNAT').select('sunat_success, pdf_url, xml_request_base64').eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo).maybeSingle();
         if (error) throw error;
         if (data) {
           if (data.sunat_success === true) {

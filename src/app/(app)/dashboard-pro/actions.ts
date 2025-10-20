@@ -10,7 +10,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const endDate = endOfDay(dateRange.to).toISOString();
     
     let invoicesQuery = supabase
-        .from('FACTURACION SUNAT')
+        .from('FACTURACION_SUNAT')
         .select('serie_correlativo, fecha_emision, subtotal, tipo_comprobante, doc_afectado, cliente_nombre, Ruc')
         .gte('fecha_emision', startDate)
         .lte('fecha_emision', endDate);

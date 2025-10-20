@@ -21,7 +21,7 @@ const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 async function getInvoicePrintData(invoiceId: number) {
   try {
     const { data, error } = await supabaseClient
-      .from('FACTURACION SUNAT')
+      .from('FACTURACION_SUNAT')
       .select('xml_request_base64, sunat_cdr_zip_base64, serie_correlativo')
       .eq('id', invoiceId)
       .single();
@@ -60,7 +60,7 @@ export function RecentInvoices() {
         }
 
         let query = supabaseClient
-          .from('FACTURACION SUNAT')
+          .from('FACTURACION_SUNAT')
           .select('id, fecha_emision, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante, pdf_url')
           .order('fecha_emision', { ascending: false })
           .limit(10);
