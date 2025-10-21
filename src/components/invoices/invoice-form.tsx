@@ -355,7 +355,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
 
     try {
-      const API_URL = 'http://localhost:5678/webhook-test/dd77704d-bcb1-4e23-84d1-11fd702b8392';
+      const API_URL = 'http://localhost:5678/webhook-test/e831b055-5695-43d3-a67c-28e1581538b6';
       const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(invoiceData) });
       if (!response.ok) throw new Error(`Error en la API de n8n: ${response.status} - ${await response.text()}`);
       
