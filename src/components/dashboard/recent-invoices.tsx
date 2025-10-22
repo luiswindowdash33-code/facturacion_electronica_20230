@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -14,6 +13,7 @@ import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import { useToast } from '@/hooks/use-toast';
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
+import { InvoiceDialog } from '@/components/invoices/invoice-dialog'; // Importar el nuevo componente
 import { cn } from '@/lib/utils';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -42,8 +42,8 @@ export function RecentInvoices() {
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
   const [ticketData, setTicketData] = useState<{ xml: string | null } | null>(null);
+  const [invoiceData, setInvoiceData] = useState<{ xml: string | null } | null>(null); // Estado para el nuevo modal
   const [isFetchingPrintData, setIsFetchingPrintData] = useState<number | null>(null);
-
 
   useEffect(() => {
     async function fetchInvoices() {
@@ -61,7 +61,7 @@ export function RecentInvoices() {
 
         let query = supabaseClient
           .from('FACTURACION_SUNAT')
-          .select('id, fecha_emision, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante, pdf_url')
+          .select('id, fecha_emision, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante') // No necesitamos pdf_url
           .order('fecha_emision', { ascending: false })
           .limit(10);
         
@@ -103,7 +103,6 @@ export function RecentInvoices() {
     if (!dateString) return 'N/A';
     try {
       const date = new Date(dateString);
-      // Adding timeZone offset to prevent date from changing
       const userTimezoneOffset = date.getTimezoneOffset() * 60000;
       return format(new Date(date.getTime() + userTimezoneOffset), 'dd/MM/yyyy');
     } catch (error) {
@@ -125,23 +124,19 @@ export function RecentInvoices() {
                 toast({ variant: 'destructive', title: 'Error de Descarga', description: 'El contenido del XML no está disponible.' });
                 return;
             }
-            const xmlBlob = new Blob([content], { type: 'application/xml;charset=utf-8' });
+            const xmlBlob = new Blob([atob(content)], { type: 'application/xml;charset=utf-8' });
             const zip = new JSZip();
             zip.file(`${baseFileName}.xml`, xmlBlob);
             const zipBlob = await zip.generateAsync({ type: 'blob' });
             saveAs(zipBlob, `XML-${baseFileName}.zip`);
-        } else { // cdr
+        } else {
             const content = data.sunat_cdr_zip_base64;
             if (typeof content !== 'string' || !content) {
                 toast({ variant: 'destructive', title: 'Error de Descarga', description: 'El contenido del CDR no está disponible.' });
                 return;
             }
-            // Treat as plain text and zip it, to avoid atob errors.
-            const textBlob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-            const zip = new JSZip();
-            zip.file(`CDR-${baseFileName}.xml`, textBlob); // Assume it's an XML response text
-            const zipBlob = await zip.generateAsync({ type: "blob" });
-            saveAs(zipBlob, `CDR-${baseFileName}.zip`);
+            const textBlob = new Blob([atob(content)], { type: 'application/zip' });
+            saveAs(textBlob, `CDR-${baseFileName}.zip`);
         }
 
     } catch (error: any) {
@@ -152,21 +147,16 @@ export function RecentInvoices() {
     }
   };
 
-
-  const handleViewPdf = (pdfUrl: string | null) => {
-    if (!pdfUrl) {
-      toast({ variant: 'destructive', title: 'Error', description: 'No hay una URL de PDF para mostrar.' });
-      return;
-    }
-    window.open(pdfUrl, '_blank');
-  };
-
-  const handleOpenTicket = async (invoiceId: number) => {
+  const handleOpenPrintModal = async (invoiceId: number, type: 'a4' | 'ticket') => {
     setIsFetchingPrintData(invoiceId);
     try {
       const { data, error } = await getInvoicePrintData(invoiceId);
       if (error) throw new Error(error.toString());
-      setTicketData({ xml: data.xml_request_base64 });
+      if (type === 'a4') {
+        setInvoiceData({ xml: data.xml_request_base64 });
+      } else {
+        setTicketData({ xml: data.xml_request_base64 });
+      }
     } catch (error: any) {
        toast({ variant: 'destructive', title: 'Error al Obtener Datos', description: error.message });
     } finally {
@@ -251,11 +241,11 @@ export function RecentInvoices() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem disabled={!invoice.pdf_url} onClick={() => handleViewPdf(invoice.pdf_url)}>
+                            <DropdownMenuItem onClick={() => handleOpenPrintModal(invoice.id, 'a4')}>
                               <FileText className="mr-2 h-4 w-4" />
                               Imprimir A4
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleOpenTicket(invoice.id)}>
+                            <DropdownMenuItem onClick={() => handleOpenPrintModal(invoice.id, 'ticket')}>
                               <Receipt className="mr-2 h-4 w-4" />
                               Imprimir Ticket
                             </DropdownMenuItem>
@@ -301,6 +291,13 @@ export function RecentInvoices() {
           isOpen={!!ticketData}
           onClose={() => setTicketData(null)}
           xmlBase64={ticketData.xml}
+        />
+      )}
+      {invoiceData && (
+        <InvoiceDialog
+          isOpen={!!invoiceData}
+          onClose={() => setInvoiceData(null)}
+          xmlBase64={invoiceData.xml}
         />
       )}
     </>

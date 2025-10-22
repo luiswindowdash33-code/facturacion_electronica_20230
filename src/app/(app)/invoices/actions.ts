@@ -1,4 +1,3 @@
-
 'use server';
 
 import { supabaseClient, createSupabaseServerClient } from '@/lib/supabaseClient';
@@ -69,7 +68,7 @@ export async function findInvoices({ ruc, serieCorrelativo }: { ruc?: string; se
   try {
     let query = supabaseClient
       .from('FACTURACION_SUNAT')
-      .select('id, fecha_emision, Ruc, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante, pdf_url')
+      .select('id, fecha_emision, Ruc, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante')
       .order('fecha_emision', { ascending: false });
 
     if (ruc) {

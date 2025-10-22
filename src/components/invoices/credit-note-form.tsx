@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -20,6 +19,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "../ui/dialog";
 import { Badge } from "../ui/badge";
 import { TicketDialog } from './ticket-dialog';
+import { InvoiceDialog } from './invoice-dialog';
 import type { Branch } from "@/app/(app)/empresas/page";
 
 type PollingStatus = 'idle' | 'polling' | 'success' | 'error' | 'timeout';
@@ -70,10 +70,10 @@ export function CreditNoteForm() {
 
     const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null } | null>(null);
     const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
-    const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
     const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
     const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string} | null>(null);
     const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
+    const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
     
     const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (item.total_linea || 0), 0) || 0;
     const igv = subTotal * 0.18;
@@ -199,7 +199,6 @@ export function CreditNoteForm() {
         setMotive('');
         setLastSubmittedInvoice(null);
         setPollingStatus('idle');
-        setPrintablePdfUrl(null);
         setConfirmationData(null);
         setIsTicketModalOpen(false);
         
@@ -302,12 +301,11 @@ export function CreditNoteForm() {
         const intervalId = setInterval(async () => {
             attempts++;
             try {
-                const { data, error } = await supabaseClient.from('FACTURACION_SUNAT').select('sunat_success, pdf_url, xml_request_base64').eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo).maybeSingle();
+                const { data, error } = await supabaseClient.from('FACTURACION_SUNAT').select('sunat_success, xml_request_base64').eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo).maybeSingle();
                 if (error) throw error;
                 if (data) {
                     if (data.sunat_success === true) {
                         setPollingStatus('success');
-                        setPrintablePdfUrl(data.pdf_url);
                         setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: data.xml_request_base64 }));
                         clearInterval(intervalId);
                     } else if (data.sunat_success === false) {
@@ -491,7 +489,7 @@ export function CreditNoteForm() {
                             )}
                         </div>
                         <DialogFooter className="flex-col gap-2">
-                             <Button onClick={() => printablePdfUrl && window.open(printablePdfUrl, '_blank')} disabled={pollingStatus !== 'success'} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button>
+                             <Button onClick={() => setIsInvoiceModalOpen(true)} disabled={pollingStatus !== 'success' || !lastSubmittedInvoice?.xml_request_base64} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button>
                             <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} disabled={pollingStatus !== 'success' || !lastSubmittedInvoice?.xml_request_base64} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button>
                             <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Cerrar</Button>
                         </DialogFooter>
@@ -499,6 +497,7 @@ export function CreditNoteForm() {
                 </Dialog>
             )}
             {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
+            {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
         </>
     );
 }

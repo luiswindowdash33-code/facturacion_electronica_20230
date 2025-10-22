@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -74,7 +73,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
 
       try {
         const parser = new DOMParser();
-        const xmlString = xmlBase64;
+        const xmlString = atob(xmlBase64); // Decodificar de base64
         const xmlDoc = parser.parseFromString(xmlString, "application/xml");
         
         const errorNode = xmlDoc.querySelector('parsererror');
@@ -102,7 +101,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             throw new Error("No se pudo encontrar el nodo 'Invoice' o 'CreditNote' en el XML.");
         }
         
-        const tipoDocCod = getTagValue(docNode, isCreditNote ? 'cbc:CreditNoteTypeCode' : 'cbc:InvoiceTypeCode') || getAttributeValue(docNode, 'listID', 'cbc:InvoiceTypeCode');
+        const tipoDocCod = getTagValue(docNode, isCreditNote ? 'cbc:CreditNoteTypeCode' : 'cbc:InvoiceTypeCode');
         
         let tipoDocString = 'COMPROBANTE ELECTRÓNICO';
         if (isCreditNote) {
@@ -126,7 +125,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           return {
             quantity: quantity,
             unit: getAttributeValue(item, 'unitCode', isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || 'NIU',
-            code: getTagValue(item.getElementsByTagName('cac:SellersItemIdentification')[0], 'cbc:ID'),
+            code: getTagValue(item.getElementsByTagName('cac:Item')[0]?.getElementsByTagName('cac:SellersItemIdentification')[0], 'cbc:ID'),
             description: getTagValue(item.getElementsByTagName('cac:Item')[0], 'cbc:Description'),
             unitPrice: valorUnitario,
             total: lineTotal,
@@ -175,7 +174,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const data: ParsedData = {
           company: {
             ruc: companyRuc,
-            nombreComercial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
+            nombreComercial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyName')[0], 'cbc:Name'),
             direccion: getTagValue(supplierParty?.getElementsByTagName('cac:RegistrationAddress')[0], 'cbc:Line'),
           },
           invoice: {
@@ -189,7 +188,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           },
           client: {
             numDoc: clientNumDoc,
-            rznSocial: getTagValue(customerParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
+            rznSocial: getTagValue(customerParty, 'cbc:Name'),
             tipoDoc: clientTipoDocString,
             tipoDocCod: clientTipoDocCod,
           },
@@ -204,7 +203,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             formaPago: 'EFECTIVO',
             condVenta: 'CONTADO',
           },
-qrData: qrData,
+          qrData: qrData,
         };
         
         setParsedData(data);
@@ -406,7 +405,7 @@ qrData: qrData,
                               <td className="text-right align-top">{formatCurrency(item.total)}</td>
                           </tr>
                           <tr className="description-line">
-                              <td colSpan={5} className="uppercase text-gray-700">CÓDIGO: {item.code}</td>
+                              <td colSpan={4} className="uppercase text-gray-700">CÓDIGO: {item.code}</td>
                           </tr>
                         </React.Fragment>
                     ))}

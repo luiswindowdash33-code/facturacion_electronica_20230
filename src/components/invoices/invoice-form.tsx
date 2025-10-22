@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -22,6 +21,7 @@ import { Badge } from "../ui/badge";
 import { supabaseClient } from "@/lib/supabaseClient";
 import Image from 'next/image';
 import { TicketDialog } from './ticket-dialog';
+import { InvoiceDialog } from './invoice-dialog';
 import { ProductSelectionModal } from './product-selection-modal';
 import type { Product } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/page';
@@ -79,8 +79,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null } | null>(null);
   const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
-  const [printablePdfUrl, setPrintablePdfUrl] = useState<string | null>(null);
+  
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
+  const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false); // Para el nuevo modal A4
 
   const [userData, setUserData] = useState<any>(null);
   const [allBranches, setAllBranches] = useState<Branch[]>([]);
@@ -187,7 +188,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setPaymentAmounts({});
     setLastSubmittedInvoice(null);
     setPollingStatus('idle');
-    setPrintablePdfUrl(null);
     setConfirmationData(null);
     if (userData?.role === 'Administrador') {
         setSelectedBranchId('');
@@ -220,12 +220,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const intervalId = setInterval(async () => {
       attempts++;
       try {
-        const { data, error } = await supabaseClient.from('FACTURACION_SUNAT').select('sunat_success, pdf_url, xml_request_base64').eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo).maybeSingle();
+        const { data, error } = await supabaseClient.from('FACTURACION_SUNAT').select('sunat_success, xml_request_base64').eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo).maybeSingle();
         if (error) throw error;
         if (data) {
           if (data.sunat_success === true) {
             setPollingStatus('success');
-            setPrintablePdfUrl(data.pdf_url);
             setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: data.xml_request_base64 }));
             clearInterval(intervalId);
           } else if (data.sunat_success === false) {
@@ -245,11 +244,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     if (pollingStatus !== 'idle') handleFullReset();
     let salePriceWithoutTax: number, quantity: number, description = product.description;
     if (selectionType === 'box' && product.box_price !== null && product.box_units !== null) {
-      salePriceWithoutTax = product.box_price / 1.18; // El precio de venta SIEMPRE viene con IGV
+      salePriceWithoutTax = product.box_price / 1.18;
       quantity = product.box_units;
       description = `${product.description} (CAJA X ${product.box_units})`;
     } else {
-      salePriceWithoutTax = product.price / 1.18; // El precio de venta SIEMPRE viene con IGV
+      salePriceWithoutTax = product.price / 1.18;
       quantity = 1;
     }
     const newItem: InvoiceItem = { id: `${product.id}_${Date.now()}`, code: product.code, description: description, quantity: quantity, unitPrice: salePriceWithoutTax, igv_type: product.igv_type };
@@ -530,15 +529,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 {(pollingStatus === 'error' || pollingStatus === 'timeout') && (<div className="flex flex-col items-center justify-center text-red-600 font-semibold"><AlertTriangle className="mr-2 h-5 w-5 mb-1" /><span>Error en la consulta SUNAT.</span><p className='text-xs text-muted-foreground font-normal'>El comprobante puede ser válido. Revise en la sección de consultas.</p></div>)}
             </div>
             <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
-                <Button onClick={() => printablePdfUrl && window.open(printablePdfUrl, '_blank')} disabled={pollingStatus !== 'success'} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button>
+                <Button onClick={() => setIsInvoiceModalOpen(true)} disabled={pollingStatus !== 'success' || !lastSubmittedInvoice?.xml_request_base64} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button>
                 <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} disabled={pollingStatus !== 'success' || !lastSubmittedInvoice?.xml_request_base64} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button>
                 <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">{pollingStatus === 'polling' ? 'Cerrar y Emitir Otro' : 'Finalizar y Emitir Otro'}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
       )}
-
+      
       {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
+      {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
     </>
   );
 }
