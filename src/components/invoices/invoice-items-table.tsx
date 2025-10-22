@@ -23,6 +23,13 @@ interface InvoiceItemsTableProps {
 export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: InvoiceItemsTableProps) {
     const formatCurrency = (amount: number) => `S/ ${amount.toFixed(2)}`;
 
+    const handleQuantityChange = (id: string, value: string) => {
+        const newQuantity = parseInt(value, 10);
+        // Si el valor está vacío o no es un número válido, se trata como 0 para evitar errores de NaN.
+        onItemChange(id, 'quantity', isNaN(newQuantity) ? 0 : newQuantity);
+    };
+
+
     return (
         <Table className="table-auto w-full">
             <TableHeader>
@@ -48,7 +55,7 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                                 <Input
                                     type="number"
                                     value={item.quantity}
-                                    onChange={(e) => onItemChange(item.id, 'quantity', parseInt(e.target.value))}
+                                    onChange={(e) => handleQuantityChange(item.id, e.target.value)}
                                     className="h-8 w-full min-w-[70px] text-center"
                                 />
                             </TableCell>
