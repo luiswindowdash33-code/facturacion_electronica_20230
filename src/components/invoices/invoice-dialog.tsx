@@ -141,8 +141,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
         const [serie, numero] = (serieCorrelativo || '').split('-');
         const qrData = `${companyRuc}|${tipoDocCod}|${serie}|${numero}|${totalIgv.toFixed(2)}|${totalVenta.toFixed(2)}|${issueDate}|${clientTipoDocCod}|${clientNumDoc}|${digestValue}`;
         
-        const logoNode = docNode.querySelector('cac\\:AdditionalDocumentReference > cac\\:Attachment > cac\\:ExternalReference > cbc\\:URI');
-        const logoBase64 = logoNode?.textContent?.trim() || null;
+        const logoNode = docNode.querySelector('cac\\:AdditionalDocumentReference > cac\\:Attachment > cbc\\:EmbeddedDocumentBinaryObject');
+        const logoBase64 = logoNode?.textContent?.trim() ? `data:image/png;base64,${logoNode.textContent.trim()}` : null;
 
         const data: ParsedData = {
           company: {
@@ -385,5 +385,3 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
     </Dialog>
   );
 }
-
-    
