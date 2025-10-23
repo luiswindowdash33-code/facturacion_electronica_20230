@@ -56,16 +56,6 @@ interface ParsedData {
   sunatResolution: string;
 }
 
-const safeAtob = (base64: string | null): string | null => {
-  if (!base64) return null;
-  try {
-    return atob(base64);
-  } catch (e) {
-    console.error('Failed to decode base64 string:', e);
-    return null;
-  }
-};
-
 export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps) {
   const { toast } = useToast();
   const [parsedData, setParsedData] = useState<ParsedData | null>(null);
@@ -78,7 +68,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
       setLoading(true);
       setParsedData(null);
       
-      const xmlString = safeAtob(xmlBase64);
+      const xmlString = xmlBase64;
 
       if (!xmlString) {
         toast({
@@ -388,3 +378,5 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
     </Dialog>
   );
 }
+
+    
