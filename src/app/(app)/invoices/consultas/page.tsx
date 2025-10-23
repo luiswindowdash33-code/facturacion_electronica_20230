@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -133,19 +134,26 @@ export default function ConsultasPage() {
                 toast({ variant: 'destructive', title: 'Error de Descarga', description: 'El contenido del XML no está disponible.' });
                 return;
             }
-            const xmlBlob = new Blob([atob(content)], { type: 'application/xml;charset=utf-8' });
+            const xmlBlob = new Blob([content], { type: 'application/xml;charset=utf-8' });
             const zip = new JSZip();
             zip.file(`${baseFileName}.xml`, xmlBlob);
             const zipBlob = await zip.generateAsync({ type: 'blob' });
             saveAs(zipBlob, `XML-${baseFileName}.zip`);
-        } else {
+        } else { // CDR
             const content = data.sunat_cdr_zip_base64;
             if (typeof content !== 'string' || !content) {
-                toast({ variant: 'destructive', title: 'Error de Descarga', description: 'El contenido del CDR no está disponible.' });
+                toast({ variant: 'destructive', title: 'Error de Descarga', description: 'El contenido del CDR (zip) no está disponible.' });
                 return;
             }
-            const textBlob = new Blob([atob(content)], { type: 'application/zip' });
-            saveAs(textBlob, `CDR-${baseFileName}.zip`);
+            // El CDR ya viene como un ZIP en base64, solo hay que decodificarlo y guardarlo.
+            const byteCharacters = atob(content);
+            const byteNumbers = new Array(byteCharacters.length);
+            for (let i = 0; i < byteCharacters.length; i++) {
+                byteNumbers[i] = byteCharacters.charCodeAt(i);
+            }
+            const byteArray = new Uint8Array(byteNumbers);
+            const zipBlob = new Blob([byteArray], { type: 'application/zip' });
+            saveAs(zipBlob, `CDR-${baseFileName}.zip`);
         }
 
     } catch (error: any) {
@@ -356,3 +364,5 @@ export default function ConsultasPage() {
     </>
   );
 }
+
+    
