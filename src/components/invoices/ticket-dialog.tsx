@@ -49,6 +49,17 @@ interface ParsedData {
   qrData: string;
 }
 
+const safeAtob = (base64: string | null): string | null => {
+  if (!base64) return null;
+  try {
+    return atob(base64);
+  } catch (e) {
+    console.error('Failed to decode base64 string:', e);
+    return null;
+  }
+};
+
+
 export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) {
   const { toast } = useToast();
   const [parsedData, setParsedData] = useState<ParsedData | null>(null);
@@ -61,11 +72,13 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
       setLoading(true);
       setParsedData(null);
       
-      if (typeof xmlBase64 !== 'string' || !xmlBase64) {
+      const xmlString = safeAtob(xmlBase64);
+      
+      if (!xmlString) {
         toast({
           variant: 'destructive',
           title: 'Error de Ticket',
-          description: 'La información del comprobante (XML) no está disponible.',
+          description: 'No se pudo procesar el XML: El formato del comprobante es inválido o no está disponible.',
         });
         setLoading(false);
         return;
@@ -73,7 +86,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
 
       try {
         const parser = new DOMParser();
-        const xmlString = atob(xmlBase64); // Decodificar de base64
         const xmlDoc = parser.parseFromString(xmlString, "application/xml");
         
         const errorNode = xmlDoc.querySelector('parsererror');

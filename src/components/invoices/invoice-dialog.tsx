@@ -56,6 +56,16 @@ interface ParsedData {
   sunatResolution: string;
 }
 
+const safeAtob = (base64: string | null): string | null => {
+  if (!base64) return null;
+  try {
+    return atob(base64);
+  } catch (e) {
+    console.error('Failed to decode base64 string:', e);
+    return null;
+  }
+};
+
 export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps) {
   const { toast } = useToast();
   const [parsedData, setParsedData] = useState<ParsedData | null>(null);
@@ -68,11 +78,13 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
       setLoading(true);
       setParsedData(null);
       
-      if (typeof xmlBase64 !== 'string' || !xmlBase64) {
+      const xmlString = safeAtob(xmlBase64);
+
+      if (!xmlString) {
         toast({
           variant: 'destructive',
           title: 'Error de Impresión',
-          description: 'La información del comprobante (XML) no está disponible.',
+          description: 'No se pudo procesar el XML: El formato del comprobante es inválido o no está disponible.',
         });
         setLoading(false);
         return;
@@ -80,7 +92,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
 
       try {
         const parser = new DOMParser();
-        const xmlString = atob(xmlBase64);
         const xmlDoc = parser.parseFromString(xmlString, "application/xml");
         
         const errorNode = xmlDoc.querySelector('parsererror');
