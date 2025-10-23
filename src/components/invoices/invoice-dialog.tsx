@@ -50,7 +50,7 @@ interface ParsedData {
   };
   payment: {
     formaPago: string;
-    guiaRemision: string;
+    guiaRemision: string | null;
   };
   qrData: string;
   sunatResolution: string;
@@ -145,6 +145,9 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
         const mimeCode = logoNode ? getAttributeValue(logoNode, 'mimeCode') : null;
         const base64Content = logoNode?.textContent?.trim() || null;
         const logoBase64 = (mimeCode && base64Content) ? `data:${mimeCode};base64,${base64Content}` : null;
+        
+        const guiaRemisionNode = Array.from(docNode.getElementsByTagName('cac:DespatchDocumentReference')).find(node => getTagValue(node, 'cbc:DocumentTypeCode') === '09');
+        const guiaRemision = guiaRemisionNode ? getTagValue(guiaRemisionNode, 'cbc:ID') : null;
 
         const data: ParsedData = {
           company: {
@@ -181,7 +184,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
           },
           payment: {
             formaPago: 'Contado',
-            guiaRemision: '0023', // Dato de ejemplo
+            guiaRemision: guiaRemision,
           },
           qrData: qrData,
           sunatResolution: "Autorizado mediante Resolución de Intendencia N° 034-005-0005244/SUNAT"
@@ -262,9 +265,11 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
     return (
         <div ref={invoiceRef} className="p-4 bg-white text-black text-[10px] leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
             <div className="grid grid-cols-3 gap-4">
-                <div className="col-span-1 p-4 border border-gray-400 flex items-center justify-center">
+                <div className="col-span-1 p-2 border border-gray-400 flex items-center justify-center h-28">
                     {company.logoBase64 ? (
-                        <Image src={company.logoBase64} alt="Logo" width={120} height={120} style={{objectFit: 'contain'}} />
+                        <div className="relative w-full h-full">
+                           <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain" />
+                        </div>
                     ) : (
                         <p className="text-center">LOGO {company.nombreComercial}</p>
                     )}
@@ -335,10 +340,15 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                     <p className="font-bold bg-gray-200 -m-2 mb-2 p-2">Información Adicional</p>
                     <div className="grid grid-cols-[auto,1fr] gap-x-2">
                         <p>Forma de Pago:</p><p>{payment.formaPago}</p>
-                        <p>Guía Remisión:</p><p>{payment.guiaRemision}</p>
+                        {payment.guiaRemision && (
+                           <>
+                            <p>Guía Remisión:</p><p>{payment.guiaRemision}</p>
+                           </>
+                        )}
                     </div>
-                    <div className="bg-gray-200 text-center p-2 mt-2 font-bold">
-                        IMPORTE EN LETRAS: {totals.leyenda}
+                    <div className="bg-gray-200 text-center p-2 mt-2">
+                        <p className="font-bold">IMPORTE EN LETRAS:</p>
+                        <p>{totals.leyenda}</p>
                     </div>
                 </div>
 
