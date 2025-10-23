@@ -141,6 +141,9 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
         const [serie, numero] = (serieCorrelativo || '').split('-');
         const qrData = `${companyRuc}|${tipoDocCod}|${serie}|${numero}|${totalIgv.toFixed(2)}|${totalVenta.toFixed(2)}|${issueDate}|${clientTipoDocCod}|${clientNumDoc}|${digestValue}`;
         
+        const logoNode = docNode.querySelector('cac\\:AdditionalDocumentReference > cac\\:Attachment > cac\\:ExternalReference > cbc\\:URI');
+        const logoBase64 = logoNode?.textContent?.trim() || null;
+
         const data: ParsedData = {
           company: {
             ruc: companyRuc,
@@ -149,7 +152,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
             direccion: getTagValue(supplierParty?.getElementsByTagName('cac:RegistrationAddress')[0], 'cbc:AddressLine'),
             email: getTagValue(supplierParty, 'cbc:ElectronicMail'),
             telefono: getTagValue(supplierParty, 'cbc:Telephone'),
-            logoBase64: null, // Asumimos que no viene en este XML, se podría añadir
+            logoBase64: logoBase64
           },
           invoice: {
             ruc: companyRuc,
@@ -258,7 +261,11 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
         <div ref={invoiceRef} className="p-4 bg-white text-black text-[10px] leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
             <div className="grid grid-cols-3 gap-4">
                 <div className="col-span-1 p-4 border border-gray-400 flex items-center justify-center">
-                    <p className="text-center">LOGO {company.nombreComercial}</p>
+                    {company.logoBase64 ? (
+                        <Image src={company.logoBase64} alt="Logo" width={120} height={120} style={{objectFit: 'contain'}} />
+                    ) : (
+                        <p className="text-center">LOGO {company.nombreComercial}</p>
+                    )}
                 </div>
 
                 <div className="col-span-1 text-sm">
