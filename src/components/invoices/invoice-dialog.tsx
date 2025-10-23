@@ -141,10 +141,15 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
         const [serie, numero] = (serieCorrelativo || '').split('-');
         const qrData = `${companyRuc}|${tipoDocCod}|${serie}|${numero}|${totalIgv.toFixed(2)}|${totalVenta.toFixed(2)}|${issueDate}|${clientTipoDocCod}|${clientNumDoc}|${digestValue}`;
         
-        const logoNode = docNode.querySelector('cac\\:AdditionalDocumentReference > cac\\:Attachment > cbc\\:EmbeddedDocumentBinaryObject, AdditionalDocumentReference > Attachment > EmbeddedDocumentBinaryObject');
-        const mimeCode = logoNode ? getAttributeValue(logoNode, 'mimeCode') : null;
-        const base64Content = logoNode?.textContent?.trim() || null;
-        const logoBase64 = (mimeCode && base64Content) ? `data:${mimeCode};base64,${base64Content}` : null;
+        const logoBinaryObject = docNode.querySelector("cac\\:AdditionalDocumentReference > cac\\:Attachment > cbc\\:EmbeddedDocumentBinaryObject, AdditionalDocumentReference > Attachment > EmbeddedDocumentBinaryObject");
+        let logoBase64 = null;
+        if (logoBinaryObject) {
+            const mimeCode = logoBinaryObject.getAttribute('mimeCode');
+            const base64Content = logoBinaryObject.textContent?.trim();
+            if (mimeCode && base64Content) {
+                logoBase64 = `data:${mimeCode};base64,${base64Content}`;
+            }
+        }
         
         const guiaRemisionNode = Array.from(docNode.getElementsByTagName('cac:DespatchDocumentReference')).find(node => getTagValue(node, 'cbc:DocumentTypeCode') === '09');
         const guiaRemision = guiaRemisionNode ? getTagValue(guiaRemisionNode, 'cbc:ID') : null;
@@ -265,9 +270,9 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
     return (
         <div ref={invoiceRef} className="p-4 bg-white text-black text-[10px] leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
             <div className="grid grid-cols-3 gap-4">
-                <div className="col-span-1 p-2 border border-gray-400 flex items-center justify-center h-28">
+                <div className="col-span-1 p-2 border border-gray-400 flex items-center justify-center">
                     {company.logoBase64 ? (
-                        <div className="relative w-full h-full">
+                        <div className="relative w-full h-full min-h-[5rem]">
                            <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain" />
                         </div>
                     ) : (
