@@ -117,8 +117,13 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
             }
             return currentElement?.textContent?.trim() || '';
         };
-        
+
         const getAttributeValue = (element: Element | null, attributeName: string): string => element?.getAttribute(attributeName) || '';
+
+        const getAllTagValues = (context: Element | Document | null, tag: string): Element[] => {
+            if (!context) return [];
+            return Array.from((context as Element).getElementsByTagName(tag));
+        };
         
         const isCreditNote = xmlDoc.getElementsByTagName('CreditNote').length > 0;
         const docNode = isCreditNote ? xmlDoc.getElementsByTagName('CreditNote')[0] : xmlDoc.getElementsByTagName('Invoice')[0];
@@ -132,7 +137,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
 
         const supplierParty = docNode.getElementsByTagName('cac:AccountingSupplierParty')[0];
         const customerParty = docNode.getElementsByTagName('cac:AccountingCustomerParty')[0];
-        const itemNodes = Array.from(docNode.getElementsByTagName(isCreditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine'));
+        const itemNodes = getAllTagValues(docNode, isCreditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine');
+
 
         const items = itemNodes.map(item => {
             const vvu = parseFloat(getTagValue(item, 'cac:Price/cbc:PriceAmount') || '0');
@@ -304,7 +310,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
     return (
         <div ref={invoiceRef} className="p-4 bg-white text-black text-[10px] leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
             <div className="grid grid-cols-12 gap-4">
-                <div className="col-span-4 p-1 flex items-center justify-center">
+                <div className="col-span-5 p-1 flex items-center justify-center">
                     {company.logoBase64 ? (
                         <div className="relative w-full h-24">
                            <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain" />
@@ -314,16 +320,16 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                     )}
                 </div>
 
-                <div className="col-span-4 text-[9px] flex flex-col justify-center">
+                <div className="col-span-3 text-[9px] flex flex-col justify-center">
                     <p className="font-bold text-lg">{company.nombreComercial}</p>
                     <p>{company.direccion}</p>
                     <p>{company.distrito} - {company.provincia} - {company.departamento}</p>
                 </div>
                 
                  <div className="col-span-4 border border-gray-400 p-2 text-center flex flex-col justify-center">
-                    <p className="font-bold text-base">RUC: {invoice.ruc}</p>
-                    <p className="font-bold text-lg">{invoice.tipoDoc}</p>
-                    <p className="font-bold text-lg">{invoice.serieCorrelativo}</p>
+                    <p className="font-bold text-base">R.U.C. N° {invoice.ruc}</p>
+                    <p className="font-bold text-xl">{invoice.tipoDoc}</p>
+                    <p className="font-bold text-xl">{invoice.serieCorrelativo}</p>
                 </div>
             </div>
 
@@ -375,7 +381,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 </tbody>
             </table>
 
-             <div className="grid grid-cols-2 gap-4 mt-4 items-start">
+             <div className="grid grid-cols-2 gap-4 mt-8 items-start">
                 <div className="border border-gray-400 text-xs">
                     <div className="font-bold bg-gray-200 p-1">INFORMACIÓN ADICIONAL</div>
                     <div className="p-2 space-y-2">
@@ -384,7 +390,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                             {payment.guiaRemision && <><p className="font-bold">Guía Remisión:</p><p>{payment.guiaRemision}</p></>}
                         </div>
                         <div className="border-t border-gray-400 my-1"></div>
-                        <p><span className="font-bold">IMPORTE EN LETRAS:</span> {totals.leyenda}</p>
+                        <p className="bg-gray-200 p-1"><span className="font-bold">IMPORTE EN LETRAS:</span> {totals.leyenda}</p>
                     </div>
                 </div>
                 <div className="border border-gray-400 text-xs">
@@ -399,7 +405,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
             </div>
 
             <div className="mt-4 border-t border-gray-400 pt-2 flex items-center gap-4">
-                <div className="border border-gray-400 p-2 flex-1 text-[8px]">
+                <div className="border border-gray-400 p-2 flex-1 text-[8px] text-center">
                     <p>Representación Impresa de la {invoice.tipoDoc.toUpperCase()}. El usuario puede consultar su validez en SUNAT Virtual: www.sunat.gob.pe.</p>
                     <p>en Operaciones sin Clave SOL / Consulta de validez del CPE.</p>
                 </div>
