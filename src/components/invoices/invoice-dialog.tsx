@@ -47,7 +47,6 @@ interface ParsedData {
   };
   items: {
       quantity: number;
-      unit: string;
       code: string;
       description: string;
       vvu: number;
@@ -148,7 +147,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
             
             return {
               quantity: quantity,
-              unit: getAttributeValue(item.getElementsByTagName(isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity')[0], 'unitCode'),
               code: getTagValue(item, 'cac:Item/cac:SellersItemIdentification/cbc:ID'),
               description: getTagValue(item, 'cac:Item/cbc:Description'),
               vvu: vvu,
@@ -274,7 +272,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                     <script src="https://cdn.tailwindcss.com"></script>
                     <style> 
                         @page { size: A4; margin: 0; } 
-                        body { margin: 1cm; font-size: 10px; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } 
+                        body { margin: 1cm; font-family: Arial, sans-serif; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } 
                         .print-color-adjust-exact { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
                     </style>
                 </head>
@@ -317,7 +315,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 <div className="col-span-8 flex gap-4">
                     <div className="w-1/3 flex items-center justify-center">
                          {company.logoBase64 ? (
-                            <div className="relative w-full h-full min-h-[80px]">
+                            <div className="relative w-full h-20">
                                <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain" />
                             </div>
                         ) : (
@@ -333,8 +331,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 
                  <div className="col-span-4 border border-gray-400 p-2 text-center flex flex-col justify-center">
                     <p className="font-bold text-base">R.U.C. N° {invoice.ruc}</p>
-                    <p className="font-bold text-lg">{invoice.tipoDoc}</p>
-                    <p className="font-bold text-2xl">{invoice.serieCorrelativo}</p>
+                    <p className="font-bold text-base">{invoice.tipoDoc}</p>
+                    <p className="font-bold text-xl">{invoice.serieCorrelativo}</p>
                 </div>
             </div>
 
@@ -357,37 +355,37 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 </div>
             </div>
 
-             <div className="mt-12"></div>
+            <div className="mt-12"></div>
 
-            <table className="w-full border-collapse border border-gray-400 text-[10px]">
+            <table className="w-full border-collapse border border-gray-400">
                 <thead className="bg-gray-200 font-bold print-color-adjust-exact">
                     <tr>
-                        <th className="border border-gray-400 p-1 text-center w-[8%]">CANT.</th>
-                        <th className="border border-gray-400 p-1 text-center w-[10%]">CÓD.</th>
-                        <th className="border border-gray-400 p-1 text-center">DESCRIPCIÓN</th>
-                        <th className="border border-gray-400 p-1 text-center w-[10%]">V/U</th>
-                        <th className="border border-gray-400 p-1 text-center w-[10%]">P/U</th>
-                        <th className="border border-gray-400 p-1 text-center w-[10%]">SUBTOTAL</th>
-                        <th className="border border-gray-400 p-1 text-center w-[10%]">TOTAL</th>
+                        <th className="border border-gray-400 p-1 text-center w-[8%] text-xs">CANT.</th>
+                        <th className="border border-gray-400 p-1 text-center w-[10%] text-xs">CÓD.</th>
+                        <th className="border border-gray-400 p-1 text-center text-xs">DESCRIPCIÓN</th>
+                        <th className="border border-gray-400 p-1 text-center w-[12%] text-xs">V/U</th>
+                        <th className="border border-gray-400 p-1 text-center w-[12%] text-xs">P/U</th>
+                        <th className="border border-gray-400 p-1 text-center w-[12%] text-xs">SUBTOTAL</th>
+                        <th className="border border-gray-400 p-1 text-center w-[12%] text-xs">TOTAL</th>
                     </tr>
                 </thead>
                 <tbody>
                     {items.map((item, i) => (
-                        <tr key={i} className="text-base">
-                            <td className="border border-gray-400 p-1 text-center">{item.quantity.toFixed(2)}</td>
-                            <td className="border border-gray-400 p-1 text-center">{item.code}</td>
-                            <td className="border border-gray-400 p-1">{item.description}</td>
-                            <td className="border border-gray-400 p-1 text-center">{formatCurrency(item.vvu)}</td>
-                            <td className="border border-gray-400 p-1 text-center">{formatCurrency(item.pu)}</td>
-                            <td className="border border-gray-400 p-1 text-center">{formatCurrency(item.subtotal)}</td>
-                            <td className="border border-gray-400 p-1 text-right">{formatCurrency(item.total)}</td>
+                        <tr key={i}>
+                            <td className="border border-gray-400 p-1 text-center text-xs">{item.quantity.toFixed(2)}</td>
+                            <td className="border border-gray-400 p-1 text-center text-xs">{item.code}</td>
+                            <td className="border border-gray-400 p-1 text-xs">{item.description}</td>
+                            <td className="border border-gray-400 p-1 text-center text-xs">{formatCurrency(item.vvu)}</td>
+                            <td className="border border-gray-400 p-1 text-center text-xs">{formatCurrency(item.pu)}</td>
+                            <td className="border border-gray-400 p-1 text-center text-xs">{formatCurrency(item.subtotal)}</td>
+                            <td className="border border-gray-400 p-1 text-right text-xs">{formatCurrency(item.total)}</td>
                         </tr>
                     ))}
                 </tbody>
             </table>
             
-            <div className="mt-12"></div>
-
+            <div className="mt-4"></div>
+            
             <div className="grid grid-cols-2 gap-4 items-start">
                 <div className="border border-gray-400 text-xs">
                     <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">INFORMACIÓN ADICIONAL</div>
@@ -401,8 +399,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                     </div>
                 </div>
                 <div className="border border-gray-400 text-xs">
-                    <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">INFORMACIÓN DE PAGO</div>
-                    <div className="p-2 grid grid-cols-[1fr,auto] gap-x-4">
+                     <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">INFORMACIÓN DE PAGO</div>
+                     <div className="p-2 grid grid-cols-[1fr,auto] gap-x-4">
                         <p>Gravada:</p><p className="text-right">{formatCurrency(totals.gravada)}</p>
                         <p>IGV 18.00%:</p><p className="text-right">{formatCurrency(totals.igv)}</p>
                         <div className="col-span-2 border-t border-black my-1"></div>
@@ -411,7 +409,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 </div>
             </div>
             
-            <div className="mt-4 border-t border-gray-400 pt-2 flex items-center gap-4">
+             <div className="mt-4 border-t border-gray-400 pt-2 flex items-center gap-4">
                 <div className="border border-gray-400 p-2 flex-1 text-[8px] text-center">
                     <p>Representación Impresa de la {invoice.tipoDoc.toUpperCase()}. El usuario puede consultar su validez en SUNAT Virtual: www.sunat.gob.pe.</p>
                     <p>en Operaciones sin Clave SOL / Consulta de validez del CPE.</p>
@@ -420,7 +418,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                     <canvas ref={qrCanvasRef} />
                 </div>
             </div>
-
         </div>
     );
   };
