@@ -258,38 +258,65 @@ qrData: qrData,
   }, [isOpen, xmlBase64, toast]);
 
   const handlePrint = () => {
-    const printWindow = window.open('', '_blank');
-    if (printWindow && invoiceRef.current) {
-        let qrImgHtml = '';
-        if (qrCanvasRef.current && qrCanvasRef.current.toDataURL() !== 'data:,') {
-            qrImgHtml = `<img src="${qrCanvasRef.current.toDataURL('image/png')}" style="width: 90px; height: 90px;" />`;
-        }
+    if (!invoiceRef.current) return;
 
-        const invoiceHtml = invoiceRef.current.innerHTML.replace(/<canvas.*?><\/canvas>/, qrImgHtml);
+    const iframe = document.createElement('iframe');
+    iframe.style.display = 'none';
+    document.body.appendChild(iframe);
 
-        printWindow.document.write(`
-            <html>
-                <head>
-                    <title>Imprimir Comprobante</title>
-                    <script src="https://cdn.tailwindcss.com"></script>
-                    <style> 
-                        @page { size: A4; margin: 0; } 
-                        body { margin: 1cm; font-family: Arial, sans-serif; } 
-                        .print-color-adjust-exact { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-                    </style>
-                </head>
-                <body>
-                    ${invoiceHtml}
-                </body>
-            </html>
-        `);
-        printWindow.document.close();
-        printWindow.focus();
-        setTimeout(() => {
-          printWindow.print();
-          printWindow.close();
-        }, 500);
+    const printDocument = iframe.contentWindow?.document;
+    if (!printDocument) return;
+
+    // Obtener los estilos de la página principal
+    const stylesheets = Array.from(document.styleSheets)
+        .map(sheet => {
+            try {
+                return Array.from(sheet.cssRules)
+                    .map(rule => rule.cssText)
+                    .join('');
+            } catch (e) {
+                console.warn('No se pudo acceder a las reglas de la hoja de estilo:', e);
+                return '';
+            }
+        })
+        .join('');
+
+    // Obtener el HTML de la factura, incluyendo la imagen del QR
+    let qrImgHtml = '';
+    if (qrCanvasRef.current && qrCanvasRef.current.toDataURL() !== 'data:,') {
+        qrImgHtml = `<img src="${qrCanvasRef.current.toDataURL('image/png')}" style="width: 90px; height: 90px;" />`;
     }
+    const invoiceHtml = invoiceRef.current.innerHTML.replace(/<canvas.*?><\/canvas>/, qrImgHtml);
+
+    printDocument.open();
+    printDocument.write(`
+        <html>
+            <head>
+                <title>Imprimir Comprobante</title>
+                <style>
+                    @page { size: A4; margin: 0; }
+                    body { margin: 1cm; font-family: Arial, sans-serif; }
+                    .print-color-adjust-exact { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                    ${stylesheets}
+                </style>
+            </head>
+            <body>
+                ${invoiceHtml}
+            </body>
+        </html>
+    `);
+    printDocument.close();
+
+    const handleAfterPrint = () => {
+        document.body.removeChild(iframe);
+        iframe.contentWindow?.removeEventListener('afterprint', handleAfterPrint);
+    };
+    iframe.contentWindow?.addEventListener('afterprint', handleAfterPrint);
+
+    setTimeout(() => {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+    }, 250);
   };
 
   const formatCurrency = (value: number) => {
@@ -314,7 +341,7 @@ qrData: qrData,
     return (
         <div ref={invoiceRef} className="p-4 bg-white text-black text-xs leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
             <div className="grid grid-cols-12 gap-4">
-                <div className="col-span-7 flex items-center gap-4">
+                 <div className="col-span-7 flex items-center gap-4">
                     <div className="relative w-40 h-24 flex-shrink-0">
                         {company.logoBase64 ? (
                            <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain"/>
@@ -443,3 +470,5 @@ qrData: qrData,
     </Dialog>
   );
 }
+
+    
