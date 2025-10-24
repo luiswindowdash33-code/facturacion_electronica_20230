@@ -259,73 +259,73 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
   }, [isOpen, xmlBase64, toast]);
 
     const handlePrint = () => {
-        const iframe = document.createElement('iframe');
-        iframe.style.display = 'none';
-        document.body.appendChild(iframe);
+    const iframe = document.createElement('iframe');
+    iframe.style.display = 'none';
+    document.body.appendChild(iframe);
 
-        const printDocument = iframe.contentWindow?.document;
-        if (!printDocument || !invoiceRef.current) {
-            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo crear el documento para imprimir.' });
-            if (iframe) document.body.removeChild(iframe);
-            return;
-        }
+    const printDocument = iframe.contentWindow?.document;
+    if (!printDocument || !invoiceRef.current) {
+        toast({ variant: 'destructive', title: 'Error', description: 'No se pudo crear el documento para imprimir.' });
+        if (iframe) document.body.removeChild(iframe);
+        return;
+    }
 
-        let qrImgHtml = '';
-        if (qrCanvasRef.current) {
-            try {
-                const qrImgDataUrl = qrCanvasRef.current.toDataURL('image/png');
-                if (qrImgDataUrl && qrImgDataUrl !== 'data:,') {
-                    qrImgHtml = `<img src="${qrImgDataUrl}" style="width: 90px; height: 90px;" />`;
-                }
-            } catch (e) {
-                console.error("Error converting QR canvas to data URL:", e);
+    let qrImgHtml = '';
+    if (qrCanvasRef.current) {
+        try {
+            const qrImgDataUrl = qrCanvasRef.current.toDataURL('image/png');
+            if (qrImgDataUrl && qrImgDataUrl !== 'data:,') {
+                qrImgHtml = `<img src="${qrImgDataUrl}" style="width: 90px; height: 90px;" />`;
             }
+        } catch (e) {
+            console.error("Error converting QR canvas to data URL:", e);
         }
-        const invoiceHtml = invoiceRef.current.innerHTML.replace(/<canvas.*?><\/canvas>/, qrImgHtml);
+    }
+    const invoiceHtml = invoiceRef.current.innerHTML.replace(/<canvas.*?><\/canvas>/, qrImgHtml);
+    
+    const stylesheets = Array.from(document.styleSheets)
+        .map(sheet => sheet.href ? `<link rel="stylesheet" href="${sheet.href}">` : `<style>${Array.from(sheet.cssRules).map(rule => rule.cssText).join('')}</style>`)
+        .join('\n');
         
-        const stylesheets = Array.from(document.styleSheets)
-            .map(sheet => sheet.href ? `<link rel="stylesheet" href="${sheet.href}">` : `<style>${Array.from(sheet.cssRules).map(rule => rule.cssText).join('')}</style>`)
-            .join('\n');
-            
-        const printStyles = `
-            <style>
-                @media print {
-                    body {
-                        -webkit-print-color-adjust: exact !important;
-                        print-color-adjust: exact !important;
-                    }
+    const printStyles = `
+        <style>
+            @media print {
+                body {
+                    -webkit-print-color-adjust: exact !important;
+                    print-color-adjust: exact !important;
                 }
-            </style>
-        `;
-
-        printDocument.open();
-        printDocument.write(`
-            <html>
-                <head>
-                    <title>Imprimir Comprobante</title>
-                    ${stylesheets}
-                    ${printStyles}
-                </head>
-                <body>
-                    ${invoiceHtml}
-                </body>
-            </html>
-        `);
-        printDocument.close();
-
-        iframe.onload = () => {
-            try {
-                iframe.contentWindow?.focus();
-                iframe.contentWindow?.print();
-            } catch (e: any) {
-                toast({ variant: 'destructive', title: 'Error de Impresión', description: e.message });
-            } finally {
-                setTimeout(() => {
-                    document.body.removeChild(iframe);
-                }, 500);
             }
-        };
+        </style>
+    `;
+
+    printDocument.open();
+    printDocument.write(`
+        <html>
+            <head>
+                <title>Imprimir Comprobante</title>
+                ${stylesheets}
+                ${printStyles}
+            </head>
+            <body>
+                ${invoiceHtml}
+            </body>
+        </html>
+    `);
+    printDocument.close();
+
+    iframe.onload = () => {
+        try {
+            iframe.contentWindow?.focus();
+            iframe.contentWindow?.print();
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: 'Error de Impresión', description: e.message });
+        } finally {
+            setTimeout(() => {
+                document.body.removeChild(iframe);
+            }, 500);
+        }
     };
+};
 
   const formatCurrency = (value: number) => {
     if (isNaN(value)) return '0.00';
@@ -399,11 +399,10 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                     <tr>
                         <th className="border border-gray-400 p-1 w-[8%] text-xs">CANT.</th>
                         <th className="border border-gray-400 p-1 w-[10%] text-xs">CÓD.</th>
-                        <th className="border border-gray-400 p-1 text-xs w-[44%]">DESCRIPCIÓN</th>
-                        <th className="border border-gray-400 p-1 w-[9%] text-xs">V/U</th>
-                        <th className="border border-gray-400 p-1 w-[9%] text-xs">P/U</th>
-                        <th className="border border-gray-400 p-1 w-[9%] text-xs">SUBTOTAL</th>
-                        <th className="border border-gray-400 p-1 w-[11%] text-xs">TOTAL</th>
+                        <th className="border border-gray-400 p-1 text-xs w-[58%]">DESCRIPCIÓN</th>
+                        <th className="border border-gray-400 p-1 w-[8%] text-xs">V/U</th>
+                        <th className="border border-gray-400 p-1 w-[8%] text-xs">P/U</th>
+                        <th className="border border-gray-400 p-1 w-[8%] text-xs">TOTAL</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -414,7 +413,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                             <td className="border border-gray-400 p-1 text-sm">{item.description}</td>
                             <td className="border border-gray-400 p-1 text-center text-sm">{formatCurrency(item.vvu)}</td>
                             <td className="border border-gray-400 p-1 text-center text-sm">{formatCurrency(item.pu)}</td>
-                            <td className="border border-gray-400 p-1 text-center text-sm">{formatCurrency(item.subtotal)}</td>
                             <td className="border border-gray-400 p-1 text-right text-sm">{formatCurrency(item.total)}</td>
                         </tr>
                     ))}
