@@ -169,7 +169,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
         const totalGravada = parseFloat(getTagValue(docNode, 'cac:TaxTotal/cac:TaxSubtotal/cbc:TaxableAmount') || '0');
         const totalIgv = parseFloat(getTagValue(docNode.getElementsByTagName('cac:TaxTotal')[0], 'cbc:TaxAmount') || '0');
         const totalVenta = parseFloat(getTagValue(docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0], 'cbc:PayableAmount') || '0');
-
+        
         const leyendaNode = Array.from(docNode.getElementsByTagName('cbc:Note')).find(node => getAttributeValue(node, 'languageLocaleID') === '1000');
         const leyenda = leyendaNode?.textContent?.trim() || '';
 
@@ -312,8 +312,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
     return (
         <div ref={invoiceRef} className="p-4 bg-white text-black text-[10px] leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
             <div className="grid grid-cols-12 gap-4">
-                <div className="col-span-8 flex gap-4">
-                    <div className="w-1/3 flex items-center justify-center">
+                <div className="col-span-7 flex gap-4">
+                    <div className="w-full">
                          {company.logoBase64 ? (
                             <div className="relative w-full h-20">
                                <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain" />
@@ -321,18 +321,18 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                         ) : (
                             <div className="w-full h-full flex items-center justify-center p-2"><p className="text-center text-lg font-bold text-gray-400">LOGO</p></div>
                         )}
-                    </div>
-                    <div className="w-2/3 flex flex-col justify-center text-[9px]">
-                        <p className="font-bold text-lg">{company.nombreComercial}</p>
-                        <p>{company.direccion}</p>
-                        <p>{company.distrito} - {company.provincia} - {company.departamento}</p>
+                        <div className="text-[9px] mt-2">
+                          <p className="font-bold text-base">{company.nombreComercial}</p>
+                          <p>{company.direccion}</p>
+                          <p>{company.distrito} - {company.provincia} - {company.departamento}</p>
+                        </div>
                     </div>
                 </div>
                 
-                 <div className="col-span-4 border border-gray-400 p-2 text-center flex flex-col justify-center">
-                    <p className="font-bold text-base">R.U.C. N° {invoice.ruc}</p>
-                    <p className="font-bold text-base">{invoice.tipoDoc}</p>
-                    <p className="font-bold text-xl">{invoice.serieCorrelativo}</p>
+                 <div className="col-span-5 border border-gray-400 p-2 text-center flex flex-col justify-center">
+                    <p className="font-bold text-lg">R.U.C. N° {invoice.ruc}</p>
+                    <p className="font-bold text-lg">{invoice.tipoDoc}</p>
+                    <p className="font-bold text-2xl">{invoice.serieCorrelativo}</p>
                 </div>
             </div>
 
@@ -355,36 +355,36 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 </div>
             </div>
 
-            <div className="mt-12"></div>
+            <div className="mt-8"></div>
 
-            <table className="w-full border-collapse border border-gray-400">
+            <table className="w-full border-collapse border border-gray-400 text-[11px]">
                 <thead className="bg-gray-200 font-bold print-color-adjust-exact">
                     <tr>
-                        <th className="border border-gray-400 p-1 text-center w-[8%] text-xs">CANT.</th>
-                        <th className="border border-gray-400 p-1 text-center w-[10%] text-xs">CÓD.</th>
-                        <th className="border border-gray-400 p-1 text-center text-xs">DESCRIPCIÓN</th>
-                        <th className="border border-gray-400 p-1 text-center w-[12%] text-xs">V/U</th>
-                        <th className="border border-gray-400 p-1 text-center w-[12%] text-xs">P/U</th>
-                        <th className="border border-gray-400 p-1 text-center w-[12%] text-xs">SUBTOTAL</th>
-                        <th className="border border-gray-400 p-1 text-center w-[12%] text-xs">TOTAL</th>
+                        <th className="border border-gray-400 p-1 text-center w-[8%]">CANT.</th>
+                        <th className="border border-gray-400 p-1 text-center w-[10%]">CÓD.</th>
+                        <th className="border border-gray-400 p-1 text-center">DESCRIPCIÓN</th>
+                        <th className="border border-gray-400 p-1 text-center w-[12%]">V/U</th>
+                        <th className="border border-gray-400 p-1 text-center w-[12%]">P/U</th>
+                        <th className="border border-gray-400 p-1 text-center w-[12%]">SUBTOTAL</th>
+                        <th className="border border-gray-400 p-1 text-center w-[12%]">TOTAL</th>
                     </tr>
                 </thead>
                 <tbody>
                     {items.map((item, i) => (
                         <tr key={i}>
-                            <td className="border border-gray-400 p-1 text-center text-xs">{item.quantity.toFixed(2)}</td>
-                            <td className="border border-gray-400 p-1 text-center text-xs">{item.code}</td>
-                            <td className="border border-gray-400 p-1 text-xs">{item.description}</td>
-                            <td className="border border-gray-400 p-1 text-center text-xs">{formatCurrency(item.vvu)}</td>
-                            <td className="border border-gray-400 p-1 text-center text-xs">{formatCurrency(item.pu)}</td>
-                            <td className="border border-gray-400 p-1 text-center text-xs">{formatCurrency(item.subtotal)}</td>
-                            <td className="border border-gray-400 p-1 text-right text-xs">{formatCurrency(item.total)}</td>
+                            <td className="border border-gray-400 p-1 text-center">{item.quantity.toFixed(2)}</td>
+                            <td className="border border-gray-400 p-1 text-center">{item.code}</td>
+                            <td className="border border-gray-400 p-1">{item.description}</td>
+                            <td className="border border-gray-400 p-1 text-center">{formatCurrency(item.vvu)}</td>
+                            <td className="border border-gray-400 p-1 text-center">{formatCurrency(item.pu)}</td>
+                            <td className="border border-gray-400 p-1 text-center">{formatCurrency(item.subtotal)}</td>
+                            <td className="border border-gray-400 p-1 text-right">{formatCurrency(item.total)}</td>
                         </tr>
                     ))}
                 </tbody>
             </table>
             
-            <div className="mt-4"></div>
+            <div className="mt-8"></div>
             
             <div className="grid grid-cols-2 gap-4 items-start">
                 <div className="border border-gray-400 text-xs">
