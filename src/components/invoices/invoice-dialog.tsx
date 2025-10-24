@@ -258,7 +258,10 @@ qrData: qrData,
   }, [isOpen, xmlBase64, toast]);
 
   const handlePrint = () => {
-    if (!invoiceRef.current) return;
+    if (!invoiceRef.current) {
+        toast({ variant: 'destructive', title: 'Error', description: 'No se puede encontrar el contenido para imprimir.' });
+        return;
+    }
 
     const iframe = document.createElement('iframe');
     iframe.style.display = 'none';
@@ -271,27 +274,7 @@ qrData: qrData,
         return;
     }
 
-    // Clone all stylesheets from the main document to the iframe
-    Array.from(document.styleSheets).forEach(styleSheet => {
-        try {
-            const cssRules = Array.from(styleSheet.cssRules).map(rule => rule.cssText).join('');
-            const style = document.createElement('style');
-            style.appendChild(document.createTextNode(cssRules));
-            printDocument.head.appendChild(style);
-        } catch (e) {
-            console.warn('Could not read/apply stylesheet. This may be due to CORS restrictions.', e);
-            // If CORS error, try linking the stylesheet directly
-            if (styleSheet.href) {
-                const link = document.createElement('link');
-                link.rel = 'stylesheet';
-                link.type = styleSheet.type;
-                link.href = styleSheet.href;
-                printDocument.head.appendChild(link);
-            }
-        }
-    });
-
-    // Get the QR code as a data URL
+    // Capture QR code as an image data URL
     let qrImgHtml = '';
     if (qrCanvasRef.current) {
         try {
@@ -304,20 +287,45 @@ qrData: qrData,
         }
     }
     const invoiceHtml = invoiceRef.current.innerHTML.replace(/<canvas.*?><\/canvas>/, qrImgHtml);
+
+    // Collect all stylesheets from the main document
+    const stylesheets = Array.from(document.styleSheets)
+        .map(sheet => sheet.href ? `<link rel="stylesheet" href="${sheet.href}">` : '')
+        .join('');
     
-    printDocument.body.innerHTML = invoiceHtml;
-    
-    setTimeout(() => {
+    const inlineStyles = Array.from(document.querySelectorAll('style'))
+        .map(style => `<style>${style.innerHTML}</style>`)
+        .join('');
+
+    printDocument.open();
+    printDocument.write(`
+        <html>
+            <head>
+                <title>Imprimir Comprobante</title>
+                ${stylesheets}
+                ${inlineStyles}
+            </head>
+            <body>
+                ${invoiceHtml}
+            </body>
+        </html>
+    `);
+    printDocument.close();
+
+    // Set a handler for after the iframe content is loaded
+    iframe.onload = () => {
         try {
             iframe.contentWindow?.focus();
             iframe.contentWindow?.print();
         } catch (e: any) {
-             toast({ variant: 'destructive', title: 'Error de Impresión', description: e.message });
+            toast({ variant: 'destructive', title: 'Error de Impresión', description: e.message });
         } finally {
-            // Clean up the iframe after printing is initiated
-            document.body.removeChild(iframe);
+            // Clean up the iframe after a short delay to ensure the print dialog has been processed
+            setTimeout(() => {
+                document.body.removeChild(iframe);
+            }, 500);
         }
-    }, 250); // A small delay to ensure content is fully loaded in iframe
+    };
   };
 
   const formatCurrency = (value: number) => {
