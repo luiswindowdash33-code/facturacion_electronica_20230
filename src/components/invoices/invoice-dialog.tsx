@@ -26,6 +26,7 @@ interface ParsedData {
     distrito: string;
     provincia: string;
     departamento: string;
+    email: string;
     logoBase64: string | null;
   };
   invoice: {
@@ -198,6 +199,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
             distrito: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cbc:District'),
             provincia: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cbc:CountrySubentity'),
             departamento: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cbc:CityName'),
+            email: getTagValue(supplierParty, 'cac:Party/cac:Contact/cbc:ElectronicMail'),
             logoBase64: logoBase64,
           },
           invoice: {
@@ -272,7 +274,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                     <script src="https://cdn.tailwindcss.com"></script>
                     <style> 
                         @page { size: A4; margin: 0; } 
-                        body { margin: 1cm; font-family: Arial, sans-serif; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } 
+                        body { margin: 1cm; font-family: Arial, sans-serif; } 
                         .print-color-adjust-exact { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
                     </style>
                 </head>
@@ -298,7 +300,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
   const formatDate = (dateString: string) => {
       if(!dateString) return 'N/A';
       try {
-        const date = new Date(dateString + 'T05:00:00Z'); // Force UTC interpretation and adjust for Peru timezone
+        const date = new Date(dateString + 'T00:00:00');
         return new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);
       } catch { return dateString; }
   };
@@ -312,15 +314,18 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
     return (
         <div ref={invoiceRef} className="p-4 bg-white text-black text-xs leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
             <div className="grid grid-cols-12 gap-4">
-                <div className="col-span-7 flex">
-                    <div className="w-full">
-                         {company.logoBase64 ? (
-                            <div className="relative w-full h-24 mb-2">
-                               <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain" className="!w-full"/>
+                
+                <div className="col-span-7 flex items-center gap-4">
+                    <div className="w-1/3">
+                        {company.logoBase64 ? (
+                            <div className="relative w-full h-24">
+                               <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain"/>
                             </div>
                         ) : (
-                            <div className="w-full h-24 mb-2 flex items-center justify-center border border-gray-300"><p className="text-center text-lg font-bold text-gray-400">LOGO</p></div>
+                            <div className="w-full h-24 flex items-center justify-center border border-gray-300"><p className="text-center text-lg font-bold text-gray-400">LOGO</p></div>
                         )}
+                    </div>
+                    <div className="w-2/3">
                         <p className="font-bold text-base">{company.razonSocial}</p>
                         <p className="text-[9px]">{company.direccion}</p>
                         <p className="text-[9px]">{company.distrito} - {company.provincia} - {company.departamento}</p>
@@ -328,7 +333,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 </div>
                 
                  <div className="col-span-5 border border-gray-400 p-2 text-center flex flex-col justify-center">
-                    <p className="font-bold text-lg">R.U.C. N° {invoice.ruc}</p>
+                    <p className="font-bold text-base">R.U.C. N° {invoice.ruc}</p>
                     <p className="font-bold text-lg">{invoice.tipoDoc}</p>
                     <p className="font-bold text-2xl">{invoice.serieCorrelativo}</p>
                 </div>
