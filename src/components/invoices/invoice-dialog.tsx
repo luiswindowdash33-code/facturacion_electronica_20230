@@ -265,58 +265,59 @@ qrData: qrData,
     document.body.appendChild(iframe);
 
     const printDocument = iframe.contentWindow?.document;
-    if (!printDocument) return;
+    if (!printDocument) {
+        toast({ variant: 'destructive', title: 'Error', description: 'No se pudo crear el documento para imprimir.' });
+        document.body.removeChild(iframe);
+        return;
+    }
 
-    // Obtener los estilos de la página principal
-    const stylesheets = Array.from(document.styleSheets)
-        .map(sheet => {
-            try {
-                return Array.from(sheet.cssRules)
-                    .map(rule => rule.cssText)
-                    .join('');
-            } catch (e) {
-                console.warn('No se pudo acceder a las reglas de la hoja de estilo:', e);
-                return '';
+    // Clone all stylesheets from the main document to the iframe
+    Array.from(document.styleSheets).forEach(styleSheet => {
+        try {
+            const cssRules = Array.from(styleSheet.cssRules).map(rule => rule.cssText).join('');
+            const style = document.createElement('style');
+            style.appendChild(document.createTextNode(cssRules));
+            printDocument.head.appendChild(style);
+        } catch (e) {
+            console.warn('Could not read/apply stylesheet. This may be due to CORS restrictions.', e);
+            // If CORS error, try linking the stylesheet directly
+            if (styleSheet.href) {
+                const link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.type = styleSheet.type;
+                link.href = styleSheet.href;
+                printDocument.head.appendChild(link);
             }
-        })
-        .join('');
+        }
+    });
 
-    // Obtener el HTML de la factura, incluyendo la imagen del QR
+    // Get the QR code as a data URL
     let qrImgHtml = '';
-    if (qrCanvasRef.current && qrCanvasRef.current.toDataURL() !== 'data:,') {
-        qrImgHtml = `<img src="${qrCanvasRef.current.toDataURL('image/png')}" style="width: 90px; height: 90px;" />`;
+    if (qrCanvasRef.current) {
+        try {
+            const qrImgDataUrl = qrCanvasRef.current.toDataURL('image/png');
+            if (qrImgDataUrl && qrImgDataUrl !== 'data:,') {
+                 qrImgHtml = `<img src="${qrImgDataUrl}" style="width: 90px; height: 90px;" />`;
+            }
+        } catch (e) {
+            console.error("Error converting QR canvas to data URL:", e);
+        }
     }
     const invoiceHtml = invoiceRef.current.innerHTML.replace(/<canvas.*?><\/canvas>/, qrImgHtml);
-
-    printDocument.open();
-    printDocument.write(`
-        <html>
-            <head>
-                <title>Imprimir Comprobante</title>
-                <style>
-                    @page { size: A4; margin: 0; }
-                    body { margin: 1cm; font-family: Arial, sans-serif; }
-                    .print-color-adjust-exact { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-                    ${stylesheets}
-                </style>
-            </head>
-            <body>
-                ${invoiceHtml}
-            </body>
-        </html>
-    `);
-    printDocument.close();
-
-    const handleAfterPrint = () => {
-        document.body.removeChild(iframe);
-        iframe.contentWindow?.removeEventListener('afterprint', handleAfterPrint);
-    };
-    iframe.contentWindow?.addEventListener('afterprint', handleAfterPrint);
-
+    
+    printDocument.body.innerHTML = invoiceHtml;
+    
     setTimeout(() => {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-    }, 250);
+        try {
+            iframe.contentWindow?.focus();
+            iframe.contentWindow?.print();
+        } catch (e: any) {
+             toast({ variant: 'destructive', title: 'Error de Impresión', description: e.message });
+        } finally {
+            // Clean up the iframe after printing is initiated
+            document.body.removeChild(iframe);
+        }
+    }, 250); // A small delay to ensure content is fully loaded in iframe
   };
 
   const formatCurrency = (value: number) => {
@@ -391,7 +392,7 @@ qrData: qrData,
                     <tr>
                         <th className="border border-gray-400 p-1 w-[8%] text-xs">CANT.</th>
                         <th className="border border-gray-400 p-1 w-[10%] text-xs">CÓD.</th>
-                        <th className="border border-gray-400 p-1 w-[40%] text-xs">DESCRIPCIÓN</th>
+                        <th className="border border-gray-400 p-1 text-xs w-[40%]">DESCRIPCIÓN</th>
                         <th className="border border-gray-400 p-1 w-[10%] text-xs">V/U</th>
                         <th className="border border-gray-400 p-1 w-[10%] text-xs">P/U</th>
                         <th className="border border-gray-400 p-1 w-[10%] text-xs">SUBTOTAL</th>
@@ -470,5 +471,3 @@ qrData: qrData,
     </Dialog>
   );
 }
-
-    
