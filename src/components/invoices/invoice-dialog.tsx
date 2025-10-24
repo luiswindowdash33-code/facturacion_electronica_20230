@@ -138,6 +138,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
             const vvu = parseFloat(getTagValue(item, 'cac:Price/cbc:PriceAmount') || '0');
             const pu = parseFloat(getTagValue(item, 'cac:PricingReference/cac:AlternativeConditionPrice/cbc:PriceAmount') || '0');
             const quantity = parseFloat(getTagValue(item, isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || '0');
+            const subtotal = parseFloat(getTagValue(item, 'cbc:LineExtensionAmount') || '0');
             
             return {
               quantity: quantity,
@@ -146,7 +147,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
               description: getTagValue(item, 'cac:Item/cbc:Description'),
               vvu: vvu,
               pu: pu,
-              subtotal: parseFloat(getTagValue(item, 'cbc:LineExtensionAmount') || '0'),
+              subtotal: subtotal,
               total: quantity * pu,
             };
         });
@@ -188,7 +189,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
           company: {
             ruc: companyRuc,
             razonSocial: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cbc:RegistrationName'),
-            nombreComercial: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cbc:RegistrationName'), // Ajustar si hay nombre comercial
+            nombreComercial: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cbc:RegistrationName'),
             direccion: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cac:AddressLine/cbc:Line'),
             distrito: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cbc:District'),
             provincia: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cbc:CountrySubentity'),
@@ -255,7 +256,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
     if (printWindow && invoiceRef.current) {
         let qrImgHtml = '';
         if (qrCanvasRef.current && qrCanvasRef.current.toDataURL() !== 'data:,') {
-            qrImgHtml = `<img src="${qrCanvasRef.current.toDataURL('image/png')}" style="width: 90px; height: 90px; margin: 0 auto;" />`;
+            qrImgHtml = `<img src="${qrCanvasRef.current.toDataURL('image/png')}" style="width: 90px; height: 90px;" />`;
         }
 
         const invoiceHtml = invoiceRef.current.innerHTML.replace(/<canvas.*?><\/canvas>/, qrImgHtml);
@@ -320,13 +321,13 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 </div>
                 
                  <div className="col-span-4 border border-gray-400 p-2 text-center flex flex-col justify-center">
-                    <p className="font-bold text-lg">RUC: {invoice.ruc}</p>
-                    <p className="font-bold text-xl">{invoice.tipoDoc}</p>
-                    <p className="font-bold text-xl">{invoice.serieCorrelativo}</p>
+                    <p className="font-bold text-base">RUC: {invoice.ruc}</p>
+                    <p className="font-bold text-lg">{invoice.tipoDoc}</p>
+                    <p className="font-bold text-lg">{invoice.serieCorrelativo}</p>
                 </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 mt-4">
+             <div className="grid grid-cols-2 gap-4 mt-4">
                 <div className="border border-gray-400 text-xs">
                     <div className="font-bold bg-gray-200 p-1">DATOS DEL CLIENTE</div>
                     <div className="p-2 grid grid-cols-[auto,1fr] gap-x-2">
@@ -386,26 +387,25 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                         <p><span className="font-bold">IMPORTE EN LETRAS:</span> {totals.leyenda}</p>
                     </div>
                 </div>
-                <div className="flex flex-col justify-between h-full">
-                     <div className="border border-gray-400 text-xs">
-                        <div className="font-bold bg-gray-200 p-1">INFORMACIÓN DE PAGO</div>
-                        <div className="p-2 grid grid-cols-[1fr,auto] gap-x-4">
-                            <p>Gravada:</p><p className="text-right">{formatCurrency(totals.gravada)}</p>
-                            <p>IGV 18.00%:</p><p className="text-right">{formatCurrency(totals.igv)}</p>
-                            <div className="col-span-2 border-t border-black my-1"></div>
-                            <p className="font-bold text-sm">TOTAL:</p><p className="font-bold text-sm text-right">{formatCurrency(totals.total)}</p>
-                        </div>
-                    </div>
-                    <div className="flex justify-center items-center mt-2">
-                        <canvas ref={qrCanvasRef} />
+                <div className="border border-gray-400 text-xs">
+                    <div className="font-bold bg-gray-200 p-1">INFORMACIÓN DE PAGO</div>
+                    <div className="p-2 grid grid-cols-[1fr,auto] gap-x-4">
+                        <p>Gravada:</p><p className="text-right">{formatCurrency(totals.gravada)}</p>
+                        <p>IGV 18.00%:</p><p className="text-right">{formatCurrency(totals.igv)}</p>
+                        <div className="col-span-2 border-t border-black my-1"></div>
+                        <p className="font-bold text-sm">TOTAL:</p><p className="font-bold text-sm text-right">{formatCurrency(totals.total)}</p>
                     </div>
                 </div>
             </div>
 
-            <div className="mt-4 text-[8px] text-center">
-                <p>Representación Impresa de la {invoice.tipoDoc.toUpperCase()}. El usuario puede consultar su validez en SUNAT Virtual: www.sunat.gob.pe.</p>
-                <p>en Operaciones sin Clave SOL / Consulta de validez del CPE.</p>
-                <p className="mt-2">{sunatResolution}</p>
+            <div className="mt-4 border-t border-gray-400 pt-2 flex items-center gap-4">
+                <div className="border border-gray-400 p-2 flex-1 text-[8px]">
+                    <p>Representación Impresa de la {invoice.tipoDoc.toUpperCase()}. El usuario puede consultar su validez en SUNAT Virtual: www.sunat.gob.pe.</p>
+                    <p>en Operaciones sin Clave SOL / Consulta de validez del CPE.</p>
+                </div>
+                <div className="flex-shrink-0">
+                    <canvas ref={qrCanvasRef} />
+                </div>
             </div>
         </div>
     );
