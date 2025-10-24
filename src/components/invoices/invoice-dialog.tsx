@@ -328,8 +328,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
     };
 
   const formatCurrency = (value: number) => {
-    if (isNaN(value)) return 'S/ 0.00';
-    return `S/ ${value.toFixed(2)}`;
+    if (isNaN(value)) return '0.00';
+    return value.toFixed(2);
   };
   
   const formatDate = (dateString: string) => {
@@ -395,15 +395,15 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
             <div className="mt-8"></div>
             
             <table className="w-full border-collapse border border-gray-400 text-[10px]">
-                <thead className="bg-gray-200 font-bold print-color-adjust-exact text-center">
+                <thead className="bg-gray-200 font-bold text-center print-color-adjust-exact">
                     <tr>
                         <th className="border border-gray-400 p-1 w-[8%] text-xs">CANT.</th>
                         <th className="border border-gray-400 p-1 w-[10%] text-xs">CÓD.</th>
-                        <th className="border border-gray-400 p-1 text-xs w-[40%]">DESCRIPCIÓN</th>
-                        <th className="border border-gray-400 p-1 w-[10%] text-xs">V/U</th>
-                        <th className="border border-gray-400 p-1 w-[10%] text-xs">P/U</th>
-                        <th className="border border-gray-400 p-1 w-[10%] text-xs">SUBTOTAL</th>
-                        <th className="border border-gray-400 p-1 w-[12%] text-xs">TOTAL</th>
+                        <th className="border border-gray-400 p-1 text-xs w-[44%]">DESCRIPCIÓN</th>
+                        <th className="border border-gray-400 p-1 w-[9%] text-xs">V/U</th>
+                        <th className="border border-gray-400 p-1 w-[9%] text-xs">P/U</th>
+                        <th className="border border-gray-400 p-1 w-[9%] text-xs">SUBTOTAL</th>
+                        <th className="border border-gray-400 p-1 w-[11%] text-xs">TOTAL</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -438,10 +438,10 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 <div className="border border-gray-400 text-xs">
                      <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">INFORMACIÓN DE PAGO</div>
                      <div className="p-2 grid grid-cols-[1fr,auto] gap-x-4">
-                        <p>Gravada:</p><p className="text-right">{formatCurrency(totals.gravada)}</p>
-                        <p>IGV 18.00%:</p><p className="text-right">{formatCurrency(totals.igv)}</p>
+                        <p>Gravada:</p><p className="text-right">S/ {formatCurrency(totals.gravada)}</p>
+                        <p>IGV 18.00%:</p><p className="text-right">S/ {formatCurrency(totals.igv)}</p>
                         <div className="col-span-2 border-t border-black my-1"></div>
-                        <p className="font-bold text-sm">TOTAL:</p><p className="font-bold text-sm text-right">{formatCurrency(totals.total)}</p>
+                        <p className="font-bold text-sm">TOTAL:</p><p className="font-bold text-sm text-right">S/ {formatCurrency(totals.total)}</p>
                     </div>
                 </div>
             </div>
