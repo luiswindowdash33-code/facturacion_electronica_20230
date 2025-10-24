@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -257,20 +258,15 @@ qrData: qrData,
     }
   }, [isOpen, xmlBase64, toast]);
 
-  const handlePrint = () => {
-    if (!invoiceRef.current) {
-        toast({ variant: 'destructive', title: 'Error', description: 'No se puede encontrar el contenido para imprimir.' });
-        return;
-    }
-
+const handlePrint = () => {
     const iframe = document.createElement('iframe');
     iframe.style.display = 'none';
     document.body.appendChild(iframe);
 
     const printDocument = iframe.contentWindow?.document;
-    if (!printDocument) {
+    if (!printDocument || !invoiceRef.current) {
         toast({ variant: 'destructive', title: 'Error', description: 'No se pudo crear el documento para imprimir.' });
-        document.body.removeChild(iframe);
+        if (iframe) document.body.removeChild(iframe);
         return;
     }
 
@@ -287,7 +283,7 @@ qrData: qrData,
         }
     }
     const invoiceHtml = invoiceRef.current.innerHTML.replace(/<canvas.*?><\/canvas>/, qrImgHtml);
-
+    
     // Collect all stylesheets from the main document
     const stylesheets = Array.from(document.styleSheets)
         .map(sheet => sheet.href ? `<link rel="stylesheet" href="${sheet.href}">` : '')
@@ -312,7 +308,6 @@ qrData: qrData,
     `);
     printDocument.close();
 
-    // Set a handler for after the iframe content is loaded
     iframe.onload = () => {
         try {
             iframe.contentWindow?.focus();
@@ -320,13 +315,12 @@ qrData: qrData,
         } catch (e: any) {
             toast({ variant: 'destructive', title: 'Error de Impresión', description: e.message });
         } finally {
-            // Clean up the iframe after a short delay to ensure the print dialog has been processed
             setTimeout(() => {
                 document.body.removeChild(iframe);
             }, 500);
         }
     };
-  };
+};
 
   const formatCurrency = (value: number) => {
     if (isNaN(value)) return 'S/ 0.00';

@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -239,19 +240,14 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
 
 
   const handlePrint = () => {
-    if (!ticketRef.current) {
-        toast({ variant: 'destructive', title: 'Error', description: 'No se puede encontrar el contenido para imprimir.' });
-        return;
-    }
-
     const iframe = document.createElement('iframe');
     iframe.style.display = 'none';
     document.body.appendChild(iframe);
 
     const printDocument = iframe.contentWindow?.document;
-    if (!printDocument) {
+    if (!printDocument || !ticketRef.current) {
         toast({ variant: 'destructive', title: 'Error', description: 'No se pudo crear el documento para imprimir.' });
-        document.body.removeChild(iframe);
+        if (iframe) document.body.removeChild(iframe);
         return;
     }
 
@@ -278,6 +274,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                 font-family: 'Courier New', Courier, monospace;
                 font-size: 9pt;
                 color: #000;
+                -webkit-print-color-adjust: exact !important;
+                color-adjust: exact !important;
             }
             #ticket-content { width: 100%; }
             .text-center { text-align: center; }
