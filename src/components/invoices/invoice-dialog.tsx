@@ -21,18 +21,19 @@ interface ParsedData {
     razonSocial: string;
     ruc: string;
     direccion: string;
-    email: string;
-    telefono: string;
+    distrito: string;
+    provincia: string;
+    departamento: string;
     logoBase64: string | null;
   };
   invoice: {
     serieCorrelativo: string;
     fechaEmision: string;
+    horaEmision: string;
     fechaVencimiento: string;
     tipoMoneda: string;
     tipoDoc: string;
     tipoDocCod: string;
-    ruc: string;
     digestValue: string;
     docAfectado?: string;
   };
@@ -41,7 +42,16 @@ interface ParsedData {
     rznSocial: string;
     direccion: string;
   };
-  items: any[];
+  items: {
+      quantity: number;
+      unit: string;
+      code: string;
+      description: string;
+      vvu: number; // Valor de Venta Unitario (sin IGV)
+      pu: number;  // Precio Unitario (con IGV)
+      subtotal: number; // vvu * quantity
+      total: number; // pu * quantity
+  }[];
   totals: {
     gravada: number;
     igv: number;
@@ -89,11 +99,25 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
             throw new Error(`El formato del XML es inválido: ${errorNode.textContent}`);
         }
         
-        const getTagValue = (context: Document | Element | null, tag: string): string => {
+        const getTagValue = (context: Element | Document | null, tag: string): string => {
             if (!context) return '';
-            const element = context.getElementsByTagName(tag)[0];
-            return element?.textContent?.trim() || '';
+            const tags = tag.split('/');
+            let currentElement: Element | Document | null = context;
+            for (const tagName of tags) {
+                if (!currentElement) return '';
+                const parts = tagName.split('[');
+                if (parts.length > 1) {
+                    const realTagName = parts[0];
+                    const index = parseInt(parts[1].replace(']', ''), 10) - 1;
+                    const elements = (currentElement as Element).getElementsByTagName(realTagName);
+                    currentElement = elements[index] || null;
+                } else {
+                    currentElement = (currentElement as Element).getElementsByTagName(tagName)[0] || null;
+                }
+            }
+            return currentElement?.textContent?.trim() || '';
         };
+
         const getAttributeValue = (element: Element | null, attributeName: string): string => element?.getAttribute(attributeName) || '';
 
         const isCreditNote = xmlDoc.getElementsByTagName('CreditNote').length > 0;
@@ -113,28 +137,28 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
         const items = Array.from(itemNodes).map(item => ({
           quantity: parseFloat(getTagValue(item, isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || '0'),
           unit: getAttributeValue(item.getElementsByTagName(isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity')[0], 'unitCode'),
-          code: getTagValue(item.getElementsByTagName('cac:Item')[0]?.getElementsByTagName('cac:SellersItemIdentification')[0], 'cbc:ID'),
-          description: getTagValue(item.getElementsByTagName('cac:Item')[0], 'cbc:Description'),
-          vvu: parseFloat(getTagValue(item, 'cbc:PriceAmount') || '0'), // Valor de venta unitario
-          pu: parseFloat(getTagValue(item.getElementsByTagName('cac:Price')[0], 'cbc:PriceAmount') || '0'), // Precio unitario (con IGV)
-          importe: parseFloat(getTagValue(item, 'cbc:LineExtensionAmount') || '0'),
+          code: getTagValue(item, 'cac:Item/cac:SellersItemIdentification/cbc:ID'),
+          description: getTagValue(item, 'cac:Item/cbc:Description'),
+          vvu: parseFloat(getTagValue(item, 'cac:Price/cbc:PriceAmount') || '0'), // Valor de venta unitario
+          pu: parseFloat(getTagValue(item, 'cac:PricingReference/cac:AlternativeConditionPrice/cbc:PriceAmount') || '0'), // Precio unitario (con IGV)
+          subtotal: parseFloat(getTagValue(item, 'cbc:LineExtensionAmount') || '0'),
+          total: (parseFloat(getTagValue(item, 'cac:PricingReference/cac:AlternativeConditionPrice/cbc:PriceAmount') || '0') * parseFloat(getTagValue(item, isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || '0'))
         }));
         
         const serieCorrelativo = getTagValue(docNode, 'cbc:ID');
-        const companyRuc = getTagValue(supplierParty, 'cbc:ID');
-        const clientNumDoc = getTagValue(customerParty, 'cbc:ID');
-        const clientTipoDocCod = getAttributeValue(customerParty.getElementsByTagName('cbc:ID')[0], 'schemeID');
+        const companyRuc = getTagValue(supplierParty, 'cac:Party/cac:PartyIdentification/cbc:ID');
+        const clientNumDoc = getTagValue(customerParty, 'cac:Party/cac:PartyIdentification/cbc:ID');
+        const clientTipoDocCod = getAttributeValue(customerParty.getElementsByTagName('cac:PartyIdentification')[0].getElementsByTagName('cbc:ID')[0], 'schemeID');
+        
         const issueDate = getTagValue(docNode, 'cbc:IssueDate');
+        const issueTime = getTagValue(docNode, 'cbc:IssueTime');
+        
         const digestValue = getTagValue(docNode.querySelector('ds\\:DigestValue, DigestValue'), 'ds:DigestValue');
         
-        const taxTotalNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
-        const totalIgv = parseFloat(getTagValue(taxTotalNode, 'cbc:TaxAmount') || '0');
-        const taxSubtotalNode = taxTotalNode?.getElementsByTagName('cac:TaxSubtotal')[0];
-        const totalGravada = parseFloat(getTagValue(taxSubtotalNode, 'cbc:TaxableAmount') || '0');
+        const totalGravada = parseFloat(getTagValue(docNode, 'cac:TaxTotal/cac:TaxSubtotal/cbc:TaxableAmount') || '0');
+        const totalIgv = parseFloat(getTagValue(docNode, 'cac:TaxTotal/cbc:TaxAmount') || '0');
+        const totalVenta = parseFloat(getTagValue(docNode, 'cac:LegalMonetaryTotal/cbc:PayableAmount') || '0');
 
-        const monetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0];
-        const totalVenta = parseFloat(getTagValue(monetaryTotalNode, 'cbc:PayableAmount') || '0');
-        
         const leyendaNode = Array.from(docNode.getElementsByTagName('cbc:Note')).find(node => getAttributeValue(node, 'languageLocaleID') === '1000');
         const leyenda = leyendaNode?.textContent?.trim() || '';
 
@@ -157,19 +181,21 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
         const data: ParsedData = {
           company: {
             ruc: companyRuc,
-            nombreComercial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyName')[0], 'cbc:Name'),
-            razonSocial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
-            direccion: getTagValue(supplierParty?.getElementsByTagName('cac:RegistrationAddress')[0], 'cbc:AddressLine'),
-            email: getTagValue(supplierParty, 'cbc:ElectronicMail'),
-            telefono: getTagValue(supplierParty, 'cbc:Telephone'),
-            logoBase64: logoBase64
+            nombreComercial: getTagValue(supplierParty, 'cac:Party/cac:PartyName/cbc:Name') || getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cbc:RegistrationName'),
+            razonSocial: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cbc:RegistrationName'),
+            direccion: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cac:AddressLine/cbc:Line'),
+            distrito: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cbc:District'),
+            provincia: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cbc:CountrySubentity'),
+            departamento: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cbc:CityName'),
+            logoBase64: logoBase64,
           },
           invoice: {
             ruc: companyRuc,
             serieCorrelativo: serieCorrelativo,
             fechaEmision: issueDate,
+            horaEmision: issueTime,
             fechaVencimiento: getTagValue(docNode, 'cbc:DueDate') || issueDate,
-            tipoMoneda: getAttributeValue(docNode.getElementsByTagName('cbc:DocumentCurrencyCode')[0], 'listID'),
+            tipoMoneda: getTagValue(docNode, 'cbc:DocumentCurrencyCode'),
             tipoDoc: tipoDocString,
             tipoDocCod: tipoDocCod,
             digestValue: digestValue,
@@ -177,8 +203,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
           },
           client: {
             numDoc: clientNumDoc,
-            rznSocial: getTagValue(customerParty, 'cbc:Name'),
-            direccion: getTagValue(customerParty.getElementsByTagName('cac:RegistrationAddress')[0], 'cbc:AddressLine'),
+            rznSocial: getTagValue(customerParty, 'cac:Party/cac:PartyLegalEntity/cbc:RegistrationName'),
+            direccion: getTagValue(customerParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cac:AddressLine/cbc:Line'),
           },
           items: items,
           totals: {
@@ -188,7 +214,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
             leyenda: leyenda,
           },
           payment: {
-            formaPago: 'Contado',
+            formaPago: getTagValue(docNode, 'cac:PaymentTerms/cbc:PaymentMeansID'),
             guiaRemision: guiaRemision,
           },
           qrData: qrData,
@@ -249,16 +275,20 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
     }
   };
 
-  const formatCurrency = (amount: number) => {
-      if (isNaN(amount)) return '0.00';
-      return `S/ ${amount.toFixed(2)}`;
-  }
-   const formatDate = (dateString: string) => {
-    if(!dateString) return 'N/A';
-    try {
-      const date = new Date(dateString + 'T00:00:00-05:00'); // Assume Peru timezone
-      return new Intl.DateTimeFormat('es-PE').format(date);
-    } catch { return dateString; }
+  const formatCurrency = (value: number) => {
+    if (isNaN(value)) return 'S/ 0.00';
+    return `S/ ${value.toFixed(2)}`;
+  };
+  
+  const formatDate = (dateString: string, timeString?: string) => {
+      if(!dateString) return 'N/A';
+      try {
+        const date = new Date(dateString + 'T' + (timeString || '00:00:00') + '-05:00');
+        if (timeString) {
+          return new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(date);
+        }
+        return new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);
+      } catch { return dateString; }
   };
   
   const renderContent = () => {
@@ -270,21 +300,20 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
     return (
         <div ref={invoiceRef} className="p-4 bg-white text-black text-[10px] leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
             <div className="grid grid-cols-3 gap-4">
-                <div className="col-span-1 p-2 border border-gray-400 flex items-center justify-center">
+                <div className="col-span-1 p-2 flex items-center justify-center">
                     {company.logoBase64 ? (
                         <div className="relative w-full h-full min-h-[5rem]">
                            <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain" />
                         </div>
                     ) : (
-                        <p className="text-center">LOGO {company.nombreComercial}</p>
+                        <div className="border border-gray-400 w-full h-full flex items-center justify-center p-2"><p className="text-center">LOGO</p></div>
                     )}
                 </div>
 
                 <div className="col-span-1 text-sm">
-                    <p className="font-bold text-base">{company.nombreComercial}</p>
-                    <p>Dirección: {company.direccion}</p>
-                    <p>Razón Social: {company.razonSocial}</p>
-                    <p>Teléfono: {company.telefono} - Email: {company.email}</p>
+                    <p className="font-bold text-base">{company.razonSocial}</p>
+                    <p>{company.direccion}</p>
+                    <p>{company.distrito} - {company.provincia} - {company.departamento}</p>
                 </div>
                 
                 <div className="col-span-1 border border-gray-400 p-2 text-center">
@@ -295,20 +324,18 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
             </div>
 
             <div className="grid grid-cols-2 gap-4 mt-4">
-                <div className="border border-gray-400 p-2">
-                    <p className="font-bold bg-gray-200 -m-2 mb-2 p-2">Datos de Emisión</p>
-                    <div className="grid grid-cols-2">
-                        <p>Fecha Emisión:</p><p>{formatDate(invoice.fechaEmision)}</p>
-                        <p>Fecha Vencimiento:</p><p>{formatDate(invoice.fechaVencimiento)}</p>
-                        <p>Tipo Moneda:</p><p>{invoice.tipoMoneda}</p>
+                <div className="border border-gray-400 p-2 text-xs">
+                    <div className="grid grid-cols-[auto,1fr] gap-x-2">
+                        <span className="font-bold">Razón Social:</span><span>{client.rznSocial}</span>
+                        <span className="font-bold">Fecha Emisión:</span><span>{formatDate(invoice.fechaEmision, invoice.horaEmision)}</span>
+                        <span className="font-bold">Fecha Vencimiento:</span><span>{formatDate(invoice.fechaVencimiento)}</span>
+                        <span className="font-bold">Tipo Moneda:</span><span>SOLES</span>
                     </div>
                 </div>
-                <div className="border border-gray-400 p-2">
-                    <p className="font-bold bg-gray-200 -m-2 mb-2 p-2">Datos del Cliente</p>
+                <div className="border border-gray-400 p-2 text-xs">
                     <div className="grid grid-cols-[auto,1fr] gap-x-2">
-                        <p>RUC:</p><p>{client.numDoc}</p>
-                        <p>Razón Social:</p><p>{client.rznSocial}</p>
-                        <p>Dirección:</p><p>{client.direccion}</p>
+                        <span className="font-bold">RUC:</span><span>{client.numDoc}</span>
+                        <span className="font-bold">Dirección:</span><span>{client.direccion}</span>
                     </div>
                 </div>
             </div>
@@ -316,60 +343,53 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
             <table className="w-full mt-4 border-collapse border border-gray-400">
                 <thead className="bg-gray-200 font-bold">
                     <tr>
-                        <th className="border border-gray-400 p-1 text-center">CANT.</th>
-                        <th className="border border-gray-400 p-1 text-center">UM</th>
-                        <th className="border border-gray-400 p-1 text-center">CÓD.</th>
+                        <th className="border border-gray-400 p-1 text-center">ITEM</th>
+                        <th className="border border-gray-400 p-1 text-center">CANTIDAD</th>
+                        <th className="border border-gray-400 p-1 text-center">CÓDIGO</th>
                         <th className="border border-gray-400 p-1 text-left">DESCRIPCIÓN</th>
                         <th className="border border-gray-400 p-1 text-right">V/U</th>
                         <th className="border border-gray-400 p-1 text-right">P/U</th>
-                        <th className="border border-gray-400 p-1 text-right">IMPORTE</th>
+                        <th className="border border-gray-400 p-1 text-right">SUBTOTAL</th>
+                        <th className="border border-gray-400 p-1 text-right">TOTAL</th>
                     </tr>
                 </thead>
                 <tbody>
                     {items.map((item, i) => (
                         <tr key={i}>
-                            <td className="border border-gray-400 p-1 text-center">{item.quantity}</td>
-                            <td className="border border-gray-400 p-1 text-center">{item.unit}</td>
+                            <td className="border border-gray-400 p-1 text-center">{i + 1}</td>
+                            <td className="border border-gray-400 p-1 text-center">{item.quantity.toFixed(2)} {item.unit}</td>
                             <td className="border border-gray-400 p-1 text-center">{item.code}</td>
                             <td className="border border-gray-400 p-1">{item.description}</td>
                             <td className="border border-gray-400 p-1 text-right">{formatCurrency(item.vvu)}</td>
                             <td className="border border-gray-400 p-1 text-right">{formatCurrency(item.pu)}</td>
-                            <td className="border border-gray-400 p-1 text-right">{formatCurrency(item.importe)}</td>
+                            <td className="border border-gray-400 p-1 text-right">{formatCurrency(item.subtotal)}</td>
+                            <td className="border border-gray-400 p-1 text-right">{formatCurrency(item.total)}</td>
                         </tr>
                     ))}
                 </tbody>
             </table>
 
             <div className="grid grid-cols-2 gap-4 mt-4">
-                <div className="border border-gray-400 p-2">
-                    <p className="font-bold bg-gray-200 -m-2 mb-2 p-2">Información Adicional</p>
+                <div className="p-2 space-y-2">
+                    <p className="font-bold">{totals.leyenda}</p>
+                    <p className="font-bold">Información Adicional</p>
+                    <hr className="border-black"/>
                     <div className="grid grid-cols-[auto,1fr] gap-x-2">
-                        <p>Forma de Pago:</p><p>{payment.formaPago}</p>
-                        {payment.guiaRemision && (
-                           <>
-                            <p>Guía Remisión:</p><p>{payment.guiaRemision}</p>
-                           </>
-                        )}
-                    </div>
-                    <div className="bg-gray-200 text-center p-2 mt-2">
-                        <p className="font-bold">IMPORTE EN LETRAS:</p>
-                        <p>{totals.leyenda}</p>
+                      <p className="font-bold">Forma de Pago:</p><p>{payment.formaPago}</p>
                     </div>
                 </div>
 
                 <div className="flex flex-col justify-between">
-                    <div className="border border-gray-400 p-2 text-right">
-                        <p className="font-bold bg-gray-200 -m-2 mb-2 p-2">Información de Pago</p>
-                        <div className="grid grid-cols-2">
-                            <p>Gravada:</p><p>{formatCurrency(totals.gravada)}</p>
-                            <p>IGV 18.00%:</p><p>{formatCurrency(totals.igv)}</p>
-                            <p className="font-bold">TOTAL:</p><p className="font-bold">{formatCurrency(totals.total)}</p>
+                    <div className="p-2 text-right text-xs">
+                        <div className="grid grid-cols-[1fr,auto] gap-x-4">
+                            <p>Op. Gravadas:</p><p>{formatCurrency(totals.gravada)}</p>
+                            <p>I.G.V.:</p><p>{formatCurrency(totals.igv)}</p>
+                            <p className="font-bold">Precio Venta:</p><p className="font-bold">{formatCurrency(totals.total)}</p>
                         </div>
                     </div>
                     <div className="flex justify-end pt-2">
-                      <div className="border border-gray-400 p-1 text-center w-28">
+                      <div className="text-center w-28">
                           <canvas ref={qrCanvasRef} className="w-[90px] h-[90px] mx-auto" />
-                          <p className="text-[8px]">Consulta tu comprobante</p>
                       </div>
                     </div>
                 </div>
@@ -377,7 +397,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
 
             <div className="text-[8px] text-center mt-4">
                 <p>Representación Impresa de la {invoice.tipoDoc.toUpperCase()}. El usuario puede consultar su validez en SUNAT Virtual: www.sunat.gob.pe.</p>
-                <p>{sunatResolution}</p>
+                <p>en Operaciones sin Clave SOL / Consulta de validez del CPE.</p>
             </div>
         </div>
     );
