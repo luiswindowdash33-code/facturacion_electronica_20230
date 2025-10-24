@@ -145,6 +145,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
             const pu = parseFloat(getTagValue(item, 'cac:PricingReference/cac:AlternativeConditionPrice/cbc:PriceAmount') || '0');
             const quantity = parseFloat(getTagValue(item, isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || '0');
             const subtotal = parseFloat(getTagValue(item, 'cbc:LineExtensionAmount') || '0');
+            const total = pu * quantity;
             
             return {
               quantity: quantity,
@@ -154,7 +155,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
               vvu: vvu,
               pu: pu,
               subtotal: subtotal,
-              total: quantity * pu,
+              total: total,
             };
         });
         
@@ -168,9 +169,9 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
         
         const digestValue = getTagValue(docNode.querySelector('ds\\:DigestValue, DigestValue'), 'ds:DigestValue');
         
-        const totalGravada = parseFloat(getTagValue(docNode, 'cac:TaxTotal/cac:TaxSubtotal/cbc:TaxableAmount') || '0');
-        const totalIgv = parseFloat(getTagValue(docNode, 'cac:TaxTotal/cbc:TaxAmount') || '0');
-        const totalVenta = parseFloat(getTagValue(docNode, 'cac:LegalMonetaryTotal/cbc:PayableAmount') || '0');
+        const totalGravada = parseFloat(getTagValue(docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0], 'cbc:LineExtensionAmount') || '0');
+        const totalIgv = parseFloat(getTagValue(docNode.getElementsByTagName('cac:TaxTotal')[0], 'cbc:TaxAmount') || '0');
+        const totalVenta = parseFloat(getTagValue(docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0], 'cbc:PayableAmount') || '0');
 
         const leyendaNode = Array.from(docNode.getElementsByTagName('cbc:Note')).find(node => getAttributeValue(node, 'languageLocaleID') === '1000');
         const leyenda = leyendaNode?.textContent?.trim() || '';
@@ -272,7 +273,11 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 <head>
                     <title>Imprimir Comprobante</title>
                     <script src="https://cdn.tailwindcss.com"></script>
-                    <style> @page { size: A4; margin: 0; } body { margin: 1cm; font-size: 10px; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } </style>
+                    <style> 
+                        @page { size: A4; margin: 0; } 
+                        body { margin: 1cm; font-size: 10px; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } 
+                        .print-color-adjust-exact { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                    </style>
                 </head>
                 <body>
                     ${invoiceHtml}
@@ -310,32 +315,35 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
     return (
         <div ref={invoiceRef} className="p-4 bg-white text-black text-[10px] leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
             <div className="grid grid-cols-12 gap-4">
-                <div className="col-span-5 p-1 flex items-center justify-center">
-                    {company.logoBase64 ? (
-                        <div className="relative w-full h-24">
-                           <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain" />
-                        </div>
-                    ) : (
-                        <div className="w-full h-full flex items-center justify-center p-2"><p className="text-center text-lg font-bold text-gray-400">LOGO</p></div>
-                    )}
-                </div>
-
-                <div className="col-span-3 text-[9px] flex flex-col justify-center">
-                    <p className="font-bold text-lg">{company.nombreComercial}</p>
-                    <p>{company.direccion}</p>
-                    <p>{company.distrito} - {company.provincia} - {company.departamento}</p>
+                {/* Columna Izquierda: Logo y Datos del Emisor */}
+                <div className="col-span-8 flex gap-4">
+                    <div className="w-1/3 flex items-center justify-center">
+                         {company.logoBase64 ? (
+                            <div className="relative w-full h-full min-h-[80px]">
+                               <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain" />
+                            </div>
+                        ) : (
+                            <div className="w-full h-full flex items-center justify-center p-2"><p className="text-center text-lg font-bold text-gray-400">LOGO</p></div>
+                        )}
+                    </div>
+                    <div className="w-2/3 flex flex-col justify-center text-[9px]">
+                        <p className="font-bold text-lg">{company.nombreComercial}</p>
+                        <p>{company.direccion}</p>
+                        <p>{company.distrito} - {company.provincia} - {company.departamento}</p>
+                    </div>
                 </div>
                 
+                {/* Columna Derecha: RUC y Datos de Factura */}
                  <div className="col-span-4 border border-gray-400 p-2 text-center flex flex-col justify-center">
-                    <p className="font-bold text-base">R.U.C. N° {invoice.ruc}</p>
+                    <p className="font-bold text-lg">R.U.C. N° {invoice.ruc}</p>
                     <p className="font-bold text-xl">{invoice.tipoDoc}</p>
-                    <p className="font-bold text-xl">{invoice.serieCorrelativo}</p>
+                    <p className="font-bold text-2xl">{invoice.serieCorrelativo}</p>
                 </div>
             </div>
 
              <div className="grid grid-cols-2 gap-4 mt-4">
                 <div className="border border-gray-400 text-xs">
-                    <div className="font-bold bg-gray-200 p-1 [print-color-adjust:exact]">DATOS DEL CLIENTE</div>
+                    <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">DATOS DEL CLIENTE</div>
                     <div className="p-2 grid grid-cols-[auto,1fr] gap-x-2">
                         <span className="font-bold">Razón Social:</span><span>{client.rznSocial}</span>
                         <span className="font-bold">RUC:</span><span>{client.numDoc}</span>
@@ -343,7 +351,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                     </div>
                 </div>
                 <div className="border border-gray-400 text-xs">
-                     <div className="font-bold bg-gray-200 p-1 [print-color-adjust:exact]">INFORMACIÓN DE LA FACTURA</div>
+                     <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">INFORMACIÓN DE LA FACTURA</div>
                      <div className="p-2 grid grid-cols-[auto,1fr] gap-x-2">
                         <span className="font-bold">Fecha Emisión:</span><span>{formatDate(invoice.fechaEmision)}</span>
                         <span className="font-bold">Fecha Vencimiento:</span><span>{formatDate(invoice.fechaVencimiento)}</span>
@@ -352,8 +360,10 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 </div>
             </div>
 
-            <table className="w-full mt-4 border-collapse border border-gray-400 text-[9px]">
-                <thead className="bg-gray-200 font-bold [print-color-adjust:exact]">
+             <div className="mt-12"></div>
+
+            <table className="w-full border-collapse border border-gray-400 text-[9px]">
+                <thead className="bg-gray-200 font-bold print-color-adjust-exact">
                     <tr>
                         <th className="border border-gray-400 p-1 text-center w-[8%]">CANT.</th>
                         <th className="border border-gray-400 p-1 text-center w-[8%]">UM</th>
@@ -381,9 +391,11 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 </tbody>
             </table>
 
-             <div className="grid grid-cols-2 gap-4 mt-12 items-start">
+            <div className="mt-12"></div>
+
+             <div className="grid grid-cols-2 gap-4 items-start">
                 <div className="border border-gray-400 text-xs">
-                    <div className="font-bold bg-gray-200 p-1 [print-color-adjust:exact]">INFORMACIÓN ADICIONAL</div>
+                    <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">INFORMACIÓN ADICIONAL</div>
                     <div className="p-2 space-y-2">
                         <div className="grid grid-cols-[auto,1fr] gap-x-2">
                             <p className="font-bold">Forma de Pago:</p><p>{payment.formaPago}</p>
@@ -394,7 +406,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                     </div>
                 </div>
                 <div className="border border-gray-400 text-xs">
-                    <div className="font-bold bg-gray-200 p-1 [print-color-adjust:exact]">INFORMACIÓN DE PAGO</div>
+                    <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">INFORMACIÓN DE PAGO</div>
                     <div className="p-2 grid grid-cols-[1fr,auto] gap-x-4">
                         <p>Gravada:</p><p className="text-right">{formatCurrency(totals.gravada)}</p>
                         <p>IGV 18.00%:</p><p className="text-right">{formatCurrency(totals.igv)}</p>
@@ -403,7 +415,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                     </div>
                 </div>
             </div>
-
+            
             <div className="mt-4 border-t border-gray-400 pt-2 flex items-center gap-4">
                 <div className="border border-gray-400 p-2 flex-1 text-[8px] text-center">
                     <p>Representación Impresa de la {invoice.tipoDoc.toUpperCase()}. El usuario puede consultar su validez en SUNAT Virtual: www.sunat.gob.pe.</p>
@@ -413,6 +425,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                     <canvas ref={qrCanvasRef} />
                 </div>
             </div>
+
         </div>
     );
   };
