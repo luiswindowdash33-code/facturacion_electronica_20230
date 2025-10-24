@@ -230,7 +230,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
             formaPago: getTagValue(docNode, 'cac:PaymentTerms/cbc:PaymentMeansID'),
             guiaRemision: guiaRemision,
           },
-          qrData: qrData,
+qrData: qrData,
           sunatResolution: "Autorizado mediante Resolución de Intendencia N° 034-005-0005244/SUNAT"
         };
         
@@ -316,7 +316,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
             <div className="grid grid-cols-12 gap-4">
                 
                 <div className="col-span-7 flex items-center gap-4">
-                    <div className="w-1/3">
+                    <div className="w-5/12">
                         {company.logoBase64 ? (
                             <div className="relative w-full h-24">
                                <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain"/>
@@ -325,21 +325,22 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                             <div className="w-full h-24 flex items-center justify-center border border-gray-300"><p className="text-center text-lg font-bold text-gray-400">LOGO</p></div>
                         )}
                     </div>
-                    <div className="w-2/3">
+                    <div className="w-7/12 flex flex-col justify-center">
                         <p className="font-bold text-base">{company.razonSocial}</p>
                         <p className="text-[9px]">{company.direccion}</p>
                         <p className="text-[9px]">{company.distrito} - {company.provincia} - {company.departamento}</p>
+                        <p className="text-[9px]">{company.email}</p>
                     </div>
                 </div>
                 
                  <div className="col-span-5 border border-gray-400 p-2 text-center flex flex-col justify-center">
-                    <p className="font-bold text-base">R.U.C. N° {invoice.ruc}</p>
+                    <p className="font-bold text-lg">R.U.C. N° {invoice.ruc}</p>
                     <p className="font-bold text-lg">{invoice.tipoDoc}</p>
                     <p className="font-bold text-2xl">{invoice.serieCorrelativo}</p>
                 </div>
             </div>
-
-             <div className="grid grid-cols-2 gap-4 mt-4">
+            
+            <div className="mt-4 grid grid-cols-2 gap-4">
                 <div className="border border-gray-400 text-xs">
                     <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">DATOS DEL CLIENTE</div>
                     <div className="p-2 grid grid-cols-[auto,1fr] gap-x-2">
@@ -359,17 +360,17 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
             </div>
 
             <div className="mt-8"></div>
-
+            
             <table className="w-full border-collapse border border-gray-400 text-[10px]">
-                <thead className="bg-gray-200 font-bold print-color-adjust-exact">
+                <thead className="bg-gray-200 font-bold print-color-adjust-exact text-center">
                     <tr>
-                        <th className="border border-gray-400 p-1 text-center w-[8%]">CANT.</th>
-                        <th className="border border-gray-400 p-1 text-center w-[10%]">CÓD.</th>
-                        <th className="border border-gray-400 p-1 text-center w-[40%]">DESCRIPCIÓN</th>
-                        <th className="border border-gray-400 p-1 text-center w-[12%]">V/U</th>
-                        <th className="border border-gray-400 p-1 text-center w-[12%]">P/U</th>
-                        <th className="border border-gray-400 p-1 text-center w-[12%]">SUBTOTAL</th>
-                        <th className="border border-gray-400 p-1 text-center w-[12%]">TOTAL</th>
+                        <th className="border border-gray-400 p-1 w-[8%]">CANT.</th>
+                        <th className="border border-gray-400 p-1 w-[10%]">CÓD.</th>
+                        <th className="border border-gray-400 p-1 w-[40%]">DESCRIPCIÓN</th>
+                        <th className="border border-gray-400 p-1 w-[12%]">V/U</th>
+                        <th className="border border-gray-400 p-1 w-[12%]">P/U</th>
+                        <th className="border border-gray-400 p-1 w-[12%]">SUBTOTAL</th>
+                        <th className="border border-gray-400 p-1 w-[12%]">TOTAL</th>
                     </tr>
                 </thead>
                 <tbody>
