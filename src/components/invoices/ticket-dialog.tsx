@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -238,65 +239,88 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
 
 
   const handlePrint = () => {
-    const printWindow = window.open('', '_blank');
-    if (printWindow && ticketRef.current) {
-        const qrCanvas = qrCanvasRef.current;
-        let qrImgHtml = '';
-        if (qrCanvas && qrCanvas.toDataURL() !== 'data:,') {
-            try {
-                const qrImgDataUrl = qrCanvas.toDataURL('image/png');
-                qrImgHtml = `<img src="${qrImgDataUrl}" alt="Código QR" style="display: block; margin: 10px auto; width: 120px; height: 120px;" />`;
-            } catch(e) {
-                console.error("Error converting canvas to data URL:", e);
-                qrImgHtml = '<p style="text-align: center; font-size: 7pt;">[Error al generar QR para impresión]</p>';
-            }
-        }
-
-        const ticketHtml = ticketRef.current.innerHTML.replace(/<canvas.*?><\/canvas>/, qrImgHtml);
-
-        printWindow.document.write(`
-            <html>
-                <head>
-                    <title>Imprimir Ticket</title>
-                    <style>
-                        @media print {
-                            @page { 
-                                size: 80mm auto; 
-                                margin: 2mm; 
-                            }
-                            body { 
-                                font-family: 'Courier New', Courier, monospace;
-                                font-size: 9pt;
-                                color: #000;
-                            }
-                            #ticket-content { width: 100%; }
-                            .text-center { text-align: center; }
-                            .text-right { text-align: right; }
-                            .font-bold { font-weight: bold; }
-                            .uppercase { text-transform: uppercase; }
-                            .divider { border-top: 1px dashed #000; margin: 5px 0; }
-                            .items-table { width: 100%; border-collapse: collapse; font-size: 8pt; margin-top: 5px; }
-                            .items-table th, .items-table td { padding: 1px 0; vertical-align: top; }
-                            .items-table .item-line td { padding-top: 5px; }
-                            .items-table .description-line td { font-size: 8pt; padding-bottom: 5px; }
-                            .totals-grid { display: flex; justify-content: space-between; font-size: 9pt; padding: 1px 0; }
-                            .totals-grid.total { font-weight: bold; font-size: 10pt; }
-                            .legal-text { font-size: 7pt; text-align: center; }
-                        }
-                    </style>
-                </head>
-                <body>
-                    ${ticketHtml}
-                </body>
-            </html>
-        `);
-        printWindow.document.close();
-        printWindow.focus();
-        setTimeout(() => {
-          printWindow.print();
-          printWindow.close();
-        }, 250);
+    if (!ticketRef.current) {
+        toast({ variant: 'destructive', title: 'Error', description: 'No se puede encontrar el contenido para imprimir.' });
+        return;
     }
+
+    const iframe = document.createElement('iframe');
+    iframe.style.display = 'none';
+    document.body.appendChild(iframe);
+
+    const printDocument = iframe.contentWindow?.document;
+    if (!printDocument) {
+        toast({ variant: 'destructive', title: 'Error', description: 'No se pudo crear el documento para imprimir.' });
+        document.body.removeChild(iframe);
+        return;
+    }
+
+    let qrImgHtml = '';
+    if (qrCanvasRef.current) {
+        try {
+            const qrImgDataUrl = qrCanvasRef.current.toDataURL('image/png');
+            if (qrImgDataUrl && qrImgDataUrl !== 'data:,') {
+                 qrImgHtml = `<img src="${qrImgDataUrl}" style="display: block; margin: 10px auto; width: 120px; height: 120px;" />`;
+            }
+        } catch (e) {
+            console.error("Error converting QR canvas to data URL:", e);
+        }
+    }
+    const ticketHtml = ticketRef.current.innerHTML.replace(/<canvas.*?><\/canvas>/, qrImgHtml);
+    
+    const printStyles = `
+        @media print {
+            @page { 
+                size: 80mm auto; 
+                margin: 2mm; 
+            }
+            body { 
+                font-family: 'Courier New', Courier, monospace;
+                font-size: 9pt;
+                color: #000;
+            }
+            #ticket-content { width: 100%; }
+            .text-center { text-align: center; }
+            .text-right { text-align: right; }
+            .font-bold { font-weight: bold; }
+            .uppercase { text-transform: uppercase; }
+            .divider { border-top: 1px dashed #000; margin: 5px 0; }
+            .items-table { width: 100%; border-collapse: collapse; font-size: 8pt; margin-top: 5px; }
+            .items-table th, .items-table td { padding: 1px 0; vertical-align: top; }
+            .items-table .item-line td { padding-top: 5px; }
+            .items-table .description-line td { font-size: 8pt; padding-bottom: 5px; }
+            .totals-grid { display: flex; justify-content: space-between; font-size: 9pt; padding: 1px 0; }
+            .totals-grid.total { font-weight: bold; font-size: 10pt; }
+            .legal-text { font-size: 7pt; text-align: center; }
+        }
+    `;
+
+    printDocument.open();
+    printDocument.write(`
+        <html>
+            <head>
+                <title>Imprimir Ticket</title>
+                <style>${printStyles}</style>
+            </head>
+            <body>
+                ${ticketHtml}
+            </body>
+        </html>
+    `);
+    printDocument.close();
+
+    iframe.onload = () => {
+        try {
+            iframe.contentWindow?.focus();
+            iframe.contentWindow?.print();
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: 'Error de Impresión', description: e.message });
+        } finally {
+            setTimeout(() => {
+                document.body.removeChild(iframe);
+            }, 500);
+        }
+    };
   };
 
   const formatCurrency = (amount: number) => {
@@ -470,5 +494,3 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     </Dialog>
   );
 }
-
-    
