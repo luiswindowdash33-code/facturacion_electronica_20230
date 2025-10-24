@@ -195,7 +195,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
           company: {
             ruc: companyRuc,
             razonSocial: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cbc:RegistrationName'),
-            nombreComercial: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cbc:RegistrationName'),
+            nombreComercial: getTagValue(supplierParty, 'cac:Party/cac:PartyName/cbc:Name'),
             direccion: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cac:AddressLine/cbc:Line'),
             distrito: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cbc:District'),
             provincia: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cbc:CountrySubentity'),
@@ -272,7 +272,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 <head>
                     <title>Imprimir Comprobante</title>
                     <script src="https://cdn.tailwindcss.com"></script>
-                    <style> @page { size: A4; margin: 0; } body { margin: 1cm; font-size: 10px; } </style>
+                    <style> @page { size: A4; margin: 0; } body { margin: 1cm; font-size: 10px; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } </style>
                 </head>
                 <body>
                     ${invoiceHtml}
@@ -335,7 +335,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
 
              <div className="grid grid-cols-2 gap-4 mt-4">
                 <div className="border border-gray-400 text-xs">
-                    <div className="font-bold bg-gray-200 p-1">DATOS DEL CLIENTE</div>
+                    <div className="font-bold bg-gray-200 p-1 [print-color-adjust:exact]">DATOS DEL CLIENTE</div>
                     <div className="p-2 grid grid-cols-[auto,1fr] gap-x-2">
                         <span className="font-bold">Razón Social:</span><span>{client.rznSocial}</span>
                         <span className="font-bold">RUC:</span><span>{client.numDoc}</span>
@@ -343,7 +343,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                     </div>
                 </div>
                 <div className="border border-gray-400 text-xs">
-                     <div className="font-bold bg-gray-200 p-1">INFORMACIÓN DE LA FACTURA</div>
+                     <div className="font-bold bg-gray-200 p-1 [print-color-adjust:exact]">INFORMACIÓN DE LA FACTURA</div>
                      <div className="p-2 grid grid-cols-[auto,1fr] gap-x-2">
                         <span className="font-bold">Fecha Emisión:</span><span>{formatDate(invoice.fechaEmision)}</span>
                         <span className="font-bold">Fecha Vencimiento:</span><span>{formatDate(invoice.fechaVencimiento)}</span>
@@ -353,7 +353,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
             </div>
 
             <table className="w-full mt-4 border-collapse border border-gray-400 text-[9px]">
-                <thead className="bg-gray-200 font-bold">
+                <thead className="bg-gray-200 font-bold [print-color-adjust:exact]">
                     <tr>
                         <th className="border border-gray-400 p-1 text-center w-[8%]">CANT.</th>
                         <th className="border border-gray-400 p-1 text-center w-[8%]">UM</th>
@@ -381,20 +381,20 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 </tbody>
             </table>
 
-             <div className="grid grid-cols-2 gap-4 mt-8 items-start">
+             <div className="grid grid-cols-2 gap-4 mt-12 items-start">
                 <div className="border border-gray-400 text-xs">
-                    <div className="font-bold bg-gray-200 p-1">INFORMACIÓN ADICIONAL</div>
+                    <div className="font-bold bg-gray-200 p-1 [print-color-adjust:exact]">INFORMACIÓN ADICIONAL</div>
                     <div className="p-2 space-y-2">
                         <div className="grid grid-cols-[auto,1fr] gap-x-2">
                             <p className="font-bold">Forma de Pago:</p><p>{payment.formaPago}</p>
                             {payment.guiaRemision && <><p className="font-bold">Guía Remisión:</p><p>{payment.guiaRemision}</p></>}
                         </div>
                         <div className="border-t border-gray-400 my-1"></div>
-                        <p className="bg-gray-200 p-1"><span className="font-bold">IMPORTE EN LETRAS:</span> {totals.leyenda}</p>
+                        <p><span className="font-bold">IMPORTE EN LETRAS:</span> {totals.leyenda}</p>
                     </div>
                 </div>
                 <div className="border border-gray-400 text-xs">
-                    <div className="font-bold bg-gray-200 p-1">INFORMACIÓN DE PAGO</div>
+                    <div className="font-bold bg-gray-200 p-1 [print-color-adjust:exact]">INFORMACIÓN DE PAGO</div>
                     <div className="p-2 grid grid-cols-[1fr,auto] gap-x-4">
                         <p>Gravada:</p><p className="text-right">{formatCurrency(totals.gravada)}</p>
                         <p>IGV 18.00%:</p><p className="text-right">{formatCurrency(totals.igv)}</p>
