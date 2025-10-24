@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -169,7 +170,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
         
         const digestValue = getTagValue(docNode.querySelector('ds\\:DigestValue, DigestValue'), 'ds:DigestValue');
         
-        const totalGravada = parseFloat(getTagValue(docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0], 'cbc:LineExtensionAmount') || '0');
+        const totalGravada = parseFloat(getTagValue(docNode, 'cac:TaxTotal/cac:TaxSubtotal/cbc:TaxableAmount') || '0');
         const totalIgv = parseFloat(getTagValue(docNode.getElementsByTagName('cac:TaxTotal')[0], 'cbc:TaxAmount') || '0');
         const totalVenta = parseFloat(getTagValue(docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0], 'cbc:PayableAmount') || '0');
 
@@ -301,7 +302,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
   const formatDate = (dateString: string) => {
       if(!dateString) return 'N/A';
       try {
-        const date = new Date(dateString + 'T05:00:00Z'); // Assume UTC date from XML
+        const date = new Date(dateString + 'T05:00:00Z');
         return new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);
       } catch { return dateString; }
   };
@@ -335,8 +336,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 
                 {/* Columna Derecha: RUC y Datos de Factura */}
                  <div className="col-span-4 border border-gray-400 p-2 text-center flex flex-col justify-center">
-                    <p className="font-bold text-lg">R.U.C. N° {invoice.ruc}</p>
-                    <p className="font-bold text-xl">{invoice.tipoDoc}</p>
+                    <p className="font-bold text-base">R.U.C. N° {invoice.ruc}</p>
+                    <p className="font-bold text-lg">{invoice.tipoDoc}</p>
                     <p className="font-bold text-2xl">{invoice.serieCorrelativo}</p>
                 </div>
             </div>
@@ -366,20 +367,18 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 <thead className="bg-gray-200 font-bold print-color-adjust-exact">
                     <tr>
                         <th className="border border-gray-400 p-1 text-center w-[8%]">CANT.</th>
-                        <th className="border border-gray-400 p-1 text-center w-[8%]">UM</th>
                         <th className="border border-gray-400 p-1 text-center w-[10%]">CÓD.</th>
-                        <th className="border border-gray-400 p-1 text-left">DESCRIPCIÓN</th>
-                        <th className="border border-gray-400 p-1 text-right w-[12%]">V/U</th>
-                        <th className="border border-gray-400 p-1 text-right w-[12%]">P/U</th>
-                        <th className="border border-gray-400 p-1 text-right w-[12%]">SUBTOTAL</th>
-                        <th className="border border-gray-400 p-1 text-right w-[12%]">TOTAL</th>
+                        <th className="border border-gray-400 p-1 text-center">DESCRIPCIÓN</th>
+                        <th className="border border-gray-400 p-1 text-center w-[12%]">V/U</th>
+                        <th className="border border-gray-400 p-1 text-center w-[12%]">P/U</th>
+                        <th className="border border-gray-400 p-1 text-center w-[12%]">SUBTOTAL</th>
+                        <th className="border border-gray-400 p-1 text-center w-[12%]">TOTAL</th>
                     </tr>
                 </thead>
                 <tbody>
                     {items.map((item, i) => (
                         <tr key={i}>
                             <td className="border border-gray-400 p-1 text-center">{item.quantity.toFixed(2)}</td>
-                            <td className="border border-gray-400 p-1 text-center">{item.unit}</td>
                             <td className="border border-gray-400 p-1 text-center">{item.code}</td>
                             <td className="border border-gray-400 p-1">{item.description}</td>
                             <td className="border border-gray-400 p-1 text-right">{formatCurrency(item.vvu)}</td>
@@ -390,7 +389,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                     ))}
                 </tbody>
             </table>
-
+            
             <div className="mt-12"></div>
 
              <div className="grid grid-cols-2 gap-4 items-start">
@@ -449,3 +448,4 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
     </Dialog>
   );
 }
+
