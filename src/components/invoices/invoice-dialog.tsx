@@ -314,19 +314,17 @@ qrData: qrData,
     return (
         <div ref={invoiceRef} className="p-4 bg-white text-black text-xs leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
             <div className="grid grid-cols-12 gap-4">
-                
                 <div className="col-span-7 flex items-center gap-4">
-                    <div className="w-5/12">
+                    <div className="relative w-40 h-24 flex-shrink-0">
                         {company.logoBase64 ? (
-                            <div className="relative w-full h-24">
-                               <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain"/>
-                            </div>
+                           <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain"/>
                         ) : (
-                            <div className="w-full h-24 flex items-center justify-center border border-gray-300"><p className="text-center text-lg font-bold text-gray-400">LOGO</p></div>
+                            <div className="w-full h-full flex items-center justify-center border border-gray-300"><p className="text-center text-lg font-bold text-gray-400">LOGO</p></div>
                         )}
                     </div>
-                    <div className="w-7/12 flex flex-col justify-center">
-                        <p className="font-bold text-base">{company.razonSocial}</p>
+                    <div className="flex flex-col justify-center">
+                        <p className="font-bold text-base">{company.nombreComercial}</p>
+                        <p className="font-bold">{company.razonSocial}</p>
                         <p className="text-[9px]">{company.direccion}</p>
                         <p className="text-[9px]">{company.distrito} - {company.provincia} - {company.departamento}</p>
                         <p className="text-[9px]">{company.email}</p>
@@ -367,22 +365,22 @@ qrData: qrData,
                         <th className="border border-gray-400 p-1 w-[8%] text-xs">CANT.</th>
                         <th className="border border-gray-400 p-1 w-[10%] text-xs">CÓD.</th>
                         <th className="border border-gray-400 p-1 w-[40%] text-xs">DESCRIPCIÓN</th>
-                        <th className="border border-gray-400 p-1 w-[12%] text-xs">V/U</th>
-                        <th className="border border-gray-400 p-1 w-[12%] text-xs">P/U</th>
-                        <th className="border border-gray-400 p-1 w-[12%] text-xs">SUBTOTAL</th>
+                        <th className="border border-gray-400 p-1 w-[10%] text-xs">V/U</th>
+                        <th className="border border-gray-400 p-1 w-[10%] text-xs">P/U</th>
+                        <th className="border border-gray-400 p-1 w-[10%] text-xs">SUBTOTAL</th>
                         <th className="border border-gray-400 p-1 w-[12%] text-xs">TOTAL</th>
                     </tr>
                 </thead>
                 <tbody>
                     {items.map((item, i) => (
                         <tr key={i}>
-                            <td className="border border-gray-400 p-1 text-center text-xs">{item.quantity.toFixed(2)}</td>
-                            <td className="border border-gray-400 p-1 text-center text-xs">{item.code}</td>
-                            <td className="border border-gray-400 p-1 text-xs">{item.description}</td>
-                            <td className="border border-gray-400 p-1 text-center text-xs">{formatCurrency(item.vvu)}</td>
-                            <td className="border border-gray-400 p-1 text-center text-xs">{formatCurrency(item.pu)}</td>
-                            <td className="border border-gray-400 p-1 text-center text-xs">{formatCurrency(item.subtotal)}</td>
-                            <td className="border border-gray-400 p-1 text-right text-xs">{formatCurrency(item.total)}</td>
+                            <td className="border border-gray-400 p-1 text-center text-sm">{item.quantity.toFixed(2)}</td>
+                            <td className="border border-gray-400 p-1 text-center text-sm">{item.code}</td>
+                            <td className="border border-gray-400 p-1 text-sm">{item.description}</td>
+                            <td className="border border-gray-400 p-1 text-center text-sm">{formatCurrency(item.vvu)}</td>
+                            <td className="border border-gray-400 p-1 text-center text-sm">{formatCurrency(item.pu)}</td>
+                            <td className="border border-gray-400 p-1 text-center text-sm">{formatCurrency(item.subtotal)}</td>
+                            <td className="border border-gray-400 p-1 text-right text-sm">{formatCurrency(item.total)}</td>
                         </tr>
                     ))}
                 </tbody>
