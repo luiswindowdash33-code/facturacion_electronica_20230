@@ -166,7 +166,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
         
         const digestValue = getTagValue(docNode.querySelector('ds\\:DigestValue, DigestValue'), 'ds:DigestValue');
         
-        const totalGravada = parseFloat(getTagValue(docNode, 'cac:TaxTotal/cac:TaxSubtotal/cbc:TaxableAmount') || '0');
+        const totalGravada = parseFloat(getTagValue(docNode.getElementsByTagName('cac:TaxTotal')[0]?.getElementsByTagName('cac:TaxSubtotal')[0], 'cbc:TaxableAmount') || '0');
         const totalIgv = parseFloat(getTagValue(docNode.getElementsByTagName('cac:TaxTotal')[0], 'cbc:TaxAmount') || '0');
         const totalVenta = parseFloat(getTagValue(docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0], 'cbc:PayableAmount') || '0');
         
@@ -298,7 +298,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
   const formatDate = (dateString: string) => {
       if(!dateString) return 'N/A';
       try {
-        const date = new Date(dateString + 'T05:00:00Z');
+        const date = new Date(dateString + 'T05:00:00Z'); // Force UTC interpretation and adjust for Peru timezone
         return new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);
       } catch { return dateString; }
   };
@@ -307,25 +307,23 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
     if (loading) return <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     if (!parsedData) return <div className="text-center h-64 flex items-center justify-center"><p>No se pudo cargar la información.</p></div>;
     
-    const { company, invoice, client, items, totals, payment, sunatResolution } = parsedData;
+    const { company, invoice, client, items, totals, payment } = parsedData;
 
     return (
-        <div ref={invoiceRef} className="p-4 bg-white text-black text-[10px] leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
+        <div ref={invoiceRef} className="p-4 bg-white text-black text-xs leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
             <div className="grid grid-cols-12 gap-4">
-                <div className="col-span-7 flex gap-4">
+                <div className="col-span-7 flex">
                     <div className="w-full">
                          {company.logoBase64 ? (
-                            <div className="relative w-full h-20">
-                               <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain" />
+                            <div className="relative w-full h-24 mb-2">
+                               <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain" className="!w-full"/>
                             </div>
                         ) : (
-                            <div className="w-full h-full flex items-center justify-center p-2"><p className="text-center text-lg font-bold text-gray-400">LOGO</p></div>
+                            <div className="w-full h-24 mb-2 flex items-center justify-center border border-gray-300"><p className="text-center text-lg font-bold text-gray-400">LOGO</p></div>
                         )}
-                        <div className="text-[9px] mt-2">
-                          <p className="font-bold text-base">{company.nombreComercial}</p>
-                          <p>{company.direccion}</p>
-                          <p>{company.distrito} - {company.provincia} - {company.departamento}</p>
-                        </div>
+                        <p className="font-bold text-base">{company.razonSocial}</p>
+                        <p className="text-[9px]">{company.direccion}</p>
+                        <p className="text-[9px]">{company.distrito} - {company.provincia} - {company.departamento}</p>
                     </div>
                 </div>
                 
@@ -357,12 +355,12 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
 
             <div className="mt-8"></div>
 
-            <table className="w-full border-collapse border border-gray-400 text-[11px]">
+            <table className="w-full border-collapse border border-gray-400 text-[10px]">
                 <thead className="bg-gray-200 font-bold print-color-adjust-exact">
                     <tr>
                         <th className="border border-gray-400 p-1 text-center w-[8%]">CANT.</th>
                         <th className="border border-gray-400 p-1 text-center w-[10%]">CÓD.</th>
-                        <th className="border border-gray-400 p-1 text-center">DESCRIPCIÓN</th>
+                        <th className="border border-gray-400 p-1 text-center w-[40%]">DESCRIPCIÓN</th>
                         <th className="border border-gray-400 p-1 text-center w-[12%]">V/U</th>
                         <th className="border border-gray-400 p-1 text-center w-[12%]">P/U</th>
                         <th className="border border-gray-400 p-1 text-center w-[12%]">SUBTOTAL</th>
@@ -372,13 +370,13 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 <tbody>
                     {items.map((item, i) => (
                         <tr key={i}>
-                            <td className="border border-gray-400 p-1 text-center">{item.quantity.toFixed(2)}</td>
-                            <td className="border border-gray-400 p-1 text-center">{item.code}</td>
-                            <td className="border border-gray-400 p-1">{item.description}</td>
-                            <td className="border border-gray-400 p-1 text-center">{formatCurrency(item.vvu)}</td>
-                            <td className="border border-gray-400 p-1 text-center">{formatCurrency(item.pu)}</td>
-                            <td className="border border-gray-400 p-1 text-center">{formatCurrency(item.subtotal)}</td>
-                            <td className="border border-gray-400 p-1 text-right">{formatCurrency(item.total)}</td>
+                            <td className="border border-gray-400 p-1 text-center text-xs">{item.quantity.toFixed(2)}</td>
+                            <td className="border border-gray-400 p-1 text-center text-xs">{item.code}</td>
+                            <td className="border border-gray-400 p-1 text-xs">{item.description}</td>
+                            <td className="border border-gray-400 p-1 text-center text-xs">{formatCurrency(item.vvu)}</td>
+                            <td className="border border-gray-400 p-1 text-center text-xs">{formatCurrency(item.pu)}</td>
+                            <td className="border border-gray-400 p-1 text-center text-xs">{formatCurrency(item.subtotal)}</td>
+                            <td className="border border-gray-400 p-1 text-right text-xs">{formatCurrency(item.total)}</td>
                         </tr>
                     ))}
                 </tbody>
@@ -409,7 +407,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                 </div>
             </div>
             
-             <div className="mt-4 border-t border-gray-400 pt-2 flex items-center gap-4">
+             <div className="mt-4 border-t border-gray-400 pt-2 flex items-center justify-between gap-4">
                 <div className="border border-gray-400 p-2 flex-1 text-[8px] text-center">
                     <p>Representación Impresa de la {invoice.tipoDoc.toUpperCase()}. El usuario puede consultar su validez en SUNAT Virtual: www.sunat.gob.pe.</p>
                     <p>en Operaciones sin Clave SOL / Consulta de validez del CPE.</p>
