@@ -364,13 +364,13 @@ qrData: qrData,
             <table className="w-full border-collapse border border-gray-400 text-[10px]">
                 <thead className="bg-gray-200 font-bold print-color-adjust-exact text-center">
                     <tr>
-                        <th className="border border-gray-400 p-1 w-[8%]">CANT.</th>
-                        <th className="border border-gray-400 p-1 w-[10%]">CÓD.</th>
-                        <th className="border border-gray-400 p-1 w-[40%]">DESCRIPCIÓN</th>
-                        <th className="border border-gray-400 p-1 w-[12%]">V/U</th>
-                        <th className="border border-gray-400 p-1 w-[12%]">P/U</th>
-                        <th className="border border-gray-400 p-1 w-[12%]">SUBTOTAL</th>
-                        <th className="border border-gray-400 p-1 w-[12%]">TOTAL</th>
+                        <th className="border border-gray-400 p-1 w-[8%] text-xs">CANT.</th>
+                        <th className="border border-gray-400 p-1 w-[10%] text-xs">CÓD.</th>
+                        <th className="border border-gray-400 p-1 w-[40%] text-xs">DESCRIPCIÓN</th>
+                        <th className="border border-gray-400 p-1 w-[12%] text-xs">V/U</th>
+                        <th className="border border-gray-400 p-1 w-[12%] text-xs">P/U</th>
+                        <th className="border border-gray-400 p-1 w-[12%] text-xs">SUBTOTAL</th>
+                        <th className="border border-gray-400 p-1 w-[12%] text-xs">TOTAL</th>
                     </tr>
                 </thead>
                 <tbody>
