@@ -11,9 +11,10 @@ export function numberToWords(num: number): string {
   if (num === null || num === undefined) return "";
   if (num === 0) return "CERO CON 00/100 SOLES";
 
-  const a = Math.round(num * 100) / 100;
-  const entero = Math.floor(a);
-  const decimal = Math.round((a - entero) * 100);
+  // Usar un pequeño épsilon para manejar problemas de precisión de punto flotante
+  const epsilon = 1e-9;
+  const entero = Math.floor(num + epsilon);
+  const decimal = Math.round(((num - entero) * 100) + epsilon);
 
   const unidades = (n: number) => {
     const Unidades = [
@@ -93,3 +94,5 @@ export function numberToWords(num: number): string {
   
   return `${words} ${decimalStr}`;
 }
+
+    
