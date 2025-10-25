@@ -357,7 +357,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                             <div className="w-full h-full flex items-center justify-center border border-gray-300"><p className="text-center text-lg font-bold text-gray-400">LOGO</p></div>
                         )}
                     </div>
-                    <div className="flex flex-col justify-center">
+                     <div className="flex flex-col justify-center">
                         <p className="font-bold text-base">{company.nombreComercial}</p>
                         {company.razonSocial !== company.nombreComercial && (
                             <p>{company.razonSocial}</p>
@@ -401,10 +401,10 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                     <tr>
                         <th className="border border-gray-400 p-1 w-[8%] text-xs">CANT.</th>
                         <th className="border border-gray-400 p-1 w-[10%] text-xs">CÓD.</th>
-                        <th className="border border-gray-400 p-1 text-xs w-[48%]">DESCRIPCIÓN</th>
-                        <th className="border border-gray-400 p-1 w-[12%] text-xs">V/U</th>
-                        <th className="border border-gray-400 p-1 w-[12%] text-xs">P/U</th>
-                        <th className="border border-gray-400 p-1 w-[10%] text-xs">TOTAL</th>
+                        <th className="border border-gray-400 p-1 text-xs">DESCRIPCIÓN</th>
+                        <th className="border border-gray-400 p-1 w-[10%] text-xs text-center">V/U</th>
+                        <th className="border border-gray-400 p-1 w-[10%] text-xs text-center">P/U</th>
+                        <th className="border border-gray-400 p-1 w-[12%] text-xs">TOTAL</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -413,8 +413,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                             <td className="border border-gray-400 p-1 text-center text-sm">{item.quantity.toFixed(2)}</td>
                             <td className="border border-gray-400 p-1 text-center text-sm">{item.code}</td>
                             <td className="border border-gray-400 p-1 text-sm">{item.description}</td>
-                            <td className="border border-gray-400 p-1 text-right text-sm">{formatCurrency(item.vvu)}</td>
-                            <td className="border border-gray-400 p-1 text-right text-sm">{formatCurrency(item.pu)}</td>
+                            <td className="border border-gray-400 p-1 text-center text-sm">{formatCurrency(item.vvu)}</td>
+                            <td className="border border-gray-400 p-1 text-center text-sm">{formatCurrency(item.pu)}</td>
                             <td className="border border-gray-400 p-1 text-right text-sm">{formatCurrency(item.total)}</td>
                         </tr>
                     ))}
@@ -478,4 +478,3 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
     </Dialog>
   );
 }
-
