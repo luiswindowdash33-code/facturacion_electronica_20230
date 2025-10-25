@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -52,7 +53,6 @@ interface ParsedData {
       description: string;
       vvu: number;
       pu: number;
-      subtotal: number;
       total: number;
   }[];
   totals: {
@@ -144,7 +144,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
             const vvu = parseFloat(getTagValue(item, 'cac:Price/cbc:PriceAmount') || '0');
             const pu = parseFloat(getTagValue(item, 'cac:PricingReference/cac:AlternativeConditionPrice/cbc:PriceAmount') || '0');
             const quantity = parseFloat(getTagValue(item, isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || '0');
-            const subtotal = parseFloat(getTagValue(item, 'cbc:LineExtensionAmount') || '0');
             
             return {
               quantity: quantity,
@@ -152,7 +151,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
               description: getTagValue(item, 'cac:Item/cbc:Description'),
               vvu: vvu,
               pu: pu,
-              subtotal: subtotal,
               total: pu * quantity,
             };
         });
@@ -403,9 +401,10 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                     <tr>
                         <th className="border border-gray-400 p-1 w-[8%] text-xs">CANT.</th>
                         <th className="border border-gray-400 p-1 w-[10%] text-xs">CÓD.</th>
-                        <th className="border border-gray-400 p-1 text-xs w-[58%]">DESCRIPCIÓN</th>
+                        <th className="border border-gray-400 p-1 text-xs w-[48%]">DESCRIPCIÓN</th>
+                        <th className="border border-gray-400 p-1 w-[12%] text-xs">V/U</th>
                         <th className="border border-gray-400 p-1 w-[12%] text-xs">P/U</th>
-                        <th className="border border-gray-400 p-1 w-[12%] text-xs">TOTAL</th>
+                        <th className="border border-gray-400 p-1 w-[10%] text-xs">TOTAL</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -414,6 +413,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                             <td className="border border-gray-400 p-1 text-center text-sm">{item.quantity.toFixed(2)}</td>
                             <td className="border border-gray-400 p-1 text-center text-sm">{item.code}</td>
                             <td className="border border-gray-400 p-1 text-sm">{item.description}</td>
+                            <td className="border border-gray-400 p-1 text-right text-sm">{formatCurrency(item.vvu)}</td>
                             <td className="border border-gray-400 p-1 text-right text-sm">{formatCurrency(item.pu)}</td>
                             <td className="border border-gray-400 p-1 text-right text-sm">{formatCurrency(item.total)}</td>
                         </tr>
@@ -479,4 +479,3 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
   );
 }
 
-    
