@@ -19,8 +19,6 @@ interface EmpresaFormProps {
 export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
     const [formData, setFormData] = useState<Partial<Branch>>({
         name: '',
-        razon_social: '',
-        ruc: '',
         direccion: '',
         district: '',
         province: '',
@@ -34,8 +32,6 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
         if (branch) {
             setFormData({
                 name: branch.name || '',
-                razon_social: branch.razon_social || '',
-                ruc: branch.ruc || '',
                 direccion: branch.direccion || '',
                 district: branch.district || '',
                 province: branch.province || '',
@@ -47,8 +43,6 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
         } else {
              setFormData({
                 name: '',
-                razon_social: '',
-                ruc: '',
                 direccion: '',
                 district: '',
                 province: '',
@@ -78,24 +72,16 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
         <form onSubmit={handleSubmit}>
             <div className="space-y-4 py-4 max-h-[70vh] overflow-y-auto px-1">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="name">Nombre Sucursal</Label>
-                        <Input id="name" value={formData.name || ''} onChange={handleChange} required />
+                    <div className="space-y-2 md:col-span-2">
+                        <Label htmlFor="name">Nombre de la Sucursal</Label>
+                        <Input id="name" placeholder="Ej: Tienda Principal, Almacén Central" value={formData.name || ''} onChange={handleChange} required />
                     </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="ruc">RUC</Label>
-                        <Input id="ruc" value={formData.ruc || ''} onChange={handleChange} required />
-                    </div>
-                </div>
-                 <div className="space-y-2">
-                    <Label htmlFor="razon_social">Razón Social</Label>
-                    <Input id="razon_social" value={formData.razon_social || ''} onChange={handleChange} required />
                 </div>
                 
                 <Separator />
 
                 <div className="space-y-2">
-                    <Label htmlFor="direccion">Dirección</Label>
+                    <Label htmlFor="direccion">Dirección Fiscal de la Sucursal</Label>
                     <Input id="direccion" value={formData.direccion || ''} onChange={handleChange} required />
                 </div>
 
@@ -116,7 +102,7 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                        <Label htmlFor="phone">Teléfono</Label>
+                        <Label htmlFor="phone">Teléfono de Contacto</Label>
                         <Input id="phone" value={formData.phone || ''} onChange={handleChange} />
                     </div>
                     <div className="space-y-2">
@@ -130,7 +116,7 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
                 <div className="space-y-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
                     <Label htmlFor="serie_prefijo" className="flex items-center gap-2 font-semibold">
                         <Fingerprint className="h-5 w-5 text-amber-600"/>
-                        Prefijo de Tienda para Series
+                        Prefijo de Sucursal para Series de Documentos
                     </Label>
                     <Input 
                         id="serie_prefijo" 
@@ -138,10 +124,10 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
                         onChange={handleChange} 
                         required 
                         maxLength={4}
-                        placeholder="Ej: S, M, AQP, C..."
+                        placeholder="Ej: T01, AQP, C..."
                     />
                     <p className="text-xs text-muted-foreground">
-                        Este código único identificará a la tienda. El sistema lo usará para generar las series. Ej: si el prefijo es "S", la factura podría ser "FS01-123".
+                        Este código único identificará a la sucursal en las series de facturas y boletas. Ej: si el prefijo es "T01", la factura podría ser "FT01-123".
                     </p>
                 </div>
 
