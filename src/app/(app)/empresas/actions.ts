@@ -27,15 +27,16 @@ export async function createBranch(branchData: any) {
     try {
         const { error } = await supabase.rpc('create_branch', {
             p_name: branchData.name,
-            p_razon_social: branchData.razon_social,
-            p_ruc: branchData.ruc,
             p_direccion: branchData.direccion,
             p_district: branchData.district,
             p_province: branchData.province,
             p_department: branchData.department,
             p_phone: branchData.phone,
             p_email: branchData.email,
-            p_serie_prefijo: branchData.serie_prefijo
+            p_serie_prefijo: branchData.serie_prefijo,
+            // RUC y Razon Social ya no se manejan aquí
+            p_razon_social: null, 
+            p_ruc: null
         });
 
         if (error) throw error;
@@ -56,15 +57,16 @@ export async function updateBranch(id: number, branchData: any) {
         const { error } = await supabase.rpc('update_branch', {
             p_id: id,
             p_name: branchData.name,
-            p_razon_social: branchData.razon_social,
-            p_ruc: branchData.ruc,
             p_direccion: branchData.direccion,
             p_district: branchData.district,
             p_province: branchData.province,
             p_department: branchData.department,
             p_phone: branchData.phone,
             p_email: branchData.email,
-            p_serie_prefijo: branchData.serie_prefijo
+            p_serie_prefijo: branchData.serie_prefijo,
+            // RUC y Razon Social ya no se manejan aquí
+            p_razon_social: null,
+            p_ruc: null
         });
 
         if (error) throw error;
