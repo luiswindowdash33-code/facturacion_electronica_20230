@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -243,7 +242,7 @@ export function CreditNoteForm() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelativo,
+          correlativo: currentCorrelative,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
@@ -286,7 +285,6 @@ export function CreditNoteForm() {
             sol_user: sunatConfig.sol_user,
             sol_pass: sunatConfig.sol_pass,
             environment: sunatConfig.environment,
-            logo_base64: sunatConfig.logo_base64,
           }
         };
 

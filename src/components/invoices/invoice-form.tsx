@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -366,7 +365,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         sol_user: sunatConfig.sol_user,
         sol_pass: sunatConfig.sol_pass,
         environment: sunatConfig.environment,
-        logo_base64: sunatConfig.logo_base64,
       }
     };
 
