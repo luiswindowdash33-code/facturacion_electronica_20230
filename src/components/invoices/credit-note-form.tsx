@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ import { Badge } from "../ui/badge";
 import { TicketDialog } from './ticket-dialog';
 import { InvoiceDialog } from './invoice-dialog';
 import type { Branch } from "@/app/(app)/empresas/page";
+import { getSunatConfig } from "@/app/(app)/empresas/configuracion-sunat/actions";
 
 type PollingStatus = 'idle' | 'polling' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -216,8 +218,16 @@ export function CreditNoteForm() {
         }
         setIsLoading(true);
 
-        const { data: companyData, error: companyError } = await supabaseClient.from('empresas').select('*').eq('id', branchId).single();
-        if (companyError || !companyData) {
+        const sunatConfigResult = await getSunatConfig();
+        if (sunatConfigResult.error || !sunatConfigResult.data) {
+            toast({ variant: "destructive", title: "Error de Configuración", description: `No se encontró la configuración de SUNAT: ${sunatConfigResult.error}` });
+            setIsLoading(false);
+            return;
+        }
+        const sunatConfig = sunatConfigResult.data;
+
+        const companyData = allBranches.find(b => b.id.toString() === branchId);
+        if (!companyData) {
             toast({ variant: "destructive", title: "Error de Configuración", description: "No se pudieron cargar los datos de la empresa seleccionada." });
             setIsLoading(false);
             return;
@@ -233,7 +243,7 @@ export function CreditNoteForm() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelative,
+          correlativo: currentCorrelativo,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
@@ -246,8 +256,8 @@ export function CreditNoteForm() {
             rznSocial: affectedInvoice.header.cliente_nombre,
           },
           company: {
-            ruc: Number(companyData.ruc),
-            razonSocial: companyData.razon_social,
+            ruc: sunatConfig.ruc,
+            razonSocial: sunatConfig.razon_social,
             nombreComercial: companyData.name,
             sucursal_id: branchId,
             address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigueo: "150101" },
@@ -271,6 +281,13 @@ export function CreditNoteForm() {
             mtoPrecioUnitario: item.valor_unitario * 1.18,
           })),
           legends: [ { code: "1000", value: totalInWords } ],
+          config: {
+            certificate_pem: sunatConfig.certificate_pem,
+            sol_user: sunatConfig.sol_user,
+            sol_pass: sunatConfig.sol_pass,
+            environment: sunatConfig.environment,
+            logo_base64: sunatConfig.logo_base64,
+          }
         };
 
         try {

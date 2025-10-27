@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -26,6 +27,7 @@ import { ProductSelectionModal } from './product-selection-modal';
 import type { Product } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/page';
 import { getCorrelative, findClientByDoc } from '@/app/(app)/invoices/actions';
+import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
 
 interface InvoiceFormProps {
   type: 'factura' | 'boleta';
@@ -290,9 +292,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         return;
     }
     setIsLoading(true);
+
+    const sunatConfigResult = await getSunatConfig();
+    if (sunatConfigResult.error || !sunatConfigResult.data) {
+        toast({ variant: "destructive", title: "Error de Configuración", description: `No se encontró la configuración de SUNAT: ${sunatConfigResult.error}` });
+        setIsLoading(false);
+        return;
+    }
+    const sunatConfig = sunatConfigResult.data;
     
-    const { data: companyData, error: companyError } = await supabaseClient.from('empresas').select('*').eq('id', branchId).single();
-    if (companyError || !companyData) {
+    const companyData = allBranches.find(b => b.id.toString() === branchId);
+    if (!companyData) {
         toast({ variant: "destructive", title: "Error de Configuración", description: "No se pudieron cargar los datos de la empresa." });
         setIsLoading(false);
         return;
@@ -308,8 +318,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       formaPago: { moneda: "PEN", tipo: "Contado" }, tipoMoneda: "PEN",
       client: { tipoDoc: clientDocType, numDoc: clientDoc, rznSocial: clientName },
       company: { 
-          ruc: companyData.ruc,
-          razonSocial: companyData.razon_social,
+          ruc: sunatConfig.ruc,
+          razonSocial: sunatConfig.razon_social,
           nombreComercial: companyData.name,
           address: {
               direccion: companyData.direccion,
@@ -351,6 +361,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       }),
       legends: [{ code: "1000", value: totalInWords }],
       payments: selectedPayments.map(method => ({ moneda: "PEN", monto: parseFloat(String(paymentAmounts[method] || totalPaid)) || 0, metodo_pago: method })),
+      config: {
+        certificate_pem: sunatConfig.certificate_pem,
+        sol_user: sunatConfig.sol_user,
+        sol_pass: sunatConfig.sol_pass,
+        environment: sunatConfig.environment,
+        logo_base64: sunatConfig.logo_base64,
+      }
     };
 
     try {
