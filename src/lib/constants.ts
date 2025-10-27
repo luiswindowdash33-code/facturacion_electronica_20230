@@ -16,6 +16,7 @@ import {
   DollarSign,
   Upload,
   TrendingUp,
+  Settings,
 } from 'lucide-react';
 
 export type SubNavLink = {
@@ -57,6 +58,14 @@ export const NAV_LINKS: NavLink[] = [
     ]
   },
   { href: '/clients', label: 'Clientes', icon: Users },
-  { href: '/empresas', label: 'Empresa', icon: Briefcase },
+  { 
+    href: '/empresas', 
+    label: 'Empresa', 
+    icon: Briefcase,
+    subLinks: [
+        { href: '/empresas/sucursales', label: 'Sucursales', icon: Briefcase },
+        { href: '/empresas/configuracion-sunat', label: 'Configuración SUNAT', icon: Settings },
+    ]
+  },
   { href: '/users', label: 'Usuarios', icon: UserCog },
 ];

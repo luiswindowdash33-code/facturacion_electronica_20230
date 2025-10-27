@@ -84,7 +84,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }
   }, [router]);
 
-  const isAdminPage = ['/users', '/empresas'].includes(pathname);
+  const isAdminPage = ['/users', '/empresas', '/empresas/sucursales', '/empresas/configuracion-sunat'].includes(pathname);
   const hasAccess = currentUser?.role === 'Administrador' || !isAdminPage;
 
   if (!isClient) {

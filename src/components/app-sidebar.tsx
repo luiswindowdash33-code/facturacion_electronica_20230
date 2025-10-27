@@ -112,7 +112,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
                     <ul className='ml-4 mt-2 border-l border-sidebar-border pl-4 space-y-2'>
                     {link.subLinks.map((subLink) => (
                         <li key={subLink.href}>
-                        <button onClick={() => handleLinkClick(subLink.href)} className={cn("flex items-center gap-2 rounded-md p-1.5 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground w-full text-left", pathname === subLink.href && 'text-sidebar-primary-foreground font-semibold')}>
+                        <button onClick={() => handleLinkClick(subLink.href)} className={cn("flex items-center gap-2 rounded-md p-1.5 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground w-full text-left", pathname === subLink.href && 'text-sidebar-primary-foreground font-semibold bg-sidebar-primary')}>
                             <subLink.icon className="h-5 w-5" />
                             <span>{subLink.label}</span>
                         </button>
