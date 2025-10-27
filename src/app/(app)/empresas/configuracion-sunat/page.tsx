@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { UploadCloud, KeyRound, User, Building, FileUp, Image as ImageIcon, Server, Save, Loader2, AlertTriangle } from 'lucide-react';
+import { UploadCloud, KeyRound, User, Building, FileUp, Image as ImageIcon, Server, Save, Loader2, AlertTriangle, Fingerprint } from 'lucide-react';
 import Image from 'next/image';
 
 // Placeholder para la librería de conversión de PFX
@@ -20,8 +20,8 @@ export default function SunatConfigPage() {
   const [isClient, setIsClient] = useState(false);
   const [loading, setLoading] = useState(false);
   const [config, setConfig] = useState({
-    ruc: '20123456789', // Simulado
-    razonSocial: 'EMPRESA DE PRUEBA S.A.C.', // Simulado
+    ruc: '',
+    razonSocial: '',
     sol_user: '',
     sol_pass: '',
     entorno: 'beta',
@@ -125,6 +125,25 @@ export default function SunatConfigPage() {
         </header>
 
         <div className="space-y-8">
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><Building className="h-5 w-5 text-primary"/> Datos de la Empresa</CardTitle>
+                    <CardDescription>Información legal de la empresa emisora de los comprobantes.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                     <div className="grid md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="ruc"><Fingerprint className="h-4 w-4 inline-block mr-2"/>RUC</Label>
+                            <Input id="ruc" placeholder="20123456789" value={config.ruc} onChange={(e) => setConfig(p => ({...p, ruc: e.target.value}))} required />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="razonSocial"><Building className="h-4 w-4 inline-block mr-2"/>Razón Social</Label>
+                            <Input id="razonSocial" placeholder="EMPRESA DE PRUEBA S.A.C." value={config.razonSocial} onChange={(e) => setConfig(p => ({...p, razonSocial: e.target.value}))} required />
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><KeyRound className="h-5 w-5 text-primary"/> Credenciales SUNAT</CardTitle>
