@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -281,10 +282,10 @@ export function CreditNoteForm() {
           })),
           legends: [ { code: "1000", value: totalInWords } ],
           config: {
-            certificate_pem: sunatConfig.certificate_pem,
-            sol_user: sunatConfig.sol_user,
-            sol_pass: sunatConfig.sol_pass,
-            environment: sunatConfig.environment,
+            certificado: sunatConfig.certificate_pem,
+            usuario_sol: sunatConfig.sol_user,
+            clave_sol: sunatConfig.sol_pass,
+            entorno: sunatConfig.environment,
           }
         };
 

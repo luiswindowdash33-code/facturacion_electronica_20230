@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -361,10 +362,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       legends: [{ code: "1000", value: totalInWords }],
       payments: selectedPayments.map(method => ({ moneda: "PEN", monto: parseFloat(String(paymentAmounts[method] || totalPaid)) || 0, metodo_pago: method })),
       config: {
-        certificate_pem: sunatConfig.certificate_pem,
-        sol_user: sunatConfig.sol_user,
-        sol_pass: sunatConfig.sol_pass,
-        environment: sunatConfig.environment,
+        certificado: sunatConfig.certificate_pem,
+        usuario_sol: sunatConfig.sol_user,
+        clave_sol: sunatConfig.sol_pass,
+        entorno: sunatConfig.environment,
       }
     };
 
