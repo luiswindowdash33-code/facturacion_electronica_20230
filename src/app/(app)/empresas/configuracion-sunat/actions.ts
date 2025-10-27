@@ -28,7 +28,7 @@ export async function getSunatConfig() {
 }
 
 export async function saveSunatConfig(configData: SunatConfigPayload) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true); // Usar clave de servicio para saltar RLS
     try {
         // Usamos upsert para crear o actualizar la configuración basado en el RUC.
         // Si no hay una fila, se insertará. Si hay una fila con ese RUC, se actualizará.
