@@ -100,7 +100,8 @@ export default function SunatConfigPage() {
     try {
         const pfxDer = forge.util.decode64(pfxBase64);
         const pfxAsn1 = forge.asn1.fromDer(pfxDer);
-        const p12 = forge.pkcs12.pkcs12FromAsn1(pfxAsn1, config.pfx_pass);
+        
+        const p12 = forge.pkcs12.pkcs12FromAsn1(pfxAsn1, false, config.pfx_pass);
         
         const bags = p12.getBags({bagType: forge.pki.oids.pkcs8ShroudedKeyBag});
         const keyBag = bags[forge.pki.oids.pkcs8ShroudedKeyBag]?.[0];
@@ -115,6 +116,11 @@ export default function SunatConfigPage() {
         const privateKey = keyBag.key;
         const certificate = certBag.cert;
         
+        if (!privateKey) {
+            // Este error puede ocurrir si la contraseña es incorrecta y no se pudo descifrar la clave.
+            throw new Error('No se pudo descifrar la clave privada. Es probable que la contraseña sea incorrecta.');
+        }
+
         const privateKeyPem = forge.pki.privateKeyToPem(privateKey);
         const certificatePem = forge.pki.certificateToPem(certificate);
 
@@ -124,8 +130,12 @@ export default function SunatConfigPage() {
         toast({ title: 'Éxito', description: 'Certificado procesado a formato PEM. Haga clic en Guardar.' });
 
     } catch (e: any) {
+        let errorMessage = `No se pudo procesar el certificado: ${e.message}`;
+        if (e.message && e.message.includes('MAC') && e.message.includes('verified')) {
+          errorMessage = "La contraseña del certificado es incorrecta. Por favor, verifíquela e intente de nuevo.";
+        }
         console.error(e);
-        toast({ variant: 'destructive', title: 'Error de Procesamiento', description: `No se pudo procesar el certificado. ¿La contraseña es correcta? Detalles: ${e.message}` });
+        toast({ variant: 'destructive', title: 'Error de Procesamiento', description: errorMessage });
     }
   };
 
@@ -285,3 +295,5 @@ export default function SunatConfigPage() {
     </>
   );
 }
+
+    
