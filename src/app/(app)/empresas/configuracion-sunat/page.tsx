@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { UploadCloud, KeyRound, User, Building, FileUp, Image as ImageIcon, Server, Save, Loader2, AlertTriangle } from 'lucide-react';
 import Image from 'next/image';
@@ -125,8 +124,7 @@ export default function SunatConfigPage() {
             </div>
         </header>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-          <div className="lg:col-span-2 space-y-8">
+        <div className="space-y-8">
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><KeyRound className="h-5 w-5 text-primary"/> Credenciales SUNAT</CardTitle>
@@ -209,26 +207,6 @@ export default function SunatConfigPage() {
                 </Button>
             </div>
           </div>
-          
-          <div className="lg:col-span-1">
-             <Card className="sticky top-24">
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><Building className="h-5 w-5 text-primary"/> Empresa</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                    <div className='space-y-1'>
-                        <Label>Razón Social</Label>
-                        <p className='font-semibold text-muted-foreground'>{config.razonSocial}</p>
-                    </div>
-                    <Separator/>
-                    <div className='space-y-1'>
-                        <Label>RUC</Label>
-                        <p className='font-semibold text-muted-foreground'>{config.ruc}</p>
-                    </div>
-                </CardContent>
-             </Card>
-          </div>
-        </div>
       </div>
     </>
   );
