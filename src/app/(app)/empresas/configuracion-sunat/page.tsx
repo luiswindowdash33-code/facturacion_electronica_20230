@@ -11,14 +11,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { UploadCloud, KeyRound, User, Building, FileUp, Image as ImageIcon, Server, Save, Loader2, AlertTriangle, Fingerprint } from 'lucide-react';
 import Image from 'next/image';
+import { getSunatConfig, saveSunatConfig } from './actions';
 
-// Placeholder para la librería de conversión de PFX
-declare const forge: any;
+// Usaremos 'forge' para manejar el PFX. Debe instalarse.
+import * as forge from 'node-forge';
 
 export default function SunatConfigPage() {
   const { toast } = useToast();
   const [isClient, setIsClient] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [pageLoading, setPageLoading] = useState(true);
+
+  const [pfxFileContent, setPfxFileContent] = useState<string | null>(null);
+
   const [config, setConfig] = useState({
     ruc: '',
     razonSocial: '',
@@ -26,16 +31,33 @@ export default function SunatConfigPage() {
     sol_pass: '',
     entorno: 'beta',
     pfx_pass: '',
-    logo_base64: null,
-    cert_pem: null,
-    private_key_pem: null,
+    logo_base64: '',
+    certificate_pem: '',
   });
 
   useEffect(() => {
     setIsClient(true);
-    // Aquí se cargarían los datos guardados desde la BD.
-    // Por ahora, usamos datos simulados.
-  }, []);
+    const loadConfig = async () => {
+        setPageLoading(true);
+        const result = await getSunatConfig();
+        if (result.data) {
+            setConfig(prev => ({
+                ...prev,
+                ruc: result.data.ruc || '',
+                razonSocial: result.data.razon_social || '',
+                sol_user: result.data.sol_user || '',
+                sol_pass: result.data.sol_pass || '',
+                entorno: result.data.environment || 'beta',
+                logo_base64: result.data.logo_base64 || '',
+                certificate_pem: result.data.certificate_pem || '',
+            }));
+        } else if (result.error) {
+            toast({ variant: 'destructive', title: 'Error al Cargar', description: result.error });
+        }
+        setPageLoading(false);
+    };
+    loadConfig();
+  }, [toast]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, field: 'pfx' | 'logo') => {
     const file = e.target.files?.[0];
@@ -43,14 +65,12 @@ export default function SunatConfigPage() {
 
     const reader = new FileReader();
     reader.onload = (event) => {
-      const result = event.target?.result;
+      const result = event.target?.result as string;
       if (field === 'logo') {
-        setConfig(prev => ({ ...prev, logo_base64: result as string }));
+        setConfig(prev => ({ ...prev, logo_base64: result }));
         toast({ title: 'Éxito', description: 'Logo cargado. Haga clic en Guardar para conservarlo.' });
       } else if (field === 'pfx') {
-        // Almacenamos el pfx como base64 para procesarlo luego
-        // En una app real, esto se manejaría con más cuidado.
-        localStorage.setItem('temp_pfx', result as string);
+        setPfxFileContent(result);
         toast({ title: 'Éxito', description: 'Certificado .pfx cargado. Ingrese la contraseña y procese.' });
       }
     };
@@ -58,16 +78,16 @@ export default function SunatConfigPage() {
     if (field === 'logo' && file.type.startsWith('image/')) {
       reader.readAsDataURL(file);
     } else if (field === 'pfx' && file.name.endsWith('.pfx')) {
-      reader.readAsDataURL(file);
+       reader.readAsDataURL(file);
     } else {
         toast({variant: 'destructive', title: 'Error', description: 'Tipo de archivo no válido.'})
     }
   };
   
   const handleProcessPfx = () => {
-    if (!isClient) return; // Asegurarse que se ejecuta en el cliente
+    if (!isClient) return;
 
-    const pfxBase64 = localStorage.getItem('temp_pfx')?.split(',')[1];
+    const pfxBase64 = pfxFileContent?.split(',')[1];
     if (!pfxBase64) {
       toast({ variant: 'destructive', title: 'Error', description: 'Primero debe cargar un archivo .pfx.' });
       return;
@@ -77,32 +97,66 @@ export default function SunatConfigPage() {
       return;
     }
     
-    // Simulación de la conversión. En una app real, aquí iría la lógica con una librería como `node-forge`.
-    toast({ title: 'Procesando...', description: 'Simulando conversión de .pfx a .pem...' });
-    setTimeout(() => {
-       setConfig(prev => ({
-        ...prev,
-        cert_pem: '-----BEGIN CERTIFICATE-----\nMIIC... (simulado)\n-----END CERTIFICATE-----',
-        private_key_pem: '-----BEGIN PRIVATE KEY-----\nMIIC... (simulado)\n-----END PRIVATE KEY-----',
-      }));
-      toast({ title: 'Éxito', description: 'Certificado procesado a formato PEM. Haga clic en Guardar.' });
-      localStorage.removeItem('temp_pfx');
-    }, 1500);
+    try {
+        const pfxDer = forge.util.decode64(pfxBase64);
+        const pfxAsn1 = forge.asn1.fromDer(pfxDer);
+        const p12 = forge.pkcs12.pkcs12FromAsn1(pfxAsn1, config.pfx_pass);
+        
+        const bags = p12.getBags({bagType: forge.pki.oids.pkcs8ShroudedKeyBag});
+        const keyBag = bags[forge.pki.oids.pkcs8ShroudedKeyBag]?.[0];
+        
+        const certBags = p12.getBags({ bagType: forge.pki.oids.certBag });
+        const certBag = certBags[forge.pki.oids.certBag]?.[0];
+        
+        if (!keyBag || !certBag) {
+            throw new Error('No se pudo encontrar la clave privada o el certificado en el archivo PFX. Verifique la contraseña.');
+        }
+
+        const privateKey = keyBag.key;
+        const certificate = certBag.cert;
+        
+        const privateKeyPem = forge.pki.privateKeyToPem(privateKey);
+        const certificatePem = forge.pki.certificateToPem(certificate);
+
+        const fullPem = privateKeyPem + certificatePem;
+        
+        setConfig(prev => ({ ...prev, certificate_pem: fullPem }));
+        toast({ title: 'Éxito', description: 'Certificado procesado a formato PEM. Haga clic en Guardar.' });
+
+    } catch (e: any) {
+        console.error(e);
+        toast({ variant: 'destructive', title: 'Error de Procesamiento', description: `No se pudo procesar el certificado. ¿La contraseña es correcta? Detalles: ${e.message}` });
+    }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setLoading(true);
-    // Simulación de guardado en base de datos.
-    console.log("Guardando configuración:", config);
-    setTimeout(() => {
-      setLoading(false);
-      toast({
-        title: 'Configuración Guardada',
-        description: 'Sus datos de SUNAT han sido actualizados correctamente.',
-      });
-    }, 2000);
+    const result = await saveSunatConfig({
+        ruc: config.ruc,
+        razonSocial: config.razonSocial,
+        sol_user: config.sol_user,
+        sol_pass: config.sol_pass,
+        entorno: config.entorno,
+        certificate_pem: config.certificate_pem,
+        logo_base64: config.logo_base64,
+    });
+
+    if (result.error) {
+        toast({ variant: 'destructive', title: 'Error al Guardar', description: result.error });
+    } else {
+        toast({ title: 'Configuración Guardada', description: 'Sus datos de SUNAT han sido actualizados correctamente.' });
+    }
+    setLoading(false);
   };
   
+  if (pageLoading) {
+      return (
+          <div className="flex justify-center items-center h-full">
+              <Loader2 className="h-8 w-8 animate-spin"/>
+          </div>
+      )
+  }
+
   return (
     <>
       <div className="flex flex-col gap-8 p-4 md:p-8">
@@ -189,10 +243,11 @@ export default function SunatConfigPage() {
                             <Input id="pfx_pass" type="password" placeholder="Contraseña del .pfx" value={config.pfx_pass} onChange={(e) => setConfig(p => ({...p, pfx_pass: e.target.value}))} />
                         </div>
                     </div>
-                    <Button variant="secondary" className="w-full" onClick={handleProcessPfx}>3. Procesar Certificado</Button>
-                    {config.cert_pem && (
+                    <Button variant="secondary" className="w-full" onClick={handleProcessPfx} disabled={!isClient}>3. Procesar Certificado</Button>
+                    {config.certificate_pem && (
                         <div className='p-4 bg-green-50 border border-green-200 rounded-md text-sm text-green-800'>
-                            <p className='font-bold'>¡Éxito! Certificado y Clave Privada en formato PEM generados. Puede guardar la configuración.</p>
+                            <p className='font-bold'>¡Éxito! Certificado en formato PEM generado. Puede guardar la configuración.</p>
+                            <pre className='mt-2 text-xs bg-black/5 p-2 rounded whitespace-pre-wrap'>{config.certificate_pem.substring(0, 150)}...</pre>
                         </div>
                     )}
                 </CardContent>
@@ -220,7 +275,7 @@ export default function SunatConfigPage() {
             </Card>
 
             <div className="flex justify-end">
-                <Button size="lg" onClick={handleSave} disabled={loading}>
+                <Button size="lg" onClick={handleSave} disabled={loading || pageLoading}>
                     {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/>}
                     Guardar Configuración
                 </Button>
