@@ -17,9 +17,9 @@ export type SunatConfigPayload = {
 export async function getSunatConfig() {
     const supabase = createSupabaseServerClient();
     try {
-        // Asumimos que solo habrá una fila de configuración
+        // Asumimos que solo habrá una fila de configuración y la obtenemos.
         const { data, error } = await supabase.from('sunat_config').select('*').limit(1).single();
-        if (error && error.code !== 'PGRST116') throw error; // PGRST116: no rows found
+        if (error && error.code !== 'PGRST116') throw error; // PGRST116: no rows found, es un caso válido al inicio.
         return { data };
     } catch (error: any) {
         console.error('Error fetching SUNAT config:', error);
@@ -32,6 +32,7 @@ export async function saveSunatConfig(configData: SunatConfigPayload) {
     try {
         // Usamos upsert para crear o actualizar la configuración basado en el RUC.
         // Si no hay una fila, se insertará. Si hay una fila con ese RUC, se actualizará.
+        // Esto garantiza que solo exista una fila de configuración.
         const { error } = await supabase.from('sunat_config').upsert({
             ruc: configData.ruc, // Clave para el upsert
             razon_social: configData.razonSocial,
@@ -40,7 +41,7 @@ export async function saveSunatConfig(configData: SunatConfigPayload) {
             environment: configData.entorno,
             certificate_pem: configData.certificate_pem,
             logo_base64: configData.logo_base64
-        }, { onConflict: 'ruc' });
+        }, { onConflict: 'ruc' }); // Le decimos a Supabase que el conflicto se resuelve por la columna 'ruc'
 
         if (error) throw error;
 
