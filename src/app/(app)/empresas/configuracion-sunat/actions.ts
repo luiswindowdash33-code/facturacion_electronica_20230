@@ -28,22 +28,46 @@ export async function getSunatConfig() {
 }
 
 export async function saveSunatConfig(configData: SunatConfigPayload) {
-    const supabase = createSupabaseServerClient(true); // Usar clave de servicio para saltar RLS
+    const supabase = createSupabaseServerClient(true);
     try {
-        // Usamos upsert para crear o actualizar la configuración basado en el RUC.
-        // Si no hay una fila, se insertará. Si hay una fila con ese RUC, se actualizará.
-        // Esto garantiza que solo exista una fila de configuración.
-        const { error } = await supabase.from('sunat_config').upsert({
-            ruc: configData.ruc, // Clave para el upsert
+        // 1. Intentar obtener la configuración existente.
+        const { data: existingConfig, error: fetchError } = await supabase
+            .from('sunat_config')
+            .select('id')
+            .limit(1)
+            .single();
+
+        // Si hay un error y NO es porque no se encontraron filas, detenemos la operación.
+        if (fetchError && fetchError.code !== 'PGRST116') {
+            throw fetchError;
+        }
+
+        const dataToSave = {
+            ruc: configData.ruc,
             razon_social: configData.razonSocial,
             sol_user: configData.sol_user,
             sol_pass: configData.sol_pass,
             environment: configData.entorno,
             certificate_pem: configData.certificate_pem,
             logo_base64: configData.logo_base64
-        }, { onConflict: 'ruc' }); // Le decimos a Supabase que el conflicto se resuelve por la columna 'ruc'
+        };
 
-        if (error) throw error;
+        if (existingConfig) {
+            // 2. Si existe, ACTUALIZAMOS usando su ID.
+            const { error: updateError } = await supabase
+                .from('sunat_config')
+                .update(dataToSave)
+                .eq('id', existingConfig.id);
+            
+            if (updateError) throw updateError;
+        } else {
+            // 3. Si no existe, INSERTAMOS la primera fila.
+            const { error: insertError } = await supabase
+                .from('sunat_config')
+                .insert(dataToSave);
+
+            if (insertError) throw insertError;
+        }
 
         revalidatePath('/empresas/configuracion-sunat');
         return { success: true };

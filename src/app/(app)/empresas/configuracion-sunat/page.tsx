@@ -101,6 +101,7 @@ export default function SunatConfigPage() {
         const pfxDer = forge.util.decode64(pfxBase64);
         const pfxAsn1 = forge.asn1.fromDer(pfxDer);
         
+        // Esta línea es la que puede fallar con contraseña incorrecta.
         const p12 = forge.pkcs12.pkcs12FromAsn1(pfxAsn1, false, config.pfx_pass);
         
         const bags = p12.getBags({bagType: forge.pki.oids.pkcs8ShroudedKeyBag});
@@ -131,7 +132,7 @@ export default function SunatConfigPage() {
 
     } catch (e: any) {
         let errorMessage = `No se pudo procesar el certificado: ${e.message}`;
-        if (e.message && e.message.includes('MAC') && e.message.includes('verified')) {
+        if (e.message && (e.message.includes('MAC') || e.message.includes('password'))) {
           errorMessage = "La contraseña del certificado es incorrecta. Por favor, verifíquela e intente de nuevo.";
         }
         console.error(e);
@@ -295,5 +296,3 @@ export default function SunatConfigPage() {
     </>
   );
 }
-
-    
