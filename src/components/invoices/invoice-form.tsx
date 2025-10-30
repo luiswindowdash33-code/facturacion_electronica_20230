@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -23,7 +22,6 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import Image from 'next/image';
 import { TicketDialog } from './ticket-dialog';
 import { InvoiceDialog } from './invoice-dialog';
-import { ProductSelectionModal } from './product-selection-modal';
 import type { Product } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/page';
 import { getCorrelative, findClientByDoc, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/(app)/invoices/actions';
@@ -240,7 +238,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                     const parsedError = JSON.parse(errorResult.data.error_details);
                     setConfirmationData(prev => ({...prev!, errorDetails: parsedError }));
                 } catch(e) {
-                    setConfirmationData(prev => ({...prev!, errorDetails: { mensaje_sunat: errorResult.data.error_details } }));
+                    setConfirmationData(prev => ({...prev!, errorDetails: { message: errorResult.data.error_details } }));
                 }
             }
         }
@@ -417,6 +415,59 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     handleSubmit(new Event('submit') as any);
   }
 
+  const renderErrorDetails = () => {
+    const details = confirmationData?.errorDetails;
+    if (!details) return null;
+
+    // Check if it's the professional error structure
+    if (details.mensaje_sunat && details.analisis_detallado) {
+      return (
+        <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
+          <div className="flex items-start gap-3">
+            <MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" />
+            <div>
+              <p className="font-bold text-red-800">Mensaje de SUNAT:</p>
+              <p className="text-red-700">{details.mensaje_sunat}</p>
+            </div>
+          </div>
+          {details.analisis_detallado.codigo_sunat && (
+            <div className="flex items-start gap-3">
+              <Code className="h-5 w-5 flex-shrink-0 text-red-500" />
+              <div>
+                <p className="font-bold text-red-800">Código de Error:</p>
+                <p className="text-red-700">{details.analisis_detallado.codigo_sunat}</p>
+              </div>
+            </div>
+          )}
+          {details.analisis_detallado.solucion_automatica && (
+            <div className="flex items-start gap-3">
+              <ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" />
+              <div>
+                <p className="font-bold text-green-800">Posible Solución:</p>
+                <p className="text-green-700">{details.analisis_detallado.solucion_automatica}</p>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+    
+    // Fallback for simpler error objects or strings
+    const errorMessage = typeof details === 'string' ? details : details.message || 'Error desconocido.';
+    return (
+        <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
+            <div className="flex items-start gap-3">
+                <AlertTriangle className="h-5 w-5 flex-shrink-0 text-red-500" />
+                <div>
+                    <p className="font-bold text-red-800">Error Inesperado:</p>
+                    <p className="text-red-700">{errorMessage}</p>
+                </div>
+            </div>
+        </div>
+    );
+  };
+
+
   return (
     <>
       <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
@@ -570,35 +621,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 {processingStatus === 'processing' && <p className="text-muted-foreground">Enviando a SUNAT y esperando respuesta. Esto puede tomar unos segundos...</p>}
                 {processingStatus === 'success' && <p className="text-green-600 font-semibold">¡El comprobante fue aceptado por SUNAT!</p>}
                 {processingStatus === 'timeout' && <p className="text-amber-600 font-semibold">No se recibió respuesta de SUNAT. El comprobante puede ser válido. Revise en la sección de consultas.</p>}
-                {processingStatus === 'error' && confirmationData.errorDetails && (
-                    <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
-                      <div className="flex items-start gap-3">
-                        <MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" />
-                        <div>
-                          <p className="font-bold text-red-800">Mensaje de SUNAT:</p>
-                          <p className="text-red-700">{confirmationData.errorDetails.mensaje_sunat || 'No se proporcionó un mensaje.'}</p>
-                        </div>
-                      </div>
-                      {confirmationData.errorDetails.analisis_detallado?.codigo_sunat && (
-                        <div className="flex items-start gap-3">
-                          <Code className="h-5 w-5 flex-shrink-0 text-red-500" />
-                          <div>
-                            <p className="font-bold text-red-800">Código de Error:</p>
-                            <p className="text-red-700">{confirmationData.errorDetails.analisis_detallado.codigo_sunat}</p>
-                          </div>
-                        </div>
-                      )}
-                      {confirmationData.errorDetails.analisis_detallado?.solucion_automatica && (
-                        <div className="flex items-start gap-3">
-                          <ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" />
-                          <div>
-                            <p className="font-bold text-green-800">Posible Solución:</p>
-                            <p className="text-green-700">{confirmationData.errorDetails.analisis_detallado.solucion_automatica}</p>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                )}
+                {processingStatus === 'error' && renderErrorDetails()}
             </div>
             <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
                 {processingStatus === 'error' ? (
