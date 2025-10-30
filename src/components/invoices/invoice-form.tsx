@@ -26,7 +26,7 @@ import { InvoiceDialog } from './invoice-dialog';
 import { ProductSelectionModal } from './product-selection-modal';
 import type { Product } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/page';
-import { getCorrelative, findClientByDoc, updateCorrelative, checkForSuccess, checkForErrorLog } from '@/app/(app)/invoices/actions';
+import { getCorrelative, findClientByDoc, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/(app)/invoices/actions';
 import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
 
 interface InvoiceFormProps {
@@ -68,7 +68,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [selectedPayments, setSelectedPayments] = useState<string[]>(['Efectivo']);
   const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: string }>({});
 
-  const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, submissionTime: Date } | null>(null);
+  const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, lastErrorId: number | null } | null>(null);
   const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('idle');
   
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
@@ -221,26 +221,25 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         }
         attempts++;
 
+        // 1. Check for success
         const successResult = await checkForSuccess(lastSubmittedInvoice.serie_correlativo);
-        if (successResult.data) {
+        if (successResult.data?.sunat_success === true) {
             clearInterval(intervalId);
-            if (successResult.data.sunat_success === true) {
-                const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
-                await updateCorrelative(tipoDocCod, seriePrefix, branchId);
-                setProcessingStatus('success');
-                setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
-            } else {
-                setProcessingStatus('error');
-                setConfirmationData(prev => ({...prev!, errorDetails: { code: 'RECHAZADO', message: 'La factura fue registrada pero rechazada por SUNAT.' } }));
-            }
+            const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+            await updateCorrelative(tipoDocCod, seriePrefix, branchId);
+            setProcessingStatus('success');
+            setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
             return;
         }
 
-        const errorResult = await checkForErrorLog(lastSubmittedInvoice.submissionTime.toISOString());
-        if (errorResult.data) {
-            clearInterval(intervalId);
-            setProcessingStatus('error');
-            setConfirmationData(prev => ({...prev!, errorDetails: errorResult.data.error_details }));
+        // 2. Check for error only if success is not found
+        if (lastSubmittedInvoice.lastErrorId !== null) {
+            const errorResult = await checkForNewErrorLog(lastSubmittedInvoice.lastErrorId);
+            if (errorResult.data) {
+                clearInterval(intervalId);
+                setProcessingStatus('error');
+                setConfirmationData(prev => ({...prev!, errorDetails: errorResult.data.error_details }));
+            }
         }
     };
 
@@ -378,6 +377,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
 
     try {
+        const latestIdResult = await getLatestErrorLogId();
+        const lastErrorId = latestIdResult.data ?? 0;
+
         const API_URL = 'http://localhost:5678/webhook-test/e831b055-5695-43d3-a67c-28e1581538b6';
         const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(invoiceData) });
         if (!response.ok) {
@@ -387,7 +389,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       
         const responseData = await response.json();
       
-        setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null, submissionTime: new Date() });
+        setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null, lastErrorId });
         setProcessingStatus('processing');
         setConfirmationData({ documentType: type === 'factura' ? 'Factura' : 'Boleta', documentNumber: documentNumber });
         setIsConfirmationModalOpen(true);

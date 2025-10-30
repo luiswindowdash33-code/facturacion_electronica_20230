@@ -13,7 +13,7 @@ import { cn, numberToWords } from "@/lib/utils";
 import { useState, useEffect, useCallback } from "react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { getInvoiceDetails, getCorrelative, updateCorrelative, checkForSuccess, checkForErrorLog } from "@/app/(app)/invoices/actions";
+import { getInvoiceDetails, getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from "@/app/(app)/invoices/actions";
 import { useToast } from "@/hooks/use-toast";
 import { CreditNoteItemsTable, type CreditNoteItem } from "./credit-note-items-table";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -55,7 +55,7 @@ export function CreditNoteForm() {
     const [creditNoteSeriePrefix, setCreditNoteSeriePrefix] = useState('');
     const [isLoadingCorrelative, setIsLoadingCorrelative] = useState(false);
 
-    const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, submissionTime: Date } | null>(null);
+    const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, lastErrorId: number | null } | null>(null);
     const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('idle');
     const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
     const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string, errorDetails?: any} | null>(null);
@@ -228,7 +228,7 @@ export function CreditNoteForm() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelativo,
+          correlativo: currentCorrelative,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
@@ -275,6 +275,9 @@ export function CreditNoteForm() {
         };
 
         try {
+            const latestIdResult = await getLatestErrorLogId();
+            const lastErrorId = latestIdResult.data ?? 0;
+
             const API_URL = 'http://localhost:5678/webhook-test/e831b055-5695-43d3-a67c-28e1581538b6';
             const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(creditNoteData) });
             if (!response.ok) {
@@ -284,7 +287,7 @@ export function CreditNoteForm() {
             
             const responseData = await response.json();
             
-            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null, submissionTime: new Date() });
+            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null, lastErrorId });
             setProcessingStatus('processing');
             setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' });
             setIsConfirmationModalOpen(true);
@@ -314,25 +317,22 @@ export function CreditNoteForm() {
             attempts++;
 
             const successResult = await checkForSuccess(lastSubmittedInvoice.serie_correlativo);
-            if (successResult.data) {
+            if (successResult.data?.sunat_success === true) {
                 clearInterval(intervalId);
-                if (successResult.data.sunat_success === true) {
-                    const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
-                    await updateCorrelative(tipoDocCod, creditNoteSeriePrefix, branchId);
-                    setProcessingStatus('success');
-                    setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
-                } else {
-                    setProcessingStatus('error');
-                    setConfirmationData(prev => ({...prev!, errorDetails: { code: 'RECHAZADO', message: 'La nota de crédito fue registrada pero rechazada por SUNAT.' } }));
-                }
+                const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+                await updateCorrelative(tipoDocCod, creditNoteSeriePrefix, branchId);
+                setProcessingStatus('success');
+                setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
                 return;
             }
 
-            const errorResult = await checkForErrorLog(lastSubmittedInvoice.submissionTime.toISOString());
-            if (errorResult.data) {
-                clearInterval(intervalId);
-                setProcessingStatus('error');
-                setConfirmationData(prev => ({...prev!, errorDetails: errorResult.data.error_details }));
+            if (lastSubmittedInvoice.lastErrorId !== null) {
+                const errorResult = await checkForNewErrorLog(lastSubmittedInvoice.lastErrorId);
+                if (errorResult.data) {
+                    clearInterval(intervalId);
+                    setProcessingStatus('error');
+                    setConfirmationData(prev => ({...prev!, errorDetails: errorResult.data.error_details }));
+                }
             }
         };
 

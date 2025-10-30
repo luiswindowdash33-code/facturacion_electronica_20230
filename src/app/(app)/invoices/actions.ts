@@ -61,7 +61,7 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
         items: itemsData,
       },
     };
-  } catch (error: any) {
+  } catch (error: any)
     console.error('Error in getInvoiceDetails:', error);
     return { error: `Ocurrió un error en el servidor: ${error.message}` };
   }
@@ -156,23 +156,46 @@ export async function checkForSuccess(serie_correlativo: string) {
     return { data };
 }
 
-export async function checkForErrorLog(submission_time: string) {
+export async function getLatestErrorLogId() {
     const supabase = createSupabaseServerClient();
     try {
-        // Llama a la función RPC que busca el último error después de un timestamp.
-        const { data, error } = await supabase.rpc('check_for_error_log', {
-            p_submission_time: submission_time
-        });
+        const { data, error } = await supabase
+            .from('log_errores_sunat')
+            .select('id')
+            .order('id', { ascending: false })
+            .limit(1)
+            .single();
         
-        if (error) {
-            console.error('Error calling RPC check_for_error_log:', error);
-            return { error: `Error RPC: ${error.message}` };
+        if (error && error.code !== 'PGRST116') {
+            throw error;
+        }
+
+        return { data: data ? data.id : 0 }; // Devuelve 0 si la tabla está vacía
+    } catch (e: any) {
+        console.error('Error fetching latest error log ID:', e);
+        return { error: e.message };
+    }
+}
+
+export async function checkForNewErrorLog(lastKnownId: number) {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { data, error } = await supabase
+            .from('log_errores_sunat')
+            .select('error_details')
+            .gt('id', lastKnownId)
+            .order('id', { ascending: true })
+            .limit(1)
+            .single();
+
+        if (error && error.code !== 'PGRST116') {
+            throw error;
         }
         
-        // La función RPC devuelve un objeto con el error_details o null.
         return { data };
+
     } catch (e: any) {
-        console.error('Catch block error in checkForErrorLog:', e);
+        console.error('Catch block error in checkForNewErrorLog:', e);
         return { error: e.message };
     }
 }
