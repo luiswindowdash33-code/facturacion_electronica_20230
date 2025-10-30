@@ -228,7 +228,7 @@ export function CreditNoteForm() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelative,
+          correlativo: currentCorrelativo,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
@@ -328,7 +328,7 @@ export function CreditNoteForm() {
                 return;
             }
 
-            const errorResult = await checkForErrorLog(lastSubmittedInvoice.serie_correlativo, lastSubmittedInvoice.submissionTime.toISOString());
+            const errorResult = await checkForErrorLog(lastSubmittedInvoice.submissionTime.toISOString());
             if (errorResult.data) {
                 clearInterval(intervalId);
                 setProcessingStatus('error');

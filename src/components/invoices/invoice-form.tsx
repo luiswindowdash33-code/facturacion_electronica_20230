@@ -204,7 +204,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       setPaymentAmounts(prev => ({ ...prev, [methodId]: sanitizedAmount }));
   };
 
-  useEffect(() => {
+ useEffect(() => {
     if (!lastSubmittedInvoice || processingStatus !== 'processing') return;
 
     const pollInterval = 3000;
@@ -236,7 +236,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             return;
         }
 
-        const errorResult = await checkForErrorLog(lastSubmittedInvoice.serie_correlativo, lastSubmittedInvoice.submissionTime.toISOString());
+        const errorResult = await checkForErrorLog(lastSubmittedInvoice.submissionTime.toISOString());
         if (errorResult.data) {
             clearInterval(intervalId);
             setProcessingStatus('error');

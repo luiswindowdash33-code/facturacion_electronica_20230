@@ -156,13 +156,11 @@ export async function checkForSuccess(serie_correlativo: string) {
     return { data };
 }
 
-export async function checkForErrorLog(serie_correlativo: string, submission_time: string) {
+export async function checkForErrorLog(submission_time: string) {
     const supabase = createSupabaseServerClient();
     try {
         // Llama a la función RPC que busca el último error después de un timestamp.
-        // La función RPC ahora se encarga de la lógica de búsqueda por tiempo.
         const { data, error } = await supabase.rpc('check_for_error_log', {
-            p_serie_correlativo: serie_correlativo, // Aunque no se use para buscar, lo pasamos por consistencia
             p_submission_time: submission_time
         });
         
@@ -171,8 +169,8 @@ export async function checkForErrorLog(serie_correlativo: string, submission_tim
             return { error: `Error RPC: ${error.message}` };
         }
         
-        // La función RPC devuelve un objeto o null.
-        return { data: data ? data : null };
+        // La función RPC devuelve un objeto con el error_details o null.
+        return { data };
     } catch (e: any) {
         console.error('Catch block error in checkForErrorLog:', e);
         return { error: e.message };
