@@ -33,7 +33,7 @@ interface InvoiceFormProps {
   type: 'factura' | 'boleta';
 }
 
-type PollingStatus = 'idle' | 'polling' | 'success' | 'error' | 'timeout';
+type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 const paymentMethods = [
@@ -60,7 +60,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
-  const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string} | null>(null);
+  const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string, errorDetails?: any} | null>(null);
   
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [clientName, setClientName] = useState('');
@@ -79,11 +79,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [selectedPayments, setSelectedPayments] = useState<string[]>(['Efectivo']);
   const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: string }>({});
 
-  const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null } | null>(null);
-  const [pollingStatus, setPollingStatus] = useState<PollingStatus>('idle');
+  const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, submissionTime: Date } | null>(null);
+  const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('idle');
   
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
-  const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false); // Para el nuevo modal A4
+  const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false); 
 
   const [userData, setUserData] = useState<any>(null);
   const [allBranches, setAllBranches] = useState<Branch[]>([]);
@@ -189,7 +189,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setSelectedPayments(['Efectivo']);
     setPaymentAmounts({});
     setLastSubmittedInvoice(null);
-    setPollingStatus('idle');
+    setProcessingStatus('idle');
     setConfirmationData(null);
     if (userData?.role === 'Administrador') {
         setSelectedBranchId('');
@@ -202,7 +202,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   }, [userData, fetchCorrelative]);
   
   const handlePaymentMethodSelect = (methodId: string) => {
-    if (pollingStatus !== 'idle') handleFullReset();
+    if (processingStatus !== 'idle') handleFullReset();
     let newSelection = selectedPayments.includes(methodId) ? selectedPayments.filter(m => m !== methodId) : [...selectedPayments, methodId];
     if (newSelection.length === 0) { toast({ variant: 'destructive', title: 'Atención', description: 'Debe seleccionar al menos un método de pago.' }); return; }
     setSelectedPayments(newSelection);
@@ -216,34 +216,77 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
 
   useEffect(() => {
-    if (!lastSubmittedInvoice || pollingStatus !== 'polling') return;
-    let attempts = 0;
-    const maxAttempts = 10, pollInterval = 3000;
-    const intervalId = setInterval(async () => {
-      attempts++;
-      try {
-        const { data, error } = await supabaseClient.from('FACTURACION_SUNAT').select('sunat_success, xml_request_base64').eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo).maybeSingle();
-        if (error) throw error;
-        if (data) {
-          if (data.sunat_success === true) {
-            setPollingStatus('success');
-            setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: data.xml_request_base64 }));
-            clearInterval(intervalId);
-          } else if (data.sunat_success === false) {
-            setPollingStatus('error');
-            clearInterval(intervalId);
+      if (!lastSubmittedInvoice || processingStatus !== 'processing') return;
+
+      let successPoll: NodeJS.Timeout | undefined;
+      let errorPoll: NodeJS.Timeout | undefined;
+      let attempts = 0;
+      const maxAttempts = 15, pollInterval = 2000;
+      
+      const clearPolls = () => {
+          if (successPoll) clearInterval(successPoll);
+          if (errorPoll) clearInterval(errorPoll);
+      };
+
+      const checkForSuccess = async () => {
+          try {
+              const { data, error } = await supabaseClient.from('FACTURACION_SUNAT').select('sunat_success, xml_request_base64').eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo).maybeSingle();
+              if (error) throw error;
+              if (data) {
+                  clearPolls();
+                  if (data.sunat_success === true) {
+                      setProcessingStatus('success');
+                      setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: data.xml_request_base64 }));
+                  } else {
+                      setProcessingStatus('error');
+                      setConfirmationData(prev => ({...prev!, errorDetails: { code: 'N/A', message: 'La factura fue registrada pero rechazada por SUNAT.' } }));
+                  }
+              }
+          } catch (e) {
+              console.error("Error en sondeo de éxito:", e);
+              clearPolls();
+              setProcessingStatus('error');
           }
+      };
+
+      const checkForError = async () => {
+        try {
+            const { data, error } = await supabaseClient.from('log_errores_sunat').select('error_details').gte('created_at', lastSubmittedInvoice.submissionTime.toISOString()).order('created_at', { ascending: false }).limit(1);
+            if(error) throw error;
+
+            if(data && data.length > 0) {
+              const errorDetails = data[0].error_details as any;
+              if (errorDetails?.message?.includes(lastSubmittedInvoice.serie_correlativo)) {
+                  clearPolls();
+                  setProcessingStatus('error');
+                  setConfirmationData(prev => ({...prev!, errorDetails: errorDetails }));
+              }
+            }
+        } catch(e) {
+             console.error("Error en sondeo de error:", e);
+             clearPolls();
+             setProcessingStatus('error');
         }
-      } catch (e) {
-        setPollingStatus('error'); clearInterval(intervalId);
-      }
-      if (attempts >= maxAttempts) { setPollingStatus('timeout'); clearInterval(intervalId); }
-    }, pollInterval);
-    return () => clearInterval(intervalId);
-  }, [lastSubmittedInvoice, pollingStatus]);
+      };
+
+      const poll = () => {
+          if (attempts >= maxAttempts) {
+              clearPolls();
+              setProcessingStatus('timeout');
+              return;
+          }
+          checkForSuccess();
+          checkForError();
+          attempts++;
+      };
+
+      successPoll = setInterval(poll, pollInterval);
+      
+      return () => clearPolls();
+  }, [lastSubmittedInvoice, processingStatus]);
   
   const handleProductSelect = (product: Product, selectionType: 'unit' | 'box') => {
-    if (pollingStatus !== 'idle') handleFullReset();
+    if (processingStatus !== 'idle') handleFullReset();
     let salePriceWithoutTax: number, quantity: number, description = product.description;
     if (selectionType === 'box' && product.box_price !== null && product.box_units !== null) {
       salePriceWithoutTax = product.box_price / 1.18;
@@ -271,7 +314,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleItemDelete = (id: string) => setItems(prevItems => prevItems.filter(item => item.id !== id));
   
   const handleSearchClient = async () => {
-    if (pollingStatus !== 'idle') handleFullReset();
+    if (processingStatus !== 'idle') handleFullReset();
     if (!clientDoc) { toast({ variant: 'destructive', title: 'Error', description: 'Por favor, ingrese un número de documento.' }); return; }
     const { data, error } = await findClientByDoc(clientDoc);
     if (error || !data) {
@@ -375,15 +418,18 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       if (!response.ok) throw new Error(`Error en la API de n8n: ${response.status} - ${await response.text()}`);
       
       const responseData = await response.json();
+      
       await updateCorrelative(tipoDocCod, seriePrefix, branchId);
-      setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null });
-      setPollingStatus('polling');
+      
+      setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null, submissionTime: new Date() });
+      setProcessingStatus('processing');
       setConfirmationData({ documentType: type === 'factura' ? 'Factura' : 'Boleta', documentNumber: documentNumber });
       setIsConfirmationModalOpen(true);
     } catch (error: any) {
        console.error("Error al emitir comprobante:", error);
-       setPollingStatus('error');
-       toast({ variant: "destructive", title: "Error Crítico al Emitir", description: error.message || "No se pudo completar la operación." });
+       setProcessingStatus('error');
+       setConfirmationData({ documentType: type === 'factura' ? 'Factura' : 'Boleta', documentNumber: documentNumber, errorDetails: { message: `Error de conexión con el servicio de facturación: ${error.message}` } });
+       setIsConfirmationModalOpen(true);
     } finally {
         setIsLoading(false);
     }
@@ -391,8 +437,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
-    if(pollingStatus !== 'polling') handleFullReset();
+    if(processingStatus !== 'processing') handleFullReset();
   };
+
+  const handleRetrySubmit = () => {
+    setIsConfirmationModalOpen(false);
+    setProcessingStatus('idle');
+    setLastSubmittedInvoice(null);
+    setConfirmationData(null);
+    handleSubmit(new Event('submit') as any);
+  }
 
   return (
     <>
@@ -404,14 +458,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               <div className="flex flex-col md:flex-row gap-4">
                 <div className="flex-1 space-y-2">
                   <Label htmlFor="client-name">Razón Social / Nombre</Label>
-                  <Input id="client-name" placeholder="Nombre del cliente" value={clientName} onChange={(e) => setClientName(e.target.value)} disabled={isLoading || pollingStatus !== 'idle'}/>
+                  <Input id="client-name" placeholder="Nombre del cliente" value={clientName} onChange={(e) => setClientName(e.target.value)} disabled={isLoading || processingStatus !== 'idle'}/>
                 </div>
                 <div className="flex-1 space-y-2">
                   <Label htmlFor="client-doc">{type === 'factura' ? 'RUC Cliente' : 'DNI Cliente'}</Label>
                   <div className="flex gap-2">
-                    <Input id="client-doc" placeholder="Número de documento" value={clientDoc} onChange={(e) => setClientDoc(e.target.value)} disabled={isLoading || pollingStatus !== 'idle'}/>
-                    <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" disabled={isLoading || pollingStatus !== 'idle'}><Search className="h-4 w-4" /></Button>
-                    <Button type="button" variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)} disabled={isLoading || pollingStatus !== 'idle'}><PlusCircle className="h-4 w-4" /></Button>
+                    <Input id="client-doc" placeholder="Número de documento" value={clientDoc} onChange={(e) => setClientDoc(e.target.value)} disabled={isLoading || processingStatus !== 'idle'}/>
+                    <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" disabled={isLoading || processingStatus !== 'idle'}><Search className="h-4 w-4" /></Button>
+                    <Button type="button" variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)} disabled={isLoading || processingStatus !== 'idle'}><PlusCircle className="h-4 w-4" /></Button>
                   </div>
                 </div>
               </div>
@@ -463,7 +517,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label htmlFor="date">Fecha de Emisión</Label>
                  <Popover>
                   <PopoverTrigger asChild>
-                    <Button type="button" variant={"outline"} className={cn("w-full justify-start text-left font-normal",!date && "text-muted-foreground")} disabled={isLoading || pollingStatus !== 'idle'}>
+                    <Button type="button" variant={"outline"} className={cn("w-full justify-start text-left font-normal",!date && "text-muted-foreground")} disabled={isLoading || processingStatus !== 'idle'}>
                       <CalendarIcon className="mr-2 h-4 w-4" />
                       {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
                     </Button>
@@ -481,7 +535,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Métodos de Pago</Label>
                 <div className="grid grid-cols-2 gap-2 mt-2">
                   {paymentMethods.map((method) => (
-                    <Button type="button" key={method.id} variant="outline" onClick={() => handlePaymentMethodSelect(method.id)} className={cn("h-auto p-3 flex flex-col gap-2 transition-all duration-200 border-2", selectedPayments.includes(method.id) ? "border-primary ring-2 ring-primary/50" : "border-input")} disabled={isLoading || pollingStatus !== 'idle'}>
+                    <Button type="button" key={method.id} variant="outline" onClick={() => handlePaymentMethodSelect(method.id)} className={cn("h-auto p-3 flex flex-col gap-2 transition-all duration-200 border-2", selectedPayments.includes(method.id) ? "border-primary ring-2 ring-primary/50" : "border-input")} disabled={isLoading || processingStatus !== 'idle'}>
                       <div className={cn("relative h-10", ['Yape', 'Plin', 'Efectivo'].includes(method.id) ? "w-28" : "w-20")}><Image src={method.source} alt={method.label} layout="fill" objectFit="contain" /></div>
                       <span className="text-xs">{method.label}</span>
                     </Button>
@@ -491,7 +545,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               {selectedPayments.map((method) => (
                 <div key={method} className="space-y-2">
                   <Label htmlFor={`payment-${method}`}>Monto {method}</Label>
-                  <Input id={`payment-${method}`} placeholder="0.00" value={paymentAmounts[method] || ''} onChange={(e) => handlePaymentAmountChange(method, e.target.value)} disabled={isLoading || pollingStatus !== 'idle'}/>
+                  <Input id={`payment-${method}`} placeholder="0.00" value={paymentAmounts[method] || ''} onChange={(e) => handlePaymentAmountChange(method, e.target.value)} disabled={isLoading || processingStatus !== 'idle'}/>
                 </div>
               ))}
             </CardContent>
@@ -517,7 +571,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </CardContent>
           </Card>
           <div className="space-y-2">
-            <Button type="submit" className="w-full" size="lg" disabled={isLoading || pollingStatus !== 'idle' || items.length === 0 || !isPaymentSufficient}>
+            <Button type="submit" className="w-full" size="lg" disabled={isLoading || processingStatus !== 'idle' || items.length === 0 || !isPaymentSufficient}>
               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Procesando...</> : `Emitir ${type === 'factura' ? 'Factura' : 'Boleta'}`}
             </Button>
           </div>
@@ -529,25 +583,43 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       
       {confirmationData && (
         <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); setIsConfirmationModalOpen(isOpen);}}>
-          <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
+          <DialogContent className="sm:max-w-md" onInteractOutside={(e) => { if (processingStatus === 'processing') e.preventDefault(); }}>
             <DialogHeader className="items-center text-center">
-                <div className={cn("rounded-full p-3", pollingStatus === 'success' ? 'bg-green-100' : (pollingStatus === 'error' || pollingStatus === 'timeout') ? 'bg-red-100' : 'bg-blue-100' )}>
-                  {pollingStatus === 'polling' && <Info className="h-8 w-8 text-blue-500" />}
-                  {pollingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}
-                  {(pollingStatus === 'error' || pollingStatus === 'timeout') && <AlertTriangle className="h-8 w-8 text-red-500" />}
+                <div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : (processingStatus === 'error' || processingStatus === 'timeout') ? 'bg-red-100' : 'bg-blue-100' )}>
+                  {processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}
+                  {processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}
+                  {(processingStatus === 'error' || processingStatus === 'timeout') && <AlertTriangle className="h-8 w-8 text-red-500" />}
                 </div>
-                <DialogTitle className="text-xl">{confirmationData.documentType} Emitida</DialogTitle>
+                <DialogTitle className="text-xl">
+                    {processingStatus === 'processing' && 'Procesando Comprobante'}
+                    {processingStatus === 'success' && 'Comprobante Aceptado'}
+                    {(processingStatus === 'error' || processingStatus === 'timeout') && 'Error en el Procesamiento'}
+                </DialogTitle>
             </DialogHeader>
              <div className="p-4 space-y-4 text-center">
-                 <div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>
-                {pollingStatus === 'polling' && (<div className="flex items-center justify-center text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin" /><span>Consultando estado SUNAT...</span></div>)}
-                {pollingStatus === 'success' && (<div className="flex flex-col items-center justify-center text-green-600 font-semibold"><CheckCircle className="mr-2 h-5 w-5 mb-1" /><span>¡Aceptado por SUNAT!</span></div>)}
-                {(pollingStatus === 'error' || pollingStatus === 'timeout') && (<div className="flex flex-col items-center justify-center text-red-600 font-semibold"><AlertTriangle className="mr-2 h-5 w-5 mb-1" /><span>Error en la consulta SUNAT.</span><p className='text-xs text-muted-foreground font-normal'>El comprobante puede ser válido. Revise en la sección de consultas.</p></div>)}
+                <div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>
+                {processingStatus === 'processing' && <p className="text-muted-foreground">Enviando a SUNAT y esperando respuesta. Esto puede tomar unos segundos...</p>}
+                {processingStatus === 'success' && <p className="text-green-600 font-semibold">¡El comprobante fue aceptado por SUNAT!</p>}
+                {processingStatus === 'timeout' && <p className="text-amber-600 font-semibold">No se recibió respuesta de SUNAT. El comprobante puede ser válido. Revise en la sección de consultas.</p>}
+                {processingStatus === 'error' && confirmationData.errorDetails && (
+                    <div className="text-red-600 font-semibold text-left bg-red-50 p-3 rounded-md border border-red-200">
+                        <p><strong>Documento:</strong> {confirmationData.errorDetails.documento}</p>
+                        <p><strong>Código SUNAT:</strong> {confirmationData.errorDetails.code || 'N/A'}</p>
+                        <p><strong>Mensaje SUNAT:</strong></p>
+                        <pre className="text-xs whitespace-pre-wrap font-mono bg-red-100 p-2 rounded mt-1">{confirmationData.errorDetails.message}</pre>
+                    </div>
+                )}
             </div>
             <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
-                <Button onClick={() => setIsInvoiceModalOpen(true)} disabled={pollingStatus !== 'success' || !lastSubmittedInvoice?.xml_request_base64} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button>
-                <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} disabled={pollingStatus !== 'success' || !lastSubmittedInvoice?.xml_request_base64} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button>
-                <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">{pollingStatus === 'polling' ? 'Cerrar y Emitir Otro' : 'Finalizar y Emitir Otro'}</Button>
+                {processingStatus === 'error' ? (
+                     <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar Envío</Button>
+                ) : (
+                    <>
+                        <Button onClick={() => setIsInvoiceModalOpen(true)} disabled={processingStatus !== 'success'} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button>
+                        <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} disabled={processingStatus !== 'success'} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button>
+                    </>
+                )}
+                <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">{processingStatus === 'processing' ? 'Cerrar y Emitir Otro' : 'Finalizar y Emitir Otro'}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
