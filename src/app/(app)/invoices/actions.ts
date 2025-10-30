@@ -61,7 +61,7 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
         items: itemsData,
       },
     };
-  } catch (error: any)
+  } catch (error: any) {
     console.error('Error in getInvoiceDetails:', error);
     return { error: `Ocurrió un error en el servidor: ${error.message}` };
   }
@@ -199,3 +199,4 @@ export async function checkForNewErrorLog(lastKnownId: number) {
         return { error: e.message };
     }
 }
+
