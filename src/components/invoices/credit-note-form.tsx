@@ -383,12 +383,7 @@ export function CreditNoteForm() {
         }
     
         if (typeof details !== 'object' || details === null) {
-            try {
-                const parsed = JSON.parse(details as string);
-                return <pre className="text-left text-xs whitespace-pre-wrap">{JSON.stringify(parsed, null, 2)}</pre>
-            } catch {
-                 return <pre className="text-left text-xs whitespace-pre-wrap">{String(details)}</pre>
-            }
+            return <pre className="text-left text-xs whitespace-pre-wrap">{JSON.stringify(details, null, 2)}</pre>
         }
     
         const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
@@ -536,7 +531,7 @@ export function CreditNoteForm() {
                                     <PopoverTrigger asChild>
                                         <Button type="button" variant={"outline"} className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")} disabled={isLoading || processingStatus !== 'idle'}>
                                             <CalendarIcon className="mr-2 h-4 w-4" />
-                                            {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
+                                            {date ? format(date, "dd/MM/yyyy") : <span>Seleccionar fecha</span>}
                                         </Button>
                                     </PopoverTrigger>
                                     <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent>

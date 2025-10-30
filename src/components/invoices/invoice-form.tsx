@@ -430,9 +430,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const renderErrorDetails = () => {
     const details = confirmationData?.errorDetails;
 
-    if (!details || typeof details !== 'object') {
-        const message = typeof details === 'string' ? details : 'No se recibieron detalles adicionales del error de SUNAT. Revise el log del servidor.';
-        return <p className="text-muted-foreground">{message}</p>;
+    if (!details) {
+        return <p className="text-muted-foreground">No se recibieron detalles adicionales del error.</p>;
+    }
+
+    if (typeof details !== 'object' || details === null) {
+        return <pre className="text-left text-xs whitespace-pre-wrap">{JSON.stringify(details, null, 2)}</pre>
     }
 
     const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
@@ -487,7 +490,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     <>
       <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
         <div className="md:col-span-2 space-y-6">
-          <Card>
+           <Card>
             <CardHeader>
               <CardTitle>Datos de Emisión</CardTitle>
             </CardHeader>
@@ -498,7 +501,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   <PopoverTrigger asChild>
                     <Button type="button" variant={"outline"} className={cn("w-full justify-start text-left font-normal",!date && "text-muted-foreground")} disabled={isLoading || processingStatus !== 'idle'}>
                       <CalendarIcon className="mr-2 h-4 w-4" />
-                      {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
+                      {date ? format(date, "dd/MM/yyyy") : <span>Seleccionar fecha</span>}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent>
@@ -561,7 +564,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   <SelectValue placeholder="Seleccione una tienda..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>)}
+                  {allBranches.map(branch => <SelectItem key={branch.id} value={String(branch.id)}>{branch.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -633,6 +636,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                     {processingStatus === 'success' && 'Comprobante Aceptado'}
                     {(processingStatus === 'error' || processingStatus === 'timeout') && 'Error en el Procesamiento'}
                 </DialogTitle>
+                {processingStatus === 'error' && confirmationData.errorDetails && confirmationData.errorDetails.estado_sunat && (
+                    <p className="text-lg font-semibold text-destructive">{confirmationData.errorDetails.estado_sunat}</p>
+                )}
             </DialogHeader>
             <div className="p-4 space-y-4 text-center">
                 <div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>
