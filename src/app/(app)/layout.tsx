@@ -65,6 +65,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
+    // Theme management
+    const theme = localStorage.getItem('theme');
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+
     setIsClient(true);
     const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
     if (storedUser) {

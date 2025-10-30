@@ -46,22 +46,22 @@ body {
   .dark {
     --background: 280 10% 10%;
     --foreground: 0 0% 98%;
-    --card: 280 10% 10%;
+    --card: 280 5% 15%;
     --card-foreground: 0 0% 98%;
     --popover: 280 10% 10%;
     --popover-foreground: 0 0% 98%;
     --primary: 279 71% 61%;
     --primary-foreground: 0 0% 98%;
-    --secondary: 280 10% 15%;
+    --secondary: 280 10% 20%;
     --secondary-foreground: 0 0% 98%;
-    --muted: 280 10% 15%;
+    --muted: 280 5% 20%;
     --muted-foreground: 0 0% 63.9%;
     --accent: 210 52% 53%;
     --accent-foreground: 0 0% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
-    --border: 280 10% 20%;
-    --input: 280 10% 20%;
+    --border: 280 5% 25%;
+    --input: 280 5% 25%;
     --ring: 279 71% 61%;
     --chart-1: 279 71% 61%;
     --chart-2: 0 72% 51%;

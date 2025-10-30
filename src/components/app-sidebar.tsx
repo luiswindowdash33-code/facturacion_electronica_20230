@@ -53,8 +53,12 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
   const router = useRouter();
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<any>(null);
+  const [isDarkMode, setIsDarkMode] = useState(false);
 
   useEffect(() => {
+    const theme = localStorage.getItem('theme');
+    setIsDarkMode(theme === 'dark');
+
     const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
     if (storedUser) {
       const user = JSON.parse(storedUser);
@@ -66,6 +70,17 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
       setOpenMenu(parentPath);
     }
   }, [pathname]);
+
+  const toggleTheme = (checked: boolean) => {
+    const newTheme = checked ? 'dark' : 'light';
+    setIsDarkMode(checked);
+    localStorage.setItem('theme', newTheme);
+    if (checked) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  };
 
   const handleLogout = () => {
     localStorage.removeItem(ACTIVE_USER_STORAGE_KEY);
@@ -139,7 +154,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
                 <Moon className="h-5 w-5"/>
                 <span>Dark Mode</span>
             </div>
-            <Switch id="dark-mode-desktop" />
+            <Switch id="dark-mode-desktop" checked={isDarkMode} onCheckedChange={toggleTheme} />
           </div>
           <Separator className="bg-sidebar-border/50"/>
         <button onClick={handleLogout} className="flex items-center gap-2 w-full p-2 rounded-md hover:bg-sidebar-accent">
@@ -209,6 +224,15 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
                     </Card>
                 );
             })}
+             <Card>
+                <CardContent className="p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                        <Moon className="h-6 w-6 text-slate-500" />
+                        <span className="font-semibold">Modo Oscuro</span>
+                    </div>
+                    <Switch id="dark-mode-mobile" checked={isDarkMode} onCheckedChange={toggleTheme} />
+                </CardContent>
+             </Card>
         </main>
         
         <footer className="bg-primary text-primary-foreground p-4 shadow-top space-y-4 rounded-t-3xl">
