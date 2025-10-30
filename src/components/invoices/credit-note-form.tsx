@@ -13,7 +13,7 @@ import { cn, numberToWords } from "@/lib/utils";
 import { useState, useEffect, useCallback } from "react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { getInvoiceDetails, getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForErrorLog } from "@/app/(app)/invoices/actions";
+import { getInvoiceDetails, getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from "@/app/(app)/invoices/actions";
 import { useToast } from "@/hooks/use-toast";
 import { CreditNoteItemsTable, type CreditNoteItem } from "./credit-note-items-table";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -327,7 +327,7 @@ export function CreditNoteForm() {
             }
 
             if (lastSubmittedInvoice.lastErrorId !== null) {
-                const errorResult = await checkForErrorLog(lastSubmittedInvoice.lastErrorId);
+                const errorResult = await checkForNewErrorLog(lastSubmittedInvoice.lastErrorId);
                 if (errorResult.data) {
                     clearInterval(intervalId);
                     setProcessingStatus('error');

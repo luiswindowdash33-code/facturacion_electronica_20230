@@ -26,7 +26,7 @@ import { InvoiceDialog } from './invoice-dialog';
 import { ProductSelectionModal } from './product-selection-modal';
 import type { Product } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/page';
-import { getCorrelative, findClientByDoc, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForErrorLog } from '@/app/(app)/invoices/actions';
+import { getCorrelative, findClientByDoc, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/(app)/invoices/actions';
 import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
 
 interface InvoiceFormProps {
@@ -232,7 +232,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         }
 
         if (lastSubmittedInvoice.lastErrorId !== null) {
-            const errorResult = await checkForErrorLog(lastSubmittedInvoice.lastErrorId);
+            const errorResult = await checkForNewErrorLog(lastSubmittedInvoice.lastErrorId);
             if (errorResult.data) {
                 clearInterval(intervalId);
                 setProcessingStatus('error');
@@ -565,7 +565,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                     {(processingStatus === 'error' || processingStatus === 'timeout') && 'Error en el Procesamiento'}
                 </DialogTitle>
             </DialogHeader>
-             <div className="p-4 space-y-4 text-center">
+            <div className="p-4 space-y-4 text-center">
                 <div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>
                 {processingStatus === 'processing' && <p className="text-muted-foreground">Enviando a SUNAT y esperando respuesta. Esto puede tomar unos segundos...</p>}
                 {processingStatus === 'success' && <p className="text-green-600 font-semibold">¡El comprobante fue aceptado por SUNAT!</p>}
