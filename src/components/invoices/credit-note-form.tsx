@@ -78,7 +78,7 @@ export function CreditNoteForm() {
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) {
              toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.'});
-             setIsLoadingCorrelativo(false);
+             setIsLoadingCorrelative(false);
              return;
         }
 
@@ -378,14 +378,20 @@ export function CreditNoteForm() {
     const renderErrorDetails = () => {
         const details = confirmationData?.errorDetails;
         if (!details) {
-            return <p className="text-muted-foreground">No se recibieron detalles adicionales del error de SUNAT.</p>;
+            return <p className="text-muted-foreground">No se recibieron detalles adicionales del error.</p>;
         }
+
         if (typeof details !== 'object' || details === null) {
-            return <p className="text-muted-foreground">{String(details)}</p>;
+            try {
+                const parsed = JSON.parse(details);
+                return <pre className="text-left text-xs whitespace-pre-wrap">{JSON.stringify(parsed, null, 2)}</pre>
+            } catch {
+                return <p className="text-muted-foreground">{String(details)}</p>;
+            }
         }
-
+    
         const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
-
+    
         return (
             <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
                 {estado_sunat && (
@@ -435,31 +441,6 @@ export function CreditNoteForm() {
         <>
             <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
                 <div className="md:col-span-2 space-y-6">
-                   <Card>
-                        <CardHeader><CardTitle>Datos de Emisión</CardTitle></CardHeader>
-                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-                            <div className="space-y-2">
-                                <Label htmlFor="date">Fecha de Emisión</Label>
-                                <Popover>
-                                    <PopoverTrigger asChild>
-                                        <Button type="button" variant={"outline"} className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")} disabled={isLoading || processingStatus !== 'idle'}>
-                                            <CalendarIcon className="mr-2 h-4 w-4" />
-                                            {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
-                                        </Button>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent>
-                                </Popover>
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Serie y Correlativo</Label>
-                                <div className="flex gap-2">
-                                    <Input value={isLoadingCorrelative ? 'Cargando...' : (creditNoteSerie ? `${creditNoteSeriePrefix}${creditNoteSerie}` : '—')} readOnly className="bg-muted/50"/>
-                                    <Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo ? String(creditNoteCorrelativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-
                     <Card>
                         <CardHeader>
                             <CardTitle>Datos del Cliente</CardTitle>
@@ -532,6 +513,30 @@ export function CreditNoteForm() {
                     </Card>
                 </div>
                 <div className="space-y-6">
+                    <Card>
+                        <CardHeader><CardTitle>Datos de Emisión</CardTitle></CardHeader>
+                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                            <div className="space-y-2">
+                                <Label htmlFor="date">Fecha de Emisión</Label>
+                                <Popover>
+                                    <PopoverTrigger asChild>
+                                        <Button type="button" variant={"outline"} className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")} disabled={isLoading || processingStatus !== 'idle'}>
+                                            <CalendarIcon className="mr-2 h-4 w-4" />
+                                            {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent>
+                                </Popover>
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Serie y Correlativo</Label>
+                                <div className="flex gap-2">
+                                    <Input value={isLoadingCorrelative ? 'Cargando...' : (creditNoteSerie ? `${creditNoteSeriePrefix}${creditNoteSerie}` : '—')} readOnly className="bg-muted/50"/>
+                                    <Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo ? String(creditNoteCorrelativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
                     {userData?.role === 'Administrador' && (
                          <div className="space-y-2">
                             <Label htmlFor="branch-select" className="flex items-center gap-2"><Store className="h-4 w-4"/> Emitir desde Tienda</Label>
@@ -576,6 +581,9 @@ export function CreditNoteForm() {
                                 {processingStatus === 'success' && 'Nota de Crédito Aceptada'}
                                 {(processingStatus === 'error' || processingStatus === 'timeout') && 'Error en el Procesamiento'}
                             </DialogTitle>
+                            {processingStatus === 'error' && confirmationData.errorDetails && confirmationData.errorDetails.estado_sunat && (
+                                <p className="text-lg font-semibold text-destructive">{confirmationData.errorDetails.estado_sunat}</p>
+                            )}
                         </DialogHeader>
                         <div className="p-4 space-y-4 text-center">
                             <div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>
