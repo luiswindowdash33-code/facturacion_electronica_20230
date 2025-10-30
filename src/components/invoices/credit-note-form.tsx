@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -227,7 +228,7 @@ export function CreditNoteForm() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelative,
+          correlativo: currentCorrelativo,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
@@ -330,12 +331,7 @@ export function CreditNoteForm() {
                 if (errorResult.data?.error_details) {
                     clearInterval(intervalId);
                     setProcessingStatus('error');
-                    try {
-                        const parsedError = JSON.parse(errorResult.data.error_details);
-                        setConfirmationData(prev => ({...prev!, errorDetails: parsedError }));
-                    } catch(e) {
-                        setConfirmationData(prev => ({...prev!, errorDetails: { message: errorResult.data.error_details } }));
-                    }
+                    setConfirmationData(prev => ({...prev!, errorDetails: errorResult.data.error_details }));
                 }
             }
         };
@@ -368,7 +364,8 @@ export function CreditNoteForm() {
     const renderErrorDetails = () => {
         const details = confirmationData?.errorDetails;
         if (!details) return null;
-
+    
+        // Si 'details' es un objeto con la estructura esperada de SUNAT
         if (details.mensaje_sunat && details.analisis_detallado) {
           return (
             <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
@@ -401,14 +398,21 @@ export function CreditNoteForm() {
           );
         }
         
-        const errorMessage = typeof details === 'string' ? details : details.message || 'Error desconocido.';
+        // Fallback para otros tipos de errores (objetos simples o strings)
+        let errorMessage = 'Error desconocido.';
+        if (typeof details === 'object' && details !== null) {
+            errorMessage = JSON.stringify(details, null, 2);
+        } else if (details) {
+            errorMessage = String(details);
+        }
+  
         return (
             <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
                 <div className="flex items-start gap-3">
                     <AlertTriangle className="h-5 w-5 flex-shrink-0 text-red-500" />
                     <div>
                         <p className="font-bold text-red-800">Error Inesperado:</p>
-                        <p className="text-red-700">{errorMessage}</p>
+                        <pre className="text-red-700 whitespace-pre-wrap font-mono text-xs">{errorMessage}</pre>
                     </div>
                 </div>
             </div>
@@ -588,3 +592,5 @@ export function CreditNoteForm() {
         </>
     );
 }
+
+    
