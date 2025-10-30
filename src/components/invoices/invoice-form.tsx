@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { Archive, PlusCircle, Search, Info, CalendarIcon, CheckCircle, Loader2, AlertTriangle, Printer, Receipt, FileText, Store, Code, MessageSquareWarning, ShieldCheck } from "lucide-react";
+import { Archive, PlusCircle, Search, Info, CalendarIcon, CheckCircle, Loader2, AlertTriangle, Printer, Receipt, FileText, Store, Code, MessageSquareWarning, ShieldCheck, FileWarning } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -28,6 +28,7 @@ import type { Branch } from '@/app/(app)/empresas/page';
 import { getCorrelative, findClientByDoc, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/(app)/invoices/actions';
 import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
 import { ProductSelectionModal } from './product-selection-modal';
+
 
 interface InvoiceFormProps {
   type: 'factura' | 'boleta';
@@ -413,61 +414,59 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   }
 
   const renderErrorDetails = () => {
-      const details = confirmationData?.errorDetails;
-      if (!details) return null;
+    const details = confirmationData?.errorDetails;
+    if (!details) return <p className="text-muted-foreground">No hay detalles adicionales del error.</p>;
+    
+    // El JSON viene como un array con un objeto dentro
+    const errorData = Array.isArray(details) ? details[0] : details;
 
-      // Si 'details' es un objeto con la estructura esperada de SUNAT
-      if (details.mensaje_sunat && details.analisis_detallado) {
-        return (
-          <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
+    if (typeof errorData !== 'object' || errorData === null) {
+      return <pre className="text-red-700 whitespace-pre-wrap font-mono text-xs text-left p-2 bg-red-50/50 rounded-md">{JSON.stringify(errorData, null, 2)}</pre>;
+    }
+    
+    const { mensaje_sunat, analisis_detallado, estado_sunat } = errorData;
+    
+    return (
+        <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
+            {estado_sunat && (
+                <p className="text-center font-bold text-red-700 text-lg uppercase">{estado_sunat}</p>
+            )}
             <div className="flex items-start gap-3">
-              <MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" />
-              <div>
-                <p className="font-bold text-red-800">Mensaje de SUNAT:</p>
-                <p className="text-red-700">{details.mensaje_sunat}</p>
-              </div>
+                <MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" />
+                <div>
+                    <p className="font-bold text-red-800">Mensaje de SUNAT:</p>
+                    <p className="text-red-700">{mensaje_sunat || 'No especificado.'}</p>
+                </div>
             </div>
-            {details.analisis_detallado.codigo_sunat && (
-              <div className="flex items-start gap-3">
-                <Code className="h-5 w-5 flex-shrink-0 text-red-500" />
-                <div>
-                  <p className="font-bold text-red-800">Código de Error:</p>
-                  <p className="text-red-700">{details.analisis_detallado.codigo_sunat}</p>
+            {analisis_detallado?.codigo_sunat && (
+                <div className="flex items-start gap-3">
+                    <Code className="h-5 w-5 flex-shrink-0 text-red-500" />
+                    <div>
+                        <p className="font-bold text-red-800">Código de Error:</p>
+                        <p className="text-red-700">{analisis_detallado.codigo_sunat}</p>
+                    </div>
                 </div>
-              </div>
             )}
-            {details.analisis_detallado.solucion_automatica && (
-              <div className="flex items-start gap-3">
-                <ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" />
-                <div>
-                  <p className="font-bold text-green-800">Posible Solución:</p>
-                  <p className="text-green-700">{details.analisis_detallado.solucion_automatica}</p>
+            {analisis_detallado?.categoria && (
+                <div className="flex items-start gap-3">
+                    <FileWarning className="h-5 w-5 flex-shrink-0 text-amber-600" />
+                    <div>
+                        <p className="font-bold text-amber-800">Categoría:</p>
+                        <p className="text-amber-700">{analisis_detallado.categoria}</p>
+                    </div>
                 </div>
-              </div>
             )}
-          </div>
-        );
-      }
-      
-      // Fallback para otros tipos de errores (objetos simples o strings)
-      let errorMessage = 'Error desconocido.';
-      if (typeof details === 'object' && details !== null) {
-          errorMessage = JSON.stringify(details, null, 2);
-      } else if (details) {
-          errorMessage = String(details);
-      }
-
-      return (
-          <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
-              <div className="flex items-start gap-3">
-                  <AlertTriangle className="h-5 w-5 flex-shrink-0 text-red-500" />
-                  <div>
-                      <p className="font-bold text-red-800">Error Inesperado:</p>
-                      <pre className="text-red-700 whitespace-pre-wrap font-mono text-xs">{errorMessage}</pre>
-                  </div>
-              </div>
-          </div>
-      );
+            {analisis_detallado?.solucion_automatica && (
+                <div className="flex items-start gap-3">
+                    <ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" />
+                    <div>
+                        <p className="font-bold text-green-800">Posible Solución:</p>
+                        <p className="text-green-700">{analisis_detallado.solucion_automatica}</p>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
   };
 
 
@@ -646,5 +645,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
