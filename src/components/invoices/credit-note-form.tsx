@@ -377,11 +377,11 @@ export function CreditNoteForm() {
 
     const renderErrorDetails = () => {
         const details = confirmationData?.errorDetails;
-
+    
         if (!details) {
             return <p className="text-muted-foreground">No se recibieron detalles adicionales del error.</p>;
         }
-
+    
         if (typeof details !== 'object' || details === null) {
             try {
                 const parsed = JSON.parse(details as string);
@@ -390,7 +390,7 @@ export function CreditNoteForm() {
                  return <pre className="text-left text-xs whitespace-pre-wrap">{String(details)}</pre>
             }
         }
-
+    
         const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
     
         return (
@@ -514,6 +514,19 @@ export function CreditNoteForm() {
                     </Card>
                 </div>
                 <div className="space-y-6">
+                    {userData?.role === 'Administrador' && (
+                         <div className="space-y-2">
+                            <Label htmlFor="branch-select" className="flex items-center gap-2"><Store className="h-4 w-4"/> Emitir desde Tienda</Label>
+                            <Select value={selectedBranchId} onValueChange={setSelectedBranchId} required disabled={isLoading || processingStatus !== 'idle'}>
+                                <SelectTrigger id="branch-select" className="w-full">
+                                    <SelectValue placeholder="Seleccione una tienda..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
                     <Card>
                         <CardHeader><CardTitle>Datos de Emisión</CardTitle></CardHeader>
                         <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
@@ -538,19 +551,6 @@ export function CreditNoteForm() {
                             </div>
                         </CardContent>
                     </Card>
-                    {userData?.role === 'Administrador' && (
-                         <div className="space-y-2">
-                            <Label htmlFor="branch-select" className="flex items-center gap-2"><Store className="h-4 w-4"/> Emitir desde Tienda</Label>
-                            <Select value={selectedBranchId} onValueChange={setSelectedBranchId} required disabled={isLoading || processingStatus !== 'idle'}>
-                                <SelectTrigger id="branch-select" className="w-full">
-                                    <SelectValue placeholder="Seleccione una tienda..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    )}
                     <Card>
                         <CardHeader><CardTitle>Totales</CardTitle></CardHeader>
                         <CardContent className="space-y-2">
