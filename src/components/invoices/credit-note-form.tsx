@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -228,7 +229,7 @@ export function CreditNoteForm() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelative,
+          correlativo: currentCorrelativo,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
@@ -331,7 +332,20 @@ export function CreditNoteForm() {
                 if (errorResult.data?.error_details) {
                     clearInterval(intervalId);
                     setProcessingStatus('error');
-                    setConfirmationData(prev => ({...prev!, errorDetails: errorResult.data.error_details }));
+                    
+                    let parsedError = errorResult.data.error_details;
+                    try {
+                         if (typeof parsedError === 'string') {
+                            parsedError = JSON.parse(parsedError);
+                        }
+                        if (Array.isArray(parsedError)) {
+                            parsedError = parsedError[0];
+                        }
+                    } catch(e) {
+                       // Si no se puede parsear, lo dejamos como está
+                    }
+                    
+                    setConfirmationData(prev => ({...prev!, errorDetails: parsedError }));
                 }
             }
         };
@@ -363,15 +377,11 @@ export function CreditNoteForm() {
 
     const renderErrorDetails = () => {
         const details = confirmationData?.errorDetails;
-        if (!details) return <p className="text-muted-foreground">No hay detalles adicionales del error.</p>;
-
-        const errorData = Array.isArray(details) ? details[0] : details;
-
-        if (typeof errorData !== 'object' || errorData === null) {
-            return <pre className="text-red-700 whitespace-pre-wrap font-mono text-xs text-left p-2 bg-red-50/50 rounded-md">{JSON.stringify(errorData, null, 2)}</pre>;
+        if (!details || typeof details !== 'object') {
+            return <p className="text-muted-foreground">No hay detalles adicionales del error.</p>;
         }
-
-        const { mensaje_sunat, analisis_detallado, estado_sunat } = errorData;
+        
+        const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
 
         return (
             <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
@@ -579,7 +589,7 @@ export function CreditNoteForm() {
                                     <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} disabled={processingStatus !== 'success'} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button>
                                 </>
                             )}
-                            <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Cerrar y Emitir Otro</Button>
+                            <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Crear Nuevo Comprobante</Button>
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
