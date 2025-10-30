@@ -167,16 +167,32 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
 
  const MobileSidebarPage = () => (
     <div className="md:hidden flex flex-col h-full w-full bg-background overflow-x-hidden">
-        <header className="bg-primary p-4 h-40 rounded-b-full w-[150%] -ml-[25%] -mb-16">
-            <div className="flex items-center gap-2 max-w-sm mx-auto pl-4 pt-4">
-                <div className="bg-white/20 text-primary-foreground rounded-lg p-1.5">
-                    <Gem className="h-5 w-5" />
-                </div>
-                <span className="font-semibold text-lg text-primary-foreground">FacturaPro33</span>
+        <header className="p-4 flex items-center gap-2">
+             <div className="bg-primary text-primary-foreground rounded-lg p-1.5">
+                <Gem className="h-5 w-5" />
             </div>
+            <span className="font-semibold text-lg">FacturaPro33</span>
         </header>
+
+        <div className="px-4 py-2">
+            <Card className="bg-primary text-primary-foreground p-4">
+                 <div className="flex items-center justify-between w-full">
+                    <div className="flex items-center gap-3">
+                        <Avatar className='h-10 w-10'>
+                            <AvatarFallback className="bg-primary-foreground text-primary font-bold text-lg">
+                                {currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : 'U'}
+                            </AvatarFallback>
+                        </Avatar>
+                        <div>
+                            <p className="text-xs">Bienvenido,</p>
+                            <p className='font-bold text-lg -mt-1'>{currentUser?.name || 'Usuario'}</p>
+                        </div>
+                    </div>
+                </div>
+            </Card>
+        </div>
         
-        <main className="flex-1 overflow-y-auto px-4 space-y-3 pb-32 pt-8">
+        <main className="flex-1 overflow-y-auto px-4 space-y-3 pt-4">
              {NAV_LINKS.map((link) => {
                 const LinkIcon = iconMapping[link.href] || link.icon;
                 const color = iconColors[link.href] || 'text-primary';
@@ -224,7 +240,10 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
                     </Card>
                 );
             })}
-             <Card>
+        </main>
+        
+        <footer className="p-4 space-y-3 border-t">
+            <Card>
                 <CardContent className="p-4 flex items-center justify-between">
                     <div className="flex items-center gap-4">
                         <Moon className="h-6 w-6 text-slate-500" />
@@ -233,23 +252,10 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
                     <Switch id="dark-mode-mobile" checked={isDarkMode} onCheckedChange={toggleTheme} />
                 </CardContent>
              </Card>
-        </main>
-        
-        <footer className="bg-primary text-primary-foreground p-4 shadow-top space-y-4 rounded-t-3xl">
-          <div className="flex items-center justify-between w-full">
-              <div className="flex items-center gap-3">
-                  <Avatar className='h-8 w-8'>
-                      <AvatarFallback className="bg-primary-foreground text-primary font-bold">
-                          {currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : 'U'}
-                      </AvatarFallback>
-                  </Avatar>
-                  <span className='font-semibold'>{currentUser?.name || 'Usuario'}</span>
-              </div>
-              <button onClick={handleLogout} className="flex items-center justify-center gap-2 p-2 rounded-md bg-white/10 hover:bg-white/20">
+              <button onClick={handleLogout} className="w-full bg-primary text-primary-foreground p-3 rounded-lg flex items-center justify-center gap-2 font-semibold">
                   <LogOut className="h-5 w-5" />
-                  <span className="font-semibold">Salir</span>
+                  <span>Salir</span>
               </button>
-          </div>
         </footer>
     </div>
   );
