@@ -26,7 +26,7 @@ import { InvoiceDialog } from './invoice-dialog';
 import { ProductSelectionModal } from './product-selection-modal';
 import type { Product } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/page';
-import { getCorrelative, findClientByDoc } from '@/app/(app)/invoices/actions';
+import { getCorrelative, findClientByDoc, updateCorrelative, checkForSuccess, checkForErrorLog } from '@/app/(app)/invoices/actions';
 import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
 
 interface InvoiceFormProps {
@@ -42,17 +42,6 @@ const paymentMethods = [
   { id: 'Efectivo', label: 'Efectivo', type: 'image', source: 'https://www.footloose.pe/arquivos/ids/1369652/pago-efectivo.svg' },
   { id: 'Tarjeta', label: 'Tarjeta', type: 'image', source: 'https://www.rextie.com/assets/images/auth/new-register/visa.svg' },
 ];
-
-async function updateCorrelative(tipo_documento: string, serie_prefijo: string, sucursal_id: string) {
-    try {
-        const { error: rpcError } = await supabaseClient.rpc('actualizar_correlativo', { p_tipo_documento: tipo_documento, p_serie_prefijo: serie_prefijo, p_sucursal_id: sucursal_id });
-        if (rpcError) throw new Error(`Error al actualizar correlativo: ${rpcError.message}`);
-        return { success: true };
-    } catch (error: any) {
-        console.error("Error al actualizar correlativo en Supabase:", error);
-        throw new Error(`Error al actualizar correlativo: ${error.message}`);
-    }
-}
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
   const { toast } = useToast();
@@ -216,74 +205,50 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
 
   useEffect(() => {
-      if (!lastSubmittedInvoice || processingStatus !== 'processing') return;
+    if (!lastSubmittedInvoice || processingStatus !== 'processing') return;
 
-      let successPoll: NodeJS.Timeout | undefined;
-      let errorPoll: NodeJS.Timeout | undefined;
-      let attempts = 0;
-      const maxAttempts = 15, pollInterval = 2000;
-      
-      const clearPolls = () => {
-          if (successPoll) clearInterval(successPoll);
-          if (errorPoll) clearInterval(errorPoll);
-      };
+    const pollInterval = 3000;
+    const maxAttempts = 20;
+    let attempts = 0;
+    
+    let intervalId: NodeJS.Timeout;
 
-      const checkForSuccess = async () => {
-          try {
-              const { data, error } = await supabaseClient.from('FACTURACION_SUNAT').select('sunat_success, xml_request_base64').eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo).maybeSingle();
-              if (error) throw error;
-              if (data) {
-                  clearPolls();
-                  if (data.sunat_success === true) {
-                      setProcessingStatus('success');
-                      setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: data.xml_request_base64 }));
-                  } else {
-                      setProcessingStatus('error');
-                      setConfirmationData(prev => ({...prev!, errorDetails: { code: 'N/A', message: 'La factura fue registrada pero rechazada por SUNAT.' } }));
-                  }
-              }
-          } catch (e) {
-              console.error("Error en sondeo de éxito:", e);
-              clearPolls();
-              setProcessingStatus('error');
-          }
-      };
-
-      const checkForError = async () => {
-        try {
-            const { data, error } = await supabaseClient.from('log_errores_sunat').select('error_details').gte('created_at', lastSubmittedInvoice.submissionTime.toISOString()).order('created_at', { ascending: false }).limit(1);
-            if(error) throw error;
-
-            if(data && data.length > 0) {
-              const errorDetails = data[0].error_details as any;
-              if (errorDetails?.message?.includes(lastSubmittedInvoice.serie_correlativo)) {
-                  clearPolls();
-                  setProcessingStatus('error');
-                  setConfirmationData(prev => ({...prev!, errorDetails: errorDetails }));
-              }
-            }
-        } catch(e) {
-             console.error("Error en sondeo de error:", e);
-             clearPolls();
-             setProcessingStatus('error');
+    const poll = async () => {
+        if (attempts >= maxAttempts) {
+            clearInterval(intervalId);
+            setProcessingStatus('timeout');
+            return;
         }
-      };
+        attempts++;
 
-      const poll = () => {
-          if (attempts >= maxAttempts) {
-              clearPolls();
-              setProcessingStatus('timeout');
-              return;
-          }
-          checkForSuccess();
-          checkForError();
-          attempts++;
-      };
+        const successResult = await checkForSuccess(lastSubmittedInvoice.serie_correlativo);
+        if (successResult.data) {
+            clearInterval(intervalId);
+            if (successResult.data.sunat_success === true) {
+                const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+                await updateCorrelative(tipoDocCod, seriePrefix, branchId);
+                setProcessingStatus('success');
+                setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
+            } else {
+                setProcessingStatus('error');
+                setConfirmationData(prev => ({...prev!, errorDetails: { code: 'RECHAZADO', message: 'La factura fue registrada pero rechazada por SUNAT.' } }));
+            }
+            return;
+        }
 
-      successPoll = setInterval(poll, pollInterval);
-      
-      return () => clearPolls();
-  }, [lastSubmittedInvoice, processingStatus]);
+        const errorResult = await checkForErrorLog(lastSubmittedInvoice.serie_correlativo, lastSubmittedInvoice.submissionTime.toISOString());
+        if (errorResult.data) {
+            clearInterval(intervalId);
+            setProcessingStatus('error');
+            setConfirmationData(prev => ({...prev!, errorDetails: errorResult.data.error_details }));
+        }
+    };
+
+    intervalId = setInterval(poll, pollInterval);
+
+    return () => clearInterval(intervalId);
+}, [lastSubmittedInvoice, processingStatus, userData, selectedBranchId, tipoDocCod, seriePrefix]);
+
   
   const handleProductSelect = (product: Product, selectionType: 'unit' | 'box') => {
     if (processingStatus !== 'idle') handleFullReset();
@@ -413,23 +378,22 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
 
     try {
-      const API_URL = 'http://localhost:5678/webhook-test/e831b055-5695-43d3-a67c-28e1581538b6';
-      const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(invoiceData) });
-      if (!response.ok) throw new Error(`Error en la API de n8n: ${response.status} - ${await response.text()}`);
+        const API_URL = 'http://localhost:5678/webhook-test/e831b055-5695-43d3-a67c-28e1581538b6';
+        const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(invoiceData) });
+        if (!response.ok) {
+            const errorText = await response.text();
+            throw new Error(`Error en la API de n8n: ${response.status} - ${errorText}`);
+        }
       
-      const responseData = await response.json();
+        const responseData = await response.json();
       
-      await updateCorrelative(tipoDocCod, seriePrefix, branchId);
-      
-      setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null, submissionTime: new Date() });
-      setProcessingStatus('processing');
-      setConfirmationData({ documentType: type === 'factura' ? 'Factura' : 'Boleta', documentNumber: documentNumber });
-      setIsConfirmationModalOpen(true);
+        setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null, submissionTime: new Date() });
+        setProcessingStatus('processing');
+        setConfirmationData({ documentType: type === 'factura' ? 'Factura' : 'Boleta', documentNumber: documentNumber });
+        setIsConfirmationModalOpen(true);
     } catch (error: any) {
        console.error("Error al emitir comprobante:", error);
-       setProcessingStatus('error');
-       setConfirmationData({ documentType: type === 'factura' ? 'Factura' : 'Boleta', documentNumber: documentNumber, errorDetails: { message: `Error de conexión con el servicio de facturación: ${error.message}` } });
-       setIsConfirmationModalOpen(true);
+       toast({ variant: "destructive", title: "Error de Conexión", description: `No se pudo conectar con el servicio de facturación: ${error.message}` });
     } finally {
         setIsLoading(false);
     }
@@ -603,10 +567,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 {processingStatus === 'timeout' && <p className="text-amber-600 font-semibold">No se recibió respuesta de SUNAT. El comprobante puede ser válido. Revise en la sección de consultas.</p>}
                 {processingStatus === 'error' && confirmationData.errorDetails && (
                     <div className="text-red-600 font-semibold text-left bg-red-50 p-3 rounded-md border border-red-200">
-                        <p><strong>Documento:</strong> {confirmationData.errorDetails.documento}</p>
-                        <p><strong>Código SUNAT:</strong> {confirmationData.errorDetails.code || 'N/A'}</p>
-                        <p><strong>Mensaje SUNAT:</strong></p>
-                        <pre className="text-xs whitespace-pre-wrap font-mono bg-red-100 p-2 rounded mt-1">{confirmationData.errorDetails.message}</pre>
+                        <p className="font-bold">Detalle del Error:</p>
+                        <pre className="text-xs whitespace-pre-wrap font-mono bg-red-100 p-2 rounded mt-1">{JSON.stringify(confirmationData.errorDetails, null, 2)}</pre>
                     </div>
                 )}
             </div>

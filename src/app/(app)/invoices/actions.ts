@@ -1,6 +1,8 @@
+
 'use server';
 
-import { supabaseClient, createSupabaseServerClient } from '@/lib/supabaseClient';
+import { createSupabaseServerClient } from '@/lib/supabaseClient';
+import { revalidatePath } from 'next/cache';
 
 export async function getCorrelative(tipoDocCod: string, currentSeriePrefix: string, activeBranchId: string) {
     const supabase = createSupabaseServerClient();
@@ -27,8 +29,9 @@ export async function getCorrelative(tipoDocCod: string, currentSeriePrefix: str
 
 
 export async function getInvoiceDetails(serieCorrelativo: string) {
+  const supabase = createSupabaseServerClient();
   try {
-    const { data: invoiceData, error: invoiceError } = await supabaseClient
+    const { data: invoiceData, error: invoiceError } = await supabase
       .from('FACTURACION_SUNAT')
       .select('cliente_nombre, Ruc, total, subtotal, igv')
       .eq('serie_correlativo', serieCorrelativo)
@@ -42,7 +45,7 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
       throw invoiceError;
     }
 
-    const { data: itemsData, error: itemsError } = await supabaseClient
+    const { data: itemsData, error: itemsError } = await supabase
       .from('DETALLE_PRODUCTOS')
       .select('codigo_producto, descripcion_producto, cantidad, valor_unitario, total_linea')
       .eq('serie_correlativo_factura', serieCorrelativo);
@@ -65,8 +68,9 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
 }
 
 export async function findInvoices({ ruc, serieCorrelativo }: { ruc?: string; serieCorrelativo?: string }) {
+  const supabase = createSupabaseServerClient();
   try {
-    let query = supabaseClient
+    let query = supabase
       .from('FACTURACION_SUNAT')
       .select('id, fecha_emision, Ruc, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante')
       .order('fecha_emision', { ascending: false });
@@ -115,5 +119,59 @@ export async function findClientByDoc(numDoc: string) {
         return { data, error: null };
     } catch (error: any) {
         return { data: null, error: `Error del servidor: ${error.message}` };
+    }
+}
+
+
+export async function updateCorrelative(tipo_documento: string, serie_prefijo: string, sucursal_id: string) {
+    const supabase = createSupabaseServerClient(true);
+    try {
+        const { error } = await supabase.rpc('actualizar_correlativo', {
+            p_tipo_documento: tipo_documento,
+            p_serie_prefijo: serie_prefijo,
+            p_sucursal_id: sucursal_id,
+        });
+        if (error) throw new Error(`Error al actualizar correlativo: ${error.message}`);
+        revalidatePath('/invoices');
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error al actualizar correlativo en Supabase:", error);
+        return { error: `Error al actualizar correlativo: ${error.message}` };
+    }
+}
+
+export async function checkForSuccess(serie_correlativo: string) {
+    const supabase = createSupabaseServerClient();
+    const { data, error } = await supabase
+        .from('FACTURACION_SUNAT')
+        .select('sunat_success, xml_request_base64')
+        .eq('serie_correlativo', serie_correlativo)
+        .single();
+    
+    if (error && error.code !== 'PGRST116') {
+        console.error("Error en sondeo de éxito (checkForSuccess):", error);
+        return { error: error.message };
+    }
+
+    return { data };
+}
+
+export async function checkForErrorLog(serie_correlativo: string, submission_time: string) {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { data, error } = await supabase.rpc('check_for_error_log', {
+            p_serie_correlativo: serie_correlativo,
+            p_submission_time: submission_time
+        });
+        
+        if (error) {
+            console.error('Error calling RPC check_for_error_log:', error);
+            return { error: `Error RPC: ${error.message}` };
+        }
+        
+        return { data: data ? data[0] : null };
+    } catch (e: any) {
+        console.error('Catch block error in checkForErrorLog:', e);
+        return { error: e.message };
     }
 }
