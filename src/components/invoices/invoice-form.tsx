@@ -241,7 +241,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 
                 let parsedError = errorResult.data.error_details;
                 try {
-                    // El error puede venir como un string JSON dentro de un array
                     if (typeof parsedError === 'string') {
                         parsedError = JSON.parse(parsedError);
                     }
@@ -249,7 +248,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         parsedError = parsedError[0];
                     }
                 } catch(e) {
-                    // Si no se puede parsear, lo dejamos como está
+                   // If it cannot be parsed, leave it as is
                 }
 
                 setConfirmationData(prev => ({...prev!, errorDetails: parsedError }));
@@ -430,8 +429,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const renderErrorDetails = () => {
     const details = confirmationData?.errorDetails;
-    if (!details || typeof details !== 'object') {
-        return <p className="text-muted-foreground">No hay detalles adicionales del error.</p>;
+    
+    if (typeof details !== 'object' || details === null) {
+      return <p className="text-muted-foreground">{typeof details === 'string' ? details : 'No hay detalles adicionales del error.'}</p>;
     }
     
     const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
@@ -644,7 +644,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} disabled={processingStatus !== 'success'} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button>
                     </>
                 )}
-                <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">{processingStatus === 'processing' ? 'Cerrar' : 'Crear Nuevo Comprobante'}</Button>
+                <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">{processingStatus === 'processing' ? 'Cerrar' : 'Finalizar y Crear de Nuevo'}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

@@ -229,7 +229,7 @@ export function CreditNoteForm() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelativo,
+          correlativo: currentCorrelative,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
@@ -342,7 +342,7 @@ export function CreditNoteForm() {
                             parsedError = parsedError[0];
                         }
                     } catch(e) {
-                       // Si no se puede parsear, lo dejamos como está
+                       // If it cannot be parsed, leave it as is
                     }
                     
                     setConfirmationData(prev => ({...prev!, errorDetails: parsedError }));
@@ -377,16 +377,20 @@ export function CreditNoteForm() {
 
     const renderErrorDetails = () => {
         const details = confirmationData?.errorDetails;
-        if (!details || typeof details !== 'object') {
-            return <p className="text-muted-foreground">No hay detalles adicionales del error.</p>;
+
+        if (typeof details !== 'object' || details === null) {
+          return <p className="text-muted-foreground">{typeof details === 'string' ? details : 'No hay detalles adicionales del error.'}</p>;
         }
         
         const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
-
+    
         return (
             <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
+                <DialogTitle className="text-xl text-center">
+                    {(processingStatus === 'error' || processingStatus === 'timeout') && 'Error en el Procesamiento'}
+                </DialogTitle>
                 {estado_sunat && (
-                    <p className="text-center font-bold text-red-700 text-lg uppercase">{estado_sunat}</p>
+                    <p className="text-center font-semibold text-destructive text-base uppercase">{estado_sunat}</p>
                 )}
                 <div className="flex items-start gap-3">
                     <MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" />
@@ -589,7 +593,7 @@ export function CreditNoteForm() {
                                     <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} disabled={processingStatus !== 'success'} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button>
                                 </>
                             )}
-                            <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Crear Nuevo Comprobante</Button>
+                            <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">{processingStatus === 'processing' ? 'Cerrar' : 'Finalizar y Crear de Nuevo'}</Button>
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
