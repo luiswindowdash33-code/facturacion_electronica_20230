@@ -377,25 +377,26 @@ export function CreditNoteForm() {
 
     const renderErrorDetails = () => {
         const details = confirmationData?.errorDetails;
+
         if (!details) {
             return <p className="text-muted-foreground">No se recibieron detalles adicionales del error.</p>;
         }
 
         if (typeof details !== 'object' || details === null) {
             try {
-                const parsed = JSON.parse(details);
+                const parsed = JSON.parse(details as string);
                 return <pre className="text-left text-xs whitespace-pre-wrap">{JSON.stringify(parsed, null, 2)}</pre>
             } catch {
-                return <p className="text-muted-foreground">{String(details)}</p>;
+                 return <pre className="text-left text-xs whitespace-pre-wrap">{String(details)}</pre>
             }
         }
-    
+
         const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
     
         return (
             <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
                 {estado_sunat && (
-                    <p className="text-center font-bold text-destructive text-lg uppercase">{estado_sunat}</p>
+                    <p className="text-center font-bold text-destructive text-base uppercase">{estado_sunat}</p>
                 )}
                 {mensaje_sunat && (
                     <div className="flex items-start gap-3">
@@ -406,7 +407,7 @@ export function CreditNoteForm() {
                         </div>
                     </div>
                 )}
-                {analisis_detallado?.codigo_sunat && (
+                 {analisis_detallado?.codigo_sunat && (
                     <div className="flex items-start gap-3">
                         <Code className="h-5 w-5 flex-shrink-0 text-red-500" />
                         <div>
