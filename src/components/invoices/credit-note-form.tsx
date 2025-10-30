@@ -78,7 +78,7 @@ export function CreditNoteForm() {
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) {
              toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.'});
-             setIsLoadingCorrelative(false);
+             setIsLoadingCorrelativo(false);
              return;
         }
 
@@ -165,7 +165,7 @@ export function CreditNoteForm() {
                 setAffectedInvoice({ header: result.data.header, items: parsedItems });
                 toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos del comprobante.' });
             }
-        } catch (error: any) => {
+        } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error Inesperado', description: error.message });
         } finally {
             setIsSearching(false);
@@ -377,21 +377,22 @@ export function CreditNoteForm() {
 
     const renderErrorDetails = () => {
         const details = confirmationData?.errorDetails;
-    
-        if (!details || typeof details !== 'object') {
-            const message = typeof details === 'string' ? details : 'No se recibieron detalles adicionales del error de SUNAT. Revise el log del servidor.';
-            return <p className="text-muted-foreground">{message}</p>;
+        if (!details) {
+            return <p className="text-muted-foreground">No se recibieron detalles adicionales del error de SUNAT.</p>;
         }
-    
+        if (typeof details !== 'object' || details === null) {
+            return <p className="text-muted-foreground">{String(details)}</p>;
+        }
+
         const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
-    
+
         return (
             <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
                 {estado_sunat && (
-                    <p className="text-center font-bold text-destructive text-base uppercase">{estado_sunat}</p>
+                    <p className="text-center font-bold text-destructive text-lg uppercase">{estado_sunat}</p>
                 )}
                 {mensaje_sunat && (
-                     <div className="flex items-start gap-3">
+                    <div className="flex items-start gap-3">
                         <MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" />
                         <div>
                             <p className="font-bold text-red-800">Mensaje de SUNAT:</p>
@@ -409,7 +410,7 @@ export function CreditNoteForm() {
                     </div>
                 )}
                 {analisis_detallado?.categoria && (
-                     <div className="flex items-start gap-3">
+                    <div className="flex items-start gap-3">
                         <FileWarning className="h-5 w-5 flex-shrink-0 text-amber-600" />
                         <div>
                             <p className="font-bold text-amber-800">Categoría:</p>
@@ -434,10 +435,8 @@ export function CreditNoteForm() {
         <>
             <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
                 <div className="md:col-span-2 space-y-6">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Datos de Emisión</CardTitle>
-                        </CardHeader>
+                   <Card>
+                        <CardHeader><CardTitle>Datos de Emisión</CardTitle></CardHeader>
                         <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                             <div className="space-y-2">
                                 <Label htmlFor="date">Fecha de Emisión</Label>
