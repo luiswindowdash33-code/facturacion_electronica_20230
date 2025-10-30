@@ -429,25 +429,28 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const renderErrorDetails = () => {
     const details = confirmationData?.errorDetails;
-    
-    if (typeof details !== 'object' || details === null) {
-      return <p className="text-muted-foreground">{typeof details === 'string' ? details : 'No hay detalles adicionales del error.'}</p>;
+
+    if (!details || typeof details !== 'object') {
+        const message = typeof details === 'string' ? details : 'No se recibieron detalles adicionales del error de SUNAT. Revise el log del servidor.';
+        return <p className="text-muted-foreground">{message}</p>;
     }
-    
+
     const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
 
     return (
         <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
             {estado_sunat && (
-                <p className="text-center font-bold text-red-700 text-lg uppercase">{estado_sunat}</p>
+                <p className="text-center font-bold text-destructive text-base uppercase">{estado_sunat}</p>
             )}
-            <div className="flex items-start gap-3">
-                <MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" />
-                <div>
-                    <p className="font-bold text-red-800">Mensaje de SUNAT:</p>
-                    <p className="text-red-700">{mensaje_sunat || 'No especificado.'}</p>
+            {mensaje_sunat && (
+                 <div className="flex items-start gap-3">
+                    <MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" />
+                    <div>
+                        <p className="font-bold text-red-800">Mensaje de SUNAT:</p>
+                        <p className="text-red-700">{mensaje_sunat}</p>
+                    </div>
                 </div>
-            </div>
+            )}
             {analisis_detallado?.codigo_sunat && (
                 <div className="flex items-start gap-3">
                     <Code className="h-5 w-5 flex-shrink-0 text-red-500" />
@@ -458,7 +461,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 </div>
             )}
             {analisis_detallado?.categoria && (
-                <div className="flex items-start gap-3">
+                 <div className="flex items-start gap-3">
                     <FileWarning className="h-5 w-5 flex-shrink-0 text-amber-600" />
                     <div>
                         <p className="font-bold text-amber-800">Categoría:</p>
@@ -477,54 +480,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             )}
         </div>
     );
-  };
+};
 
 
   return (
     <>
       <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
         <div className="md:col-span-2 space-y-6">
-          <Card>
-            <CardHeader><CardTitle>Datos del Cliente</CardTitle></CardHeader>
-            <CardContent>
-              <div className="flex flex-col md:flex-row gap-4">
-                <div className="flex-1 space-y-2">
-                  <Label htmlFor="client-name">Razón Social / Nombre</Label>
-                  <Input id="client-name" placeholder="Nombre del cliente" value={clientName} onChange={(e) => setClientName(e.target.value)} disabled={isLoading || processingStatus !== 'idle'}/>
-                </div>
-                <div className="flex-1 space-y-2">
-                  <Label htmlFor="client-doc">{type === 'factura' ? 'RUC Cliente' : 'DNI Cliente'}</Label>
-                  <div className="flex gap-2">
-                    <Input id="client-doc" placeholder="Número de documento" value={clientDoc} onChange={(e) => setClientDoc(e.target.value)} disabled={isLoading || processingStatus !== 'idle'}/>
-                    <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" disabled={isLoading || processingStatus !== 'idle'}><Search className="h-4 w-4" /></Button>
-                    <Button type="button" variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)} disabled={isLoading || processingStatus !== 'idle'}><PlusCircle className="h-4 w-4" /></Button>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-              <CardHeader><CardTitle>Detalle del Comprobante</CardTitle></CardHeader>
-              <CardContent className="space-y-4">
-                <Button type="button" variant="outline" className="w-full justify-center" onClick={() => setIsProductModalOpen(true)}>
-                  <Search className="mr-2 h-4 w-4" /> Buscar y Añadir Producto
-                </Button>
-                {items.length > 0 ? (
-                  <InvoiceItemsTable items={items} onItemChange={handleItemChange} onItemDelete={handleItemDelete} />
-                ) : (
-                  <div className="flex flex-col items-center justify-center text-center h-48 border-2 border-dashed rounded-lg">
-                    <Archive className="h-10 w-10 text-muted-foreground mb-4" />
-                    <p className="text-muted-foreground">Los productos que añada aparecerán aquí.</p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-        </div>
-
-        <div className="space-y-6">
+          
           <Card>
             <CardHeader><CardTitle>Datos de Emisión</CardTitle></CardHeader>
-            <CardContent className="p-6 space-y-4">
+            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {userData?.role === 'Administrador' && (
                 <div className="space-y-2">
                   <Label htmlFor="branch-select" className="flex items-center gap-2"><Store className="h-4 w-4"/> Emitir desde Tienda</Label>
@@ -560,6 +526,45 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </CardContent>
           </Card>
           
+          <Card>
+            <CardHeader><CardTitle>Datos del Cliente</CardTitle></CardHeader>
+            <CardContent>
+              <div className="flex flex-col md:flex-row gap-4">
+                <div className="flex-1 space-y-2">
+                  <Label htmlFor="client-name">Razón Social / Nombre</Label>
+                  <Input id="client-name" placeholder="Nombre del cliente" value={clientName} onChange={(e) => setClientName(e.target.value)} disabled={isLoading || processingStatus !== 'idle'}/>
+                </div>
+                <div className="flex-1 space-y-2">
+                  <Label htmlFor="client-doc">{type === 'factura' ? 'RUC Cliente' : 'DNI Cliente'}</Label>
+                  <div className="flex gap-2">
+                    <Input id="client-doc" placeholder="Número de documento" value={clientDoc} onChange={(e) => setClientDoc(e.target.value)} disabled={isLoading || processingStatus !== 'idle'}/>
+                    <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" disabled={isLoading || processingStatus !== 'idle'}><Search className="h-4 w-4" /></Button>
+                    <Button type="button" variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)} disabled={isLoading || processingStatus !== 'idle'}><PlusCircle className="h-4 w-4" /></Button>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+              <CardHeader><CardTitle>Detalle del Comprobante</CardTitle></CardHeader>
+              <CardContent className="space-y-4">
+                <Button type="button" variant="outline" className="w-full justify-center" onClick={() => setIsProductModalOpen(true)}>
+                  <Search className="mr-2 h-4 w-4" /> Buscar y Añadir Producto
+                </Button>
+                {items.length > 0 ? (
+                  <InvoiceItemsTable items={items} onItemChange={handleItemChange} onItemDelete={handleItemDelete} />
+                ) : (
+                  <div className="flex flex-col items-center justify-center text-center h-48 border-2 border-dashed rounded-lg">
+                    <Archive className="h-10 w-10 text-muted-foreground mb-4" />
+                    <p className="text-muted-foreground">Los productos que añada aparecerán aquí.</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+        </div>
+
+        <div className="space-y-6">
           <Card>
             <CardHeader><CardTitle>Forma de Pago</CardTitle></CardHeader>
             <CardContent className="space-y-4">
@@ -644,7 +649,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} disabled={processingStatus !== 'success'} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button>
                     </>
                 )}
-                <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">{processingStatus === 'processing' ? 'Cerrar' : 'Finalizar y Crear de Nuevo'}</Button>
+                <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Finalizar y Crear de Nuevo</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

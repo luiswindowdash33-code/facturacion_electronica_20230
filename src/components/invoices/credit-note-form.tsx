@@ -377,28 +377,28 @@ export function CreditNoteForm() {
 
     const renderErrorDetails = () => {
         const details = confirmationData?.errorDetails;
-
-        if (typeof details !== 'object' || details === null) {
-          return <p className="text-muted-foreground">{typeof details === 'string' ? details : 'No hay detalles adicionales del error.'}</p>;
+    
+        if (!details || typeof details !== 'object') {
+            const message = typeof details === 'string' ? details : 'No se recibieron detalles adicionales del error de SUNAT. Revise el log del servidor.';
+            return <p className="text-muted-foreground">{message}</p>;
         }
-        
+    
         const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
     
         return (
             <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
-                <DialogTitle className="text-xl text-center">
-                    {(processingStatus === 'error' || processingStatus === 'timeout') && 'Error en el Procesamiento'}
-                </DialogTitle>
                 {estado_sunat && (
-                    <p className="text-center font-semibold text-destructive text-base uppercase">{estado_sunat}</p>
+                    <p className="text-center font-bold text-destructive text-base uppercase">{estado_sunat}</p>
                 )}
-                <div className="flex items-start gap-3">
-                    <MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" />
-                    <div>
-                        <p className="font-bold text-red-800">Mensaje de SUNAT:</p>
-                        <p className="text-red-700">{mensaje_sunat || 'No especificado.'}</p>
+                {mensaje_sunat && (
+                     <div className="flex items-start gap-3">
+                        <MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" />
+                        <div>
+                            <p className="font-bold text-red-800">Mensaje de SUNAT:</p>
+                            <p className="text-red-700">{mensaje_sunat}</p>
+                        </div>
                     </div>
-                </div>
+                )}
                 {analisis_detallado?.codigo_sunat && (
                     <div className="flex items-start gap-3">
                         <Code className="h-5 w-5 flex-shrink-0 text-red-500" />
@@ -409,7 +409,7 @@ export function CreditNoteForm() {
                     </div>
                 )}
                 {analisis_detallado?.categoria && (
-                    <div className="flex items-start gap-3">
+                     <div className="flex items-start gap-3">
                         <FileWarning className="h-5 w-5 flex-shrink-0 text-amber-600" />
                         <div>
                             <p className="font-bold text-amber-800">Categoría:</p>
@@ -434,6 +434,46 @@ export function CreditNoteForm() {
         <>
             <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
                 <div className="md:col-span-2 space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Datos de Emisión</CardTitle>
+                        </CardHeader>
+                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                             {userData?.role === 'Administrador' && (
+                                <div className="space-y-2">
+                                    <Label htmlFor="branch-select">Emitir desde Tienda</Label>
+                                    <Select value={selectedBranchId} onValueChange={setSelectedBranchId} required disabled={isLoading || processingStatus !== 'idle'}>
+                                        <SelectTrigger id="branch-select" className="w-full">
+                                            <SelectValue placeholder="Seleccione una tienda..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
+                            <div className="space-y-2">
+                                <Label>Serie y Correlativo</Label>
+                                <div className="flex gap-2">
+                                    <Input value={isLoadingCorrelative ? 'Cargando...' : (creditNoteSerie ? `${creditNoteSeriePrefix}${creditNoteSerie}` : '—')} readOnly className="bg-muted/50"/>
+                                    <Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo ? String(creditNoteCorrelativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                                </div>
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="date">Fecha de Emisión</Label>
+                                <Popover>
+                                    <PopoverTrigger asChild>
+                                        <Button type="button" variant={"outline"} className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")} disabled={isLoading || processingStatus !== 'idle'}>
+                                            <CalendarIcon className="mr-2 h-4 w-4" />
+                                            {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent>
+                                </Popover>
+                            </div>
+                        </CardContent>
+                    </Card>
+
                     <Card>
                         <CardHeader>
                             <CardTitle>Datos del Cliente</CardTitle>
@@ -506,45 +546,6 @@ export function CreditNoteForm() {
                     </Card>
                 </div>
                 <div className="space-y-6">
-                     <Card>
-                        <CardHeader>
-                            <CardTitle>Datos de Emisión</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                             {userData?.role === 'Administrador' && (
-                                <div className="space-y-2">
-                                    <Label htmlFor="branch-select">Emitir desde Tienda</Label>
-                                    <Select value={selectedBranchId} onValueChange={setSelectedBranchId} required disabled={isLoading || processingStatus !== 'idle'}>
-                                        <SelectTrigger id="branch-select" className="w-full">
-                                            <SelectValue placeholder="Seleccione una tienda..." />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            )}
-                            <div className="space-y-2">
-                                <Label>Serie y Correlativo</Label>
-                                <div className="flex gap-2">
-                                    <Input value={isLoadingCorrelative ? 'Cargando...' : (creditNoteSerie ? `${creditNoteSeriePrefix}${creditNoteSerie}` : '—')} readOnly className="bg-muted/50"/>
-                                    <Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo ? String(creditNoteCorrelativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
-                                </div>
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="date">Fecha de Emisión</Label>
-                                <Popover>
-                                    <PopoverTrigger asChild>
-                                        <Button type="button" variant={"outline"} className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")} disabled={isLoading || processingStatus !== 'idle'}>
-                                            <CalendarIcon className="mr-2 h-4 w-4" />
-                                            {date ? format(date, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
-                                        </Button>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent>
-                                </Popover>
-                            </div>
-                        </CardContent>
-                    </Card>
                     <Card>
                         <CardHeader><CardTitle>Totales</CardTitle></CardHeader>
                         <CardContent className="space-y-2">
@@ -593,7 +594,7 @@ export function CreditNoteForm() {
                                     <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} disabled={processingStatus !== 'success'} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button>
                                 </>
                             )}
-                            <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">{processingStatus === 'processing' ? 'Cerrar' : 'Finalizar y Crear de Nuevo'}</Button>
+                            <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Finalizar y Crear de Nuevo</Button>
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
