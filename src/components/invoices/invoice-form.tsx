@@ -233,7 +233,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
         if (lastSubmittedInvoice.lastErrorId !== null) {
             const errorResult = await checkForNewErrorLog(lastSubmittedInvoice.lastErrorId);
-            if (errorResult.data) {
+            if (errorResult.data?.error_details) {
                 clearInterval(intervalId);
                 setProcessingStatus('error');
                 try {
