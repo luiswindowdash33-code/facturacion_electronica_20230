@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -26,6 +27,7 @@ import type { Product } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/page';
 import { getCorrelative, findClientByDoc, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/(app)/invoices/actions';
 import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
+import { ProductSelectionModal } from './product-selection-modal';
 
 interface InvoiceFormProps {
   type: 'factura' | 'boleta';
@@ -419,7 +421,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const details = confirmationData?.errorDetails;
     if (!details) return null;
 
-    // Check if it's the professional error structure
     if (details.mensaje_sunat && details.analisis_detallado) {
       return (
         <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
@@ -453,7 +454,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
     
     // Fallback for simpler error objects or strings
-    const errorMessage = typeof details === 'string' ? details : details.message || 'Error desconocido.';
+    const errorMessage = typeof details === 'string' ? details : details.error || (details.message || 'Error desconocido.');
     return (
         <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
             <div className="flex items-start gap-3">
