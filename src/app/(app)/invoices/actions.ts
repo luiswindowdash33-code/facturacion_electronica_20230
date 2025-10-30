@@ -169,7 +169,9 @@ export async function checkForErrorLog(serie_correlativo: string, submission_tim
             return { error: `Error RPC: ${error.message}` };
         }
         
-        return { data: data ? data[0] : null };
+        // La función RPC ahora devuelve un objeto o null.
+        // Si devuelve datos, estarán en un array, así que tomamos el primer elemento.
+        return { data: data ? data : null };
     } catch (e: any) {
         console.error('Catch block error in checkForErrorLog:', e);
         return { error: e.message };
