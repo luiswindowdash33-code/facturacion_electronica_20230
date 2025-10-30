@@ -165,7 +165,7 @@ export function CreditNoteForm() {
                 setAffectedInvoice({ header: result.data.header, items: parsedItems });
                 toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos del comprobante.' });
             }
-        } catch (error: any) {
+        } catch (error: any) => {
             toast({ variant: 'destructive', title: 'Error Inesperado', description: error.message });
         } finally {
             setIsSearching(false);
@@ -438,27 +438,7 @@ export function CreditNoteForm() {
                         <CardHeader>
                             <CardTitle>Datos de Emisión</CardTitle>
                         </CardHeader>
-                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                             {userData?.role === 'Administrador' && (
-                                <div className="space-y-2">
-                                    <Label htmlFor="branch-select">Emitir desde Tienda</Label>
-                                    <Select value={selectedBranchId} onValueChange={setSelectedBranchId} required disabled={isLoading || processingStatus !== 'idle'}>
-                                        <SelectTrigger id="branch-select" className="w-full">
-                                            <SelectValue placeholder="Seleccione una tienda..." />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            )}
-                            <div className="space-y-2">
-                                <Label>Serie y Correlativo</Label>
-                                <div className="flex gap-2">
-                                    <Input value={isLoadingCorrelative ? 'Cargando...' : (creditNoteSerie ? `${creditNoteSeriePrefix}${creditNoteSerie}` : '—')} readOnly className="bg-muted/50"/>
-                                    <Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo ? String(creditNoteCorrelativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
-                                </div>
-                            </div>
+                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                             <div className="space-y-2">
                                 <Label htmlFor="date">Fecha de Emisión</Label>
                                 <Popover>
@@ -470,6 +450,13 @@ export function CreditNoteForm() {
                                     </PopoverTrigger>
                                     <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent>
                                 </Popover>
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Serie y Correlativo</Label>
+                                <div className="flex gap-2">
+                                    <Input value={isLoadingCorrelative ? 'Cargando...' : (creditNoteSerie ? `${creditNoteSeriePrefix}${creditNoteSerie}` : '—')} readOnly className="bg-muted/50"/>
+                                    <Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo ? String(creditNoteCorrelativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                                </div>
                             </div>
                         </CardContent>
                     </Card>
@@ -546,6 +533,19 @@ export function CreditNoteForm() {
                     </Card>
                 </div>
                 <div className="space-y-6">
+                    {userData?.role === 'Administrador' && (
+                         <div className="space-y-2">
+                            <Label htmlFor="branch-select" className="flex items-center gap-2"><Store className="h-4 w-4"/> Emitir desde Tienda</Label>
+                            <Select value={selectedBranchId} onValueChange={setSelectedBranchId} required disabled={isLoading || processingStatus !== 'idle'}>
+                                <SelectTrigger id="branch-select" className="w-full">
+                                    <SelectValue placeholder="Seleccione una tienda..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
                     <Card>
                         <CardHeader><CardTitle>Totales</CardTitle></CardHeader>
                         <CardContent className="space-y-2">
