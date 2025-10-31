@@ -241,24 +241,24 @@ export default function SucursalesPage() {
                 </header>
 
                 <Card key={currentBranch.id} className="shadow-lg">
-                    <CardHeader className="flex flex-row items-center justify-between">
-                        <div>
+                    <CardHeader className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                        <div className="flex-1">
                             <CardTitle className="flex items-center gap-3 text-2xl">
                                 <Building className="h-6 w-6 text-primary" />
                                 <span>{currentBranch.name}</span>
-                                <Badge variant="secondary" className="text-base font-bold py-1 px-3">
-                                    <Hash className="h-4 w-4 mr-2 text-muted-foreground" />
-                                    ID: {currentBranch.id}
-                                </Badge>
                             </CardTitle>
-                            <CardDescription>RUC: {currentBranch.ruc} | {currentBranch.razon_social}</CardDescription>
+                            <CardDescription className="mt-1">RUC: {currentBranch.ruc} | {currentBranch.razon_social}</CardDescription>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 w-full md:w-auto">
+                             <Badge variant="secondary" className="text-base font-bold py-1 px-3">
+                                <Hash className="h-4 w-4 mr-2 text-muted-foreground" />
+                                ID: {currentBranch.id}
+                            </Badge>
                              <Badge variant="outline" className="text-base font-mono tracking-widest py-1 px-3">
                                 <Fingerprint className="h-4 w-4 mr-2 text-muted-foreground" />
                                 {currentBranch.serie_prefijo || 'N/A'}
                             </Badge>
-                            <Button variant="outline" onClick={() => handleEdit(currentBranch)}>
+                            <Button variant="outline" onClick={() => handleEdit(currentBranch)} className="flex-1 md:flex-initial">
                                 <FilePenLine className="h-4 w-4 mr-2" />
                                 Editar
                             </Button>
