@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from "react";
@@ -201,19 +200,19 @@ export default function ProductsPage() {
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
-          <div className="flex items-start justify-between mt-4">
-            <div>
+          <div className="flex flex-col md:flex-row items-start justify-between mt-4 gap-4">
+            <div className="w-full">
               <h1 className="text-3xl font-bold tracking-tight">Catálogo de Productos</h1>
               <p className="text-muted-foreground">Gestiona todos tus productos, precios y stock.</p>
             </div>
-            <div className="flex gap-2">
-                <Button variant="outline" asChild>
+            <div className="flex gap-2 w-full md:w-auto">
+                <Button variant="outline" asChild className="w-full">
                   <Link href="/products/bulk-load">
                     <Upload className="h-4 w-4 mr-2"/>
                     Carga Masiva
                   </Link>
                 </Button>
-                <Button onClick={handleCreate}>
+                <Button onClick={handleCreate} className="w-full">
                     <PlusCircle className="h-4 w-4 mr-2"/>
                     Nuevo Producto
                 </Button>
