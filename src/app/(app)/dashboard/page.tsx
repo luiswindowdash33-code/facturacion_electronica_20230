@@ -117,7 +117,6 @@ export default function DashboardPage() {
                 value={stats.dailyInvoicesCount > 0 ? stats.dailyInvoicesCount.toString() : '-'}
                 note="Facturas, boletas y N.C. de hoy"
                 color="text-blue-600"
-                bgColor="bg-blue-50"
               />
               <StatCard 
                 title="Total de Productos Vendidos Hoy"
@@ -125,7 +124,6 @@ export default function DashboardPage() {
                 value={stats.totalItemsSold > 0 ? stats.totalItemsSold.toString() : '-'}
                 note="Total de unidades de productos"
                 color="text-green-600"
-                bgColor="bg-green-50"
               />
               <StatCard 
                 title="Producto Más Vendido (Hoy)"
@@ -133,7 +131,6 @@ export default function DashboardPage() {
                 value={stats.topProduct}
                 note="Producto con más unidades vendidas"
                 color="text-amber-600"
-                bgColor="bg-amber-50"
               />
               <StatCard 
                 title="Pago Más Usado (Hoy)"
@@ -141,7 +138,6 @@ export default function DashboardPage() {
                 value={stats.topPaymentMethod}
                 note="Método de pago más frecuente"
                 color="text-violet-600"
-                bgColor="bg-violet-50"
               />
             </>
           ) : null}
