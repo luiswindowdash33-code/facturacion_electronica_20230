@@ -9,19 +9,18 @@ interface StatCardProps {
   value: string;
   note: string;
   color?: string;
-  bgColor?: string;
 }
 
-export function StatCard({ title, icon: Icon, value, note, color, bgColor }: StatCardProps) {
+export function StatCard({ title, icon: Icon, value, note, color }: StatCardProps) {
   return (
-    <Card className={cn(bgColor)}>
+    <Card>
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
         <div className="space-y-1">
           <CardTitle className="text-sm font-medium">{title}</CardTitle>
           <div className={cn("text-3xl font-bold", color)}>{value}</div>
         </div>
         <div className="rounded-full bg-background p-3">
-            <Icon className={cn("h-6 w-6", color)} />
+            <Icon className={cn("h-8 w-8", color)} />
         </div>
       </CardHeader>
       <CardContent className="pb-4">
