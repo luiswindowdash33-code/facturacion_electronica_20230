@@ -89,50 +89,52 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                     <p className="text-sm">Pruebe con otros términos de búsqueda.</p>
                 </div>
               ) : (
-                <Table>
-                  <TableHeader className="sticky top-0 bg-muted z-10">
-                    <TableRow>
-                      <TableHead>Descripción</TableHead>
-                      <TableHead className="w-24 text-center">Stock</TableHead>
-                      <TableHead className="w-32 text-right">P. Unitario</TableHead>
-                      <TableHead className="w-32 text-right">P. Caja</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredProducts.map((product) => (
-                      <TableRow 
-                        key={product.id} 
-                        onClick={() => setSelectedProduct(product)}
-                        className={cn("cursor-pointer transition-colors", selectedProduct?.id === product.id && "bg-primary/20 hover:bg-primary/30")}
-                      >
-                        <TableCell className="font-medium">{product.description}</TableCell>
-                        <TableCell className="text-center">{product.stock ?? '-'}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(product.price)}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(product.box_price)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <div className="overflow-x-auto">
+                    <Table>
+                    <TableHeader className="sticky top-0 bg-muted z-10">
+                        <TableRow>
+                        <TableHead>Descripción</TableHead>
+                        <TableHead className="w-24 text-center">Stock</TableHead>
+                        <TableHead className="w-32 text-right">P. Unitario</TableHead>
+                        <TableHead className="w-32 text-right">P. Caja</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {filteredProducts.map((product) => (
+                        <TableRow 
+                            key={product.id} 
+                            onClick={() => setSelectedProduct(product)}
+                            className={cn("cursor-pointer transition-colors", selectedProduct?.id === product.id && "bg-primary/20 hover:bg-primary/30")}
+                        >
+                            <TableCell className="font-medium">{product.description}</TableCell>
+                            <TableCell className="text-center">{product.stock ?? '-'}</TableCell>
+                            <TableCell className="text-right">{formatCurrency(product.price)}</TableCell>
+                            <TableCell className="text-right">{formatCurrency(product.box_price)}</TableCell>
+                        </TableRow>
+                        ))}
+                    </TableBody>
+                    </Table>
+                </div>
               )}
             </div>
           </ScrollArea>
         </div>
-        <div className="p-6 border-t bg-background flex items-center justify-between">
+        <div className="p-6 border-t bg-background flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             {selectedProduct ? (
                 <>
-                    <div>
+                    <div className="text-center md:text-left">
                         <p className="font-bold">{selectedProduct.description}</p>
                         <p className="text-sm text-muted-foreground">
                             Stock: <span className="text-lg font-bold text-amber-600">{selectedProduct.stock ?? '-'}</span>
                         </p>
                     </div>
-                    <div className="flex gap-2">
-                        <Button onClick={() => onProductSelect(selectedProduct, 'unit')}>
+                    <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto">
+                        <Button onClick={() => onProductSelect(selectedProduct, 'unit')} className="w-full">
                             Seleccionar por Unidad ({formatCurrency(selectedProduct.price)})
                         </Button>
                         <Button 
                             variant="secondary"
-                            className="bg-slate-900 text-white hover:bg-slate-700"
+                            className="bg-slate-900 text-white hover:bg-slate-700 w-full"
                             onClick={() => onProductSelect(selectedProduct, 'box')}
                             disabled={!selectedProduct.box_price}
                         >
