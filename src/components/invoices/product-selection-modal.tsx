@@ -93,7 +93,7 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                     <Table>
                     <TableHeader className="sticky top-0 bg-muted z-10">
                         <TableRow>
-                        <TableHead>Descripción</TableHead>
+                        <TableHead className="shrink-0 min-w-[200px]">Descripción</TableHead>
                         <TableHead className="w-24 text-center">Stock</TableHead>
                         <TableHead className="w-32 text-right">P. Unitario</TableHead>
                         <TableHead className="w-32 text-right">P. Caja</TableHead>
