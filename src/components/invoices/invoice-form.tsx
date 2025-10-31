@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { Archive, PlusCircle, Search, Info, CalendarIcon, CheckCircle, Loader2, AlertTriangle, Printer, Receipt, FileText, Store, Code, MessageSquareWarning, ShieldCheck, FileWarning } from "lucide-react";
+import { Archive, PlusCircle, Search, Info, CalendarIcon, CheckCircle, Loader2, AlertTriangle, Printer, Receipt, FileText, Store, Code, MessageSquareWarning, ShieldCheck, FileWarning, AlertCircle as AlertCircleIcon } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -29,6 +29,8 @@ import type { Branch } from '@/app/(app)/empresas/page';
 import { getCorrelative, findClientByDoc, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/(app)/invoices/actions';
 import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
 import { ProductSelectionModal } from './product-selection-modal';
+import { Checkbox } from '../ui/checkbox';
+import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 
 
 interface InvoiceFormProps {
@@ -79,6 +81,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [userData, setUserData] = useState<any>(null);
   const [allBranches, setAllBranches] = useState<Branch[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
+  
+  const [isGenericClient, setIsGenericClient] = useState(false);
   
   const mtoOperGravadas = items.filter(item => item.igv_type.startsWith('Gravado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
   const mtoOperExoneradas = items.filter(item => item.igv_type.startsWith('Exonerado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
@@ -171,6 +175,18 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setPaymentAmounts(newAmounts);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPayments]);
+  
+   useEffect(() => {
+    if (isGenericClient) {
+      setClientDoc('-');
+      setClientName('CLIENTES VARIOS');
+      setClientDocType('0');
+    } else {
+      setClientDoc('');
+      setClientName('');
+      setClientDocType(type === 'factura' ? '6' : '1');
+    }
+  }, [isGenericClient, type]);
 
   const handleFullReset = useCallback(() => {
     setClientName('');
@@ -182,6 +198,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setLastSubmittedInvoice(null);
     setProcessingStatus('idle');
     setConfirmationData(null);
+    setIsGenericClient(false);
     if (userData?.role === 'Administrador') {
         setSelectedBranchId('');
         setCorrelative(null);
@@ -310,6 +327,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     if (!correlative || !serie || !seriePrefix || !branchId) {
         toast({ variant: "destructive", title: "Error", description: "El correlativo o la tienda no se han cargado. Por favor, seleccione una tienda o recargue la página." });
         return;
+    }
+    if (isGenericClient && total > 700) {
+      toast({ variant: "destructive", title: "Validación SUNAT", description: "No se puede emitir a 'Cliente Varios' por un monto mayor a S/ 700.00. Debe identificar al cliente." });
+      return;
     }
     setIsLoading(true);
 
@@ -518,22 +539,46 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           </Card>
           
           <Card>
-            <CardHeader><CardTitle>Datos del Cliente</CardTitle></CardHeader>
+            <CardHeader>
+                <div className="flex justify-between items-center">
+                    <CardTitle>Datos del Cliente</CardTitle>
+                    {type === 'boleta' && (
+                        <div className="flex items-center space-x-2">
+                            <Checkbox 
+                                id="generic-client" 
+                                checked={isGenericClient}
+                                onCheckedChange={(checked) => setIsGenericClient(checked as boolean)}
+                                disabled={isLoading || processingStatus !== 'idle'}
+                            />
+                            <Label htmlFor="generic-client" className="text-sm font-medium">Cliente Varios (Sin Identificar)</Label>
+                        </div>
+                    )}
+                </div>
+            </CardHeader>
             <CardContent>
               <div className="flex flex-col md:flex-row gap-4">
                 <div className="flex-1 space-y-2">
                   <Label htmlFor="client-name">Razón Social / Nombre</Label>
-                  <Input id="client-name" placeholder="Nombre del cliente" value={clientName} onChange={(e) => setClientName(e.target.value)} disabled={isLoading || processingStatus !== 'idle'}/>
+                  <Input id="client-name" placeholder="Nombre del cliente" value={clientName} onChange={(e) => setClientName(e.target.value)} disabled={isLoading || processingStatus !== 'idle' || isGenericClient}/>
                 </div>
                 <div className="flex-1 space-y-2">
                   <Label htmlFor="client-doc">{type === 'factura' ? 'RUC Cliente' : 'DNI Cliente'}</Label>
                   <div className="flex gap-2">
-                    <Input id="client-doc" placeholder="Número de documento" value={clientDoc} onChange={(e) => setClientDoc(e.target.value)} disabled={isLoading || processingStatus !== 'idle'}/>
-                    <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" disabled={isLoading || processingStatus !== 'idle'}><Search className="h-4 w-4" /></Button>
-                    <Button type="button" variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)} disabled={isLoading || processingStatus !== 'idle'}><PlusCircle className="h-4 w-4" /></Button>
+                    <Input id="client-doc" placeholder="Número de documento" value={clientDoc} onChange={(e) => setClientDoc(e.target.value)} disabled={isLoading || processingStatus !== 'idle' || isGenericClient}/>
+                    <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" disabled={isLoading || processingStatus !== 'idle' || isGenericClient}><Search className="h-4 w-4" /></Button>
+                    <Button type="button" variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)} disabled={isLoading || processingStatus !== 'idle' || isGenericClient}><PlusCircle className="h-4 w-4" /></Button>
                   </div>
                 </div>
               </div>
+              {isGenericClient && total > 700 && (
+                <Alert variant="destructive" className="mt-4">
+                    <AlertCircleIcon className="h-4 w-4" />
+                    <AlertTitle>Advertencia</AlertTitle>
+                    <AlertDescription>
+                        Para ventas mayores a S/ 700.00, SUNAT requiere obligatoriamente la identificación del cliente.
+                    </AlertDescription>
+                </Alert>
+              )}
             </CardContent>
           </Card>
 
