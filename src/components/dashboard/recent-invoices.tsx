@@ -14,25 +14,37 @@ import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import { useToast } from '@/hooks/use-toast';
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
-import { InvoiceDialog } from '@/components/invoices/invoice-dialog'; // Importar el nuevo componente
+import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import { cn } from '@/lib/utils';
+import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 async function getInvoicePrintData(invoiceId: number) {
   try {
-    const { data, error } = await supabaseClient
-      .from('FACTURACION_SUNAT')
-      .select('xml_request_base64, sunat_cdr_zip_base64, serie_correlativo')
-      .eq('id', invoiceId)
-      .single();
+    const [invoiceResult, configResult] = await Promise.all([
+        supabaseClient
+            .from('FACTURACION_SUNAT')
+            .select('xml_request_base64, sunat_cdr_zip_base64, serie_correlativo')
+            .eq('id', invoiceId)
+            .single(),
+        getSunatConfig()
+    ]);
+    
+    const { data: invoiceData, error: invoiceError } = invoiceResult;
+    if (invoiceError) throw new Error(`Error al obtener comprobante: ${invoiceError.message}`);
 
-    if (error) {
-      console.error('Error fetching print data:', error);
-      throw error;
-    }
-    return { data };
+    const { data: configData, error: configError } = configResult;
+    if (configError) console.warn("No se pudo cargar la configuración de SUNAT para el logo:", configError);
+
+    return { 
+        data: {
+            ...invoiceData,
+            logo_base64: configData?.logo_base64 || null
+        }
+    };
   } catch (error: any) {
+    console.error('Error fetching print data:', error);
     return { error: `Ocurrió un error en el servidor: ${error.message}` };
   }
 }
@@ -43,7 +55,7 @@ export function RecentInvoices() {
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
   const [ticketData, setTicketData] = useState<{ xml: string | null } | null>(null);
-  const [invoiceData, setInvoiceData] = useState<{ xml: string | null } | null>(null); // Estado para el nuevo modal
+  const [invoicePrintData, setInvoicePrintData] = useState<{ xml: string | null, logo: string | null } | null>(null);
   const [isFetchingPrintData, setIsFetchingPrintData] = useState<number | null>(null);
 
   useEffect(() => {
@@ -62,7 +74,7 @@ export function RecentInvoices() {
 
         let query = supabaseClient
           .from('FACTURACION_SUNAT')
-          .select('id, fecha_emision, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante') // No necesitamos pdf_url
+          .select('id, fecha_emision, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante')
           .order('fecha_emision', { ascending: false })
           .limit(10);
         
@@ -136,7 +148,6 @@ export function RecentInvoices() {
                 toast({ variant: 'destructive', title: 'Error de Descarga', description: 'El contenido del CDR (zip) no está disponible.' });
                 return;
             }
-            // El CDR ya viene como un ZIP en base64, solo hay que decodificarlo y guardarlo.
             const byteCharacters = atob(content);
             const byteNumbers = new Array(byteCharacters.length);
             for (let i = 0; i < byteCharacters.length; i++) {
@@ -161,7 +172,7 @@ export function RecentInvoices() {
       const { data, error } = await getInvoicePrintData(invoiceId);
       if (error) throw new Error(error.toString());
       if (type === 'a4') {
-        setInvoiceData({ xml: data.xml_request_base64 });
+        setInvoicePrintData({ xml: data.xml_request_base64, logo: data.logo_base64 });
       } else {
         setTicketData({ xml: data.xml_request_base64 });
       }
@@ -301,15 +312,14 @@ export function RecentInvoices() {
           xmlBase64={ticketData.xml}
         />
       )}
-      {invoiceData && (
+      {invoicePrintData && (
         <InvoiceDialog
-          isOpen={!!invoiceData}
-          onClose={() => setInvoiceData(null)}
-          xmlBase64={invoiceData.xml}
+          isOpen={!!invoicePrintData}
+          onClose={() => setInvoicePrintData(null)}
+          xmlBase64={invoicePrintData.xml}
+          logoBase64={invoicePrintData.logo}
         />
       )}
     </>
   );
 }
-
-    

@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -10,12 +9,12 @@ import { Loader2, Printer } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import QRCode from 'qrcode';
 import Image from 'next/image';
-import { cn } from '@/lib/utils';
 
 interface InvoiceDialogProps {
   isOpen: boolean;
   onClose: () => void;
   xmlBase64: string | null;
+  logoBase64: string | null;
 }
 
 interface ParsedData {
@@ -69,7 +68,7 @@ interface ParsedData {
   sunatResolution: string;
 }
 
-export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps) {
+export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: InvoiceDialogProps) {
   const { toast } = useToast();
   const [parsedData, setParsedData] = useState<ParsedData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -175,16 +174,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
         const [serie, numero] = (serieCorrelativo || '').split('-');
         const qrData = `${companyRuc}|${tipoDocCod}|${serie}|${numero}|${totalIgv.toFixed(2)}|${totalVenta.toFixed(2)}|${issueDate}|${clientTipoDocCod}|${clientNumDoc}|${digestValue}`;
         
-        const logoBinaryObject = docNode.querySelector("cac\\:AdditionalDocumentReference cbc\\:ID ~ cac\\:Attachment cbc\\:EmbeddedDocumentBinaryObject, AdditionalDocumentReference > Attachment > EmbeddedDocumentBinaryObject");
-        let logoBase64 = null;
-        if (logoBinaryObject) {
-            const mimeCode = logoBinaryObject.getAttribute('mimeCode');
-            const base64Content = logoBinaryObject.textContent?.trim();
-            if (mimeCode && base64Content) {
-                logoBase64 = `data:${mimeCode};base64,${base64Content}`;
-            }
-        }
-        
         const guiaRemisionNode = Array.from(docNode.getElementsByTagName('cac:DespatchDocumentReference')).find(node => getTagValue(node, 'cbc:DocumentTypeCode') === '09');
         const guiaRemision = guiaRemisionNode ? getTagValue(guiaRemisionNode, 'cbc:ID') : null;
 
@@ -253,7 +242,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
     if (isOpen) {
       parseXml();
     }
-  }, [isOpen, xmlBase64, toast]);
+  }, [isOpen, xmlBase64, logoBase64, toast]);
 
     const handlePrint = () => {
         const iframe = document.createElement('iframe');
@@ -345,6 +334,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
     if (!parsedData) return <div className="text-center h-64 flex items-center justify-center"><p>No se pudo cargar la información.</p></div>;
     
     const { company, invoice, client, items, totals, payment } = parsedData;
+    const clientDocLabel = invoice.tipoDocCod === '01' ? 'RUC' : 'DNI';
 
     return (
         <div ref={invoiceRef} className="p-4 bg-white text-black text-xs leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
@@ -380,12 +370,12 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64 }: InvoiceDialogProps
                     <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">DATOS DEL CLIENTE</div>
                     <div className="p-2 grid grid-cols-[auto,1fr] gap-x-2">
                         <span className="font-bold">Razón Social:</span><span>{client.rznSocial}</span>
-                        <span className="font-bold">RUC:</span><span>{client.numDoc}</span>
+                        <span className="font-bold">{clientDocLabel}:</span><span>{client.numDoc}</span>
                         <span className="font-bold">Dirección:</span><span>{client.direccion || '-'}</span>
                     </div>
                 </div>
                 <div className="border border-gray-400 text-xs">
-                     <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">INFORMACIÓN DE LA FACTURA</div>
+                     <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">INFORMACIÓN DEL COMPROBANTE</div>
                      <div className="p-2 grid grid-cols-[auto,1fr] gap-x-2">
                         <span className="font-bold">Fecha Emisión:</span><span>{formatDate(invoice.fechaEmision)}</span>
                         <span className="font-bold">Fecha Vencimiento:</span><span>{formatDate(invoice.fechaVencimiento)}</span>
