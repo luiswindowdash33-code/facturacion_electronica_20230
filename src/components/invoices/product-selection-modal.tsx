@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -90,13 +89,13 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                    <Table>
+                    <Table className="table-fixed">
                     <TableHeader className="sticky top-0 bg-muted z-10">
                         <TableRow>
-                        <TableHead className="shrink-0 min-w-[200px]">Descripción</TableHead>
-                        <TableHead className="w-24 text-center">Stock</TableHead>
-                        <TableHead className="w-32 text-right">P. Unitario</TableHead>
-                        <TableHead className="w-32 text-right">P. Caja</TableHead>
+                        <TableHead>Descripción</TableHead>
+                        <TableHead className="text-center">Stock</TableHead>
+                        <TableHead className="text-right">P. Unitario</TableHead>
+                        <TableHead className="text-right">P. Caja</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
