@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -11,6 +10,14 @@ import { Separator } from '../ui/separator';
 import type { Product } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/page';
 import { PackagePlus } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+
 
 interface ProductFormProps {
     product?: Product | null;
@@ -188,14 +195,34 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
                  <Separator className="md:col-span-2 my-2"/>
 
-                {!isCreating && (
-                    <div className="md:col-span-2">
-                        <Button type="button" variant="outline" className="w-full" onClick={onOpenPackageManager}>
-                            <PackagePlus className="mr-2 h-4 w-4" />
-                            Gestionar Paquetes de Venta (Cajas, Millares, etc.)
-                        </Button>
-                    </div>
-                )}
+                 <div className="md:col-span-2">
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <div className="w-full">
+                                    <Button 
+                                        type="button" 
+                                        variant="default" 
+                                        className={cn(
+                                            "w-full bg-blue-600 hover:bg-blue-700 text-white",
+                                            isCreating && "opacity-50 cursor-not-allowed"
+                                        )} 
+                                        onClick={onOpenPackageManager}
+                                        disabled={isCreating}
+                                    >
+                                        <PackagePlus className="mr-2 h-4 w-4" />
+                                        Gestionar Paquetes de Venta (Cajas, Millares, etc.)
+                                    </Button>
+                                </div>
+                            </TooltipTrigger>
+                            {isCreating && (
+                                <TooltipContent>
+                                    <p>Guarde el producto primero para poder añadirle paquetes.</p>
+                                </TooltipContent>
+                            )}
+                        </Tooltip>
+                    </TooltipProvider>
+                </div>
 
             </div>
             <DialogFooter className="pt-6">
