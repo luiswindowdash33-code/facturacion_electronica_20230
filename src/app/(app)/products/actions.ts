@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
@@ -226,7 +227,7 @@ export async function getProductPackages(productId: number) {
 }
 
 export async function upsertProductPackage(packageData: ProductPackagePayload) {
-    const supabase = createSupabaseServerClient(true); // Usar service_role para la función RPC
+    const supabase = createSupabaseServerClient(true);
     try {
         const { error } = await supabase.rpc('upsert_product_package', {
             p_id: packageData.id,
