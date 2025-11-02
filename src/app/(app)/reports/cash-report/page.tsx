@@ -129,7 +129,7 @@ export default function CashReportPage() {
     const doc = new jsPDF();
     const balance = parseFloat(initialBalance) || 0;
     const ingresosEfectivo = reportSummary.IngresosEfectivo || 0;
-    const salidasEfectivoNC = reportSummary.SalidasEfectivoNC || 0; // Negative value
+    const salidasEfectivoNC = reportSummary.SalidasEfectivoNC || 0;
     const netoEfectivo = ingresosEfectivo + salidasEfectivoNC;
     const otrosIngresos = (reportSummary.Tarjeta || 0) + (reportSummary.Yape || 0) + (reportSummary.Plin || 0);
     const granTotal = netoEfectivo + otrosIngresos;
@@ -214,16 +214,12 @@ export default function CashReportPage() {
         ];
     });
 
-    const totalPagado = ingresosEfectivo + (reportSummary.Tarjeta || 0) + (reportSummary.Yape || 0) + (reportSummary.Plin || 0);
-
     autoTable(doc, {
         startY: finalY,
         head: [['Fecha', 'Hora', 'Documento', 'Cliente', 'Total Factura', 'Desglose de Pago']],
         body: tableBody,
         foot: [
             [{ content: 'Total Ventas Netas:', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/ ${granTotal.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }],
-            [{ content: 'Efectivo Neto:', colSpan: 4, styles: { halign: 'right' } }, { content: `S/ ${netoEfectivo.toFixed(2)}`, styles: { halign: 'right' } }],
-            [{ content: 'Otros Métodos:', colSpan: 4, styles: { halign: 'right' } }, { content: `S/ ${otrosIngresos.toFixed(2)}`, styles: { halign: 'right' } }],
         ],
         theme: 'striped',
         headStyles: { fillColor: [22, 22, 22], textColor: 255, fontSize: 10 },
