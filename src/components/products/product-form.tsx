@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Separator } from '../ui/separator';
 import type { Product } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/page';
+import { PackagePlus } from 'lucide-react';
 
 interface ProductFormProps {
     product?: Product | null;
@@ -18,20 +19,19 @@ interface ProductFormProps {
     branches: Branch[];
     currentUser: any;
     isCreating: boolean;
+    onOpenPackageManager: () => void;
 }
 
-export function ProductForm({ product, onSave, onCancel, branches, currentUser, isCreating }: ProductFormProps) {
+export function ProductForm({ product, onSave, onCancel, branches, currentUser, isCreating, onOpenPackageManager }: ProductFormProps) {
     const [formData, setFormData] = useState({
         code: '',
         description: '',
-        basePrice: '', // <-- NUEVO: Este es el precio SIN IGV (costo + ganancia)
-        price: '', // Este es el precio FINAL CON IGV que se guardará
+        basePrice: '',
+        price: '',
         costo_unitario: '',
         stock_inicial: '',
         igv_type: 'Gravado - Operación Onerosa',
         category: '',
-        box_units: '',
-        box_price: '',
         tienda_id: '',
     });
 
@@ -47,8 +47,6 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 stock_inicial: '',
                 igv_type: product.igv_type || 'Gravado - Operación Onerosa',
                 category: product.category || '',
-                box_units: String(product.box_units || ''),
-                box_price: String(product.box_price || ''),
                 tienda_id: String(product.tienda_id || ''),
             });
         }
@@ -92,8 +90,6 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
             price: parseFloat(formData.price) || 0,
             costo_unitario: formData.costo_unitario ? parseFloat(formData.costo_unitario) : 0,
             stock_inicial: isCreating ? (formData.stock_inicial ? parseInt(formData.stock_inicial, 10) : 0) : undefined,
-            box_units: formData.box_units ? parseInt(formData.box_units, 10) : 0,
-            box_price: formData.box_price ? parseFloat(formData.box_price) : 0,
             tienda_id: Number(finalTiendaId)
         };
         
@@ -192,14 +188,14 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
                  <Separator className="md:col-span-2 my-2"/>
 
-                 <div className="space-y-2">
-                    <Label htmlFor="box_price">Precio por Caja (con IGV)</Label>
-                    <Input id="box_price" type="number" step="0.01" value={formData.box_price} onChange={handleChange} placeholder="0.00" />
-                </div>
-                 <div className="space-y-2">
-                    <Label htmlFor="box_units">Unidades por Caja</Label>
-                    <Input id="box_units" type="number" value={formData.box_units} onChange={handleChange} placeholder="0" />
-                </div>
+                {!isCreating && (
+                    <div className="md:col-span-2">
+                        <Button type="button" variant="outline" className="w-full" onClick={onOpenPackageManager}>
+                            <PackagePlus className="mr-2 h-4 w-4" />
+                            Gestionar Paquetes de Venta (Cajas, Millares, etc.)
+                        </Button>
+                    </div>
+                )}
 
             </div>
             <DialogFooter className="pt-6">

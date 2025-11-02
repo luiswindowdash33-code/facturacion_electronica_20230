@@ -19,15 +19,20 @@ export async function getProducts() {
                 stock,
                 igv_type,
                 category,
-                box_units,
-                box_price,
                 tienda_id,
                 empresas (
                     id,
                     name
+                ),
+                product_packages (
+                    id,
+                    product_id,
+                    name,
+                    unit_amount,
+                    price
                 )
             `)
-            .not('description', 'like', '[INACTIVO]%') // <-- AQUÍ ESTÁ EL CAMBIO
+            .not('description', 'like', '[INACTIVO]%')
             .order('id', { ascending: false });
 
         if (error) {

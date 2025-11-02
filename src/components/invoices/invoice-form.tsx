@@ -24,7 +24,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import Image from 'next/image';
 import { TicketDialog } from './ticket-dialog';
 import { InvoiceDialog } from './invoice-dialog';
-import type { Product } from '@/app/(app)/products/page';
+import type { Product, ProductPackage } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/page';
 import { getCorrelative, findClientByDoc, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/(app)/invoices/actions';
 import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
@@ -278,29 +278,54 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     return () => clearInterval(intervalId);
 }, [lastSubmittedInvoice, processingStatus, userData, selectedBranchId, tipoDocCod, seriePrefix]);
 
-  
-  const handleProductSelect = (product: Product, selectionType: 'unit' | 'box') => {
+  const handleProductSelect = (product: Product, selection: 'unit' | ProductPackage) => {
     if (processingStatus !== 'idle') handleFullReset();
-    let salePriceWithoutTax: number, quantity: number, description = product.description;
-    if (selectionType === 'box' && product.box_price !== null && product.box_units !== null) {
-      salePriceWithoutTax = product.box_price / 1.18;
-      quantity = product.box_units;
-      description = `${product.description} (CAJA X ${product.box_units})`;
+
+    let salePriceWithoutTax: number;
+    let quantity: number;
+    let description: string;
+    let baseUnitIgvType: string = product.igv_type;
+    let finalPrice: number;
+
+    if (selection === 'unit') {
+        finalPrice = product.price;
+        quantity = 1;
+        description = product.description;
     } else {
-      salePriceWithoutTax = product.price / 1.18;
-      quantity = 1;
+        finalPrice = selection.price;
+        quantity = selection.unit_amount;
+        description = `${product.description} (Paquete: ${selection.name})`;
     }
-    const newItem: InvoiceItem = { id: `${product.id}_${Date.now()}`, code: product.code, description: description, quantity: quantity, unitPrice: salePriceWithoutTax, igv_type: product.igv_type };
-    const existingItemIndex = items.findIndex(item => item.code === newItem.code && item.unitPrice === newItem.unitPrice);
+    
+    salePriceWithoutTax = baseUnitIgvType.startsWith('Gravado') ? finalPrice / 1.18 : finalPrice;
+    
+    // Si la venta es por paquete, el precio unitario del item es el del paquete dividido entre sus unidades
+    const unitPriceForItem = salePriceWithoutTax / (selection === 'unit' ? 1 : selection.unit_amount);
+
+    const newItem: InvoiceItem = { 
+        id: `${product.id}_${selection === 'unit' ? 'unit' : selection.id}_${Date.now()}`, 
+        code: product.code, 
+        description: description, 
+        quantity: quantity, 
+        unitPrice: unitPriceForItem, // Precio base sin IGV
+        igv_type: baseUnitIgvType,
+        isPackage: selection !== 'unit'
+    };
+
+    // Si el item ya es un paquete, no se agrupa. Si es unidad, sí.
+    const isPackage = newItem.isPackage;
+    const existingItemIndex = isPackage ? -1 : items.findIndex(item => item.code === newItem.code && !item.isPackage);
+
     if (existingItemIndex > -1) {
-      setItems(prevItems => {
-        const newItems = [...prevItems];
-        newItems[existingItemIndex].quantity += newItem.quantity;
-        return newItems;
-      });
+        setItems(prevItems => {
+            const newItems = [...prevItems];
+            newItems[existingItemIndex].quantity += newItem.quantity;
+            return newItems;
+        });
     } else {
-      setItems(prevItems => [...prevItems, newItem]);
+        setItems(prevItems => [...prevItems, newItem]);
     }
+
     setIsProductModalOpen(false);
   };
   
@@ -708,7 +733,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       )}
       
       {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
-      {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
+      {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={null}/>)}
     </>
   );
 }

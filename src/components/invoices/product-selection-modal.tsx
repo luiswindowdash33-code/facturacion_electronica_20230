@@ -7,15 +7,16 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Loader2, PackageSearch } from 'lucide-react';
-import { getProducts } from '@/app/(app)/products/queries'; // <-- CAMBIO: Importar desde el nuevo archivo
-import type { Product } from '@/app/(app)/products/page';
+import { getProducts } from '@/app/(app)/products/queries';
+import type { Product, ProductPackage } from '@/app/(app)/products/page';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { Badge } from '../ui/badge';
 
 interface ProductSelectionModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onProductSelect: (product: Product, type: 'unit' | 'box') => void;
+  onProductSelect: (product: Product, type: 'unit' | ProductPackage) => void;
 }
 
 export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: ProductSelectionModalProps) {
@@ -64,7 +65,7 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
         <DialogHeader className="p-6 pb-4">
           <DialogTitle>Seleccionar Producto</DialogTitle>
           <DialogDescription>
-            Busque un producto y selecciónelo por unidad o por caja para añadirlo a la venta.
+            Busque un producto y selecciónelo por unidad o por cualquiera de sus paquetes de venta definidos.
           </DialogDescription>
         </DialogHeader>
         <div className="px-6 pb-4">
@@ -95,7 +96,7 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                         <TableHead>Descripción</TableHead>
                         <TableHead className="text-center">Stock</TableHead>
                         <TableHead className="text-right">P. Unitario</TableHead>
-                        <TableHead className="text-right">P. Caja</TableHead>
+                        <TableHead>Paquetes Disponibles</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -108,7 +109,13 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                             <TableCell className="font-medium">{product.description}</TableCell>
                             <TableCell className="text-center">{product.stock ?? '-'}</TableCell>
                             <TableCell className="text-right">{formatCurrency(product.price)}</TableCell>
-                            <TableCell className="text-right">{formatCurrency(product.box_price)}</TableCell>
+                            <TableCell>
+                                <div className="flex flex-wrap gap-1">
+                                    {product.product_packages.map(pkg => (
+                                        <Badge key={pkg.id} variant="secondary">{pkg.name} x{pkg.unit_amount}</Badge>
+                                    ))}
+                                </div>
+                            </TableCell>
                         </TableRow>
                         ))}
                     </TableBody>
@@ -129,16 +136,18 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                     </div>
                     <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto">
                         <Button onClick={() => onProductSelect(selectedProduct, 'unit')} className="w-full">
-                            Seleccionar por Unidad ({formatCurrency(selectedProduct.price)})
+                            Por Unidad ({formatCurrency(selectedProduct.price)})
                         </Button>
-                        <Button 
-                            variant="secondary"
-                            className="bg-slate-900 text-white hover:bg-slate-700 w-full"
-                            onClick={() => onProductSelect(selectedProduct, 'box')}
-                            disabled={!selectedProduct.box_price}
-                        >
-                            Seleccionar por Caja ({formatCurrency(selectedProduct.box_price)})
-                        </Button>
+                        {selectedProduct.product_packages.map(pkg => (
+                            <Button 
+                                key={pkg.id}
+                                variant="secondary"
+                                className="bg-slate-900 text-white hover:bg-slate-700 w-full"
+                                onClick={() => onProductSelect(selectedProduct, pkg)}
+                            >
+                                Por {pkg.name} ({formatCurrency(pkg.price)})
+                            </Button>
+                        ))}
                     </div>
                 </>
             ) : (

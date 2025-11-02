@@ -12,6 +12,7 @@ export interface InvoiceItem {
     quantity: number;
     unitPrice: number; // WITHOUT IGV
     igv_type: string;
+    isPackage?: boolean;
 }
 
 interface InvoiceItemsTableProps {
@@ -48,6 +49,10 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                     const totalLineWithTax = isGravado 
                         ? item.quantity * item.unitPrice * 1.18 
                         : item.quantity * item.unitPrice;
+                    
+                    const unitPriceWithTax = isGravado
+                        ? item.unitPrice * 1.18
+                        : item.unitPrice;
 
                     return (
                         <TableRow key={item.id}>
@@ -57,12 +62,13 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                                     value={item.quantity}
                                     onChange={(e) => handleQuantityChange(item.id, e.target.value)}
                                     className="h-8 w-full min-w-[70px] text-center"
+                                    readOnly={item.isPackage}
                                 />
                             </TableCell>
                             <TableCell className="py-1">{item.code}</TableCell>
                             <TableCell className="py-1">{item.description}</TableCell>
                             <TableCell className="py-1 text-right">
-                                {formatCurrency(item.unitPrice)}
+                                {formatCurrency(unitPriceWithTax)}
                             </TableCell>
                             <TableCell className="py-1 text-right font-medium">{formatCurrency(totalLineWithTax)}</TableCell>
                             <TableCell className="py-1 text-center">

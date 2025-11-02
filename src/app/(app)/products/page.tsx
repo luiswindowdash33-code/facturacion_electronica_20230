@@ -18,9 +18,18 @@ import type { Branch } from "../empresas/page";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { ProductPackagesModal } from "@/components/products/product-packages-modal";
 
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
+
+export type ProductPackage = {
+  id: number;
+  product_id: number;
+  name: string;
+  unit_amount: number;
+  price: number;
+};
 
 export type Product = {
   id: number;
@@ -31,13 +40,12 @@ export type Product = {
   stock: number | null;
   igv_type: string;
   category: string | null;
-  box_units: number | null;
-  box_price: number | null;
   tienda_id: number | null;
   empresas: {
     id: number;
     name: string;
   } | null;
+  product_packages: ProductPackage[];
 };
 
 const BRANCH_COLORS = [
@@ -60,6 +68,7 @@ export default function ProductsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPurchaseModalOpen, setIsPurchaseModalOpen] = useState(false);
   const [isCorrectionModalOpen, setIsCorrectionModalOpen] = useState(false);
+  const [isPackagesModalOpen, setIsPackagesModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [currentUser, setCurrentUser] = useState<any>(null);
@@ -125,6 +134,11 @@ export default function ProductsPage() {
   const handleOpenCorrectionModal = (product: Product) => {
     setSelectedProduct(product);
     setIsCorrectionModalOpen(true);
+  };
+
+  const handleOpenPackagesModal = (product: Product) => {
+    setSelectedProduct(product);
+    setIsPackagesModalOpen(true);
   };
 
   const handleSave = async (formData: any) => {
@@ -344,6 +358,7 @@ export default function ProductsPage() {
             branches={branches}
             currentUser={currentUser}
             isCreating={isCreating}
+            onOpenPackageManager={() => handleOpenPackagesModal(selectedProduct!)}
            />
         </DialogContent>
       </Dialog>
@@ -379,6 +394,15 @@ export default function ProductsPage() {
            />
         </DialogContent>
       </Dialog>
+      
+      {selectedProduct && (
+        <ProductPackagesModal
+            isOpen={isPackagesModalOpen}
+            onClose={() => setIsPackagesModalOpen(false)}
+            product={selectedProduct}
+            onPackagesUpdate={refreshData}
+        />
+      )}
     </>
   );
 }
