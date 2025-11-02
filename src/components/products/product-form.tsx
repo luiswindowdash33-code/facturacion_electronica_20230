@@ -34,7 +34,7 @@ const sunatUnits = [
 
 interface ProductFormProps {
     product?: Product | null;
-    onSave: (data: any) => void;
+    onSave: (data: any, isCreating?: boolean) => Promise<boolean>;
     onCancel: () => void;
     branches: Branch[];
     currentUser: any;
@@ -43,6 +43,7 @@ interface ProductFormProps {
 }
 
 export function ProductForm({ product, onSave, onCancel, branches, currentUser, isCreating, onOpenPackageManager }: ProductFormProps) {
+    const [isProductCreated, setIsProductCreated] = useState(!isCreating);
     const [formData, setFormData] = useState({
         code: '',
         description: '',
@@ -51,7 +52,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
         costo_unitario: '',
         stock_inicial: '',
         igv_type: 'Gravado - Operación Onerosa',
-        unit_code: 'NIU', // Campo para la unidad de medida
+        unit_code: 'NIU',
         category: '',
         tienda_id: '',
     });
@@ -67,12 +68,11 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 costo_unitario: String(product.costo_unitario || ''),
                 stock_inicial: '',
                 igv_type: product.igv_type || 'Gravado - Operación Onerosa',
-                unit_code: (product as any).unit_code || 'NIU',
+                unit_code: 'NIU',
                 category: product.category || '',
                 tienda_id: String(product.tienda_id || ''),
             });
         } else {
-            // Reset for new product
              setFormData({
                 code: '',
                 description: '',
@@ -109,9 +109,9 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
         setFormData(prev => ({ ...prev, [id]: value }));
     };
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleFormSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-
+        
         const finalTiendaId = currentUser?.role === 'Administrador' 
             ? formData.tienda_id 
             : String(currentUser?.tienda_id || '');
@@ -120,11 +120,8 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
             alert('Error: La tienda no está asignada. Contacte al administrador.');
             return;
         }
-        
-        // El campo `unit_code` se mantiene en el estado del formulario pero
-        // no lo enviamos al servidor, ya que la tabla no tiene esa columna.
-        // Se usará en el futuro si se decide añadir la columna.
-        const { basePrice, ...payload } = formData;
+
+        const { basePrice, unit_code, ...payload } = formData;
         
         const finalPayload = {
             ...payload,
@@ -138,11 +135,14 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
             delete (finalPayload as any).stock_inicial;
         }
 
-        onSave(finalPayload);
+        const success = await onSave(finalPayload, isCreating);
+        if (isCreating && success) {
+            setIsProductCreated(true);
+        }
     };
 
     return (
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleFormSubmit}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3 py-4 max-h-[70vh] overflow-y-auto px-1">
                 
                 {currentUser?.role === 'Administrador' && (
@@ -152,6 +152,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                             value={formData.tienda_id} 
                             onValueChange={(value) => handleSelectChange('tienda_id', value)} 
                             required
+                            disabled={isProductCreated && isCreating}
                         >
                             <SelectTrigger id="tienda_id">
                                 <SelectValue placeholder="Seleccionar tienda..." />
@@ -167,20 +168,20 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
                 <div className="space-y-2">
                     <Label htmlFor="code">Código</Label>
-                    <Input id="code" value={formData.code} onChange={handleChange} placeholder="Código del producto" required />
+                    <Input id="code" value={formData.code} onChange={handleChange} placeholder="Código del producto" required disabled={isProductCreated && isCreating} />
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="category">Categoría</Label>
-                    <Input id="category" value={formData.category} onChange={handleChange} placeholder="Ej: Bebidas, Abarrotes" />
+                    <Input id="category" value={formData.category} onChange={handleChange} placeholder="Ej: Bebidas, Abarrotes" disabled={isProductCreated && isCreating}/>
                 </div>
                 <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="description">Descripción</Label>
-                    <Input id="description" value={formData.description} onChange={handleChange} placeholder="Nombre del producto" required />
+                    <Input id="description" value={formData.description} onChange={handleChange} placeholder="Nombre del producto" required disabled={isProductCreated && isCreating}/>
                 </div>
                 
                  <div className="space-y-2">
                     <Label htmlFor="unit_code">Unidad de Medida (SUNAT)</Label>
-                    <Select value={formData.unit_code} onValueChange={(value) => handleSelectChange('unit_code', value)}>
+                    <Select value={formData.unit_code} onValueChange={(value) => handleSelectChange('unit_code', value)} disabled={isProductCreated && isCreating}>
                         <SelectTrigger id="unit_code"><SelectValue /></SelectTrigger>
                         <SelectContent>
                             {sunatUnits.map(unit => (
@@ -194,7 +195,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
                 <div className="space-y-2">
                     <Label htmlFor="igv_type">Tipo de Afectación IGV</Label>
-                    <Select value={formData.igv_type} onValueChange={(value) => handleSelectChange('igv_type', value)}>
+                    <Select value={formData.igv_type} onValueChange={(value) => handleSelectChange('igv_type', value)} disabled={isProductCreated && isCreating}>
                         <SelectTrigger id="igv_type"><SelectValue /></SelectTrigger>
                         <SelectContent>
                             <SelectItem value="Gravado - Operación Onerosa">Gravado</SelectItem>
@@ -208,34 +209,33 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
                  <div className="space-y-2">
                     <Label htmlFor="basePrice">Precio Base (Sin IGV)</Label>
-                    <Input id="basePrice" type="number" step="0.01" value={formData.basePrice} onChange={handleBasePriceChange} placeholder="0.00" required />
+                    <Input id="basePrice" type="number" step="0.01" value={formData.basePrice} onChange={handleBasePriceChange} placeholder="0.00" required disabled={isProductCreated && isCreating}/>
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="price">Precio Final (Con IGV)</Label>
                     <Input id="price" type="number" value={formData.price} readOnly placeholder="Se calcula solo" className="bg-muted/50 font-bold" />
                 </div>
 
-                {isCreating ? (
-                    <>
-                        <div className="space-y-2">
-                            <Label htmlFor="costo_unitario">Costo Unitario (sin IGV)</Label>
-                            <Input id="costo_unitario" type="number" step="0.01" value={formData.costo_unitario} onChange={handleChange} placeholder="0.00" />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="stock_inicial">Stock Inicial</Label>
-                            <Input id="stock_inicial" type="number" value={formData.stock_inicial} onChange={handleChange} placeholder="0" />
-                        </div>
-                    </>
-                ) : (
-                    <>
-                        <div className="space-y-2">
-                            <Label htmlFor="costo_unitario">Costo Unitario (sin IGV)</Label>
-                            <Input id="costo_unitario" type="number" step="0.01" value={formData.costo_unitario} onChange={handleChange} placeholder="0.00" />
-                        </div>
-                        <div className="space-y-2">
-                            <p className="text-sm font-medium text-muted-foreground mt-6">El stock se modifica a través de compras o ajustes.</p>
-                        </div>
-                    </>
+                <div className="space-y-2">
+                    <Label htmlFor="costo_unitario">Costo Unitario (sin IGV)</Label>
+                    <Input id="costo_unitario" type="number" step="0.01" value={formData.costo_unitario} onChange={handleChange} placeholder="0.00" disabled={isProductCreated && isCreating}/>
+                </div>
+
+                <div className="space-y-2">
+                    <Label htmlFor="stock_inicial">Stock Inicial</Label>
+                    <Input id="stock_inicial" type="number" value={formData.stock_inicial} onChange={handleChange} placeholder="0" disabled={!isCreating || isProductCreated}/>
+                </div>
+
+                {isCreating && !isProductCreated && (
+                    <div className="md:col-span-2">
+                        <Button type="submit" className="w-full">Registrar Producto</Button>
+                    </div>
+                )}
+                
+                {isCreating && (
+                    <p className="text-xs text-muted-foreground md:col-span-2">
+                        El stock solo se puede definir al crear. Para modificarlo después, use las acciones de "Compra" o "Ajuste" desde el catálogo.
+                    </p>
                 )}
 
 
@@ -248,20 +248,16 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                                 <div className="w-full">
                                     <Button 
                                         type="button" 
-                                        variant="default" 
-                                        className={cn(
-                                            "w-full bg-blue-600 hover:bg-blue-700 text-white",
-                                            isCreating && "opacity-50 cursor-not-allowed"
-                                        )} 
+                                        className="w-full bg-blue-600 hover:bg-blue-700 text-white" 
                                         onClick={onOpenPackageManager}
-                                        disabled={isCreating}
+                                        disabled={!isProductCreated}
                                     >
                                         <PackagePlus className="mr-2 h-4 w-4" />
                                         Gestionar Paquetes de Venta (Cajas, Millares, etc.)
                                     </Button>
                                 </div>
                             </TooltipTrigger>
-                            {isCreating && (
+                            {!isProductCreated && (
                                 <TooltipContent>
                                     <p>Guarde el producto primero para poder añadirle paquetes.</p>
                                 </TooltipContent>
@@ -272,8 +268,14 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
             </div>
             <DialogFooter className="pt-6">
-                <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>
-                <Button type="submit">Guardar</Button>
+                {!isCreating ? (
+                    <>
+                        <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>
+                        <Button type="submit">Guardar Cambios</Button>
+                    </>
+                ) : (
+                    <Button type="button" variant="outline" onClick={onCancel}>Cerrar</Button>
+                )}
             </DialogFooter>
         </form>
     );

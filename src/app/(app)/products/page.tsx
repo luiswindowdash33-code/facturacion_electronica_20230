@@ -141,20 +141,26 @@ export default function ProductsPage() {
     setIsPackagesModalOpen(true);
   };
 
-  const handleSave = async (formData: any) => {
+  const handleSave = async (formData: any, isCreatingFlag?: boolean): Promise<boolean> => {
     let result;
-    if (isCreating) {
+    const isActuallyCreating = isCreatingFlag ?? isCreating;
+    
+    if (isActuallyCreating) {
         result = await createManualProduct(formData);
     } else {
         result = await updateProduct(selectedProduct!.id, formData);
     }
     
     if (result.error) {
-      toast({ variant: 'destructive', title: `Error al ${isCreating ? 'crear' : 'actualizar'}`, description: result.error });
+      toast({ variant: 'destructive', title: `Error al ${isActuallyCreating ? 'crear' : 'actualizar'}`, description: result.error });
+      return false;
     } else {
-      toast({ title: 'Éxito', description: `Producto ${isCreating ? 'creado' : 'actualizado'} correctamente.` });
-      setIsModalOpen(false);
+      toast({ title: 'Éxito', description: `Producto ${isActuallyCreating ? 'creado' : 'actualizado'} correctamente.` });
       await refreshData();
+      if (!isActuallyCreating) {
+        setIsModalOpen(false);
+      }
+      return true;
     }
   };
 
@@ -345,7 +351,7 @@ export default function ProductsPage() {
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{isCreating ? 'Nuevo Producto Manual' : 'Editar Producto'}</DialogTitle>
+            <DialogTitle>{isCreating ? 'Nuevo Producto' : 'Editar Producto'}</DialogTitle>
             <DialogDescription>
                 {isCreating ? 'Añade un nuevo producto y su stock inicial.' : 'Modifica la información del producto seleccionado.'}
             </DialogDescription>
@@ -358,7 +364,18 @@ export default function ProductsPage() {
             branches={branches}
             currentUser={currentUser}
             isCreating={isCreating}
-            onOpenPackageManager={() => handleOpenPackagesModal(selectedProduct!)}
+            onOpenPackageManager={() => {
+                if (selectedProduct) {
+                    handleOpenPackagesModal(selectedProduct);
+                } else {
+                    // Logic to find the newly created product to open its packages
+                    const latestProduct = allProducts.sort((a, b) => b.id - a.id)[0];
+                    if (latestProduct) {
+                        setSelectedProduct(latestProduct);
+                        handleOpenPackagesModal(latestProduct);
+                    }
+                }
+            }}
            />
         </DialogContent>
       </Dialog>
