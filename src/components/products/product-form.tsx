@@ -18,6 +18,19 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 
+const sunatUnits = [
+    { code: "NIU", description: "Unidad (Bienes)" },
+    { code: "KGM", description: "Kilogramo" },
+    { code: "LTR", description: "Litro" },
+    { code: "GLL", "description": "Galón" },
+    { code: "TNE", "description": "Tonelada" },
+    { code: "MTR", "description": "Metro" },
+    { code: "M2", "description": "Metro Cuadrado" },
+    { code: "M3", "description": "Metro Cúbico" },
+    { code: "HUR", "description": "Hora (Servicios)" },
+    { code: "DAY", "description": "Día (Servicios)" },
+];
+
 
 interface ProductFormProps {
     product?: Product | null;
@@ -38,6 +51,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
         costo_unitario: '',
         stock_inicial: '',
         igv_type: 'Gravado - Operación Onerosa',
+        unit_code: 'NIU', // Campo para la unidad de medida
         category: '',
         tienda_id: '',
     });
@@ -53,8 +67,23 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 costo_unitario: String(product.costo_unitario || ''),
                 stock_inicial: '',
                 igv_type: product.igv_type || 'Gravado - Operación Onerosa',
+                unit_code: (product as any).unit_code || 'NIU',
                 category: product.category || '',
                 tienda_id: String(product.tienda_id || ''),
+            });
+        } else {
+            // Reset for new product
+             setFormData({
+                code: '',
+                description: '',
+                basePrice: '',
+                price: '',
+                costo_unitario: '',
+                stock_inicial: '',
+                igv_type: 'Gravado - Operación Onerosa',
+                unit_code: 'NIU',
+                category: '',
+                tienda_id: '',
             });
         }
     }, [product]);
@@ -91,21 +120,25 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
             alert('Error: La tienda no está asignada. Contacte al administrador.');
             return;
         }
-
-        const payload = {
-            ...formData,
+        
+        // El campo `unit_code` se mantiene en el estado del formulario pero
+        // no lo enviamos al servidor, ya que la tabla no tiene esa columna.
+        // Se usará en el futuro si se decide añadir la columna.
+        const { basePrice, ...payload } = formData;
+        
+        const finalPayload = {
+            ...payload,
             price: parseFloat(formData.price) || 0,
-            costo_unitario: formData.costo_unitario ? parseFloat(formData.costo_unitario) : 0,
+            costo_unitario: formData.costo_unitario ? parseFloat(formData.costo_unitario) : null,
             stock_inicial: isCreating ? (formData.stock_inicial ? parseInt(formData.stock_inicial, 10) : 0) : undefined,
             tienda_id: Number(finalTiendaId)
         };
-        
-        delete (payload as any).basePrice;
+
         if (!isCreating) {
-            delete (payload as any).stock_inicial;
+            delete (finalPayload as any).stock_inicial;
         }
 
-        onSave(payload);
+        onSave(finalPayload);
     };
 
     return (
@@ -144,21 +177,25 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                     <Label htmlFor="description">Descripción</Label>
                     <Input id="description" value={formData.description} onChange={handleChange} placeholder="Nombre del producto" required />
                 </div>
+                
+                 <div className="space-y-2">
+                    <Label htmlFor="unit_code">Unidad de Medida (SUNAT)</Label>
+                    <Select value={formData.unit_code} onValueChange={(value) => handleSelectChange('unit_code', value)}>
+                        <SelectTrigger id="unit_code"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            {sunatUnits.map(unit => (
+                                <SelectItem key={unit.code} value={unit.code}>
+                                    {unit.description} ({unit.code})
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
 
                 <div className="space-y-2">
-                    <Label htmlFor="basePrice">Precio Base (Sin IGV)</Label>
-                    <Input id="basePrice" type="number" step="0.01" value={formData.basePrice} onChange={handleBasePriceChange} placeholder="0.00" required />
-                </div>
-                 <div className="space-y-2">
-                    <Label htmlFor="price">Precio Final (Con IGV)</Label>
-                    <Input id="price" type="number" value={formData.price} readOnly placeholder="Se calcula solo" className="bg-muted/50 font-bold" />
-                </div>
-                <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="igv_type">Tipo de Afectación IGV</Label>
                     <Select value={formData.igv_type} onValueChange={(value) => handleSelectChange('igv_type', value)}>
-                        <SelectTrigger id="igv_type">
-                            <SelectValue />
-                        </SelectTrigger>
+                        <SelectTrigger id="igv_type"><SelectValue /></SelectTrigger>
                         <SelectContent>
                             <SelectItem value="Gravado - Operación Onerosa">Gravado</SelectItem>
                             <SelectItem value="Exonerado - Operación Onerosa">Exonerado</SelectItem>
@@ -166,8 +203,17 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                         </SelectContent>
                     </Select>
                 </div>
-                
+
                 <Separator className="md:col-span-2 my-2"/>
+
+                 <div className="space-y-2">
+                    <Label htmlFor="basePrice">Precio Base (Sin IGV)</Label>
+                    <Input id="basePrice" type="number" step="0.01" value={formData.basePrice} onChange={handleBasePriceChange} placeholder="0.00" required />
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="price">Precio Final (Con IGV)</Label>
+                    <Input id="price" type="number" value={formData.price} readOnly placeholder="Se calcula solo" className="bg-muted/50 font-bold" />
+                </div>
 
                 {isCreating ? (
                     <>
