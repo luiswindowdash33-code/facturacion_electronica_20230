@@ -226,14 +226,20 @@ export async function getProductPackages(productId: number) {
 }
 
 export async function upsertProductPackage(packageData: ProductPackagePayload) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true); // Usar service_role para la función RPC
     try {
-        const { id, ...dataToSave } = packageData;
-        const { error } = await supabase.from('product_packages').upsert(packageData);
+        const { error } = await supabase.rpc('upsert_product_package', {
+            p_id: packageData.id,
+            p_product_id: packageData.product_id,
+            p_name: packageData.name,
+            p_unit_amount: packageData.unit_amount,
+            p_price: packageData.price
+        });
         if (error) throw error;
         revalidatePath('/products');
         return { success: true };
     } catch (error: any) {
+        console.error('Error al guardar el paquete vía RPC:', error);
         return { error: `Error al guardar el paquete: ${error.message}` };
     }
 }
