@@ -163,11 +163,20 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         const issueTime = getTagValue(docNode, 'cbc:IssueTime');
         
         const digestValue = getTagValue(docNode.querySelector('ds\\:DigestValue, DigestValue'), 'ds:DigestValue');
+
+        // --- INICIO DE CAMBIO ---
+        // Leer los totales directamente del XML, no recalcularlos.
+        const taxTotalNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
+        const legalMonetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0];
+
+        const totalIgv = parseFloat(getTagValue(taxTotalNode, 'cbc:TaxAmount') || '0');
+        const totalVenta = parseFloat(getTagValue(legalMonetaryTotalNode, 'cbc:PayableAmount') || '0');
         
-        const totalGravada = parseFloat(getTagValue(docNode.getElementsByTagName('cac:TaxTotal')[0]?.getElementsByTagName('cac:TaxSubtotal')[0], 'cbc:TaxableAmount') || '0');
-        const totalIgv = parseFloat(getTagValue(docNode.getElementsByTagName('cac:TaxTotal')[0], 'cbc:TaxAmount') || '0');
-        const totalVenta = parseFloat(getTagValue(docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0], 'cbc:PayableAmount') || '0');
-        
+        // El subtotal (gravada) lo tomamos del nodo LineExtensionAmount del total general.
+        // Esto es más fiable que el TaxableAmount que puede estar dentro de un subtotal de impuestos.
+        const totalGravada = parseFloat(getTagValue(legalMonetaryTotalNode, 'cbc:LineExtensionAmount') || '0');
+        // --- FIN DE CAMBIO ---
+
         const leyendaNode = Array.from(docNode.getElementsByTagName('cbc:Note')).find(node => getAttributeValue(node, 'languageLocaleID') === '1000');
         const leyenda = leyendaNode?.textContent?.trim() || '';
 
