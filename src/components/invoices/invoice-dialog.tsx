@@ -167,14 +167,21 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
         // Leer los totales directamente del XML
         const taxTotalNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
-        const legalMonetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0];
+        let legalMonetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0];
+        if (!legalMonetaryTotalNode && isCreditNote) {
+            legalMonetaryTotalNode = docNode.getElementsByTagName('cac:RequestedMonetaryTotal')[0];
+        }
+
+        if (!taxTotalNode || !legalMonetaryTotalNode) {
+            throw new Error('Nodos de totales no encontrados en el XML.');
+        }
 
         const totalIgv = parseFloat(getTagValue(taxTotalNode, 'cbc:TaxAmount') || '0');
         const totalVenta = parseFloat(getTagValue(legalMonetaryTotalNode, 'cbc:PayableAmount') || '0');
         
         let totalGravada;
         if(isCreditNote) {
-            const taxSubtotalNode = totalTaxNode?.getElementsByTagName('cac:TaxSubtotal')[0];
+            const taxSubtotalNode = taxTotalNode?.getElementsByTagName('cac:TaxSubtotal')[0];
             totalGravada = parseFloat(taxSubtotalNode ? getTagValue(taxSubtotalNode, 'cbc:TaxableAmount') : '0');
         } else {
             totalGravada = parseFloat(getTagValue(legalMonetaryTotalNode, 'cbc:LineExtensionAmount') || '0');
@@ -356,6 +363,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
     
     const { company, invoice, client, items, totals, payment } = parsedData;
     const clientDocLabel = invoice.tipoDocCod === '01' ? 'RUC' : 'DNI';
+    const isCreditNote = invoice.tipoDoc.includes('NOTA DE CRÉDITO');
 
     return (
         <div ref={invoiceRef} className="p-4 bg-white text-black text-xs leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
@@ -386,7 +394,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                 </div>
             </div>
 
-            {invoice.docAfectado && (
+            {isCreditNote && invoice.docAfectado && (
               <div className="mt-4 grid grid-cols-1 gap-4">
                 <div className="border border-gray-400 text-xs">
                   <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">INFORMACIÓN DE LA NOTA DE CRÉDITO</div>
