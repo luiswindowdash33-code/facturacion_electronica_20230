@@ -39,6 +39,7 @@ interface ParsedData {
     tipoDocCod: string;
     digestValue: string;
     docAfectado?: string;
+    motivoEmision?: string;
     ruc: string;
   };
   client: {
@@ -164,18 +165,20 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         
         const digestValue = getTagValue(docNode.querySelector('ds\\:DigestValue, DigestValue'), 'ds:DigestValue');
 
-        // --- INICIO DE CAMBIO ---
-        // Leer los totales directamente del XML, no recalcularlos.
+        // Leer los totales directamente del XML
         const taxTotalNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
         const legalMonetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0];
 
         const totalIgv = parseFloat(getTagValue(taxTotalNode, 'cbc:TaxAmount') || '0');
         const totalVenta = parseFloat(getTagValue(legalMonetaryTotalNode, 'cbc:PayableAmount') || '0');
         
-        // El subtotal (gravada) lo tomamos del nodo LineExtensionAmount del total general.
-        // Esto es más fiable que el TaxableAmount que puede estar dentro de un subtotal de impuestos.
-        const totalGravada = parseFloat(getTagValue(legalMonetaryTotalNode, 'cbc:LineExtensionAmount') || '0');
-        // --- FIN DE CAMBIO ---
+        let totalGravada;
+        if(isCreditNote) {
+            const taxSubtotalNode = totalTaxNode?.getElementsByTagName('cac:TaxSubtotal')[0];
+            totalGravada = parseFloat(taxSubtotalNode ? getTagValue(taxSubtotalNode, 'cbc:TaxableAmount') : '0');
+        } else {
+            totalGravada = parseFloat(getTagValue(legalMonetaryTotalNode, 'cbc:LineExtensionAmount') || '0');
+        }
 
         const leyendaNode = Array.from(docNode.getElementsByTagName('cbc:Note')).find(node => getAttributeValue(node, 'languageLocaleID') === '1000');
         const leyenda = leyendaNode?.textContent?.trim() || '';
@@ -185,6 +188,14 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         
         const guiaRemisionNode = Array.from(docNode.getElementsByTagName('cac:DespatchDocumentReference')).find(node => getTagValue(node, 'cbc:DocumentTypeCode') === '09');
         const guiaRemision = guiaRemisionNode ? getTagValue(guiaRemisionNode, 'cbc:ID') : null;
+        
+        let docAfectado, motivoEmision;
+        if (isCreditNote) {
+            const discrepancyNode = docNode.getElementsByTagName('cac:DiscrepancyResponse')[0];
+            docAfectado = getTagValue(discrepancyNode, 'cbc:ReferenceID');
+            motivoEmision = getTagValue(discrepancyNode, 'cbc:Description');
+        }
+
 
         const data: ParsedData = {
           company: {
@@ -207,7 +218,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             tipoDoc: tipoDocString,
             tipoDocCod: tipoDocCod,
             digestValue: digestValue,
-            docAfectado: isCreditNote ? getTagValue(docNode.getElementsByTagName('cac:DiscrepancyResponse')[0], 'cbc:ReferenceID') : undefined,
+            docAfectado: docAfectado,
+            motivoEmision: motivoEmision,
             ruc: companyRuc,
           },
           client: {
@@ -373,6 +385,18 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                     <p className="font-bold text-2xl">{invoice.serieCorrelativo}</p>
                 </div>
             </div>
+
+            {invoice.docAfectado && (
+              <div className="mt-4 grid grid-cols-1 gap-4">
+                <div className="border border-gray-400 text-xs">
+                  <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">INFORMACIÓN DE LA NOTA DE CRÉDITO</div>
+                  <div className="p-2 grid grid-cols-[auto,1fr] gap-x-2">
+                    <span className="font-bold">Documento que se modifica:</span><span>{invoice.docAfectado}</span>
+                    <span className="font-bold">Motivo de Emisión:</span><span>{invoice.motivoEmision}</span>
+                  </div>
+                </div>
+              </div>
+            )}
             
             <div className="mt-4 grid grid-cols-2 gap-4">
                 <div className="border border-gray-400 text-xs">

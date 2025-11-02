@@ -30,6 +30,7 @@ interface ParsedData {
     tipoDocCod: string;
     digestValue: string;
     docAfectado?: string;
+    motivoEmision?: string;
   };
   client: {
     numDoc: string;
@@ -170,6 +171,13 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const leyendaNode = noteNodes.find(node => getAttributeValue(node, 'languageLocaleID') === '1000');
         const leyenda = leyendaNode?.textContent?.trim() || '';
         
+        let docAfectado, motivoEmision;
+        if (isCreditNote) {
+            const discrepancyNode = docNode.getElementsByTagName('cac:DiscrepancyResponse')[0];
+            docAfectado = getTagValue(discrepancyNode, 'cbc:ReferenceID');
+            motivoEmision = getTagValue(discrepancyNode, 'cbc:Description');
+        }
+
         const [serie, numero] = (serieCorrelativo || '').split('-');
         
         const qrData = `${companyRuc}|${tipoDocCod}|${serie}|${numero}|${totalIgv.toFixed(2)}|${totalVenta.toFixed(2)}|${issueDate}|${clientTipoDocCod}|${clientNumDoc}|${digestValue}`;
@@ -186,7 +194,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             horaEmision: issueTime,
             tipoDocCod: tipoDocCod,
             tipoDoc: tipoDocString,
-            docAfectado: isCreditNote ? getTagValue(docNode.getElementsByTagName('cac:DiscrepancyResponse')[0], 'cbc:ReferenceID') : undefined,
+            docAfectado: docAfectado,
+            motivoEmision: motivoEmision,
             digestValue: digestValue,
           },
           client: {
@@ -390,7 +399,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             {invoice.docAfectado && (
               <>
                  <div className="divider my-2 border-t border-dashed border-black"></div>
-                 <p className="text-center text-black font-bold uppercase">Documento que Modifica: {invoice.docAfectado}</p>
+                 <p className="text-black font-bold uppercase">MODIFICA: {invoice.docAfectado}</p>
+                 <p className="text-black uppercase">MOTIVO: {invoice.motivoEmision}</p>
               </>
             )}
             
