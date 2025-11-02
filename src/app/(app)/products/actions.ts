@@ -230,7 +230,7 @@ export async function upsertProductPackage(packageData: ProductPackagePayload) {
     const supabase = createSupabaseServerClient(true);
     try {
         const { error } = await supabase.rpc('upsert_product_package', {
-            p_id: packageData.id,
+            p_id: packageData.id || null,
             p_product_id: packageData.product_id,
             p_name: packageData.name,
             p_unit_amount: packageData.unit_amount,
