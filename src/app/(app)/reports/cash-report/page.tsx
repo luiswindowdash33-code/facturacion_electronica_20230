@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Search, Loader2, AlertTriangle, CalendarIcon, DollarSign, CreditCard, Smartphone, ChevronDown, FileMinus, FileText } from "lucide-react";
+import { Search, Loader2, AlertTriangle, CalendarIcon, DollarSign, CreditCard, Smartphone, ChevronDown, FileMinus, FileText, ArrowUpRight, ArrowDownLeft } from "lucide-react";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -25,7 +25,11 @@ import autoTable from 'jspdf-autotable';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 interface SummaryData {
-    [key: string]: number;
+    IngresosEfectivo: number;
+    SalidasEfectivoNC: number;
+    Tarjeta: number;
+    Yape: number;
+    Plin: number;
 }
 
 interface PaymentDetail {
@@ -45,14 +49,16 @@ interface DetailedInvoice {
 }
 
 const paymentMethodIcons: { [key: string]: React.ElementType } = {
-  Efectivo: DollarSign,
+  IngresosEfectivo: ArrowUpRight,
+  SalidasEfectivoNC: ArrowDownLeft,
   Tarjeta: CreditCard,
   Yape: Smartphone,
   Plin: Smartphone,
 };
 
 const paymentMethodColors: { [key: string]: string } = {
-  Efectivo: 'text-green-600',
+  IngresosEfectivo: 'text-green-600',
+  SalidasEfectivoNC: 'text-red-600',
   Tarjeta: 'text-blue-600',
   Yape: 'text-purple-600',
   Plin: 'text-sky-600',
@@ -106,7 +112,7 @@ export default function CashReportPage() {
       }
       
       if (data) {
-        setReportSummary(data.summary);
+        setReportSummary(data.summary as SummaryData);
         setDetailedInvoices(data.invoices);
       }
 
@@ -122,12 +128,12 @@ export default function CashReportPage() {
 
     const doc = new jsPDF();
     const balance = parseFloat(initialBalance) || 0;
-    const cashIncome = reportSummary['Efectivo'] || 0;
-    const cardIncome = reportSummary['Tarjeta'] || 0;
-    const yapeIncome = reportSummary['Yape'] || 0;
-    const plinIncome = reportSummary['Plin'] || 0;
-    const grandTotal = detailedInvoices.reduce((sum, inv) => sum + inv.total, 0);
-    const expectedInCash = balance + cashIncome;
+    const ingresosEfectivo = reportSummary.IngresosEfectivo || 0;
+    const salidasEfectivoNC = reportSummary.SalidasEfectivoNC || 0; // Negative value
+    const netoEfectivo = ingresosEfectivo + salidasEfectivoNC;
+    const otrosIngresos = (reportSummary.Tarjeta || 0) + (reportSummary.Yape || 0) + (reportSummary.Plin || 0);
+    const granTotal = netoEfectivo + otrosIngresos;
+    const expectedInCash = balance + netoEfectivo;
 
     const reportDate = format(new Date(), 'dd/MM/yyyy HH:mm');
     const period = date?.from ? `${format(date.from, 'dd/MM/yyyy')} - ${format(date.to ?? date.from, 'dd/MM/yyyy')}` : 'N/A';
@@ -135,7 +141,6 @@ export default function CashReportPage() {
 
     let finalY = 20;
 
-    // --- HEADER ---
     doc.setFontSize(18);
     doc.setFont("helvetica", "bold");
     doc.text("REPORTE DE CIERRE DE CAJA", doc.internal.pageSize.getWidth() / 2, finalY, { align: 'center' });
@@ -149,7 +154,6 @@ export default function CashReportPage() {
     doc.text(`Período Consultado: ${period}`, 14, finalY);
     finalY += 10;
 
-    // --- RESUMEN DE INGRESOS ---
     doc.setFontSize(12);
     doc.setFont("helvetica", "bold");
     doc.text("1. RESUMEN DE INGRESOS", 14, finalY);
@@ -157,11 +161,12 @@ export default function CashReportPage() {
     autoTable(doc, {
         startY: finalY,
         body: [
-            ['(+) Ingresos en Efectivo', `S/ ${cashIncome.toFixed(2)}`],
-            ['(+) Ingresos con Tarjeta', `S/ ${cardIncome.toFixed(2)}`],
-            ['(+) Ingresos con Yape', `S/ ${yapeIncome.toFixed(2)}`],
-            ['(+) Ingresos con Plin', `S/ ${plinIncome.toFixed(2)}`],
-            [{ content: '(=) GRAN TOTAL DE VENTAS', styles: { fontStyle: 'bold' } }, { content: `S/ ${grandTotal.toFixed(2)}`, styles: { fontStyle: 'bold' } }],
+            ['(+) Ingresos en Efectivo', `S/ ${ingresosEfectivo.toFixed(2)}`],
+            ['(+) Ingresos con Tarjeta', `S/ ${(reportSummary.Tarjeta || 0).toFixed(2)}`],
+            ['(+) Ingresos con Yape', `S/ ${(reportSummary.Yape || 0).toFixed(2)}`],
+            ['(+) Ingresos con Plin', `S/ ${(reportSummary.Plin || 0).toFixed(2)}`],
+            ['(-) Salidas por N.C.', `S/ ${salidasEfectivoNC.toFixed(2)}`],
+            [{ content: '(=) GRAN TOTAL DE VENTAS NETAS', styles: { fontStyle: 'bold' } }, { content: `S/ ${granTotal.toFixed(2)}`, styles: { fontStyle: 'bold' } }],
         ],
         theme: 'plain',
         styles: { fontSize: 10, cellPadding: 2, textColor: [0,0,0] },
@@ -169,7 +174,6 @@ export default function CashReportPage() {
     });
     finalY = (doc as any).lastAutoTable.finalY + 10;
 
-    // --- CUADRE DE CAJA ---
     doc.setFontSize(12);
     doc.setFont("helvetica", "bold");
     doc.text("2. CUADRE DE CAJA EN EFECTIVO", 14, finalY);
@@ -178,7 +182,8 @@ export default function CashReportPage() {
         startY: finalY,
         body: [
             ['(+) Saldo Inicial (Sencillo)', `S/ ${balance.toFixed(2)}`],
-            ['(+) Ingresos en Efectivo del día', `S/ ${cashIncome.toFixed(2)}`],
+            ['(+) Ingresos en Efectivo del día', `S/ ${ingresosEfectivo.toFixed(2)}`],
+            ['(-) Salidas por N.C. en Efectivo', `S/ ${salidasEfectivoNC.toFixed(2)}`],
             [{ content: '(=) Total Esperado en Caja', styles: { fontStyle: 'bold' } }, { content: `S/ ${expectedInCash.toFixed(2)}`, styles: { fontStyle: 'bold' } }],
             ['(-) Dinero Contado Realmente', 'S/ _________________'],
             [{ content: '(=) DIFERENCIA', styles: { fontStyle: 'bold' } }, { content: 'S/ _________________', styles: { fontStyle: 'bold' } }],
@@ -189,14 +194,15 @@ export default function CashReportPage() {
     });
     finalY = (doc as any).lastAutoTable.finalY + 10;
 
-    // --- DETALLE DE COMPROBANTES ---
     doc.setFontSize(12);
     doc.setFont("helvetica", "bold");
     doc.text("3. DETALLE DE COMPROBANTES", 14, finalY);
     finalY += 7;
 
     const tableBody = detailedInvoices.map(inv => {
-        const paymentBreakdown = inv.payments.map(p => `${p.method.charAt(0).toUpperCase() + p.method.slice(1)}: S/ ${p.amount.toFixed(2)}`).join('\n');
+        const paymentBreakdown = inv.payments.length > 0
+            ? inv.payments.map(p => `${p.method.charAt(0).toUpperCase() + p.method.slice(1)}: S/ ${p.amount.toFixed(2)}`).join('\n')
+            : (inv.tipo_comprobante === '07' ? 'Reembolso' : 'Sin pago');
         const emissionDate = new Date(inv.fecha_emision);
         return [
             format(emissionDate, 'dd/MM/yyyy'),
@@ -208,21 +214,16 @@ export default function CashReportPage() {
         ];
     });
 
-    const totalPagado = cashIncome + cardIncome + yapeIncome + plinIncome;
-    const diferencia = grandTotal - totalPagado;
+    const totalPagado = ingresosEfectivo + (reportSummary.Tarjeta || 0) + (reportSummary.Yape || 0) + (reportSummary.Plin || 0);
 
     autoTable(doc, {
         startY: finalY,
         head: [['Fecha', 'Hora', 'Documento', 'Cliente', 'Total Factura', 'Desglose de Pago']],
         body: tableBody,
         foot: [
-            [{ content: 'Total Ventas:', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/ ${grandTotal.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }],
-            [{ content: 'Efectivo:', colSpan: 4, styles: { halign: 'right' } }, { content: `S/ ${cashIncome.toFixed(2)}`, styles: { halign: 'right' } }],
-            [{ content: 'Tarjeta:', colSpan: 4, styles: { halign: 'right' } }, { content: `S/ ${cardIncome.toFixed(2)}`, styles: { halign: 'right' } }],
-            [{ content: 'Yape:', colSpan: 4, styles: { halign: 'right' } }, { content: `S/ ${yapeIncome.toFixed(2)}`, styles: { halign: 'right' } }],
-            [{ content: 'Plin:', colSpan: 4, styles: { halign: 'right' } }, { content: `S/ ${plinIncome.toFixed(2)}`, styles: { halign: 'right' } }],
-            [{ content: 'Total Pagado:', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/ ${totalPagado.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }],
-            [{ content: 'Diferencia:', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/ ${diferencia.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', fillColor: [0, 0, 0], textColor: [255, 255, 255] } }],
+            [{ content: 'Total Ventas Netas:', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/ ${granTotal.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }],
+            [{ content: 'Efectivo Neto:', colSpan: 4, styles: { halign: 'right' } }, { content: `S/ ${netoEfectivo.toFixed(2)}`, styles: { halign: 'right' } }],
+            [{ content: 'Otros Métodos:', colSpan: 4, styles: { halign: 'right' } }, { content: `S/ ${otrosIngresos.toFixed(2)}`, styles: { halign: 'right' } }],
         ],
         theme: 'striped',
         headStyles: { fillColor: [22, 22, 22], textColor: 255, fontSize: 10 },
@@ -238,10 +239,8 @@ export default function CashReportPage() {
     const filename = `Cierre_Caja_${format(new Date(), 'yyyy-MM-dd')}.pdf`;
     doc.save(filename);
   };
-
-
-  const totalGeneral = reportSummary ? Object.values(reportSummary).reduce((sum, amount) => sum + amount, 0) : 0;
-  const orderedPaymentMethods = ['Efectivo', 'Tarjeta', 'Yape', 'Plin'];
+  
+  const totalGeneral = reportSummary ? (reportSummary.IngresosEfectivo + reportSummary.SalidasEfectivoNC + reportSummary.Tarjeta + reportSummary.Yape + reportSummary.Plin) : 0;
   
   const formatDate = (dateString: string | null) => {
     if (!dateString) return 'N/A';
@@ -368,19 +367,15 @@ export default function CashReportPage() {
                 <CardTitle>Resumen de Pagos</CardTitle>
               </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {orderedPaymentMethods.map(method => (
-                  <StatCard
-                    key={method}
-                    title={method}
-                    icon={paymentMethodIcons[method] || DollarSign}
-                    value={`S/ ${(reportSummary[method] || 0).toFixed(2)}`}
-                    className={paymentMethodColors[method]}
-                  />
-                ))}
-                <Card className="sm:col-span-2 lg:col-span-1 bg-primary/10 border-primary">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+                <StatCard title="Ingresos Efectivo" icon={paymentMethodIcons.IngresosEfectivo} value={`S/ ${(reportSummary.IngresosEfectivo || 0).toFixed(2)}`} className={paymentMethodColors.IngresosEfectivo} />
+                <StatCard title="Salidas por N.C." icon={paymentMethodIcons.SalidasEfectivoNC} value={`S/ ${(reportSummary.SalidasEfectivoNC || 0).toFixed(2)}`} className={paymentMethodColors.SalidasEfectivoNC} />
+                <StatCard title="Tarjeta" icon={paymentMethodIcons.Tarjeta} value={`S/ ${(reportSummary.Tarjeta || 0).toFixed(2)}`} className={paymentMethodColors.Tarjeta} />
+                <StatCard title="Yape" icon={paymentMethodIcons.Yape} value={`S/ ${(reportSummary.Yape || 0).toFixed(2)}`} className={paymentMethodColors.Yape} />
+                <StatCard title="Plin" icon={paymentMethodIcons.Plin} value={`S/ ${(reportSummary.Plin || 0).toFixed(2)}`} className={paymentMethodColors.Plin} />
+                <Card className="sm:col-span-2 lg:col-span-3 xl:col-span-5 bg-primary/10 border-primary">
                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium text-primary">Total General</CardTitle>
+                    <CardTitle className="text-sm font-medium text-primary">Total General Neto</CardTitle>
                     <DollarSign className="h-4 w-4 text-primary" />
                   </CardHeader>
                   <CardContent>
@@ -441,14 +436,14 @@ export default function CashReportPage() {
                               <TableCell className="py-2">{invoice.cliente_nombre}</TableCell>
                               <TableCell className="py-2">
                                 <div className="flex flex-wrap gap-1">
-                                    {invoice.payments.map((p, index) => (
+                                    {invoice.payments.length > 0 ? invoice.payments.map((p, index) => (
                                       <Badge key={index} variant="outline" className={cn("font-normal", paymentMethodBadgeColors[p.method.toLowerCase()] || '')}>
                                           {p.method}
                                       </Badge>
-                                    ))}
+                                    )) : (isCreditNote && <Badge variant="destructive">Reembolso</Badge>)}
                                 </div>
                               </TableCell>
-                              <TableCell className={cn("text-right py-2 font-semibold", isCreditNote && "text-red-600")}>{formatCurrency(invoice.total)}</TableCell>
+                              <TableCell className={cn("text-right py-2 font-semibold", isCreditNote && "text-red-600")}>{ isCreditNote && '-'}{formatCurrency(invoice.total)}</TableCell>
                           </TableRow>
                           {isCollapsible && isOpen && (
                               <TableRow className={cn("bg-muted/50", isCreditNote && "bg-red-50/50")}>
@@ -504,7 +499,7 @@ function StatCard({ title, icon: Icon, value, className }: { title: string; icon
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className={cn("text-sm font-medium", className)}>{title}</CardTitle>
+        <CardTitle className={cn("text-sm font-medium")}>{title}</CardTitle>
         <Icon className={cn("h-4 w-4 text-muted-foreground", className)} />
       </CardHeader>
       <CardContent>
@@ -513,5 +508,3 @@ function StatCard({ title, icon: Icon, value, className }: { title: string; icon
     </Card>
   );
 }
-
-    

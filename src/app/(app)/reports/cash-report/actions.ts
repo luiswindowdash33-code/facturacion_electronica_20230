@@ -13,7 +13,6 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
     
     let serie_prefijo: string | undefined;
 
-    // Si se provee un tienda_id, obtenemos el prefijo de esa tienda
     if (tienda_id) {
         const { data: branch, error: branchError } = await supabase
             .from('empresas')
@@ -21,13 +20,12 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
             .eq('id', tienda_id)
             .single();
         if (branchError || !branch) {
-            serie_prefijo = '____'; // Prefijo imposible para no devolver datos
+            serie_prefijo = '____';
         } else {
             serie_prefijo = branch.serie_prefijo;
         }
     }
 
-    // 1. Get all invoices for the selected date range
     let invoicesQuery = supabase
       .from('FACTURACION_SUNAT')
       .select('id, fecha_emision, serie_correlativo, cliente_nombre, total, tipo_comprobante, doc_afectado')
@@ -53,7 +51,7 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
     if (!invoices || invoices.length === 0) {
       return { 
         data: { 
-          summary: { Efectivo: 0, Tarjeta: 0, Yape: 0, Plin: 0 },
+          summary: { IngresosEfectivo: 0, SalidasEfectivoNC: 0, Tarjeta: 0, Yape: 0, Plin: 0 },
           invoices: [] 
         } 
       };
@@ -61,7 +59,6 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
 
     const serieCorrelativos = invoices.map(inv => inv.serie_correlativo);
 
-    // 2. Get all payments related to those invoices
     const { data: payments, error: paymentsError } = await supabase
       .from('DETALLE_PAGOS')
       .select('serie_correlativo_factura, metodo_pago, monto')
@@ -72,9 +69,9 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
       throw new Error(`Error al obtener detalles de pago: ${paymentsError.message}`);
     }
 
-    // 3. Aggregate payments for the summary
     const summary: { [key: string]: number } = {
-        Efectivo: 0,
+        IngresosEfectivo: 0,
+        SalidasEfectivoNC: 0,
         Tarjeta: 0,
         Yape: 0,
         Plin: 0,
@@ -84,23 +81,22 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
         for (const payment of payments) {
             if (payment.metodo_pago && typeof payment.monto === 'number') {
                 const methodName = payment.metodo_pago.charAt(0).toUpperCase() + payment.metodo_pago.slice(1).toLowerCase();
-                if (summary.hasOwnProperty(methodName)) {
+                if (methodName === 'Efectivo') {
+                    summary.IngresosEfectivo += payment.monto;
+                } else if (summary.hasOwnProperty(methodName)) {
                     summary[methodName] += payment.monto;
                 }
             }
         }
     }
     
-    // For credit notes, their negative total should be reflected in the summary.
-    // We assume credit notes are paid in "Efectivo" for simplicity, as they reduce the cash total.
     invoices.forEach(invoice => {
         if (invoice.tipo_comprobante === '07') {
-           summary.Efectivo += invoice.total; // total is already negative
+           // total is already negative for credit notes
+           summary.SalidasEfectivoNC += invoice.total;
         }
     });
 
-
-    // 4. Map payments to each invoice for the detailed view
     const detailedInvoices = invoices.map(invoice => {
       const invoicePayments = payments?.filter(p => p.serie_correlativo_factura === invoice.serie_correlativo) || [];
       return {
