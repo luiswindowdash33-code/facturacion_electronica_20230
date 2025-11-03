@@ -246,9 +246,9 @@ export async function upsertProductPackage(packageData: ProductPackagePayload) {
 }
 
 export async function deleteProductPackage(packageId: number) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     try {
-        const { error } = await supabase.from('product_packages').delete().eq('id', packageId);
+        const { error } = await supabase.rpc('delete_product_package', { p_package_id: packageId });
         if (error) throw error;
         revalidatePath('/products');
         return { success: true };
