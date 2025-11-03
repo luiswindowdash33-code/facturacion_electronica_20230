@@ -39,6 +39,7 @@ export type Product = {
   costo_unitario: number | null;
   stock: number | null;
   igv_type: string;
+  unit_cod: string;
   category: string | null;
   tienda_id: number | null;
   empresas: {

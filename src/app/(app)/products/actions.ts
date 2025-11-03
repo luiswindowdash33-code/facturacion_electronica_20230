@@ -9,7 +9,7 @@ export type ProductPayload = {
     description: string;
     price: number;
     igv_type: string;
-    unit_cod: string; // <-- CORREGIDO
+    unit_cod: string;
     category?: string | null;
     costo_unitario?: number | null;
     tienda_id?: number | null;
@@ -37,7 +37,7 @@ export async function createManualProduct(productData: ProductPayload) {
             p_costo_unitario: productData.costo_unitario,
             p_tienda_id: productData.tienda_id,
             p_stock_inicial: productData.stock_inicial,
-            p_unit_cod: productData.unit_cod, // <-- CORREGIDO
+            p_unit_cod: productData.unit_cod,
             p_box_units: null, // Campo obsoleto
             p_box_price: null, // Campo obsoleto
         });
@@ -72,7 +72,7 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
             p_category: productData.category,
             p_costo_unitario: productData.costo_unitario,
             p_tienda_id: productData.tienda_id,
-            p_unit_cod: productData.unit_cod, // <-- CORREGIDO
+            p_unit_cod: productData.unit_cod,
             p_box_units: null, // Campo obsoleto
             p_box_price: null, // Campo obsoleto
         });
@@ -148,7 +148,7 @@ export async function bulkUpsertProducts(products: any[]) {
                 p_box_price: null,
                 p_tienda_id: product.tienda_id,
                 p_stock_inicial: product.stock_change, // La función espera stock_inicial
-                p_unit_cod: product.unit_cod || 'NIU' // <-- CORREGIDO
+                p_unit_cod: product.unit_cod || 'NIU'
             });
 
             if (error) {
@@ -178,7 +178,7 @@ export async function bulkUpsertProducts(products: any[]) {
                         p_box_units: null,
                         p_box_price: null,
                         p_tienda_id: product.tienda_id,
-                        p_unit_cod: product.unit_cod || 'NIU' // <-- CORREGIDO
+                        p_unit_cod: product.unit_cod || 'NIU'
                     });
 
                     if (updateError) throw updateError;
