@@ -9,6 +9,7 @@ import { Loader2, Printer } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import QRCode from 'qrcode';
 import Image from 'next/image';
+import { sunatUnits } from '@/lib/constants';
 
 interface InvoiceDialogProps {
   isOpen: boolean;
@@ -51,6 +52,7 @@ interface ParsedData {
       quantity: number;
       code: string;
       description: string;
+      unitCode: string;
       vvu: number;
       pu: number;
       total: number;
@@ -143,12 +145,15 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         const items = itemNodes.map(item => {
             const vvu = parseFloat(getTagValue(item, 'cac:Price/cbc:PriceAmount') || '0');
             const pu = parseFloat(getTagValue(item, 'cac:PricingReference/cac:AlternativeConditionPrice/cbc:PriceAmount') || '0');
-            const quantity = parseFloat(getTagValue(item, isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || '0');
+            const quantityElement = item.getElementsByTagName(isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity')[0];
+            const quantity = parseFloat(quantityElement?.textContent || '0');
+            const unitCode = getAttributeValue(quantityElement, 'unitCode') || 'NIU';
             
             return {
               quantity: quantity,
               code: getTagValue(item, 'cac:Item/cac:SellersItemIdentification/cbc:ID'),
               description: getTagValue(item, 'cac:Item/cbc:Description'),
+              unitCode: unitCode,
               vvu: vvu,
               pu: pu,
               total: pu * quantity,
@@ -431,6 +436,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                 <thead className="bg-gray-200 font-bold text-center print-color-adjust-exact">
                     <tr>
                         <th className="border border-gray-400 p-1 w-[8%] text-xs">CANT.</th>
+                        <th className="border border-gray-400 p-1 w-[8%] text-xs">UND.</th>
                         <th className="border border-gray-400 p-1 w-[10%] text-xs">CÓD.</th>
                         <th className="border border-gray-400 p-1 text-xs">DESCRIPCIÓN</th>
                         <th className="border border-gray-400 p-1 w-[10%] text-xs text-center">V/U</th>
@@ -439,16 +445,20 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                     </tr>
                 </thead>
                 <tbody>
-                    {items.map((item, i) => (
-                        <tr key={i}>
-                            <td className="border border-gray-400 p-1 text-center text-sm">{item.quantity.toFixed(2)}</td>
-                            <td className="border border-gray-400 p-1 text-center text-sm">{item.code}</td>
-                            <td className="border border-gray-400 p-1 text-sm">{item.description}</td>
-                            <td className="border border-gray-400 p-1 text-center text-sm">{formatCurrency(item.vvu)}</td>
-                            <td className="border border-gray-400 p-1 text-center text-sm">{formatCurrency(item.pu)}</td>
-                            <td className="border border-gray-400 p-1 text-right text-sm">{formatCurrency(item.total)}</td>
-                        </tr>
-                    ))}
+                    {items.map((item, i) => {
+                        const unitDescription = sunatUnits.find(u => u.code === item.unitCode)?.description || item.unitCode;
+                        return (
+                            <tr key={i}>
+                                <td className="border border-gray-400 p-1 text-center text-sm">{item.quantity.toFixed(2)}</td>
+                                <td className="border border-gray-400 p-1 text-center text-sm">{unitDescription}</td>
+                                <td className="border border-gray-400 p-1 text-center text-sm">{item.code}</td>
+                                <td className="border border-gray-400 p-1 text-sm">{item.description}</td>
+                                <td className="border border-gray-400 p-1 text-center text-sm">{formatCurrency(item.vvu)}</td>
+                                <td className="border border-gray-400 p-1 text-center text-sm">{formatCurrency(item.pu)}</td>
+                                <td className="border border-gray-400 p-1 text-right text-sm">{formatCurrency(item.total)}</td>
+                            </tr>
+                        )
+                    })}
                 </tbody>
             </table>
             

@@ -286,6 +286,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     let description: string;
     let baseUnitIgvType: string = product.igv_type;
     let finalPrice: number;
+    let unitCode = 'NIU'; // TODO: Obtener de la base de datos
 
     if (selection === 'unit') {
         finalPrice = product.price;
@@ -309,7 +310,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         quantity: quantity, 
         unitPrice: unitPriceForItem, // Precio base sin IGV
         igv_type: baseUnitIgvType,
-        isPackage: selection !== 'unit'
+        isPackage: selection !== 'unit',
+        unitCode: unitCode
     };
 
     // Si el item ya es un paquete, no se agrupa. Si es unidad, sí.
@@ -412,7 +414,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         
         return { 
             codProducto: item.code, 
-            unidad: "NIU", 
+            unidad: item.unitCode || 'NIU', 
             descripcion: item.description, 
             cantidad: item.quantity, 
             mtoValorUnitario, 

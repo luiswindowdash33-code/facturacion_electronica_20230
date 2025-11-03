@@ -69,3 +69,17 @@ export const NAV_LINKS: NavLink[] = [
   },
   { href: '/users', label: 'Usuarios', icon: UserCog },
 ];
+
+export const sunatUnits = [
+    { code: "NIU", description: "Unidad" },
+    { code: "KGM", description: "Kilogramo" },
+    { code: "LTR", description: "Litro" },
+    { code: "GLL", description: "Galón" },
+    { code: "TNE", description: "Tonelada" },
+    { code: "MTR", description: "Metro" },
+    { code: "M2", description: "Metro Cuadrado" },
+    { code: "M3", description: "Metro Cúbico" },
+    { code: "HUR", description: "Hora" },
+    { code: "DAY", description: "Día" },
+    { code: "ZZ", description: "Servicio" }
+];
