@@ -24,7 +24,10 @@ interface InvoiceItemsTableProps {
 }
 
 export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: InvoiceItemsTableProps) {
-    const formatCurrency = (amount: number) => `S/ ${amount.toFixed(2)}`;
+    const formatNumber = (amount: number) => {
+        if (isNaN(amount)) return '0.00';
+        return amount.toFixed(2);
+    };
 
     const handleQuantityChange = (id: string, value: string) => {
         const newQuantity = parseInt(value, 10);
@@ -32,9 +35,9 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
         onItemChange(id, 'quantity', isNaN(newQuantity) ? 0 : newQuantity);
     };
 
-    const getUnitDescription = (code?: string) => {
-        if (!code) return 'NIU';
-        return sunatUnits.find(u => u.code === code)?.description || code;
+    const getUnitAbbreviation = (code?: string) => {
+        if (!code) return 'UND';
+        return sunatUnits.find(u => u.code === code)?.abbreviation || code;
     }
 
 
@@ -43,7 +46,7 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
             <TableHeader>
                 <TableRow>
                     <TableHead className="w-[12%]">CANTIDAD</TableHead>
-                    <TableHead className="w-[10%]">UM</TableHead>
+                    <TableHead className="w-[10%]">U.M.</TableHead>
                     <TableHead className="w-[15%]">CÓDIGO</TableHead>
                     <TableHead>DESCRIPCIÓN</TableHead>
                     <TableHead className="w-[15%] text-right">P.UNIT</TableHead>
@@ -73,13 +76,13 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                                     readOnly={item.isPackage}
                                 />
                             </TableCell>
-                            <TableCell className="py-1 text-center">{getUnitDescription(item.unitCode)}</TableCell>
+                            <TableCell className="py-1 text-center">{getUnitAbbreviation(item.unitCode)}</TableCell>
                             <TableCell className="py-1">{item.code}</TableCell>
                             <TableCell className="py-1">{item.description}</TableCell>
                             <TableCell className="py-1 text-right">
-                                {formatCurrency(unitPriceWithTax)}
+                                {formatNumber(unitPriceWithTax)}
                             </TableCell>
-                            <TableCell className="py-1 text-right font-medium">{formatCurrency(totalLineWithTax)}</TableCell>
+                            <TableCell className="py-1 text-right font-medium">{formatNumber(totalLineWithTax)}</TableCell>
                             <TableCell className="py-1 text-center">
                                 <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)} className="h-8 w-8">
                                     <Trash2 className="h-4 w-4" />

@@ -71,15 +71,15 @@ export const NAV_LINKS: NavLink[] = [
 ];
 
 export const sunatUnits = [
-    { code: "NIU", description: "Unidad" },
-    { code: "KGM", description: "Kilogramo" },
-    { code: "LTR", description: "Litro" },
-    { code: "GLL", description: "Galón" },
-    { code: "TNE", description: "Tonelada" },
-    { code: "MTR", description: "Metro" },
-    { code: "M2", description: "Metro Cuadrado" },
-    { code: "M3", description: "Metro Cúbico" },
-    { code: "HUR", description: "Hora" },
-    { code: "DAY", description: "Día" },
-    { code: "ZZ", description: "Servicio" }
+    { code: "NIU", description: "Unidad (Bienes)", abbreviation: "UND" },
+    { code: "KGM", description: "Kilogramo", abbreviation: "KG" },
+    { code: "LTR", description: "Litro", abbreviation: "LT" },
+    { code: "GLL", description: "Galón", abbreviation: "GL" },
+    { code: "TNE", description: "Tonelada", abbreviation: "TN" },
+    { code: "MTR", description: "Metro", abbreviation: "M" },
+    { code: "M2", description: "Metro Cuadrado", abbreviation: "M2" },
+    { code: "M3", description: "Metro Cúbico", abbreviation: "M3" },
+    { code: "HUR", description: "Hora", abbreviation: "H" },
+    { code: "DAY", description: "Día", abbreviation: "DÍA" },
+    { code: "ZZ", description: "Servicio", abbreviation: "SERV" }
 ];

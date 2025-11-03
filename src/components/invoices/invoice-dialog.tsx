@@ -349,7 +349,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         };
     };
 
-  const formatCurrency = (value: number) => {
+  const formatNumber = (value: number) => {
     if (isNaN(value)) return '0.00';
     return value.toFixed(2);
   };
@@ -446,16 +446,16 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                 </thead>
                 <tbody>
                     {items.map((item, i) => {
-                        const unitDescription = sunatUnits.find(u => u.code === item.unitCode)?.description || item.unitCode;
+                        const unitAbbreviation = sunatUnits.find(u => u.code === item.unitCode)?.abbreviation || item.unitCode;
                         return (
                             <tr key={i}>
                                 <td className="border border-gray-400 p-1 text-center text-sm">{item.quantity.toFixed(2)}</td>
-                                <td className="border border-gray-400 p-1 text-center text-sm">{unitDescription}</td>
+                                <td className="border border-gray-400 p-1 text-center text-sm">{unitAbbreviation}</td>
                                 <td className="border border-gray-400 p-1 text-center text-sm">{item.code}</td>
                                 <td className="border border-gray-400 p-1 text-sm">{item.description}</td>
-                                <td className="border border-gray-400 p-1 text-center text-sm">{formatCurrency(item.vvu)}</td>
-                                <td className="border border-gray-400 p-1 text-center text-sm">{formatCurrency(item.pu)}</td>
-                                <td className="border border-gray-400 p-1 text-right text-sm">{formatCurrency(item.total)}</td>
+                                <td className="border border-gray-400 p-1 text-center text-sm">{formatNumber(item.vvu)}</td>
+                                <td className="border border-gray-400 p-1 text-center text-sm">{formatNumber(item.pu)}</td>
+                                <td className="border border-gray-400 p-1 text-right text-sm">{formatNumber(item.total)}</td>
                             </tr>
                         )
                     })}
@@ -479,10 +479,10 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                 <div className="border border-gray-400 text-xs">
                      <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">INFORMACIÓN DE PAGO</div>
                      <div className="p-2 grid grid-cols-[1fr,auto] gap-x-4">
-                        <p>Gravada:</p><p className="text-right">S/ {formatCurrency(totals.gravada)}</p>
-                        <p>IGV 18.00%:</p><p className="text-right">S/ {formatCurrency(totals.igv)}</p>
+                        <p>Gravada:</p><p className="text-right">S/ {formatNumber(totals.gravada)}</p>
+                        <p>IGV 18.00%:</p><p className="text-right">S/ {formatNumber(totals.igv)}</p>
                         <div className="col-span-2 border-t border-black my-1"></div>
-                        <p className="font-bold text-sm">TOTAL:</p><p className="font-bold text-sm text-right">S/ {formatCurrency(totals.total)}</p>
+                        <p className="font-bold text-sm">TOTAL:</p><p className="font-bold text-sm text-right">S/ {formatNumber(totals.total)}</p>
                     </div>
                 </div>
             </div>
