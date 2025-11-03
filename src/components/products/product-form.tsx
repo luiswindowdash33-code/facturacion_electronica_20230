@@ -41,7 +41,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
         costo_unitario: '',
         stock_inicial: '',
         igv_type: 'Gravado - Operación Onerosa',
-        unit_code: 'NIU',
+        unit_cod: 'NIU', // <-- CORREGIDO
         category: '',
         tienda_id: '',
     });
@@ -57,7 +57,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 costo_unitario: String(product.costo_unitario || ''),
                 stock_inicial: '',
                 igv_type: product.igv_type || 'Gravado - Operación Onerosa',
-                unit_code: (product as any).unit_code || 'NIU', // <-- CAMBIO: se lee el valor
+                unit_cod: (product as any).unit_cod || 'NIU', // <-- CORREGIDO
                 category: product.category || '',
                 tienda_id: String(product.tienda_id || ''),
             });
@@ -70,7 +70,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 costo_unitario: '',
                 stock_inicial: '',
                 igv_type: 'Gravado - Operación Onerosa',
-                unit_code: 'NIU',
+                unit_cod: 'NIU', // <-- CORREGIDO
                 category: '',
                 tienda_id: '',
             });
@@ -169,9 +169,9 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 </div>
                 
                  <div className="space-y-2">
-                    <Label htmlFor="unit_code">Unidad de Medida (SUNAT)</Label>
-                    <Select value={formData.unit_code} onValueChange={(value) => handleSelectChange('unit_code', value)} disabled={isProductCreated && isCreating}>
-                        <SelectTrigger id="unit_code"><SelectValue /></SelectTrigger>
+                    <Label htmlFor="unit_cod">Unidad de Medida (SUNAT)</Label> 
+                    <Select value={formData.unit_cod} onValueChange={(value) => handleSelectChange('unit_cod', value)} disabled={isProductCreated && isCreating}>
+                        <SelectTrigger id="unit_cod"><SelectValue /></SelectTrigger>
                         <SelectContent>
                             {sunatUnits.map(unit => (
                                 <SelectItem key={unit.code} value={unit.code}>

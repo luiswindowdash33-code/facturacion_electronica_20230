@@ -9,7 +9,7 @@ export type ProductPayload = {
     description: string;
     price: number;
     igv_type: string;
-    unit_code: string; // <-- CAMBIO: Añadido
+    unit_cod: string; // <-- CORREGIDO
     category?: string | null;
     costo_unitario?: number | null;
     tienda_id?: number | null;
@@ -37,7 +37,7 @@ export async function createManualProduct(productData: ProductPayload) {
             p_costo_unitario: productData.costo_unitario,
             p_tienda_id: productData.tienda_id,
             p_stock_inicial: productData.stock_inicial,
-            p_unit_code: productData.unit_code, // <-- CAMBIO: Se pasa el nuevo parámetro
+            p_unit_code: productData.unit_cod, // <-- CORREGIDO
             p_box_units: null, // Campo obsoleto
             p_box_price: null, // Campo obsoleto
         });
@@ -72,7 +72,7 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
             p_category: productData.category,
             p_costo_unitario: productData.costo_unitario,
             p_tienda_id: productData.tienda_id,
-            p_unit_code: productData.unit_code, // <-- CAMBIO: Se pasa en la actualización
+            p_unit_code: productData.unit_cod, // <-- CORREGIDO
             p_box_units: null, // Campo obsoleto
             p_box_price: null, // Campo obsoleto
         });
@@ -148,7 +148,7 @@ export async function bulkUpsertProducts(products: any[]) {
                 p_box_price: null,
                 p_tienda_id: product.tienda_id,
                 p_stock_inicial: product.stock_change, // La función espera stock_inicial
-                p_unit_code: product.unit_code || 'NIU' // <-- CAMBIO: Añadido para carga masiva
+                p_unit_code: product.unit_cod || 'NIU' // <-- CORREGIDO
             });
 
             if (error) {
@@ -178,7 +178,7 @@ export async function bulkUpsertProducts(products: any[]) {
                         p_box_units: null,
                         p_box_price: null,
                         p_tienda_id: product.tienda_id,
-                        p_unit_code: product.unit_code || 'NIU' // <-- CAMBIO: Añadido para carga masiva
+                        p_unit_code: product.unit_cod || 'NIU' // <-- CORREGIDO
                     });
 
                     if (updateError) throw updateError;
