@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -17,19 +18,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-
-const sunatUnits = [
-    { code: "NIU", description: "Unidad (Bienes)" },
-    { code: "KGM", description: "Kilogramo" },
-    { code: "LTR", description: "Litro" },
-    { code: "GLL", "description": "Galón" },
-    { code: "TNE", "description": "Tonelada" },
-    { code: "MTR", "description": "Metro" },
-    { code: "M2", "description": "Metro Cuadrado" },
-    { code: "M3", "description": "Metro Cúbico" },
-    { code: "HUR", "description": "Hora (Servicios)" },
-    { code: "DAY", "description": "Día (Servicios)" },
-];
+import { sunatUnits } from '@/lib/constants';
 
 
 interface ProductFormProps {
@@ -68,7 +57,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 costo_unitario: String(product.costo_unitario || ''),
                 stock_inicial: '',
                 igv_type: product.igv_type || 'Gravado - Operación Onerosa',
-                unit_code: 'NIU',
+                unit_code: (product as any).unit_code || 'NIU', // <-- CAMBIO: se lee el valor
                 category: product.category || '',
                 tienda_id: String(product.tienda_id || ''),
             });
@@ -121,7 +110,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
             return;
         }
 
-        const { basePrice, unit_code, ...payload } = formData;
+        const { basePrice, ...payload } = formData;
         
         const finalPayload = {
             ...payload,
