@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { Archive, PlusCircle, Search, Info, CalendarIcon, CheckCircle, Loader2, AlertTriangle, Printer, Receipt, FileText, Store, Code, MessageSquareWarning, ShieldCheck, FileWarning, AlertCircle as AlertCircleIcon } from "lucide-react";
+import { Archive, PlusCircle, Search, Info, CalendarIcon, CheckCircle, Loader2, AlertTriangle, Printer, Receipt, FileText, Store, Code, MessageSquareWarning, ShieldCheck, FileWarning, AlertCircle as AlertCircleIcon, Banknote, CreditCard, Smartphone } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -41,11 +41,22 @@ type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 const paymentMethods = [
-  { id: 'Yape', label: 'Yape', type: 'image', source: 'https://cambiafx.pe/api/payment-methods/media/3c896ce1-8501-4db4-9e37-09b27d00762d.png' },
-  { id: 'Plin', label: 'Plin', type: 'image', source: 'https://cambiafx.pe/api/payment-methods/media/44b58013-3e3d-464b-9645-b45da6af3e19.png' },
-  { id: 'Efectivo', label: 'Efectivo', type: 'image', source: 'https://www.footloose.pe/arquivos/ids/1369652/pago-efectivo.svg' },
-  { id: 'Tarjeta', label: 'Tarjeta', type: 'image', source: 'https://www.rextie.com/assets/images/auth/new-register/visa.svg' },
+  { id: 'Yape', label: 'Yape', icon: Smartphone },
+  { id: 'Plin', label: 'Plin', icon: Smartphone },
+  { id: 'Transferencia Bancaria', label: 'Transferencia', icon: Banknote },
+  { id: 'Tarjeta de Débito', label: 'Tarjeta Débito', icon: CreditCard },
+  { id: 'Tarjeta de Crédito', label: 'Tarjeta Crédito', icon: CreditCard },
+  { id: 'Efectivo', label: 'Efectivo', icon: Banknote },
 ];
+
+const sunatPaymentCodes: { [key: string]: string } = {
+  'Yape': '003',
+  'Plin': '003',
+  'Transferencia Bancaria': '003',
+  'Tarjeta de Débito': '005',
+  'Tarjeta de Crédito': '006',
+};
+
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
   const { toast } = useToast();
@@ -70,7 +81,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   
   const [selectedPayments, setSelectedPayments] = useState<string[]>(['Efectivo']);
-  const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: string }>({});
+  const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: string }>({ 'Efectivo': '' });
 
   const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, lastErrorId: number | null } | null>(null);
   const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('idle');
@@ -165,15 +176,20 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   }, [userData, selectedBranchId, fetchCorrelative, allBranches]);
   
   useEffect(() => {
-    if (selectedPayments.length === 1 && total > 0) setPaymentAmounts({ [selectedPayments[0]]: '' });
-    else if (total === 0) setPaymentAmounts({});
+    if (selectedPayments.length === 1 && total > 0) {
+        setPaymentAmounts({ [selectedPayments[0]]: '' });
+    } else if (total === 0) {
+        setPaymentAmounts({});
+    }
   }, [total, selectedPayments]);
 
   useEffect(() => {
     const newAmounts: { [key: string]: string } = {};
-    selectedPayments.forEach(method => { newAmounts[method] = paymentAmounts[method] || ''; });
+    selectedPayments.forEach(method => {
+      newAmounts[method] = paymentAmounts[method] || '';
+    });
     setPaymentAmounts(newAmounts);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPayments]);
   
    useEffect(() => {
@@ -194,7 +210,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setItems([]);
     setDate(new Date());
     setSelectedPayments(['Efectivo']);
-    setPaymentAmounts({});
+    setPaymentAmounts({'Efectivo': ''});
     setLastSubmittedInvoice(null);
     setProcessingStatus('idle');
     setConfirmationData(null);
@@ -209,10 +225,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
   }, [userData, fetchCorrelative]);
   
-  const handlePaymentMethodSelect = (methodId: string) => {
+  const handlePaymentMethodToggle = (methodId: string) => {
     if (processingStatus !== 'idle') handleFullReset();
-    let newSelection = selectedPayments.includes(methodId) ? selectedPayments.filter(m => m !== methodId) : [...selectedPayments, methodId];
-    if (newSelection.length === 0) { toast({ variant: 'destructive', title: 'Atención', description: 'Debe seleccionar al menos un método de pago.' }); return; }
+    
+    const newSelection = selectedPayments.includes(methodId)
+        ? selectedPayments.filter(m => m !== methodId)
+        : [...selectedPayments, methodId];
+        
+    if (newSelection.length === 0) {
+        toast({ variant: 'destructive', title: 'Atención', description: 'Debe seleccionar al menos un método de pago.' });
+        return;
+    }
     setSelectedPayments(newSelection);
   };
   
@@ -428,7 +451,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         };
       }),
       legends: [{ code: "1000", value: totalInWords }],
-      payments: selectedPayments.map(method => ({ moneda: "PEN", monto: parseFloat(String(paymentAmounts[method] || totalPaid)) || 0, metodo_pago: method })),
+      payments: selectedPayments.map(method => ({ 
+        moneda: "PEN", 
+        monto: parseFloat(String(paymentAmounts[method] || totalPaid)) || 0, 
+        metodo_pago: method,
+        codigo_sunat: sunatPaymentCodes[method] || null,
+      })),
       config: {
         certificado: sunatConfig.certificate_pem,
         usuario_sol: sunatConfig.sol_user,
@@ -646,19 +674,35 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             <CardContent className="space-y-4">
                <div>
                 <Label>Métodos de Pago</Label>
-                <div className="grid grid-cols-2 gap-2 mt-2">
-                  {paymentMethods.map((method) => (
-                    <Button type="button" key={method.id} variant="outline" onClick={() => handlePaymentMethodSelect(method.id)} className={cn("h-auto p-3 flex flex-col gap-2 transition-all duration-200 border-2", selectedPayments.includes(method.id) ? "border-primary ring-2 ring-primary/50" : "border-input")} disabled={isLoading || processingStatus !== 'idle'}>
-                      <div className={cn("relative h-10", ['Yape', 'Plin', 'Efectivo'].includes(method.id) ? "w-28" : "w-20")}><Image src={method.source} alt={method.label} layout="fill" objectFit="contain" /></div>
-                      <span className="text-xs">{method.label}</span>
-                    </Button>
-                  ))}
-                </div>
+                 <div className="p-3 border rounded-md mt-2 space-y-3">
+                    {paymentMethods.map((method) => (
+                      <div key={method.id} className="flex items-center space-x-3">
+                        <Checkbox
+                            id={`payment-${method.id}`}
+                            checked={selectedPayments.includes(method.id)}
+                            onCheckedChange={() => handlePaymentMethodToggle(method.id)}
+                            disabled={isLoading || processingStatus !== 'idle'}
+                        />
+                        <Label htmlFor={`payment-${method.id}`} className="flex items-center gap-2 font-normal cursor-pointer">
+                            <method.icon className="h-4 w-4 text-muted-foreground" />
+                            {method.label}
+                        </Label>
+                      </div>
+                    ))}
+                 </div>
               </div>
               {selectedPayments.map((method) => (
                 <div key={method} className="space-y-2">
-                  <Label htmlFor={`payment-${method}`}>Monto {method}</Label>
-                  <Input id={`payment-${method}`} placeholder="0.00" value={paymentAmounts[method] || ''} onChange={(e) => handlePaymentAmountChange(method, e.target.value)} disabled={isLoading || processingStatus !== 'idle'}/>
+                  <Label htmlFor={`amount-${method}`}>Monto {method}</Label>
+                  <Input id={`amount-${method}`} placeholder="0.00" value={paymentAmounts[method] || ''} onChange={(e) => handlePaymentAmountChange(method, e.target.value)} disabled={isLoading || processingStatus !== 'idle'}/>
+                   {total >= 2000 && method === 'Efectivo' && (
+                        <Alert variant="destructive" className="text-xs p-2">
+                            <AlertCircleIcon className="h-4 w-4"/>
+                            <AlertDescription>
+                                ¡Atención! Pago en efectivo para venta &gt;= S/ 2,000 podría invalidar el comprobante para fines fiscales del comprador.
+                            </AlertDescription>
+                        </Alert>
+                   )}
                 </div>
               ))}
             </CardContent>
