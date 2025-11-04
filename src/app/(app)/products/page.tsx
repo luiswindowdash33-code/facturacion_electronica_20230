@@ -365,29 +365,10 @@ export default function ProductsPage() {
             branches={branches}
             currentUser={currentUser}
             isCreating={isCreating}
-            onOpenPackageManager={async () => {
-                if (!isCreating) {
-                  if (selectedProduct) handleOpenPackagesModal(selectedProduct);
-                } else {
-                  // If we are creating, we must find the product first
-                  // Let's refetch products and find the one with the same code/tienda
-                  const { data } = await getProducts();
-                  const currentTiendaId = Number(currentUser?.role === 'Administrador' ? (document.querySelector('[data-radix-collection-item] [data-state="active"]')?.textContent) : currentUser?.tienda_id);
-                  const currentCode = (document.getElementById('code') as HTMLInputElement)?.value;
-                  const newProduct = data?.find(p => p.code === currentCode && p.tienda_id === currentTiendaId);
-                  
-                  if (newProduct) {
-                    setSelectedProduct(newProduct);
-                    handleOpenPackagesModal(newProduct);
-                  } else {
-                    // Fallback to latest product if direct find fails
-                    const latestProduct = data?.sort((a, b) => b.id - a.id)[0];
-                    if (latestProduct) {
-                      setSelectedProduct(latestProduct);
-                      handleOpenPackagesModal(latestProduct);
-                    }
-                  }
-                }
+            onOpenPackageManager={() => {
+              if (selectedProduct) {
+                handleOpenPackagesModal(selectedProduct);
+              }
             }}
            />
         </DialogContent>

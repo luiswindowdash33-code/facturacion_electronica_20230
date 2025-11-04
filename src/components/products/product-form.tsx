@@ -30,7 +30,6 @@ interface ProductFormProps {
     onOpenPackageManager: () => void;
 }
 
-// Función para obtener los datos iniciales. Se asegura de que los valores sean strings para los inputs.
 const getInitialFormData = (product: Product | null) => {
     if (product) {
         const basePrice = product.price ? (product.price / 1.18).toFixed(4) : '';
@@ -40,14 +39,13 @@ const getInitialFormData = (product: Product | null) => {
             basePrice: basePrice,
             price: String(product.price || ''),
             costo_unitario: String(product.costo_unitario || ''),
-            stock_inicial: '', // El stock inicial no se edita, solo se muestra.
+            stock_inicial: '',
             igv_type: product.igv_type || 'Gravado - Operación Onerosa',
             unit_cod: product.unit_cod || 'NIU',
             category: product.category || '',
             tienda_id: String(product.tienda_id || ''),
         };
     }
-    // Valores por defecto para un producto nuevo.
     return {
         code: '',
         description: '',
@@ -66,9 +64,11 @@ const getInitialFormData = (product: Product | null) => {
 export function ProductForm({ product, onSave, onCancel, branches, currentUser, isCreating, onOpenPackageManager }: ProductFormProps) {
     const [isProductCreated, setIsProductCreated] = useState(!isCreating);
     
-    // El estado se inicializa con los datos del producto actual.
-    // La 'key' en el componente padre se encarga de que este componente se remonte y el estado se reinicie correctamente.
     const [formData, setFormData] = useState(() => getInitialFormData(product));
+
+    useEffect(() => {
+        setFormData(getInitialFormData(product));
+    }, [product]);
 
 
     const handleBasePriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -135,7 +135,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                             value={formData.tienda_id} 
                             onValueChange={(value) => handleSelectChange('tienda_id', value)} 
                             required
-                            disabled={isProductCreated && isCreating}
+                            disabled={!isCreating}
                         >
                             <SelectTrigger id="tienda_id">
                                 <SelectValue placeholder="Seleccionar tienda..." />
@@ -151,20 +151,20 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
                 <div className="space-y-2">
                     <Label htmlFor="code">Código</Label>
-                    <Input id="code" value={formData.code} onChange={handleChange} placeholder="Código del producto" required disabled={isProductCreated && isCreating} />
+                    <Input id="code" value={formData.code} onChange={handleChange} placeholder="Código del producto" required disabled={!isCreating} />
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="category">Categoría</Label>
-                    <Input id="category" value={formData.category} onChange={handleChange} placeholder="Ej: Bebidas, Abarrotes" disabled={isProductCreated && isCreating}/>
+                    <Input id="category" value={formData.category} onChange={handleChange} placeholder="Ej: Bebidas, Abarrotes" />
                 </div>
                 <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="description">Descripción</Label>
-                    <Input id="description" value={formData.description} onChange={handleChange} placeholder="Nombre del producto" required disabled={isProductCreated && isCreating}/>
+                    <Input id="description" value={formData.description} onChange={handleChange} placeholder="Nombre del producto" required />
                 </div>
                 
                  <div className="space-y-2">
                     <Label htmlFor="unit_cod">Unidad de Medida (SUNAT)</Label> 
-                    <Select value={formData.unit_cod} onValueChange={(value) => handleSelectChange('unit_cod', value)} disabled={isProductCreated && isCreating}>
+                    <Select value={formData.unit_cod} onValueChange={(value) => handleSelectChange('unit_cod', value)}>
                         <SelectTrigger id="unit_cod"><SelectValue /></SelectTrigger>
                         <SelectContent>
                             {sunatUnits.map(unit => (
@@ -178,7 +178,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
                 <div className="space-y-2">
                     <Label htmlFor="igv_type">Tipo de Afectación IGV</Label>
-                    <Select value={formData.igv_type} onValueChange={(value) => handleSelectChange('igv_type', value)} disabled={isProductCreated && isCreating}>
+                    <Select value={formData.igv_type} onValueChange={(value) => handleSelectChange('igv_type', value)}>
                         <SelectTrigger id="igv_type"><SelectValue /></SelectTrigger>
                         <SelectContent>
                             <SelectItem value="Gravado - Operación Onerosa">Gravado</SelectItem>
@@ -192,7 +192,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
                  <div className="space-y-2">
                     <Label htmlFor="basePrice">Precio Base (Sin IGV)</Label>
-                    <Input id="basePrice" type="number" step="0.01" value={formData.basePrice} onChange={handleBasePriceChange} placeholder="0.00" required disabled={isProductCreated && isCreating}/>
+                    <Input id="basePrice" type="number" step="0.0001" value={formData.basePrice} onChange={handleBasePriceChange} placeholder="0.00" required />
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="price">Precio Final (Con IGV)</Label>
@@ -201,7 +201,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
                 <div className="space-y-2">
                     <Label htmlFor="costo_unitario">Costo Unitario (sin IGV)</Label>
-                    <Input id="costo_unitario" type="number" step="0.01" value={formData.costo_unitario} onChange={handleChange} placeholder="0.00" disabled={isProductCreated && isCreating}/>
+                    <Input id="costo_unitario" type="number" step="0.01" value={formData.costo_unitario} onChange={handleChange} placeholder="0.00" />
                 </div>
 
                 <div className="space-y-2">
