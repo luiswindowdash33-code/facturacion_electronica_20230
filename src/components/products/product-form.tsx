@@ -41,7 +41,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
         costo_unitario: '',
         stock_inicial: '',
         igv_type: 'Gravado - Operación Onerosa',
-        unit_cod: 'NIU', // <-- CORREGIDO
+        unit_cod: 'NIU',
         category: '',
         tienda_id: '',
     });
@@ -57,7 +57,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 costo_unitario: String(product.costo_unitario || ''),
                 stock_inicial: '',
                 igv_type: product.igv_type || 'Gravado - Operación Onerosa',
-                unit_cod: (product as any).unit_cod || 'NIU', // <-- CORREGIDO
+                unit_cod: product.unit_cod || 'NIU',
                 category: product.category || '',
                 tienda_id: String(product.tienda_id || ''),
             });
@@ -70,7 +70,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 costo_unitario: '',
                 stock_inicial: '',
                 igv_type: 'Gravado - Operación Onerosa',
-                unit_cod: 'NIU', // <-- CORREGIDO
+                unit_cod: 'NIU',
                 category: '',
                 tienda_id: '',
             });
