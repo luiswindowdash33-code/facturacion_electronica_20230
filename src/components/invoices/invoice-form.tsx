@@ -50,10 +50,10 @@ const paymentMethods = [
 ];
 
 const sunatPaymentCodes: { [key: string]: string | null } = {
-  'Efectivo': null, // Efectivo no tiene un código SUNAT, se maneja por descripción.
-  'Yape': '003', // Transferencia de fondos
-  'Plin': '003', // Transferencia de fondos
-  'Transferencia Bancaria': '003', // Transferencia de fondos
+  'Efectivo': null,
+  'Yape': '003',
+  'Plin': '003',
+  'Transferencia Bancaria': '003',
   'Tarjeta de Débito': '006',
   'Tarjeta de Crédito': '005',
 };
@@ -453,7 +453,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       }),
       legends: [{ code: "1000", value: totalInWords }],
       payments: selectedPayments.map(method => ({ 
-        moneda: "PEN", 
         monto: parseFloat(String(paymentAmounts[method] || totalPaid)) || 0, 
         metodo_pago: method,
         codigo_sunat: sunatPaymentCodes[method] || null,
@@ -588,7 +587,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/>
-                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
                 </div>
               </div>
             </CardContent>
