@@ -61,19 +61,6 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 category: product.category || '',
                 tienda_id: String(product.tienda_id || ''),
             });
-        } else {
-             setFormData({
-                code: '',
-                description: '',
-                basePrice: '',
-                price: '',
-                costo_unitario: '',
-                stock_inicial: '',
-                igv_type: 'Gravado - Operación Onerosa',
-                unit_cod: 'NIU',
-                category: '',
-                tienda_id: '',
-            });
         }
     }, [product]);
 
