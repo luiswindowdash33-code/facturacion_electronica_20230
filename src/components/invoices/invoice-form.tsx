@@ -44,20 +44,8 @@ const paymentMethods = [
   { id: 'Efectivo', label: 'Efectivo', icon: Banknote },
   { id: 'Yape', label: 'Yape', icon: Smartphone },
   { id: 'Plin', label: 'Plin', icon: Smartphone },
-  { id: 'Transferencia Bancaria', label: 'Transferencia', icon: Banknote },
-  { id: 'Tarjeta de Débito', label: 'Tarjeta Débito', icon: CreditCard },
-  { id: 'Tarjeta de Crédito', label: 'Tarjeta Crédito', icon: CreditCard },
+  { id: 'Tarjeta', label: 'Tarjeta', icon: CreditCard },
 ];
-
-const sunatPaymentCodes: { [key: string]: string | null } = {
-  'Efectivo': null,
-  'Yape': '003',
-  'Plin': '003',
-  'Transferencia Bancaria': '003',
-  'Tarjeta de Débito': '006',
-  'Tarjeta de Crédito': '005',
-};
-
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
   const { toast } = useToast();
@@ -81,8 +69,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
   const [isLoading, setIsLoading] = useState(false);
   
-  const [selectedPayments, setSelectedPayments] = useState<string[]>(['Efectivo']);
-  const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: string }>({ 'Efectivo': '' });
+  const [paymentMethod, setPaymentMethod] = useState('Efectivo');
 
   const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, lastErrorId: number | null } | null>(null);
   const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('idle');
@@ -102,10 +89,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const mtoIGV = mtoOperGravadas * 0.18;
   const total = mtoOperGravadas * 1.18 + mtoOperExoneradas + mtoOperInafectas;
   const totalInWords = numberToWords(total);
-  const totalPaid = Object.values(paymentAmounts).reduce((acc, amount) => acc + (Number(amount) || 0), 0);
-  const difference = total - totalPaid;
   const tipoDocCod = type === 'factura' ? '01' : '03';
-  const isPaymentSufficient = total > 0 && difference <= 0.005;
 
   const fetchCorrelative = useCallback(async (user: any, branchId: string) => {
     setIsLoadingCorrelative(true);
@@ -176,23 +160,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
   }, [userData, selectedBranchId, fetchCorrelative, allBranches]);
   
-  useEffect(() => {
-    if (selectedPayments.length === 1 && total > 0) {
-        setPaymentAmounts({ [selectedPayments[0]]: '' });
-    } else if (total === 0) {
-        setPaymentAmounts({});
-    }
-  }, [total, selectedPayments]);
-
-  useEffect(() => {
-    const newAmounts: { [key: string]: string } = {};
-    selectedPayments.forEach(method => {
-      newAmounts[method] = paymentAmounts[method] || '';
-    });
-    setPaymentAmounts(newAmounts);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedPayments]);
-  
    useEffect(() => {
     if (isGenericClient) {
       setClientDoc('-');
@@ -210,8 +177,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setClientDoc('');
     setItems([]);
     setDate(new Date());
-    setSelectedPayments(['Efectivo']);
-    setPaymentAmounts({'Efectivo': ''});
+    setPaymentMethod('Efectivo');
     setLastSubmittedInvoice(null);
     setProcessingStatus('idle');
     setConfirmationData(null);
@@ -226,27 +192,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
   }, [userData, fetchCorrelative]);
   
-  const handlePaymentMethodToggle = (methodId: string) => {
-    if (processingStatus !== 'idle') handleFullReset();
-    
-    const newSelection = selectedPayments.includes(methodId)
-        ? selectedPayments.filter(m => m !== methodId)
-        : [...selectedPayments, methodId];
-        
-    if (newSelection.length === 0) {
-        toast({ variant: 'destructive', title: 'Atención', description: 'Debe seleccionar al menos un método de pago.' });
-        return;
-    }
-    setSelectedPayments(newSelection);
-  };
-  
-  const handlePaymentAmountChange = (methodId: string, amount: string) => {
-      const sanitizedAmount = amount.replace(/[^0-9.]/g, '');
-      const parts = sanitizedAmount.split('.');
-      if (parts.length > 2 || (parts[1] && parts[1].length > 2)) return;
-      setPaymentAmounts(prev => ({ ...prev, [methodId]: sanitizedAmount }));
-  };
-
  useEffect(() => {
     if (!lastSubmittedInvoice || processingStatus !== 'processing') return;
 
@@ -452,11 +397,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         };
       }),
       legends: [{ code: "1000", value: totalInWords }],
-      payments: selectedPayments.map(method => ({ 
-        monto: parseFloat(String(paymentAmounts[method] || totalPaid)) || 0, 
-        metodo_pago: method,
-        codigo_sunat: sunatPaymentCodes[method] || null,
-      })),
+      payments: [{ 
+        monto: total, 
+        metodo_pago: paymentMethod,
+      }],
       config: {
         certificado: sunatConfig.certificate_pem,
         usuario_sol: sunatConfig.sol_user,
@@ -587,7 +531,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/>
-                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
                 </div>
               </div>
             </CardContent>
@@ -673,38 +617,22 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             <CardHeader><CardTitle>Forma de Pago</CardTitle></CardHeader>
             <CardContent className="space-y-4">
                <div>
-                <Label>Métodos de Pago</Label>
-                 <div className="p-3 border rounded-md mt-2 space-y-3">
+                <Label>Método de Pago</Label>
+                 <div className="grid grid-cols-2 gap-2 mt-2">
                     {paymentMethods.map((method) => (
-                      <div key={method.id} className="flex items-center space-x-3">
-                        <Checkbox
-                            id={`payment-${method.id}`}
-                            checked={selectedPayments.includes(method.id)}
-                            onCheckedChange={() => handlePaymentMethodToggle(method.id)}
-                            disabled={isLoading || processingStatus !== 'idle'}
-                        />
-                        <Label htmlFor={`payment-${method.id}`} className="flex items-center gap-2 font-normal cursor-pointer">
-                            <method.icon className="h-4 w-4 text-muted-foreground" />
-                            {method.label}
-                        </Label>
-                      </div>
+                      <Button
+                          key={method.id}
+                          type="button"
+                          variant={paymentMethod === method.id ? 'default' : 'outline'}
+                          onClick={() => setPaymentMethod(method.id)}
+                          className="justify-start"
+                      >
+                          <method.icon className="mr-2 h-4 w-4" />
+                          {method.label}
+                      </Button>
                     ))}
                  </div>
               </div>
-              {selectedPayments.map((method) => (
-                <div key={method} className="space-y-2">
-                  <Label htmlFor={`amount-${method}`}>Monto {method}</Label>
-                  <Input id={`amount-${method}`} placeholder="0.00" value={paymentAmounts[method] || ''} onChange={(e) => handlePaymentAmountChange(method, e.target.value)} disabled={isLoading || processingStatus !== 'idle'}/>
-                   {total >= 2000 && method === 'Efectivo' && (
-                        <Alert variant="destructive" className="text-xs p-2">
-                            <AlertCircleIcon className="h-4 w-4"/>
-                            <AlertDescription>
-                                ¡Atención! Pago en efectivo para venta >= S/ 2,000 podría invalidar el comprobante para fines fiscales del comprador.
-                            </AlertDescription>
-                        </Alert>
-                   )}
-                </div>
-              ))}
             </CardContent>
           </Card>
 
@@ -715,20 +643,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               <div className="flex justify-between text-sm"><span>IGV (18%):</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
               <div className="border-t my-2"></div>
               <div className="flex justify-between font-bold text-base"><span>Importe Total:</span><span>S/ {total.toFixed(2)}</span></div>
-               {isClient && total > 0 && (
-                  <>
-                    <div className="flex justify-between text-sm text-muted-foreground pt-2"><span>Total Pagado:</span><span>S/ {totalPaid.toFixed(2)}</span></div>
-                    <div className={cn('flex justify-between text-sm font-semibold', {'text-red-600': difference > 0.005, 'text-green-600': difference <= 0.005,})}>
-                      <span>{difference > 0.005 ? 'Faltante:' : 'Vuelto:'}</span>
-                      <span>S/ {Math.abs(difference).toFixed(2)}</span>
-                    </div>
-                  </>
-              )}
               <p className="text-xs text-muted-foreground text-center pt-2">SON: {totalInWords}</p>
             </CardContent>
           </Card>
           <div className="space-y-2">
-            <Button type="submit" className="w-full" size="lg" disabled={isLoading || processingStatus !== 'idle' || items.length === 0 || !isPaymentSufficient}>
+            <Button type="submit" className="w-full" size="lg" disabled={isLoading || processingStatus !== 'idle' || items.length === 0}>
               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Procesando...</> : `Emitir ${type === 'factura' ? 'Factura' : 'Boleta'}`}
             </Button>
           </div>
