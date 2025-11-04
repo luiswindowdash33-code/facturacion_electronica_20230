@@ -309,7 +309,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     let description: string;
     let baseUnitIgvType: string = product.igv_type;
     let finalPrice: number;
-    let unitCode = 'NIU'; // TODO: Obtener de la base de datos
+    let unitCode = product.unit_cod || 'NIU';
 
     if (selection === 'unit') {
         finalPrice = product.price;
@@ -587,7 +587,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/>
-                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
                 </div>
               </div>
             </CardContent>
@@ -699,7 +699,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                         <Alert variant="destructive" className="text-xs p-2">
                             <AlertCircleIcon className="h-4 w-4"/>
                             <AlertDescription>
-                                ¡Atención! Pago en efectivo para venta &gt;= S/ 2,000 podría invalidar el comprobante para fines fiscales del comprador.
+                                ¡Atención! Pago en efectivo para venta >= S/ 2,000 podría invalidar el comprobante para fines fiscales del comprador.
                             </AlertDescription>
                         </Alert>
                    )}
