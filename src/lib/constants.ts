@@ -72,14 +72,18 @@ export const NAV_LINKS: NavLink[] = [
 
 export const sunatUnits = [
     { code: "NIU", description: "Unidad (Bienes)", abbreviation: "UND" },
+    { code: "ZZ", description: "Servicio", abbreviation: "SERV" },
     { code: "KGM", description: "Kilogramo", abbreviation: "KG" },
     { code: "LTR", description: "Litro", abbreviation: "LT" },
-    { code: "GLL", description: "Galón", abbreviation: "GL" },
-    { code: "TNE", description: "Tonelada", abbreviation: "TN" },
+    { code: "GLL", description: "Galón", abbreviation: "GLL" },
+    { code: "TNE", description: "Tonelada", abbreviation: "TNE" },
     { code: "MTR", description: "Metro", abbreviation: "M" },
-    { code: "M2", description: "Metro Cuadrado", abbreviation: "M2" },
-    { code: "M3", description: "Metro Cúbico", abbreviation: "M3" },
-    { code: "HUR", description: "Hora", abbreviation: "H" },
+    { code: "MTK", description: "Metro Cuadrado", abbreviation: "M2" },
+    { code: "MTQ", description: "Metro Cúbico", abbreviation: "M3" },
+    { code: "HUR", description: "Hora", abbreviation: "HR" },
     { code: "DAY", description: "Día", abbreviation: "DÍA" },
-    { code: "ZZ", description: "Servicio", abbreviation: "SERV" }
+    { code: "BX", description: "Caja", abbreviation: "CAJA" },
+    { code: "PK", description: "Paquete", abbreviation: "PAQ" },
+    { code: "DZN", description: "Docena", abbreviation: "DOC" },
+    { code: "MIL", description: "Millar", abbreviation: "MILL" }
 ];
