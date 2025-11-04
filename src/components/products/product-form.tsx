@@ -11,7 +11,6 @@ import { Separator } from '../ui/separator';
 import type { Product } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/page';
 import { PackagePlus } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import {
   Tooltip,
   TooltipContent,
@@ -31,9 +30,25 @@ interface ProductFormProps {
     onOpenPackageManager: () => void;
 }
 
-export function ProductForm({ product, onSave, onCancel, branches, currentUser, isCreating, onOpenPackageManager }: ProductFormProps) {
-    const [isProductCreated, setIsProductCreated] = useState(!isCreating);
-    const [formData, setFormData] = useState({
+// Función para obtener los datos iniciales. Se asegura de que los valores sean strings para los inputs.
+const getInitialFormData = (product: Product | null) => {
+    if (product) {
+        const basePrice = product.price ? (product.price / 1.18).toFixed(4) : '';
+        return {
+            code: product.code || '',
+            description: product.description || '',
+            basePrice: basePrice,
+            price: String(product.price || ''),
+            costo_unitario: String(product.costo_unitario || ''),
+            stock_inicial: '', // El stock inicial no se edita, solo se muestra.
+            igv_type: product.igv_type || 'Gravado - Operación Onerosa',
+            unit_cod: product.unit_cod || 'NIU',
+            category: product.category || '',
+            tienda_id: String(product.tienda_id || ''),
+        };
+    }
+    // Valores por defecto para un producto nuevo.
+    return {
         code: '',
         description: '',
         basePrice: '',
@@ -44,25 +59,17 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
         unit_cod: 'NIU',
         category: '',
         tienda_id: '',
-    });
+    };
+};
 
-    useEffect(() => {
-        if (product) {
-            const basePrice = product.price ? (product.price / 1.18).toFixed(4) : '';
-            setFormData({
-                code: product.code || '',
-                description: product.description || '',
-                basePrice: basePrice,
-                price: String(product.price || ''),
-                costo_unitario: String(product.costo_unitario || ''),
-                stock_inicial: '',
-                igv_type: product.igv_type || 'Gravado - Operación Onerosa',
-                unit_cod: product.unit_cod || 'NIU',
-                category: product.category || '',
-                tienda_id: String(product.tienda_id || ''),
-            });
-        }
-    }, [product]);
+
+export function ProductForm({ product, onSave, onCancel, branches, currentUser, isCreating, onOpenPackageManager }: ProductFormProps) {
+    const [isProductCreated, setIsProductCreated] = useState(!isCreating);
+    
+    // El estado se inicializa con los datos del producto actual.
+    // La 'key' en el componente padre se encarga de que este componente se remonte y el estado se reinicie correctamente.
+    const [formData, setFormData] = useState(() => getInitialFormData(product));
+
 
     const handleBasePriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const basePriceValue = e.target.value;
