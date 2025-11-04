@@ -157,10 +157,16 @@ export default function ProductsPage() {
       return false;
     } else {
       toast({ title: 'Éxito', description: `Producto ${isActuallyCreating ? 'creado' : 'actualizado'} correctamente.` });
-      await refreshData();
-      if (!isActuallyCreating) {
+      
+      // Lógica de cierre de modal mejorada
+      if (isActuallyCreating) {
+        await refreshData();
+      } else {
+        // Al editar, cierra el modal PRIMERO para una respuesta inmediata
         setIsModalOpen(false);
-        setSelectedProduct(null); // Limpiar el producto seleccionado para evitar reapertura
+        setSelectedProduct(null);
+        // Luego refresca los datos en segundo plano
+        await refreshData();
       }
       return true;
     }
