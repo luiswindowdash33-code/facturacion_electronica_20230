@@ -160,6 +160,7 @@ export default function ProductsPage() {
       await refreshData();
       if (!isActuallyCreating) {
         setIsModalOpen(false);
+        setSelectedProduct(null); // Limpiar el producto seleccionado para evitar reapertura
       }
       return true;
     }
