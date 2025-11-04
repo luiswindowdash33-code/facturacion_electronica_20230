@@ -18,6 +18,7 @@ export async function getProducts() {
                 costo_unitario,
                 stock,
                 igv_type,
+                unit_cod,
                 category,
                 tienda_id,
                 empresas (
