@@ -41,20 +41,21 @@ type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 const paymentMethods = [
+  { id: 'Efectivo', label: 'Efectivo', icon: Banknote },
   { id: 'Yape', label: 'Yape', icon: Smartphone },
   { id: 'Plin', label: 'Plin', icon: Smartphone },
   { id: 'Transferencia Bancaria', label: 'Transferencia', icon: Banknote },
   { id: 'Tarjeta de Débito', label: 'Tarjeta Débito', icon: CreditCard },
   { id: 'Tarjeta de Crédito', label: 'Tarjeta Crédito', icon: CreditCard },
-  { id: 'Efectivo', label: 'Efectivo', icon: Banknote },
 ];
 
-const sunatPaymentCodes: { [key: string]: string } = {
-  'Yape': '003',
-  'Plin': '003',
-  'Transferencia Bancaria': '003',
-  'Tarjeta de Débito': '005',
-  'Tarjeta de Crédito': '006',
+const sunatPaymentCodes: { [key: string]: string | null } = {
+  'Efectivo': null, // Efectivo no tiene un código SUNAT, se maneja por descripción.
+  'Yape': '003', // Transferencia de fondos
+  'Plin': '003', // Transferencia de fondos
+  'Transferencia Bancaria': '003', // Transferencia de fondos
+  'Tarjeta de Débito': '006',
+  'Tarjeta de Crédito': '005',
 };
 
 
@@ -324,14 +325,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     salePriceWithoutTax = baseUnitIgvType.startsWith('Gravado') ? finalPrice / 1.18 : finalPrice;
     
     // Si la venta es por paquete, el precio unitario del item es el del paquete dividido entre sus unidades
-    const unitPriceForItem = salePriceWithoutTax / (selection === 'unit' ? 1 : selection.unit_amount);
+    const unitPriceForItem = salePriceWithoutTax;
 
     const newItem: InvoiceItem = { 
         id: `${product.id}_${selection === 'unit' ? 'unit' : selection.id}_${Date.now()}`, 
         code: product.code, 
         description: description, 
-        quantity: quantity, 
-        unitPrice: unitPriceForItem, // Precio base sin IGV
+        quantity: 1, // Se añade de 1 en 1
+        unitPrice: unitPriceForItem, // Precio base sin IGV de la unidad de venta (unidad o paquete)
         igv_type: baseUnitIgvType,
         isPackage: selection !== 'unit',
         unitCode: unitCode
@@ -587,7 +588,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/>
-                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
                 </div>
               </div>
             </CardContent>
