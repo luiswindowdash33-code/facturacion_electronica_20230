@@ -81,8 +81,10 @@ export default function ProductsPage() {
     }
   }, []);
 
-  const refreshData = async () => {
-    setLoading(true);
+  const refreshData = async (showLoadingIndicator = true) => {
+    if (showLoadingIndicator) {
+      setLoading(true);
+    }
     setError(null);
     try {
       const [productsResult, branchesResult] = await Promise.all([
@@ -99,7 +101,9 @@ export default function ProductsPage() {
       setError(e.message);
       setAllProducts([]);
     } finally {
-      setLoading(false);
+      if (showLoadingIndicator) {
+        setLoading(false);
+      }
     }
   };
 
@@ -158,15 +162,12 @@ export default function ProductsPage() {
     } else {
       toast({ title: 'Éxito', description: `Producto ${isActuallyCreating ? 'creado' : 'actualizado'} correctamente.` });
       
-      // Lógica de cierre de modal mejorada
       if (isActuallyCreating) {
-        await refreshData();
+        await refreshData(false);
       } else {
-        // Al editar, cierra el modal PRIMERO para una respuesta inmediata
         setIsModalOpen(false);
         setSelectedProduct(null);
-        // Luego refresca los datos en segundo plano
-        await refreshData();
+        await refreshData(false);
       }
       return true;
     }
@@ -418,7 +419,7 @@ export default function ProductsPage() {
             isOpen={isPackagesModalOpen}
             onClose={() => setIsPackagesModalOpen(false)}
             product={selectedProduct}
-            onPackagesUpdate={refreshData}
+            onPackagesUpdate={() => refreshData(false)}
         />
       )}
     </>

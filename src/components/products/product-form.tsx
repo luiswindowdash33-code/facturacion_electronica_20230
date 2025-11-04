@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,12 +32,14 @@ interface ProductFormProps {
 
 const getInitialFormData = (product: Product | null) => {
     if (product) {
-        const basePrice = product.price ? (product.price / 1.18).toFixed(4) : '';
+        const basePrice = product.price && product.igv_type.startsWith('Gravado') ? (product.price / 1.18).toFixed(4) : String(product.price || '');
+        const finalPrice = product.price ? String(product.price) : '';
+        
         return {
             code: product.code || '',
             description: product.description || '',
             basePrice: basePrice,
-            price: String(product.price || ''),
+            price: finalPrice,
             costo_unitario: String(product.costo_unitario || ''),
             stock_inicial: '',
             igv_type: product.igv_type || 'Gravado - Operación Onerosa',
@@ -66,19 +68,53 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
     
     const [formData, setFormData] = useState(() => getInitialFormData(product));
 
-    useEffect(() => {
-        setFormData(getInitialFormData(product));
-    }, [product]);
-
-
-    const handleBasePriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const basePriceValue = e.target.value;
+    const handlePriceChange = (value: string, source: 'base' | 'final') => {
         setFormData(prev => {
-            const finalPrice = basePriceValue ? (parseFloat(basePriceValue) * 1.18).toFixed(2) : '';
+            const isGravado = prev.igv_type.startsWith('Gravado');
+            if (!isGravado) {
+                 return {
+                    ...prev,
+                    basePrice: value,
+                    price: value
+                };
+            }
+
+            const numValue = parseFloat(value);
+            if (isNaN(numValue)) {
+                return { ...prev, basePrice: '', price: '' };
+            }
+
+            if (source === 'base') {
+                const finalPrice = (numValue * 1.18).toFixed(2);
+                return { ...prev, basePrice: value, price: finalPrice };
+            } else { // source === 'final'
+                const basePrice = (numValue / 1.18).toFixed(4);
+                return { ...prev, basePrice: basePrice, price: value };
+            }
+        });
+    };
+
+    const handleIgvTypeChange = (value: string) => {
+        setFormData(prev => {
+            const isNowGravado = value.startsWith('Gravado');
+            const wasGravado = prev.igv_type.startsWith('Gravado');
+            let newPrice = prev.price;
+            let newBasePrice = prev.basePrice;
+
+            const basePriceNum = parseFloat(newBasePrice);
+
+            if (!isNaN(basePriceNum)) {
+                if (isNowGravado && !wasGravado) { // De no-gravado a gravado
+                    newPrice = (basePriceNum * 1.18).toFixed(2);
+                } else if (!isNowGravado && wasGravado) { // De gravado a no-gravado
+                    newPrice = newBasePrice;
+                }
+            }
+
             return {
                 ...prev,
-                basePrice: basePriceValue,
-                price: finalPrice
+                igv_type: value,
+                price: newPrice
             };
         });
     };
@@ -89,7 +125,11 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
     };
     
     const handleSelectChange = (id: keyof typeof formData, value: string) => {
-        setFormData(prev => ({ ...prev, [id]: value }));
+        if (id === 'igv_type') {
+            handleIgvTypeChange(value);
+        } else {
+            setFormData(prev => ({ ...prev, [id]: value }));
+        }
     };
 
     const handleFormSubmit = async (e: React.FormEvent) => {
@@ -192,11 +232,11 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
                  <div className="space-y-2">
                     <Label htmlFor="basePrice">Precio Base (Sin IGV)</Label>
-                    <Input id="basePrice" type="number" step="0.0001" value={formData.basePrice} onChange={handleBasePriceChange} placeholder="0.00" required />
+                    <Input id="basePrice" type="number" step="0.0001" value={formData.basePrice} onChange={(e) => handlePriceChange(e.target.value, 'base')} placeholder="0.00" required />
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="price">Precio Final (Con IGV)</Label>
-                    <Input id="price" type="number" value={formData.price} readOnly placeholder="Se calcula solo" className="bg-muted/50 font-bold" />
+                    <Input id="price" type="number" step="0.01" value={formData.price} onChange={(e) => handlePriceChange(e.target.value, 'final')} placeholder="Se calcula solo" className="font-bold" />
                 </div>
 
                 <div className="space-y-2">
@@ -254,7 +294,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 {!isCreating ? (
                     <>
                         <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>
-                        <Button type="submit">Guardar Cambios</Button>
+                        <Button type="submit">Actualizar</Button>
                     </>
                 ) : (
                     <Button type="button" variant="outline" onClick={onCancel}>Cerrar</Button>
