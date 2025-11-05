@@ -44,7 +44,7 @@ const paymentMethods = [
   { id: 'Efectivo', label: 'Efectivo', logo: 'https://cdn.aglty.io/scotiabank-peru/imagenes/2023/marcas/logo-pagoefectivo-compress.png' },
   { id: 'Tarjeta', label: 'Tarjeta', logo: 'https://www.rextie.com/wp-content/uploads/2023/12/visa-logo-png-transparent.png' },
   { id: 'Yape', label: 'Yape', logo: 'https://upload.wikimedia.org/wikipedia/commons/0/08/Icono_de_la_aplicaci%C3%B3n_Yape.png' },
-  { id: 'Plin', label: 'Plin', logo: 'https://s3-ced-uploads-01.s3.amazonaws.com/1720765221190-cambio-seguro%20(1).svg' },
+  { id: 'Plin', label: 'Plin', logo: 'https://images.seeklogo.com/logo-png/38/1/plin-logo-png_seeklogo-386806.png' },
 ];
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
@@ -778,7 +778,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             <div className="p-4 space-y-4 text-center">
                 <div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>
                 {processingStatus === 'processing' && <p className="text-muted-foreground">Enviando a SUNAT y esperando respuesta. Esto puede tomar unos segundos...</p>}
-                {processingStatus === 'success' && <p className="text-green-600 font-semibold">¡El comprobante fue aceptado por SUNAT!</p>}
+                {processingosi === 'success' && <p className="text-green-600 font-semibold">¡El comprobante fue aceptado por SUNAT!</p>}
                 {processingStatus === 'timeout' && <p className="text-amber-600 font-semibold">No se recibió respuesta de SUNAT. El comprobante puede ser válido. Revise en la sección de consultas.</p>}
                 {processingStatus === 'error' && renderErrorDetails()}
             </div>
