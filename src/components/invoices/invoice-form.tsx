@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -336,24 +337,32 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
   
   const handlePaymentMethodToggle = (methodId: string) => {
-    const isSelected = selectedPayments.includes(methodId);
-    let newSelectedPayments: string[];
-    let newPaymentAmounts = { ...paymentAmounts };
-
-    if (isSelected) {
-        if (selectedPayments.length === 1) { // Prevent removing the last one
-            toast({ variant: 'destructive', title: 'Acción no permitida', description: 'Debe haber al menos un método de pago seleccionado.' });
-            return;
+    setSelectedPayments(prev => {
+        const isSelected = prev.includes(methodId);
+        let newSelection;
+        if (isSelected) {
+            newSelection = prev.filter(m => m !== methodId);
+        } else {
+            newSelection = [...prev, methodId];
         }
-        newSelectedPayments = selectedPayments.filter(m => m !== methodId);
-        delete newPaymentAmounts[methodId];
-    } else {
-        newSelectedPayments = [...selectedPayments, methodId];
-    }
-    
-    setSelectedPayments(newSelectedPayments);
-    setPaymentAmounts(newPaymentAmounts);
-  };
+
+        if (newSelection.length === 0) {
+            toast({ variant: 'destructive', title: 'Acción no permitida', description: 'Debe haber al menos un método de pago seleccionado.' });
+            return prev; // Revert to previous state
+        }
+        
+        // Synchronize paymentAmounts with the new selection
+        setPaymentAmounts(currentAmounts => {
+            const newAmounts = { ...currentAmounts };
+            if (isSelected) {
+                delete newAmounts[methodId]; // Remove amount if method is deselected
+            }
+            return newAmounts;
+        });
+        
+        return newSelection;
+    });
+};
 
   const handlePaymentAmountChange = (methodId: string, value: string) => {
     setPaymentAmounts(prev => ({
