@@ -44,7 +44,7 @@ const paymentMethods = [
   { id: 'Efectivo', label: 'Efectivo', logo: 'https://cdn.aglty.io/scotiabank-peru/imagenes/2023/marcas/logo-pagoefectivo-compress.png' },
   { id: 'Tarjeta', label: 'Tarjeta', logo: 'https://www.vectorlogo.zone/logos/visa/visa-ar21.svg' },
   { id: 'Yape', label: 'Yape', logo: 'https://upload.wikimedia.org/wikipedia/commons/0/08/Icono_de_la_aplicaci%C3%B3n_Yape.png' },
-  { id: 'Plin', label: 'Plin', logo: 'https://www.vectorlogo.zone/logos/plin/plin-ar21.svg' },
+  { id: 'Plin', label: 'Plin', logo: 'https://images.seeklogo.com/logo-png/43/1/plin-logo-png_seeklogo-434340.png' },
 ];
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
@@ -603,7 +603,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/>
-                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
                 </div>
               </div>
             </CardContent>
@@ -805,3 +805,4 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
