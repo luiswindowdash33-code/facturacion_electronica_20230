@@ -337,30 +337,27 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
   
   const handlePaymentMethodToggle = (methodId: string) => {
-    setSelectedPayments(prev => {
-        const isSelected = prev.includes(methodId);
-        let newSelection;
+    setSelectedPayments(prevSelected => {
+        const isSelected = prevSelected.includes(methodId);
         if (isSelected) {
-            newSelection = prev.filter(m => m !== methodId);
-        } else {
-            newSelection = [...prev, methodId];
-        }
-
-        if (newSelection.length === 0) {
-            toast({ variant: 'destructive', title: 'Acción no permitida', description: 'Debe haber al menos un método de pago seleccionado.' });
-            return prev; // Revert to previous state
-        }
-        
-        // Synchronize paymentAmounts with the new selection
-        setPaymentAmounts(currentAmounts => {
-            const newAmounts = { ...currentAmounts };
-            if (isSelected) {
-                delete newAmounts[methodId]; // Remove amount if method is deselected
+            // Si está deseleccionando, y es el último, no permitirlo
+            if (prevSelected.length === 1) {
+                toast({ variant: "destructive", title: "Acción no permitida", description: "Debe haber al menos un método de pago." });
+                return prevSelected;
             }
-            return newAmounts;
-        });
-        
-        return newSelection;
+            // Eliminar de seleccionados
+            const newSelection = prevSelected.filter(m => m !== methodId);
+            // También eliminar su monto
+            setPaymentAmounts(prevAmounts => {
+                const newAmounts = { ...prevAmounts };
+                delete newAmounts[methodId];
+                return newAmounts;
+            });
+            return newSelection;
+        } else {
+            // Añadir a seleccionados
+            return [...prevSelected, methodId];
+        }
     });
 };
 
@@ -684,7 +681,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                                       "border-2 rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24",
                                       selectedPayments.includes(method.id)
                                           ? "border-primary bg-primary/10"
-                                          : "border-border bg-transparent hover:border-primary/50 hover:bg-muted/50"
+                                          : "border-transparent bg-muted/50 hover:border-primary/50"
                                   )}
                               >
                                   <div className="relative w-full h-8">
