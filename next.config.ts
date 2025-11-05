@@ -26,12 +26,6 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: 'https',
-        hostname: 'www.vectorlogo.zone',
-        port: '',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
         hostname: 'images.seeklogo.com',
         port: '',
         pathname: '/**',
@@ -39,6 +33,12 @@ const nextConfig: NextConfig = {
       {
         protocol: 'https',
         hostname: 'logos-world.net',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'www.vectorlogo.zone',
         port: '',
         pathname: '/**',
       },
