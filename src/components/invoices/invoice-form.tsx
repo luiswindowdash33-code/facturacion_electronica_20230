@@ -10,13 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
 import { Archive, PlusCircle, Search, Info, CalendarIcon, CheckCircle, Loader2, AlertTriangle, Printer, Receipt, FileText, Store, Code, MessageSquareWarning, ShieldCheck, FileWarning, AlertCircle as AlertCircleIcon } from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -104,15 +98,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   }, [paymentAmounts]);
 
   const paymentStatus = useMemo(() => {
-    if (total === 0) return { isComplete: true, amount: 0, text: 'PAGADO', label: '' };
+    if (items.length === 0) return { isComplete: false, amount: total, text: `S/ ${total.toFixed(2)}`, label: 'FALTANTE' };
     const difference = totalPaid - total;
     
     if (difference >= -0.001) { // Paid or overpaid
-        return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: difference > 0.001 ? 'Vuelto:' : 'Pagado' };
+        const label = difference > 0.001 ? 'VUELTO:' : 'PAGADO';
+        return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label };
     } else { // Underpaid
-        return { isComplete: false, amount: -difference, text: `S/ ${(-difference).toFixed(2)}`, label: 'Faltante:' };
+        return { isComplete: false, amount: -difference, text: `S/ ${(-difference).toFixed(2)}`, label: 'FALTANTE' };
     }
-  }, [total, totalPaid]);
+  }, [total, totalPaid, items]);
 
 
   const fetchCorrelative = useCallback(async (user: any, branchId: string) => {
@@ -343,22 +338,24 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handlePaymentMethodToggle = (methodId: string) => {
     setSelectedPayments(prev => {
         const isSelected = prev.includes(methodId);
-        const newSelection = isSelected
-            ? (prev.length > 1 ? prev.filter(m => m !== methodId) : prev) // Prevent removing the last one
-            : [...prev, methodId];
         
-        // Update payment amounts based on new selection
-        const newAmounts: { [key: string]: string } = {};
-        if (newSelection.length === 1) {
-            newAmounts[newSelection[0]] = total.toFixed(2);
+        if (isSelected) {
+            // If it's the last one, don't remove it
+            if (prev.length === 1) return prev;
+            // Remove the method
+            return prev.filter(m => m !== methodId);
         } else {
-            newSelection.forEach(method => {
-                newAmounts[method] = paymentAmounts[method] || '';
-            });
+            // Add the new method
+            return [...prev, methodId];
         }
-        setPaymentAmounts(newAmounts);
+    });
 
-        return newSelection;
+    setPaymentAmounts(prevAmounts => {
+        const newAmounts = { ...prevAmounts };
+        if (prevAmounts.hasOwnProperty(methodId)) {
+            delete newAmounts[methodId];
+        }
+        return newAmounts;
     });
   };
 
@@ -371,25 +368,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
 
  useEffect(() => {
-    if (selectedPayments.length === 1) {
-      setPaymentAmounts({ [selectedPayments[0]]: String(total.toFixed(2)) });
-    } else {
-       setPaymentAmounts(currentAmounts => {
-            const newAmounts: { [key: string]: string } = {};
-            let remainingTotal = total;
-            
-            selectedPayments.forEach(method => {
-                const amount = parseFloat(currentAmounts[method]);
-                if (!isNaN(amount)) {
-                    newAmounts[method] = currentAmounts[method];
-                } else {
-                    newAmounts[method] = '';
-                }
-            });
-            return newAmounts;
-        });
-    }
-  }, [total, selectedPayments]);
+    setPaymentAmounts(prev => {
+      const newAmounts: { [key: string]: string } = {};
+      selectedPayments.forEach(method => {
+        newAmounts[method] = prev[method] || '';
+      });
+      return newAmounts;
+    });
+  }, [selectedPayments]);
 
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -733,30 +719,29 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader><CardTitle>Totales</CardTitle></CardHeader>
-            <CardContent className="p-6 space-y-2">
-              <div className="flex justify-between text-sm"><span>Ope. Gravada:</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
-              <div className="flex justify-between text-sm"><span>IGV (18%):</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
-              <div className="border-t my-2"></div>
-              <div className="flex justify-between font-bold text-lg"><span>Importe Total:</span><span>S/ {total.toFixed(2)}</span></div>
-              
-               {items.length > 0 && (
-                <>
-                    <div className="flex justify-between text-sm">
-                        <span>Total Pagado:</span>
-                        <span>S/ {totalPaid.toFixed(2)}</span>
-                    </div>
-                    <div className={cn("flex justify-between font-bold", paymentStatus.isComplete ? "text-green-600" : "text-red-600")}>
+           <Card>
+              <CardHeader><CardTitle>Totales</CardTitle></CardHeader>
+                <CardContent className="p-6 space-y-2">
+                  <div className="flex justify-between text-sm text-muted-foreground"><span>Ope. Gravada:</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
+                  <div className="flex justify-between text-sm text-muted-foreground"><span>IGV (18%):</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
+                  
+                  <div className="border-t my-2"></div>
+                  
+                  <div className="flex justify-between font-bold text-lg"><span>Importe Total:</span><span>S/ {total.toFixed(2)}</span></div>
+                  
+                  {items.length > 0 && (
+                    <div className={cn(
+                        "flex justify-between font-bold text-lg",
+                        paymentStatus.isComplete ? "text-green-600" : "text-red-600"
+                    )}>
                         <span>{paymentStatus.label}</span>
                         <span>{paymentStatus.text}</span>
                     </div>
-                </>
-              )}
+                  )}
 
-              <p className="text-xs text-muted-foreground text-center pt-2">SON: {totalInWords}</p>
-            </CardContent>
-          </Card>
+                  <p className="text-xs text-muted-foreground text-center pt-2">SON: {totalInWords}</p>
+                </CardContent>
+            </Card>
           <div className="space-y-2">
             <Button type="submit" className="w-full" size="lg" disabled={isLoading || processingStatus !== 'idle' || items.length === 0 || !paymentStatus.isComplete}>
               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Procesando...</> : `Emitir ${type === 'factura' ? 'Factura' : 'Boleta'}`}
