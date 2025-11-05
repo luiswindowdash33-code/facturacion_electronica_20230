@@ -43,7 +43,7 @@ const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 const paymentMethods = [
   { id: 'Efectivo', label: 'Efectivo', logo: 'https://cdn.aglty.io/scotiabank-peru/imagenes/2023/marcas/logo-pagoefectivo-compress.png' },
   { id: 'Tarjeta', label: 'Tarjeta', logo: 'https://www.rextie.com/wp-content/uploads/2023/12/visa-logo-png-transparent.png' },
-  { id: 'Yape', label: 'Yape', logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Yape_peru_logotype.svg/512px-Yape_peru_logotype.svg.png' },
+  { id: 'Yape', label: 'Yape', logo: 'https://upload.wikimedia.org/wikipedia/commons/0/08/Icono_de_la_aplicaci%C3%B3n_Yape.png' },
   { id: 'Plin', label: 'Plin', logo: 'https://s3-ced-uploads-01.s3.amazonaws.com/1720765221190-cambio-seguro%20(1).svg' },
 ];
 
@@ -697,7 +697,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                                   className={cn(
                                       "border rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24",
                                       "bg-background hover:bg-muted/50",
-                                      selectedPayments.includes(method.id) ? "border-primary border-2 bg-primary/10" : "border-border"
+                                      selectedPayments.includes(method.id) ? "border-primary border-4 bg-primary/10" : "border-border"
                                   )}
                               >
                                   <div className="relative w-full h-8">
