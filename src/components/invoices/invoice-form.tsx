@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -337,30 +338,27 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
   
   const handlePaymentMethodToggle = (methodId: string) => {
-    setSelectedPayments(prevSelected => {
-      const isSelected = prevSelected.includes(methodId);
-      let newSelection: string[];
+    const isCurrentlySelected = selectedPayments.includes(methodId);
+    let newSelectedPayments: string[];
 
-      if (isSelected) {
-        if (prevSelected.length === 1) {
-          toast({ variant: "destructive", title: "Acción no permitida", description: "Debe haber al menos un método de pago." });
-          return prevSelected;
+    if (isCurrentlySelected) {
+        if (selectedPayments.length === 1) {
+            toast({ variant: "destructive", title: "Acción no permitida", description: "Debe haber al menos un método de pago." });
+            return;
         }
-        newSelection = prevSelected.filter(m => m !== methodId);
-      } else {
-        newSelection = [...prevSelected, methodId];
-      }
+        newSelectedPayments = selectedPayments.filter(m => m !== methodId);
+    } else {
+        newSelectedPayments = [...selectedPayments, methodId];
+    }
+    
+    setSelectedPayments(newSelectedPayments);
 
-      setPaymentAmounts(prevAmounts => {
-        const newAmounts = { ...prevAmounts };
-        if (isSelected) {
-          delete newAmounts[methodId];
-        }
-        return newAmounts;
-      });
-
-      return newSelection;
-    });
+    // Clean up amounts for deselected methods
+    const newPaymentAmounts = { ...paymentAmounts };
+    if (isCurrentlySelected) {
+        delete newPaymentAmounts[methodId];
+    }
+    setPaymentAmounts(newPaymentAmounts);
 };
 
   const handlePaymentAmountChange = (methodId: string, value: string) => {
@@ -680,11 +678,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                                   type="button"
                                   onClick={() => handlePaymentMethodToggle(method.id)}
                                   className={cn(
-                                    "border rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24",
-                                    "bg-background",
-                                    selectedPayments.includes(method.id)
-                                      ? "border-primary border-2"
-                                      : "border-border hover:border-primary/50"
+                                      "border rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24",
+                                      "bg-background hover:bg-muted/50",
+                                      selectedPayments.includes(method.id)
+                                      ? "border-2 border-primary bg-primary/10"
+                                      : "border-border"
                                   )}
                               >
                                   <div className="relative w-full h-8">
