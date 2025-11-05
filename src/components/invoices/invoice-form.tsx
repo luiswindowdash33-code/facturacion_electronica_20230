@@ -485,7 +485,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const latestIdResult = await getLatestErrorLogId();
         const lastErrorId = latestIdResult.data ?? 0;
 
-        const API_URL = 'http://localhost:5678/webhook-test/e831b055-5695-43d3-a67c-28e1581538b6';
+        const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
+        if (!API_URL) {
+            throw new Error("La URL del webhook de n8n no está configurada en las variables de entorno.");
+        }
         const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(invoiceData) });
         if (!response.ok) {
             const errorText = await response.text();
