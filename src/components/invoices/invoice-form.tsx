@@ -41,7 +41,7 @@ type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 const paymentMethods = [
-  { id: 'Efectivo', label: 'Efectivo', logo: 'https://cdn.aglty.io/blog-pr/10/pago-efectivo-logo-C7A4E4249B-seeklogo.com.png' },
+  { id: 'Efectivo', label: 'Efectivo', logo: 'https://cdn.aglty.io/scotiabank-peru/imagenes/2023/marcas/logo-pagoefectivo-compress.png' },
   { id: 'Tarjeta', label: 'Tarjeta', logo: 'https://www.rextie.com/wp-content/uploads/2023/12/visa-logo-png-transparent.png' },
   { id: 'Yape', label: 'Yape', logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Yape_peru_logotype.svg/512px-Yape_peru_logotype.svg.png' },
   { id: 'Plin', label: 'Plin', logo: 'https://s3-ced-uploads-01.s3.amazonaws.com/1720765221190-cambio-seguro%20(1).svg' },
@@ -339,23 +339,29 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
   
   const handlePaymentMethodToggle = (methodId: string) => {
-      setSelectedPayments(prev => {
-          if (prev.includes(methodId)) {
-              if (prev.length === 1) return prev; // Keep at least one selected
-              return prev.filter(m => m !== methodId);
-          }
-          return [...prev, methodId];
-      });
+    setSelectedPayments(prev => {
+        const isCurrentlySelected = prev.includes(methodId);
+        
+        if (isCurrentlySelected) {
+            // If it's the last one, do nothing.
+            if (prev.length === 1) return prev;
+            // Otherwise, remove it.
+            return prev.filter(m => m !== methodId);
+        }
+        
+        // If not selected, add it.
+        return [...prev, methodId];
+    });
 
-      // Also remove amount if deselected
-      if (selectedPayments.includes(methodId)) {
-          setPaymentAmounts(prev => {
-              const newAmounts = { ...prev };
-              delete newAmounts[methodId];
-              return newAmounts;
-          });
-      }
-  };
+    // Also remove amount if deselected
+    if (selectedPayments.includes(methodId) && selectedPayments.length > 1) {
+        setPaymentAmounts(prev => {
+            const newAmounts = { ...prev };
+            delete newAmounts[methodId];
+            return newAmounts;
+        });
+    }
+};
 
 
   const handlePaymentAmountChange = (methodId: string, value: string) => {
@@ -394,19 +400,19 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         return;
     }
 
-    // Logic to calculate final payment amounts
     const finalPayments = selectedPayments.map(method => {
-      const amountEntered = parseFloat(paymentAmounts[method] || '0');
-      // The amount registered is the amount needed to cover the bill from this method,
-      // not necessarily the full amount entered if it's an overpayment.
-      return {
-        monto: amountEntered,
-        metodo_pago: method,
-      };
+        let amountToRegister = parseFloat(paymentAmounts[method] || '0');
+        if (totalPaid > total && method === 'Efectivo') {
+            const overpayment = totalPaid - total;
+            amountToRegister -= overpayment; // Register only what's needed for the bill
+        }
+        return {
+            monto: Math.max(0, amountToRegister), // Ensure non-negative
+            metodo_pago: method,
+        };
     }).filter(p => p.monto > 0);
     
-    // Smart adjustment for single payment over total
-    if (finalPayments.length === 1 && finalPayments[0].monto > total) {
+    if (selectedPayments.length === 1 && totalPaid > total) {
         finalPayments[0].monto = total;
     }
 
@@ -691,7 +697,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                                   className={cn(
                                       "border rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24",
                                       "bg-background hover:bg-muted/50",
-                                       selectedPayments.includes(method.id) && "border-primary border-2 bg-primary/10"
+                                      selectedPayments.includes(method.id) ? "border-primary border-2 bg-primary/10" : "border-border"
                                   )}
                               >
                                   <div className="relative w-full h-8">
@@ -731,7 +737,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   <div className="flex justify-between font-bold text-lg"><span>Importe Total:</span><span>S/ {total.toFixed(2)}</span></div>
                   
                   {items.length > 0 && paymentStatus && (
-                     <div className={cn("flex justify-between font-bold text-3xl p-2 rounded-md", paymentStatus.color)}>
+                     <div className={cn("flex justify-between font-bold p-2 rounded-md text-3xl", paymentStatus.color)}>
                         <span className="uppercase">{paymentStatus.label}:</span>
                         <span className="font-mono">{paymentStatus.text}</span>
                     </div>
