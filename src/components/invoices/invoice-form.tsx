@@ -91,11 +91,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const tipoDocCod = type === 'factura' ? '01' : '03';
   
   const totalPaid = useMemo(() => {
-    return Object.values(paymentAmounts).reduce((acc, amount) => {
-        const numAmount = parseFloat(String(amount));
-        return acc + (isNaN(numAmount) ? 0 : numAmount);
+    return selectedPayments.reduce((acc, method) => {
+        const amount = parseFloat(paymentAmounts[method] || '0');
+        return acc + (isNaN(amount) ? 0 : amount);
     }, 0);
-  }, [paymentAmounts]);
+  }, [paymentAmounts, selectedPayments]);
 
   const paymentStatus = useMemo(() => {
     if (items.length === 0) return null;
@@ -336,21 +336,23 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
   
   const handlePaymentMethodToggle = (methodId: string) => {
-    setSelectedPayments(prev => {
-        const isSelected = prev.includes(methodId);
-        if (isSelected) {
-            if (prev.length === 1) return prev; // Keep at least one
-            const newSelection = prev.filter(m => m !== methodId);
-            setPaymentAmounts(currentAmounts => {
-                const newAmounts = {...currentAmounts};
-                delete newAmounts[methodId];
-                return newAmounts;
-            });
-            return newSelection;
-        } else {
-            return [...prev, methodId];
+    const isSelected = selectedPayments.includes(methodId);
+    let newSelectedPayments: string[];
+    let newPaymentAmounts = { ...paymentAmounts };
+
+    if (isSelected) {
+        if (selectedPayments.length === 1) { // Prevent removing the last one
+            toast({ variant: 'destructive', title: 'Acción no permitida', description: 'Debe haber al menos un método de pago seleccionado.' });
+            return;
         }
-    });
+        newSelectedPayments = selectedPayments.filter(m => m !== methodId);
+        delete newPaymentAmounts[methodId];
+    } else {
+        newSelectedPayments = [...selectedPayments, methodId];
+    }
+    
+    setSelectedPayments(newSelectedPayments);
+    setPaymentAmounts(newPaymentAmounts);
   };
 
   const handlePaymentAmountChange = (methodId: string, value: string) => {
@@ -673,7 +675,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                                       "border-2 rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24",
                                       selectedPayments.includes(method.id)
                                           ? "border-primary bg-primary/10"
-                                          : "border-border hover:border-primary/50 hover:bg-muted/50"
+                                          : "border-border bg-transparent hover:border-primary/50 hover:bg-muted/50"
                                   )}
                               >
                                   <div className="relative w-full h-8">
