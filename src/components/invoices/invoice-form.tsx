@@ -3,16 +3,15 @@
 'use client';
 
 import * as React from 'react';
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { Archive, PlusCircle, Search, Info, CalendarIcon, CheckCircle, Loader2, AlertTriangle, Printer, Receipt, FileText, Store, Code, MessageSquareWarning, ShieldCheck, FileWarning, AlertCircle as AlertCircleIcon, Banknote, CreditCard, Smartphone } from "lucide-react";
+import { Archive, PlusCircle, Search, Info, CalendarIcon, CheckCircle, Loader2, AlertTriangle, Printer, Receipt, FileText, Store, Code, MessageSquareWarning, ShieldCheck, FileWarning, AlertCircle as AlertCircleIcon } from "lucide-react";
 import { cn, numberToWords } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -41,10 +40,10 @@ type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 const paymentMethods = [
-  { id: 'Efectivo', label: 'Efectivo', icon: Banknote },
-  { id: 'Yape', label: 'Yape', icon: Smartphone },
-  { id: 'Plin', label: 'Plin', icon: Smartphone },
-  { id: 'Tarjeta', label: 'Tarjeta', icon: CreditCard },
+  { id: 'Yape', label: 'Yape', logo: 'https://www.bancolombia.com/wcm/connect/bancolombia/4cde5857-3f33-4972-ba49-93f5a342416b/yape.png?MOD=AJPERES&CACHEID=ROOTWORKSPACE.Z18_K9H41K40K82F50AKR4Q3C43000-4cde5857-3f33-4972-ba49-93f5a342416b-o2FzY2J' },
+  { id: 'Plin', label: 'Plin', logo: 'https://www.paysera.com/v2/images/errors/invalid-request.svg' },
+  { id: 'Efectivo', label: 'Efectivo', logo: 'https://cdn.aglty.io/blog-pr/10/pago-efectivo-logo-C7A4E4249B-seeklogo.com.png' },
+  { id: 'Tarjeta', label: 'Tarjeta', logo: 'https://www.rextie.com/wp-content/uploads/2023/12/visa-logo-png-transparent.png' },
 ];
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
@@ -69,7 +68,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
   const [isLoading, setIsLoading] = useState(false);
   
-  const [paymentMethod, setPaymentMethod] = useState('Efectivo');
+  // States for multi-payment
+  const [selectedPayments, setSelectedPayments] = useState<string[]>(['Efectivo']);
+  const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: string | number }>({});
 
   const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, lastErrorId: number | null } | null>(null);
   const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('idle');
@@ -90,6 +91,18 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const total = mtoOperGravadas * 1.18 + mtoOperExoneradas + mtoOperInafectas;
   const totalInWords = numberToWords(total);
   const tipoDocCod = type === 'factura' ? '01' : '03';
+  
+  const totalPaid = useMemo(() => {
+    return selectedPayments.reduce((acc, method) => {
+        const amount = parseFloat(String(paymentAmounts[method] || 0));
+        return acc + (isNaN(amount) ? 0 : amount);
+    }, 0);
+  }, [selectedPayments, paymentAmounts]);
+
+  const isPaymentComplete = useMemo(() => {
+    if (total === 0) return true;
+    return Math.abs(total - totalPaid) < 0.01;
+  }, [total, totalPaid]);
 
   const fetchCorrelative = useCallback(async (user: any, branchId: string) => {
     setIsLoadingCorrelative(true);
@@ -177,7 +190,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setClientDoc('');
     setItems([]);
     setDate(new Date());
-    setPaymentMethod('Efectivo');
+    setSelectedPayments(['Efectivo']);
+    setPaymentAmounts({});
     setLastSubmittedInvoice(null);
     setProcessingStatus('idle');
     setConfirmationData(null);
@@ -317,6 +331,34 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
   };
   
+  const handlePaymentMethodToggle = (methodId: string) => {
+    setSelectedPayments(prev => {
+        const newSelection = prev.includes(methodId)
+            ? prev.filter(m => m !== methodId)
+            : [...prev, methodId];
+        
+        // Si no queda ninguna selección, forzar 'Efectivo'
+        if (newSelection.length === 0) {
+            return ['Efectivo'];
+        }
+        return newSelection;
+    });
+  };
+
+  const handlePaymentAmountChange = (methodId: string, value: string) => {
+    setPaymentAmounts(prev => ({
+        ...prev,
+        [methodId]: value,
+    }));
+  };
+
+  useEffect(() => {
+    if (selectedPayments.length === 1) {
+      setPaymentAmounts({ [selectedPayments[0]]: total });
+    }
+  }, [total, selectedPayments]);
+
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
@@ -397,10 +439,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         };
       }),
       legends: [{ code: "1000", value: totalInWords }],
-      payments: [{ 
-        monto: total, 
-        metodo_pago: paymentMethod,
-      }],
+      payments: selectedPayments.map(p => ({
+        monto: parseFloat(String(paymentAmounts[p] || 0)),
+        metodo_pago: p
+      })),
       config: {
         certificado: sunatConfig.certificate_pem,
         usuario_sol: sunatConfig.sol_user,
@@ -614,26 +656,52 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </div>
           )}
           <Card>
-            <CardHeader><CardTitle>Forma de Pago</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-               <div>
-                <Label>Método de Pago</Label>
-                 <div className="grid grid-cols-2 gap-2 mt-2">
-                    {paymentMethods.map((method) => (
-                      <Button
-                          key={method.id}
-                          type="button"
-                          variant={paymentMethod === method.id ? 'default' : 'outline'}
-                          onClick={() => setPaymentMethod(method.id)}
-                          className="justify-start"
-                      >
-                          <method.icon className="mr-2 h-4 w-4" />
-                          {method.label}
-                      </Button>
-                    ))}
-                 </div>
-              </div>
-            </CardContent>
+              <CardHeader><CardTitle>Forma de Pago</CardTitle></CardHeader>
+              <CardContent className="space-y-4">
+                  <div>
+                      <Label>Métodos de Pago</Label>
+                      <div className="grid grid-cols-2 gap-2 mt-2">
+                          {paymentMethods.map((method) => (
+                              <button
+                                  key={method.id}
+                                  type="button"
+                                  onClick={() => handlePaymentMethodToggle(method.id)}
+                                  className={cn(
+                                      "border-2 rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24",
+                                      selectedPayments.includes(method.id)
+                                          ? "border-primary bg-primary/10"
+                                          : "border-border hover:border-primary/50 hover:bg-muted/50"
+                                  )}
+                              >
+                                  <div className="relative w-full h-8">
+                                      <Image src={method.logo} alt={method.label} layout="fill" objectFit="contain" />
+                                  </div>
+                                  <span className="text-xs font-semibold">{method.label}</span>
+                              </button>
+                          ))}
+                      </div>
+                  </div>
+                  <div className="space-y-3">
+                      {selectedPayments.map(method => (
+                          <div key={method} className="space-y-1">
+                              <Label htmlFor={`amount-${method}`}>Monto {method}</Label>
+                              <Input
+                                  id={`amount-${method}`}
+                                  type="number"
+                                  step="0.01"
+                                  placeholder="0.00"
+                                  value={paymentAmounts[method] || ''}
+                                  onChange={(e) => handlePaymentAmountChange(method, e.target.value)}
+                              />
+                          </div>
+                      ))}
+                  </div>
+                   {!isPaymentComplete && (
+                      <div className="text-destructive text-sm font-semibold text-center">
+                          Total Pagado (S/ {totalPaid.toFixed(2)}) no coincide con el Total de la Factura.
+                      </div>
+                  )}
+              </CardContent>
           </Card>
 
           <Card>
@@ -647,7 +715,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </CardContent>
           </Card>
           <div className="space-y-2">
-            <Button type="submit" className="w-full" size="lg" disabled={isLoading || processingStatus !== 'idle' || items.length === 0}>
+            <Button type="submit" className="w-full" size="lg" disabled={isLoading || processingStatus !== 'idle' || items.length === 0 || !isPaymentComplete}>
               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Procesando...</> : `Emitir ${type === 'factura' ? 'Factura' : 'Boleta'}`}
             </Button>
           </div>
