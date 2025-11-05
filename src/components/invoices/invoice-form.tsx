@@ -42,9 +42,9 @@ const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 const paymentMethods = [
   { id: 'Efectivo', label: 'Efectivo', logo: 'https://cdn.aglty.io/scotiabank-peru/imagenes/2023/marcas/logo-pagoefectivo-compress.png' },
-  { id: 'Tarjeta', label: 'Tarjeta', logo: 'https://w7.pngwing.com/pngs/29/61/png-transparent-visa-and-mastercard-logo-visa-debit-card-credit-card-mastercard-logo-visa-cdr-text-rectangle-thumbnail.png' },
+  { id: 'Tarjeta', label: 'Tarjeta', logo: 'https://www.vectorlogo.zone/logos/visa/visa-ar21.svg' },
   { id: 'Yape', label: 'Yape', logo: 'https://upload.wikimedia.org/wikipedia/commons/0/08/Icono_de_la_aplicaci%C3%B3n_Yape.png' },
-  { id: 'Plin', label: 'Plin', logo: 'https://images.seeklogo.com/logo-png/38/1/plin-logo-png_seeklogo-386806.png' },
+  { id: 'Plin', label: 'Plin', logo: 'https://www.vectorlogo.zone/logos/plin/plin-ar21.svg' },
 ];
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
