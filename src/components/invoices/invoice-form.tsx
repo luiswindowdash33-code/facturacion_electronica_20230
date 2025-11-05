@@ -44,7 +44,7 @@ const paymentMethods = [
   { id: 'Efectivo', label: 'Efectivo', logo: 'https://cdn.aglty.io/scotiabank-peru/imagenes/2023/marcas/logo-pagoefectivo-compress.png' },
   { id: 'Tarjeta', label: 'Tarjeta', logo: 'https://www.vectorlogo.zone/logos/visa/visa-ar21.svg' },
   { id: 'Yape', label: 'Yape', logo: 'https://upload.wikimedia.org/wikipedia/commons/0/08/Icono_de_la_aplicaci%C3%B3n_Yape.png' },
-  { id: 'Plin', label: 'Plin', logo: 'https://images.seeklogo.com/logo-png/43/1/plin-logo-png_seeklogo-434340.png' },
+  { id: 'Plin', label: 'Plin', logo: 'https://logos-world.net/wp-content/uploads/2024/11/Plin-Interbank-Logo-500x281.png' },
 ];
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
@@ -603,7 +603,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/>
-                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
                 </div>
               </div>
             </CardContent>
@@ -781,7 +781,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             <div className="p-4 space-y-4 text-center">
                 <div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>
                 {processingStatus === 'processing' && <p className="text-muted-foreground">Enviando a SUNAT y esperando respuesta. Esto puede tomar unos segundos...</p>}
-                {processingosi === 'success' && <p className="text-green-600 font-semibold">¡El comprobante fue aceptado por SUNAT!</p>}
+                {processingStatus === 'success' && <p className="text-green-600 font-semibold">¡El comprobante fue aceptado por SUNAT!</p>}
                 {processingStatus === 'timeout' && <p className="text-amber-600 font-semibold">No se recibió respuesta de SUNAT. El comprobante puede ser válido. Revise en la sección de consultas.</p>}
                 {processingStatus === 'error' && renderErrorDetails()}
             </div>
@@ -805,4 +805,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
