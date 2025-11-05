@@ -43,7 +43,7 @@ const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 const paymentMethods = [
   { id: 'Efectivo', label: 'Efectivo', logo: 'https://cdn.aglty.io/blog-pr/10/pago-efectivo-logo-C7A4E4249B-seeklogo.com.png' },
   { id: 'Tarjeta', label: 'Tarjeta', logo: 'https://www.rextie.com/wp-content/uploads/2023/12/visa-logo-png-transparent.png' },
-  { id: 'Yape', label: 'Yape', logo: 'https://play-lh.googleusercontent.com/y5S3ZIz-ohg3ZPx9Oa-g7Gg3OU126bAh5OpA0YK9qklc5W8MLSe0NEIEqoV-pZDvO0A8=w240-h480-rw' },
+  { id: 'Yape', label: 'Yape', logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Yape_peru_logotype.svg/512px-Yape_peru_logotype.svg.png' },
   { id: 'Plin', label: 'Plin', logo: 'https://s3-ced-uploads-01.s3.amazonaws.com/1720765221190-cambio-seguro%20(1).svg' },
 ];
 
@@ -339,25 +339,24 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
   
   const handlePaymentMethodToggle = (methodId: string) => {
-    const isSelected = selectedPayments.includes(methodId);
-    
-    if (isSelected) {
-      // If it's the last one, do nothing
-      if (selectedPayments.length === 1) {
-        return;
-      }
-      // Deselecting
-      setSelectedPayments(prev => prev.filter(m => m !== methodId));
-      setPaymentAmounts(prev => {
-        const newAmounts = { ...prev };
-        delete newAmounts[methodId];
-        return newAmounts;
+      setSelectedPayments(prev => {
+          if (prev.includes(methodId)) {
+              if (prev.length === 1) return prev; // Keep at least one selected
+              return prev.filter(m => m !== methodId);
+          }
+          return [...prev, methodId];
       });
-    } else {
-      // Selecting
-      setSelectedPayments(prev => [...prev, methodId]);
-    }
+
+      // Also remove amount if deselected
+      if (selectedPayments.includes(methodId)) {
+          setPaymentAmounts(prev => {
+              const newAmounts = { ...prev };
+              delete newAmounts[methodId];
+              return newAmounts;
+          });
+      }
   };
+
 
   const handlePaymentAmountChange = (methodId: string, value: string) => {
     setPaymentAmounts(prev => ({
@@ -396,16 +395,20 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
 
     // Logic to calculate final payment amounts
-    let remainingTotal = total;
     const finalPayments = selectedPayments.map(method => {
-        const amountEntered = parseFloat(paymentAmounts[method] || '0');
-        const amountToRegister = Math.min(amountEntered, remainingTotal);
-        remainingTotal -= amountToRegister;
-        return {
-            monto: amountToRegister,
-            metodo_pago: method,
-        };
+      const amountEntered = parseFloat(paymentAmounts[method] || '0');
+      // The amount registered is the amount needed to cover the bill from this method,
+      // not necessarily the full amount entered if it's an overpayment.
+      return {
+        monto: amountEntered,
+        metodo_pago: method,
+      };
     }).filter(p => p.monto > 0);
+    
+    // Smart adjustment for single payment over total
+    if (finalPayments.length === 1 && finalPayments[0].monto > total) {
+        finalPayments[0].monto = total;
+    }
 
 
     const fullSerie = `${seriePrefix}${serie}`;
@@ -591,7 +594,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/>
-                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
                 </div>
               </div>
             </CardContent>
@@ -688,7 +691,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                                   className={cn(
                                       "border rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24",
                                       "bg-background hover:bg-muted/50",
-                                      selectedPayments.includes(method.id) && "border-primary bg-primary/10"
+                                       selectedPayments.includes(method.id) && "border-primary border-2 bg-primary/10"
                                   )}
                               >
                                   <div className="relative w-full h-8">
@@ -699,7 +702,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                           ))}
                       </div>
                   </div>
-                  <div className="space-y-3">
+                   <div className="space-y-3">
                       {selectedPayments.map(method => (
                           <div key={method} className="space-y-1">
                               <Label htmlFor={`amount-${method}`}>Monto {method}</Label>
