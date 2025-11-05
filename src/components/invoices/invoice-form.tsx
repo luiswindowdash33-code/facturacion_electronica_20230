@@ -40,10 +40,10 @@ type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 const paymentMethods = [
-  { id: 'Yape', label: 'Yape', logo: 'https://www.bancolombia.com/wcm/connect/bancolombia/4cde5857-3f33-4972-ba49-93f5a342416b/yape.png?MOD=AJPERES&CACHEID=ROOTWORKSPACE.Z18_K9H41K40K82F50AKR4Q3C43000-4cde5857-3f33-4972-ba49-93f5a342416b-o2FzY2J' },
-  { id: 'Plin', label: 'Plin', logo: 'https://www.paysera.com/v2/images/errors/invalid-request.svg' },
   { id: 'Efectivo', label: 'Efectivo', logo: 'https://cdn.aglty.io/blog-pr/10/pago-efectivo-logo-C7A4E4249B-seeklogo.com.png' },
   { id: 'Tarjeta', label: 'Tarjeta', logo: 'https://www.rextie.com/wp-content/uploads/2023/12/visa-logo-png-transparent.png' },
+  { id: 'Yape', label: 'Yape', logo: 'https://www.bancolombia.com/wcm/connect/bancolombia/4cde5857-3f33-4972-ba49-93f5a342416b/yape.png?MOD=AJPERES&CACHEID=ROOTWORKSPACE.Z18_K9H41K40K82F50AKR4Q3C43000-4cde5857-3f33-4972-ba49-93f5a342416b-o2FzY2J' },
+  { id: 'Plin', label: 'Plin', logo: 'https://www.paysera.com/v2/images/errors/invalid-request.svg' },
 ];
 
 export function InvoiceForm({ type }: InvoiceFormProps) {
@@ -338,27 +338,26 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
   
   const handlePaymentMethodToggle = (methodId: string) => {
-    const isCurrentlySelected = selectedPayments.includes(methodId);
-    let newSelectedPayments: string[];
-
-    if (isCurrentlySelected) {
-        if (selectedPayments.length === 1) {
-            toast({ variant: "destructive", title: "Acción no permitida", description: "Debe haber al menos un método de pago." });
-            return;
+    setSelectedPayments(prev => {
+        const newSelected = prev.includes(methodId)
+            ? prev.filter(m => m !== methodId)
+            : [...prev, methodId];
+        
+        if (newSelected.length === 0) { // Must have at least one
+            return prev;
         }
-        newSelectedPayments = selectedPayments.filter(m => m !== methodId);
-    } else {
-        newSelectedPayments = [...selectedPayments, methodId];
-    }
-    
-    setSelectedPayments(newSelectedPayments);
 
-    // Clean up amounts for deselected methods
-    const newPaymentAmounts = { ...paymentAmounts };
-    if (isCurrentlySelected) {
-        delete newPaymentAmounts[methodId];
-    }
-    setPaymentAmounts(newPaymentAmounts);
+        // Clean up amounts for deselected methods
+        setPaymentAmounts(currentAmounts => {
+            const newAmounts = { ...currentAmounts };
+            if (!newSelected.includes(methodId)) {
+                delete newAmounts[methodId];
+            }
+            return newAmounts;
+        });
+        
+        return newSelected;
+    });
 };
 
   const handlePaymentAmountChange = (methodId: string, value: string) => {
@@ -396,6 +395,19 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         setIsLoading(false);
         return;
     }
+
+    // Logic to calculate final payment amounts
+    let remainingTotal = total;
+    const finalPayments = selectedPayments.map(method => {
+        const amountEntered = parseFloat(paymentAmounts[method] || '0');
+        const amountToRegister = Math.min(amountEntered, remainingTotal);
+        remainingTotal -= amountToRegister;
+        return {
+            monto: amountToRegister,
+            metodo_pago: method,
+        };
+    }).filter(p => p.monto > 0);
+
 
     const fullSerie = `${seriePrefix}${serie}`;
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
@@ -449,10 +461,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         };
       }),
       legends: [{ code: "1000", value: totalInWords }],
-      payments: selectedPayments.map(p => ({
-        monto: parseFloat(String(paymentAmounts[p] || 0)),
-        metodo_pago: p
-      })),
+      payments: finalPayments,
       config: {
         certificado: sunatConfig.certificate_pem,
         usuario_sol: sunatConfig.sol_user,
@@ -680,9 +689,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                                   className={cn(
                                       "border rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24",
                                       "bg-background hover:bg-muted/50",
-                                      selectedPayments.includes(method.id)
-                                      ? "border-2 border-primary bg-primary/10"
-                                      : "border-border"
+                                       selectedPayments.includes(method.id)
+                                        ? "border-primary bg-primary/10 border-2"
+                                        : "border-border"
                                   )}
                               >
                                   <div className="relative w-full h-8">
@@ -722,7 +731,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   <div className="flex justify-between font-bold text-lg"><span>Importe Total:</span><span>S/ {total.toFixed(2)}</span></div>
                   
                   {items.length > 0 && paymentStatus && (
-                     <div className={cn("flex justify-between font-bold text-lg p-2 rounded-md", paymentStatus.color)}>
+                     <div className={cn("flex justify-between font-bold text-2xl p-2 rounded-md", paymentStatus.color)}>
                         <span>{paymentStatus.label}:</span>
                         <span>{paymentStatus.text}</span>
                     </div>
