@@ -338,27 +338,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handlePaymentMethodToggle = (methodId: string) => {
     setSelectedPayments(prev => {
         const isSelected = prev.includes(methodId);
-        
         if (isSelected) {
-            // If it's the last one, don't remove it
-            if (prev.length === 1) return prev;
-            // Remove the method
+            if (prev.length === 1) return prev; // Keep at least one selected
             return prev.filter(m => m !== methodId);
         } else {
-            // Add the new method
             return [...prev, methodId];
         }
     });
-
-    setPaymentAmounts(prevAmounts => {
-        const newAmounts = { ...prevAmounts };
-        if (prevAmounts.hasOwnProperty(methodId)) {
-            delete newAmounts[methodId];
-        }
-        return newAmounts;
-    });
   };
-
 
   const handlePaymentAmountChange = (methodId: string, value: string) => {
     setPaymentAmounts(prev => ({
@@ -369,13 +356,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
  useEffect(() => {
     setPaymentAmounts(prev => {
-      const newAmounts: { [key: string]: string } = {};
-      selectedPayments.forEach(method => {
-        newAmounts[method] = prev[method] || '';
-      });
-      return newAmounts;
+        const newAmounts: { [key: string]: string } = {};
+        selectedPayments.forEach(method => {
+            newAmounts[method] = prev[method] || '';
+        });
+        return newAmounts;
     });
-  }, [selectedPayments]);
+ }, [selectedPayments]);
 
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -730,10 +717,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   <div className="flex justify-between font-bold text-lg"><span>Importe Total:</span><span>S/ {total.toFixed(2)}</span></div>
                   
                   {items.length > 0 && (
-                    <div className={cn(
-                        "flex justify-between font-bold text-lg",
-                        paymentStatus.isComplete ? "text-green-600" : "text-red-600"
-                    )}>
+                     <div className={cn("flex justify-between font-bold text-lg p-2 rounded-md", paymentStatus.isComplete ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700')}>
                         <span>{paymentStatus.label}</span>
                         <span>{paymentStatus.text}</span>
                     </div>
