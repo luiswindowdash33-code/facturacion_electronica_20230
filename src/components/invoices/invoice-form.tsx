@@ -74,9 +74,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
   const [isLoading, setIsLoading] = useState(false);
   
-  // States for multi-payment
   const [selectedPayments, setSelectedPayments] = useState<string[]>(['Efectivo']);
-  const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: string | number }>({});
+  const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: string }>({});
 
   const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, lastErrorId: number | null } | null>(null);
   const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('idle');
@@ -99,15 +98,20 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const tipoDocCod = type === 'factura' ? '01' : '03';
   
   const totalPaid = useMemo(() => {
-    return selectedPayments.reduce((acc, method) => {
-        const amount = parseFloat(String(paymentAmounts[method] || 0));
-        return acc + (isNaN(amount) ? 0 : amount);
+    return Object.values(paymentAmounts).reduce((acc, amount) => {
+        const numAmount = parseFloat(String(amount));
+        return acc + (isNaN(numAmount) ? 0 : numAmount);
     }, 0);
-  }, [selectedPayments, paymentAmounts]);
+  }, [paymentAmounts]);
 
-  const isPaymentComplete = useMemo(() => {
-    if (total === 0) return true;
-    return Math.abs(total - totalPaid) < 0.01;
+  const paymentStatus = useMemo(() => {
+    if (total === 0) return { isComplete: true, amount: 0, text: 'PAGADO' };
+    const difference = totalPaid - total;
+    if (difference >= -0.001) { // Acepta si está pagado o hay vuelto
+        return { isComplete: true, amount: difference, text: difference > 0.001 ? `VUELTO: S/ ${difference.toFixed(2)}` : 'PAGADO' };
+    } else {
+        return { isComplete: false, amount: -difference, text: `FALTA: S/ ${(-difference).toFixed(2)}` };
+    }
   }, [total, totalPaid]);
 
   const fetchCorrelative = useCallback(async (user: any, branchId: string) => {
@@ -289,21 +293,19 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     
     salePriceWithoutTax = baseUnitIgvType.startsWith('Gravado') ? finalPrice / 1.18 : finalPrice;
     
-    // Si la venta es por paquete, el precio unitario del item es el del paquete dividido entre sus unidades
     const unitPriceForItem = salePriceWithoutTax;
 
     const newItem: InvoiceItem = { 
         id: `${product.id}_${selection === 'unit' ? 'unit' : selection.id}_${Date.now()}`, 
         code: product.code, 
         description: description, 
-        quantity: 1, // Se añade de 1 en 1
-        unitPrice: unitPriceForItem, // Precio base sin IGV de la unidad de venta (unidad o paquete)
+        quantity: 1,
+        unitPrice: unitPriceForItem,
         igv_type: baseUnitIgvType,
         isPackage: selection !== 'unit',
         unitCode: unitCode
     };
 
-    // Si el item ya es un paquete, no se agrupa. Si es unidad, sí.
     const isPackage = newItem.isPackage;
     const existingItemIndex = isPackage ? -1 : items.findIndex(item => item.code === newItem.code && !item.isPackage);
 
@@ -339,14 +341,25 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handlePaymentMethodToggle = (methodId: string) => {
     setSelectedPayments(prev => {
-        const newSelection = prev.includes(methodId)
+        const isSelected = prev.includes(methodId);
+        const newSelection = isSelected
             ? prev.filter(m => m !== methodId)
             : [...prev, methodId];
         
-        // Si no queda ninguna selección, forzar 'Efectivo'
         if (newSelection.length === 0) {
             return ['Efectivo'];
         }
+        
+        setPaymentAmounts(currentAmounts => {
+            const newAmounts: { [key: string]: string } = {};
+            for (const method of newSelection) {
+                if (currentAmounts[method]) {
+                    newAmounts[method] = currentAmounts[method];
+                }
+            }
+            return newAmounts;
+        });
+
         return newSelection;
     });
   };
@@ -360,7 +373,24 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   useEffect(() => {
     if (selectedPayments.length === 1) {
-      setPaymentAmounts({ [selectedPayments[0]]: total });
+      setPaymentAmounts({ [selectedPayments[0]]: String(total) });
+    } else {
+       setPaymentAmounts(currentAmounts => {
+            const newAmounts: { [key: string]: string } = {};
+            let remainingTotal = total;
+            let methodsWithoutAmount = 0;
+
+            selectedPayments.forEach(method => {
+                const amount = parseFloat(currentAmounts[method]);
+                if (!isNaN(amount)) {
+                    newAmounts[method] = currentAmounts[method];
+                    remainingTotal -= amount;
+                } else {
+                    methodsWithoutAmount++;
+                }
+            });
+            return newAmounts;
+        });
     }
   }, [total, selectedPayments]);
 
@@ -662,7 +692,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </div>
           )}
           <Card>
-              <CardHeader><CardTitle>Forma de Pago</CardTitle></CardHeader>
+              <CardHeader>
+                <CardTitle>Forma de Pago</CardTitle>
+              </CardHeader>
               <CardContent className="space-y-4">
                   <div>
                       <Label>Métodos de Pago</Label>
@@ -702,16 +734,21 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                           </div>
                       ))}
                   </div>
-                   {!isPaymentComplete && (
-                      <div className="text-destructive text-sm font-semibold text-center">
-                          Total Pagado (S/ {totalPaid.toFixed(2)}) no coincide con el Total de la Factura.
-                      </div>
-                  )}
               </CardContent>
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Totales</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="flex justify-between items-center">
+                  <span>Totales</span>
+                   <div className={cn(
+                        "text-sm font-bold px-3 py-1.5 rounded-md",
+                        paymentStatus.isComplete ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                    )}>
+                        {paymentStatus.text}
+                    </div>
+              </CardTitle>
+            </CardHeader>
             <CardContent className="p-6 space-y-2">
               <div className="flex justify-between text-sm"><span>Ope. Gravada:</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
               <div className="flex justify-between text-sm"><span>IGV (18%):</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
@@ -721,7 +758,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </CardContent>
           </Card>
           <div className="space-y-2">
-            <Button type="submit" className="w-full" size="lg" disabled={isLoading || processingStatus !== 'idle' || items.length === 0 || !isPaymentComplete}>
+            <Button type="submit" className="w-full" size="lg" disabled={isLoading || processingStatus !== 'idle' || items.length === 0 || !paymentStatus.isComplete}>
               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Procesando...</> : `Emitir ${type === 'factura' ? 'Factura' : 'Boleta'}`}
             </Button>
           </div>
@@ -776,3 +813,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    

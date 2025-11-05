@@ -1,3 +1,4 @@
+
 import type {NextConfig} from 'next';
 import 'dotenv/config'
 
@@ -19,11 +20,11 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: 'https',
-        hostname: 'cambiafx.pe',
+        hostname: 'www.bancolombia.com',
         port: '',
         pathname: '/**',
       },
-      {
+       {
         protocol: 'https',
         hostname: 'www.paysera.com',
         port: '',
@@ -37,13 +38,13 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: 'https',
-        hostname: 'www.bancolombia.com',
+        hostname: 'www.rextie.com',
         port: '',
         pathname: '/**',
       },
       {
         protocol: 'https',
-        hostname: 'www.rextie.com',
+        hostname: 'cambiafx.pe',
         port: '',
         pathname: '/**',
       },
@@ -58,3 +59,5 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
+
+    
