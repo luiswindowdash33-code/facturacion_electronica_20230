@@ -42,7 +42,7 @@ const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 const paymentMethods = [
   { id: 'Efectivo', label: 'Efectivo', logo: 'https://cdn.aglty.io/blog-pr/10/pago-efectivo-logo-C7A4E4249B-seeklogo.com.png' },
   { id: 'Tarjeta', label: 'Tarjeta', logo: 'https://www.rextie.com/wp-content/uploads/2023/12/visa-logo-png-transparent.png' },
-  { id: 'Yape', label: 'Yape', logo: 'https://www.bancolombia.com/wcm/connect/bancolombia/4cde5857-3f33-4972-ba49-93f5a342416b/yape.png?MOD=AJPERES&CACHEID=ROOTWORKSPACE.Z18_K9H41K40K82F50AKR4Q3C43000-4cde5857-3f33-4972-ba49-93f5a342416b-o2FzY2J' },
+  { id: 'Yape', label: 'Yape', logo: 'https://play-lh.googleusercontent.com/y5S3ZIz-ohg3ZPx9Oa-g7Gg3OU126bAh5OpA0YK9qklc5W8MLSe0NEIEqoV-pZDvO0A8=w240-h480-rw' },
   { id: 'Plin', label: 'Plin', logo: 'https://www.paysera.com/v2/images/errors/invalid-request.svg' },
 ];
 
@@ -339,7 +339,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handlePaymentMethodToggle = (methodId: string) => {
     setSelectedPayments(prev => {
-        const newSelected = prev.includes(methodId)
+        const isSelected = prev.includes(methodId);
+        const newSelected = isSelected
             ? prev.filter(m => m !== methodId)
             : [...prev, methodId];
         
@@ -350,7 +351,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         // Clean up amounts for deselected methods
         setPaymentAmounts(currentAmounts => {
             const newAmounts = { ...currentAmounts };
-            if (!newSelected.includes(methodId)) {
+            if (isSelected) {
                 delete newAmounts[methodId];
             }
             return newAmounts;
@@ -397,13 +398,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
 
     // Logic to calculate final payment amounts
-    let remainingTotal = total;
     const finalPayments = selectedPayments.map(method => {
         const amountEntered = parseFloat(paymentAmounts[method] || '0');
-        const amountToRegister = Math.min(amountEntered, remainingTotal);
-        remainingTotal -= amountToRegister;
         return {
-            monto: amountToRegister,
+            monto: Math.min(amountEntered, total), // Register only up to the total
             metodo_pago: method,
         };
     }).filter(p => p.monto > 0);
@@ -690,7 +688,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                                       "border rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24",
                                       "bg-background hover:bg-muted/50",
                                        selectedPayments.includes(method.id)
-                                        ? "border-primary bg-primary/10 border-2"
+                                        ? "border-primary bg-primary/10 border-4"
                                         : "border-border"
                                   )}
                               >
@@ -732,8 +730,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   
                   {items.length > 0 && paymentStatus && (
                      <div className={cn("flex justify-between font-bold text-2xl p-2 rounded-md", paymentStatus.color)}>
-                        <span>{paymentStatus.label}:</span>
-                        <span>{paymentStatus.text}</span>
+                        <span className="uppercase">{paymentStatus.label}:</span>
+                        <span className="font-mono">{paymentStatus.text}</span>
                     </div>
                   )}
 
@@ -796,3 +794,4 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+

@@ -53,6 +53,12 @@ const nextConfig: NextConfig = {
         hostname: 'www.footloose.pe',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'play-lh.googleusercontent.com',
+        port: '',
+        pathname: '/**',
       }
     ],
   },
@@ -61,3 +67,4 @@ const nextConfig: NextConfig = {
 export default nextConfig;
 
     
+
