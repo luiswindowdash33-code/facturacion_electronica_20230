@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -102,11 +101,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     if (items.length === 0) return null;
     const difference = totalPaid - total;
     
-    if (difference >= -0.001) { // Paid or overpaid
-        const label = difference > 0.001 ? 'VUELTO:' : 'PAGADO';
-        return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label };
+    if (Math.abs(difference) < 0.01 && total > 0) { // Exactly paid
+         return { isComplete: true, amount: 0, text: `PAGADO`, label: 'PAGADO', color: 'text-green-600' };
+    } else if (difference > 0.01) { // Overpaid
+        return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'VUELTO', color: 'text-green-600' };
     } else { // Underpaid
-        return { isComplete: false, amount: -difference, text: `S/ ${(-difference).toFixed(2)}`, label: 'FALTANTE' };
+        return { isComplete: false, amount: -difference, text: `S/ ${(-difference).toFixed(2)}`, label: 'FALTANTE', color: 'text-red-600' };
     }
   }, [total, totalPaid, items]);
 
@@ -338,26 +338,28 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handlePaymentMethodToggle = (methodId: string) => {
     setSelectedPayments(prevSelected => {
-        const isSelected = prevSelected.includes(methodId);
-        if (isSelected) {
-            // Si está deseleccionando, y es el último, no permitirlo
-            if (prevSelected.length === 1) {
-                toast({ variant: "destructive", title: "Acción no permitida", description: "Debe haber al menos un método de pago." });
-                return prevSelected;
-            }
-            // Eliminar de seleccionados
-            const newSelection = prevSelected.filter(m => m !== methodId);
-            // También eliminar su monto
-            setPaymentAmounts(prevAmounts => {
-                const newAmounts = { ...prevAmounts };
-                delete newAmounts[methodId];
-                return newAmounts;
-            });
-            return newSelection;
-        } else {
-            // Añadir a seleccionados
-            return [...prevSelected, methodId];
+      const isSelected = prevSelected.includes(methodId);
+      let newSelection: string[];
+
+      if (isSelected) {
+        if (prevSelected.length === 1) {
+          toast({ variant: "destructive", title: "Acción no permitida", description: "Debe haber al menos un método de pago." });
+          return prevSelected;
         }
+        newSelection = prevSelected.filter(m => m !== methodId);
+      } else {
+        newSelection = [...prevSelected, methodId];
+      }
+
+      setPaymentAmounts(prevAmounts => {
+        const newAmounts = { ...prevAmounts };
+        if (isSelected) {
+          delete newAmounts[methodId];
+        }
+        return newAmounts;
+      });
+
+      return newSelection;
     });
 };
 
@@ -678,10 +680,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                                   type="button"
                                   onClick={() => handlePaymentMethodToggle(method.id)}
                                   className={cn(
-                                      "border-2 rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24",
-                                      selectedPayments.includes(method.id)
-                                          ? "border-primary bg-primary/10"
-                                          : "border-transparent bg-muted/50 hover:border-primary/50"
+                                    "border rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24",
+                                    "bg-background",
+                                    selectedPayments.includes(method.id)
+                                      ? "border-primary border-2"
+                                      : "border-border hover:border-primary/50"
                                   )}
                               >
                                   <div className="relative w-full h-8">
@@ -720,9 +723,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   
                   <div className="flex justify-between font-bold text-lg"><span>Importe Total:</span><span>S/ {total.toFixed(2)}</span></div>
                   
-                  {paymentStatus && (
-                     <div className={cn("flex justify-between font-bold text-lg p-2 rounded-md", paymentStatus.isComplete ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700')}>
-                        <span>{paymentStatus.label}</span>
+                  {items.length > 0 && paymentStatus && (
+                     <div className={cn("flex justify-between font-bold text-lg p-2 rounded-md", paymentStatus.color)}>
+                        <span>{paymentStatus.label}:</span>
                         <span>{paymentStatus.text}</span>
                     </div>
                   )}
