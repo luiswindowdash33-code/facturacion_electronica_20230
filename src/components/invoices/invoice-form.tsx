@@ -98,7 +98,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   }, [paymentAmounts]);
 
   const paymentStatus = useMemo(() => {
-    if (items.length === 0) return { isComplete: false, amount: total, text: `S/ ${total.toFixed(2)}`, label: 'FALTANTE' };
+    if (items.length === 0) return null;
     const difference = totalPaid - total;
     
     if (difference >= -0.001) { // Paid or overpaid
@@ -339,8 +339,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setSelectedPayments(prev => {
         const isSelected = prev.includes(methodId);
         if (isSelected) {
-            if (prev.length === 1) return prev; // Keep at least one selected
-            return prev.filter(m => m !== methodId);
+            if (prev.length === 1) return prev; // Keep at least one
+            const newSelection = prev.filter(m => m !== methodId);
+            setPaymentAmounts(currentAmounts => {
+                const newAmounts = {...currentAmounts};
+                delete newAmounts[methodId];
+                return newAmounts;
+            });
+            return newSelection;
         } else {
             return [...prev, methodId];
         }
@@ -353,16 +359,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         [methodId]: value,
     }));
   };
-
- useEffect(() => {
-    setPaymentAmounts(prev => {
-        const newAmounts: { [key: string]: string } = {};
-        selectedPayments.forEach(method => {
-            newAmounts[method] = prev[method] || '';
-        });
-        return newAmounts;
-    });
- }, [selectedPayments]);
 
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -716,7 +712,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   
                   <div className="flex justify-between font-bold text-lg"><span>Importe Total:</span><span>S/ {total.toFixed(2)}</span></div>
                   
-                  {items.length > 0 && (
+                  {paymentStatus && (
                      <div className={cn("flex justify-between font-bold text-lg p-2 rounded-md", paymentStatus.isComplete ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700')}>
                         <span>{paymentStatus.label}</span>
                         <span>{paymentStatus.text}</span>
@@ -727,7 +723,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 </CardContent>
             </Card>
           <div className="space-y-2">
-            <Button type="submit" className="w-full" size="lg" disabled={isLoading || processingStatus !== 'idle' || items.length === 0 || !paymentStatus.isComplete}>
+            <Button type="submit" className="w-full" size="lg" disabled={isLoading || processingStatus !== 'idle' || items.length === 0 || !paymentStatus?.isComplete}>
               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Procesando...</> : `Emitir ${type === 'factura' ? 'Factura' : 'Boleta'}`}
             </Button>
           </div>
