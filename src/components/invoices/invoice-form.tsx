@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -105,14 +104,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   }, [paymentAmounts]);
 
   const paymentStatus = useMemo(() => {
-    if (total === 0) return { isComplete: true, amount: 0, text: 'PAGADO' };
+    if (total === 0) return { isComplete: true, amount: 0, text: 'PAGADO', label: '' };
     const difference = totalPaid - total;
-    if (difference >= -0.001) { // Acepta si está pagado o hay vuelto
-        return { isComplete: true, amount: difference, text: difference > 0.001 ? `VUELTO: S/ ${difference.toFixed(2)}` : 'PAGADO' };
-    } else {
-        return { isComplete: false, amount: -difference, text: `FALTA: S/ ${(-difference).toFixed(2)}` };
+    
+    if (difference >= -0.001) { // Paid or overpaid
+        return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: difference > 0.001 ? 'Vuelto:' : 'Pagado' };
+    } else { // Underpaid
+        return { isComplete: false, amount: -difference, text: `S/ ${(-difference).toFixed(2)}`, label: 'Faltante:' };
     }
   }, [total, totalPaid]);
+
 
   const fetchCorrelative = useCallback(async (user: any, branchId: string) => {
     setIsLoadingCorrelative(true);
@@ -343,26 +344,24 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setSelectedPayments(prev => {
         const isSelected = prev.includes(methodId);
         const newSelection = isSelected
-            ? prev.filter(m => m !== methodId)
+            ? (prev.length > 1 ? prev.filter(m => m !== methodId) : prev) // Prevent removing the last one
             : [...prev, methodId];
         
-        if (newSelection.length === 0) {
-            return ['Efectivo'];
+        // Update payment amounts based on new selection
+        const newAmounts: { [key: string]: string } = {};
+        if (newSelection.length === 1) {
+            newAmounts[newSelection[0]] = total.toFixed(2);
+        } else {
+            newSelection.forEach(method => {
+                newAmounts[method] = paymentAmounts[method] || '';
+            });
         }
-        
-        setPaymentAmounts(currentAmounts => {
-            const newAmounts: { [key: string]: string } = {};
-            for (const method of newSelection) {
-                if (currentAmounts[method]) {
-                    newAmounts[method] = currentAmounts[method];
-                }
-            }
-            return newAmounts;
-        });
+        setPaymentAmounts(newAmounts);
 
         return newSelection;
     });
   };
+
 
   const handlePaymentAmountChange = (methodId: string, value: string) => {
     setPaymentAmounts(prev => ({
@@ -371,22 +370,20 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }));
   };
 
-  useEffect(() => {
+ useEffect(() => {
     if (selectedPayments.length === 1) {
-      setPaymentAmounts({ [selectedPayments[0]]: String(total) });
+      setPaymentAmounts({ [selectedPayments[0]]: String(total.toFixed(2)) });
     } else {
        setPaymentAmounts(currentAmounts => {
             const newAmounts: { [key: string]: string } = {};
             let remainingTotal = total;
-            let methodsWithoutAmount = 0;
-
+            
             selectedPayments.forEach(method => {
                 const amount = parseFloat(currentAmounts[method]);
                 if (!isNaN(amount)) {
                     newAmounts[method] = currentAmounts[method];
-                    remainingTotal -= amount;
                 } else {
-                    methodsWithoutAmount++;
+                    newAmounts[method] = '';
                 }
             });
             return newAmounts;
@@ -693,11 +690,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           )}
           <Card>
               <CardHeader>
-                <CardTitle>Forma de Pago</CardTitle>
+                <CardTitle>Métodos de Pago</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                   <div>
-                      <Label>Métodos de Pago</Label>
                       <div className="grid grid-cols-2 gap-2 mt-2">
                           {paymentMethods.map((method) => (
                               <button
@@ -738,22 +734,26 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           </Card>
 
           <Card>
-            <CardHeader>
-              <CardTitle className="flex justify-between items-center">
-                  <span>Totales</span>
-                   <div className={cn(
-                        "text-sm font-bold px-3 py-1.5 rounded-md",
-                        paymentStatus.isComplete ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-                    )}>
-                        {paymentStatus.text}
-                    </div>
-              </CardTitle>
-            </CardHeader>
+            <CardHeader><CardTitle>Totales</CardTitle></CardHeader>
             <CardContent className="p-6 space-y-2">
               <div className="flex justify-between text-sm"><span>Ope. Gravada:</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
               <div className="flex justify-between text-sm"><span>IGV (18%):</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
               <div className="border-t my-2"></div>
-              <div className="flex justify-between font-bold text-base"><span>Importe Total:</span><span>S/ {total.toFixed(2)}</span></div>
+              <div className="flex justify-between font-bold text-lg"><span>Importe Total:</span><span>S/ {total.toFixed(2)}</span></div>
+              
+               {items.length > 0 && (
+                <>
+                    <div className="flex justify-between text-sm">
+                        <span>Total Pagado:</span>
+                        <span>S/ {totalPaid.toFixed(2)}</span>
+                    </div>
+                    <div className={cn("flex justify-between font-bold", paymentStatus.isComplete ? "text-green-600" : "text-red-600")}>
+                        <span>{paymentStatus.label}</span>
+                        <span>{paymentStatus.text}</span>
+                    </div>
+                </>
+              )}
+
               <p className="text-xs text-muted-foreground text-center pt-2">SON: {totalInWords}</p>
             </CardContent>
           </Card>
@@ -813,5 +813,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
