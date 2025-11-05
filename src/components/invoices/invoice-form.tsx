@@ -422,7 +422,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     const fullSerie = `${seriePrefix}${serie}`;
     const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
-    const currentCorrelative = String(correlativo).padStart(8, '0');
+    const currentCorrelative = String(correlative).padStart(8, '0');
     const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
     const invoiceData = {
@@ -703,7 +703,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                                       selectedPayments.includes(method.id) ? "border-primary border-4 bg-primary/10" : "border-border"
                                   )}
                               >
-                                  <div className="relative w-full h-12">
+                                  <div className={cn("relative w-full", (method.id === 'Yape' || method.id === 'Plin') ? 'h-16' : 'h-12')}>
                                       <Image src={method.logo} alt={method.label} layout="fill" objectFit="contain" />
                                   </div>
                                   <span className="text-xs font-semibold">{method.label}</span>
