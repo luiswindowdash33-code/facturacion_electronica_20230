@@ -42,7 +42,7 @@ const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 const paymentMethods = [
   { id: 'Efectivo', label: 'Efectivo', logo: 'https://cdn.aglty.io/scotiabank-peru/imagenes/2023/marcas/logo-pagoefectivo-compress.png' },
-  { id: 'Tarjeta', label: 'Tarjeta', logo: 'https://www.rextie.com/wp-content/uploads/2023/12/visa-logo-png-transparent.png' },
+  { id: 'Tarjeta', label: 'Tarjeta', logo: 'https://w7.pngwing.com/pngs/29/61/png-transparent-visa-and-mastercard-logo-visa-debit-card-credit-card-mastercard-logo-visa-cdr-text-rectangle-thumbnail.png' },
   { id: 'Yape', label: 'Yape', logo: 'https://upload.wikimedia.org/wikipedia/commons/0/08/Icono_de_la_aplicaci%C3%B3n_Yape.png' },
   { id: 'Plin', label: 'Plin', logo: 'https://images.seeklogo.com/logo-png/38/1/plin-logo-png_seeklogo-386806.png' },
 ];
@@ -103,14 +103,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     if (items.length === 0) return null;
     const difference = totalPaid - total;
     
-    if (Math.abs(difference) < 0.01 && total > 0) { // Exactly paid
-         return { isComplete: true, amount: 0, text: `PAGADO`, label: 'PAGADO', color: 'text-green-600' };
+    if (Math.abs(difference) < 0.01 && total > 0) {
+        if (selectedPayments.length === 1 && totalPaid > total) {
+             return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'VUELTO', color: 'text-green-600' };
+        }
+         return { isComplete: true, amount: 0, text: `S/ 0.00`, label: 'PAGADO', color: 'text-green-600' };
     } else if (difference > 0.01) { // Overpaid
         return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'VUELTO', color: 'text-green-600' };
     } else { // Underpaid
         return { isComplete: false, amount: -difference, text: `S/ ${(-difference).toFixed(2)}`, label: 'FALTANTE', color: 'text-red-600' };
     }
-  }, [total, totalPaid, items]);
+  }, [total, totalPaid, items, selectedPayments]);
 
 
   const fetchCorrelative = useCallback(async (user: any, branchId: string) => {
