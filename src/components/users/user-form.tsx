@@ -87,11 +87,11 @@ export function UserForm({ user, onSave, onCancel, isFirstUser = false, branches
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
             <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="name">Nombre Completo</Label>
-                <Input id="name" value={formData.name} onChange={handleChange} placeholder="Ej: Juan Pérez" required/>
+                <Input id="name" value={formData.name} onChange={handleChange} required/>
             </div>
             <div className="space-y-2">
                 <Label htmlFor="username">Nombre de Usuario</Label>
-                <Input id="username" value={formData.username} onChange={handleChange} placeholder="Ej: jperez" required/>
+                <Input id="username" value={formData.username} onChange={handleChange} required/>
             </div>
             <div className="space-y-2">
                 <Label htmlFor="password">Contraseña</Label>

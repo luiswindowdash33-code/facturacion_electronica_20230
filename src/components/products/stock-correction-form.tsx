@@ -62,7 +62,6 @@ export function StockCorrectionForm({ product, onAdjust, onCancel }: StockCorrec
                         id="reason" 
                         value={reason}
                         onChange={(e) => setReason(e.target.value)}
-                        placeholder="Ej: Ajuste por inventario anual, Merma por producto dañado..."
                         required
                     />
                 </div>

@@ -68,7 +68,6 @@ export function StockAdjustmentForm({ product, onAdjust, onCancel }: StockAdjust
                         id="reason" 
                         value={reason}
                         onChange={(e) => setReason(e.target.value)}
-                        placeholder="Ej: Compra s/g Factura F001-456 de PROVEEDOR SAC"
                         required
                     />
                 </div>
@@ -81,7 +80,6 @@ export function StockAdjustmentForm({ product, onAdjust, onCancel }: StockAdjust
                         step="0.01"
                         value={newUnitCost}
                         onChange={(e) => setNewUnitCost(e.target.value)}
-                        placeholder="0.00"
                     />
                     <p className="text-xs text-muted-foreground">
                        Si el costo de compra ha cambiado, ingrese aquí el nuevo costo (sin IGV) para actualizar el producto.

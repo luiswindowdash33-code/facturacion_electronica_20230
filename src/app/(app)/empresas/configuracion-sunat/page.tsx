@@ -199,11 +199,11 @@ export default function SunatConfigPage() {
                      <div className="grid md:grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label htmlFor="ruc"><Fingerprint className="h-4 w-4 inline-block mr-2"/>RUC</Label>
-                            <Input id="ruc" placeholder="20123456789" value={config.ruc} onChange={(e) => setConfig(p => ({...p, ruc: e.target.value}))} required />
+                            <Input id="ruc" value={config.ruc} onChange={(e) => setConfig(p => ({...p, ruc: e.target.value}))} required />
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="razonSocial"><Building className="h-4 w-4 inline-block mr-2"/>Razón Social</Label>
-                            <Input id="razonSocial" placeholder="EMPRESA DE PRUEBA S.A.C." value={config.razonSocial} onChange={(e) => setConfig(p => ({...p, razonSocial: e.target.value}))} required />
+                            <Input id="razonSocial" value={config.razonSocial} onChange={(e) => setConfig(p => ({...p, razonSocial: e.target.value}))} required />
                         </div>
                     </div>
                 </CardContent>
@@ -218,7 +218,7 @@ export default function SunatConfigPage() {
                      <div className="grid md:grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label htmlFor="sol_user"><User className="h-4 w-4 inline-block mr-2"/>Usuario SOL Secundario</Label>
-                            <Input id="sol_user" placeholder="MODDATOS" value={config.sol_user} onChange={(e) => setConfig(p => ({...p, sol_user: e.target.value}))} />
+                            <Input id="sol_user" value={config.sol_user} onChange={(e) => setConfig(p => ({...p, sol_user: e.target.value}))} />
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="sol_pass"><KeyRound className="h-4 w-4 inline-block mr-2"/>Clave SOL</Label>

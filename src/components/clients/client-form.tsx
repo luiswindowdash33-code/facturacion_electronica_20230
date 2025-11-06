@@ -99,12 +99,12 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4 max-h-[70vh] overflow-y-auto px-1">
                 <div className="space-y-2">
                     <Label htmlFor="code">Código</Label>
-                    <Input id="code" value={formData.code || ''} onChange={handleChange} placeholder="Ingrese código de cliente" required />
+                    <Input id="code" value={formData.code || ''} onChange={handleChange} required />
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="num_doc">Número de Documento</Label>
                     <div className="flex gap-2">
-                        <Input id="num_doc" value={formData.num_doc || ''} onChange={handleChange} placeholder="RUC o DNI" required />
+                        <Input id="num_doc" value={formData.num_doc || ''} onChange={handleChange} required />
                         <Button type="button" variant="outline" size="icon" onClick={handleSearch} disabled={isSearching}>
                             {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}
                         </Button>
@@ -112,23 +112,23 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 </div>
                 <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="name">Razón Social o Nombre</Label>
-                    <Input id="name" value={formData.name || ''} onChange={handleChange} placeholder="Se autocompleta al buscar" required />
+                    <Input id="name" value={formData.name || ''} onChange={handleChange} required />
                 </div>
                  <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="address">Dirección</Label>
-                    <Input id="address" value={formData.address || ''} onChange={handleChange} placeholder="Se autocompleta al buscar" />
+                    <Input id="address" value={formData.address || ''} onChange={handleChange} />
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="ubigeo">Ubigeo</Label>
-                    <Input id="ubigeo" value={formData.ubigeo || ''} onChange={handleChange} placeholder="Se autocompleta al buscar" />
+                    <Input id="ubigeo" value={formData.ubigeo || ''} onChange={handleChange} />
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="phone">Teléfono</Label>
-                    <Input id="phone" value={formData.phone || ''} onChange={handleChange} placeholder="987654321" />
+                    <Input id="phone" value={formData.phone || ''} onChange={handleChange} />
                 </div>
                  <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="email">Correo Electrónico</Label>
-                    <Input id="email" type="email" value={formData.email || ''} onChange={handleChange} placeholder="correo@ejemplo.com" />
+                    <Input id="email" type="email" value={formData.email || ''} onChange={handleChange} />
                 </div>
             </div>
             <DialogFooter className="pt-6">

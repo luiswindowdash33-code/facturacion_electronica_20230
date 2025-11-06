@@ -687,12 +687,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               <div className="flex flex-col md:flex-row gap-4">
                 <div className="flex-1 space-y-2">
                   <Label htmlFor="client-name">Razón Social / Nombre</Label>
-                  <Input id="client-name" placeholder="Nombre del cliente" value={currentClient.name || ''} onChange={(e) => setCurrentClient(p => ({...p, name: e.target.value}))} disabled={isLoading || processingStatus !== 'idle' || isGenericClient}/>
+                  <Input id="client-name" value={currentClient.name || ''} onChange={(e) => setCurrentClient(p => ({...p, name: e.target.value}))} disabled={isLoading || processingStatus !== 'idle' || isGenericClient}/>
                 </div>
                 <div className="flex-1 space-y-2">
                   <Label htmlFor="client-doc">{type === 'factura' ? 'RUC Cliente' : 'DNI Cliente'}</Label>
                   <div className="flex gap-2">
-                    <Input id="client-doc" placeholder="Número de documento" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isLoading || processingStatus !== 'idle' || isGenericClient}/>
+                    <Input id="client-doc" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isLoading || processingStatus !== 'idle' || isGenericClient}/>
                     <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" disabled={isSearchingClient || isLoading || processingStatus !== 'idle' || isGenericClient}>
                         {isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}
                     </Button>

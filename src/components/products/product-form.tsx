@@ -191,15 +191,15 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
                 <div className="space-y-2">
                     <Label htmlFor="code">Código</Label>
-                    <Input id="code" value={formData.code} onChange={handleChange} placeholder="Código del producto" required disabled={!isCreating} />
+                    <Input id="code" value={formData.code} onChange={handleChange} required disabled={!isCreating} />
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="category">Categoría</Label>
-                    <Input id="category" value={formData.category} onChange={handleChange} placeholder="Ej: Bebidas, Abarrotes" />
+                    <Input id="category" value={formData.category} onChange={handleChange} />
                 </div>
                 <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="description">Descripción</Label>
-                    <Input id="description" value={formData.description} onChange={handleChange} placeholder="Nombre del producto" required />
+                    <Input id="description" value={formData.description} onChange={handleChange} required />
                 </div>
                 
                  <div className="space-y-2">
@@ -232,21 +232,21 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
                  <div className="space-y-2">
                     <Label htmlFor="basePrice">Precio Base (Sin IGV)</Label>
-                    <Input id="basePrice" type="number" step="0.0001" value={formData.basePrice} onChange={(e) => handlePriceChange(e.target.value, 'base')} placeholder="0.00" required />
+                    <Input id="basePrice" type="number" step="0.0001" value={formData.basePrice} onChange={(e) => handlePriceChange(e.target.value, 'base')} required />
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="price">Precio Final (Con IGV)</Label>
-                    <Input id="price" type="number" step="0.01" value={formData.price} onChange={(e) => handlePriceChange(e.target.value, 'final')} placeholder="Se calcula solo" className="font-bold" />
+                    <Input id="price" type="number" step="0.01" value={formData.price} onChange={(e) => handlePriceChange(e.target.value, 'final')} className="font-bold" />
                 </div>
 
                 <div className="space-y-2">
                     <Label htmlFor="costo_unitario">Costo Unitario (sin IGV)</Label>
-                    <Input id="costo_unitario" type="number" step="0.01" value={formData.costo_unitario} onChange={handleChange} placeholder="0.00" />
+                    <Input id="costo_unitario" type="number" step="0.01" value={formData.costo_unitario} onChange={handleChange} />
                 </div>
 
                 <div className="space-y-2">
                     <Label htmlFor="stock_inicial">Stock Inicial</Label>
-                    <Input id="stock_inicial" type="number" value={formData.stock_inicial} onChange={handleChange} placeholder="0" disabled={!isCreating || isProductCreated}/>
+                    <Input id="stock_inicial" type="number" value={formData.stock_inicial} onChange={handleChange} disabled={!isCreating || isProductCreated}/>
                 </div>
 
                 {isCreating && !isProductCreated && (

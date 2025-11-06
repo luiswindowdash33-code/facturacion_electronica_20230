@@ -76,7 +76,7 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2 md:col-span-2">
                         <Label htmlFor="name">Nombre de la Sucursal</Label>
-                        <Input id="name" placeholder="Ej: Tienda Principal, Almacén Central" value={formData.name || ''} onChange={handleChange} required />
+                        <Input id="name" value={formData.name || ''} onChange={handleChange} required />
                     </div>
                 </div>
                 
@@ -88,7 +88,7 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="ubigeo" className="flex items-center gap-2"><MapPin className="h-4 w-4" />Código de UBIGEO</Label>
-                    <Input id="ubigeo" value={formData.ubigeo || ''} onChange={handleChange} placeholder="Ej: 150101 para Lima" required />
+                    <Input id="ubigeo" value={formData.ubigeo || ''} onChange={handleChange} required />
                     <p className="text-xs text-muted-foreground">
                         Este campo es obligatorio para la facturación electrónica. No se guardará en la base de datos.
                     </p>
@@ -133,7 +133,6 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
                         onChange={handleChange} 
                         required 
                         maxLength={4}
-                        placeholder="Ej: T01, AQP, C..."
                     />
                     <p className="text-xs text-muted-foreground">
                         Este código único identificará a la sucursal en las series de facturas y boletas. Ej: si el prefijo es "T01", la factura podría ser "FT01-123".

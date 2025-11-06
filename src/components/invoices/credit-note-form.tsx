@@ -447,11 +447,11 @@ export function CreditNoteForm() {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <Label htmlFor="client-name">Cliente</Label>
-                                    <Input id="client-name" readOnly value={affectedInvoice?.header?.cliente_nombre || ''} placeholder="Nombre o Razón Social" className="bg-muted/50"/>
+                                    <Input id="client-name" readOnly value={affectedInvoice?.header?.cliente_nombre || ''} className="bg-muted/50"/>
                                 </div>
                                 <div>
                                     <Label htmlFor="client-doc">RUC/DNI</Label>
-                                    <Input id="client-doc" readOnly value={affectedInvoice?.header?.Ruc || ''} placeholder="Número de documento" className="bg-muted/50"/>
+                                    <Input id="client-doc" readOnly value={affectedInvoice?.header?.Ruc || ''} className="bg-muted/50"/>
                                 </div>
                             </div>
                         </CardContent>
@@ -476,8 +476,8 @@ export function CreditNoteForm() {
                                 <div className="space-y-2 lg:col-span-2">
                                     <Label htmlFor="affected-document">Serie y Correlativo</Label>
                                     <div className="flex gap-2">
-                                        <Input id="affected-serie" placeholder="F001" value={searchValues.serie} onChange={(e) => setSearchValues(prev => ({ ...prev, serie: e.target.value }))} disabled={isLoading || processingStatus !== 'idle'} />
-                                        <Input id="affected-correlativo" placeholder="Correlativo" value={searchValues.correlativo} onChange={(e) => setSearchValues(prev => ({ ...prev, correlativo: e.target.value }))} disabled={isLoading || processingStatus !== 'idle'} />
+                                        <Input id="affected-serie" value={searchValues.serie} onChange={(e) => setSearchValues(prev => ({ ...prev, serie: e.target.value }))} disabled={isLoading || processingStatus !== 'idle'} />
+                                        <Input id="affected-correlativo" value={searchValues.correlativo} onChange={(e) => setSearchValues(prev => ({ ...prev, correlativo: e.target.value }))} disabled={isLoading || processingStatus !== 'idle'} />
                                         <Button type="button" variant="outline" size="icon" className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" onClick={handleSearchInvoice} disabled={isSearching || isLoading || processingStatus !== 'idle'}>
                                             {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}
                                         </Button>

@@ -137,15 +137,15 @@ export function ProductPackagesModal({ isOpen, onClose, product, onPackagesUpdat
                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="space-y-1">
                       <Label htmlFor="pkg-name">Nombre</Label>
-                      <Input id="pkg-name" placeholder="Ej: Caja" value={newPackage.name} onChange={e => setNewPackage(p => ({...p, name: e.target.value}))} />
+                      <Input id="pkg-name" value={newPackage.name} onChange={e => setNewPackage(p => ({...p, name: e.target.value}))} />
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor="pkg-units">Nº Unidades</Label>
-                      <Input id="pkg-units" type="number" placeholder="12" value={newPackage.unit_amount} onChange={e => setNewPackage(p => ({...p, unit_amount: e.target.value}))} />
+                      <Input id="pkg-units" type="number" value={newPackage.unit_amount} onChange={e => setNewPackage(p => ({...p, unit_amount: e.target.value}))} />
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor="pkg-price">Precio (con IGV)</Label>
-                      <Input id="pkg-price" type="number" placeholder="90.00" value={newPackage.price} onChange={e => setNewPackage(p => ({...p, price: e.target.value}))} />
+                      <Input id="pkg-price" type="number" value={newPackage.price} onChange={e => setNewPackage(p => ({...p, price: e.target.value}))} />
                     </div>
                   </div>
                   <div className="flex justify-end gap-2">
