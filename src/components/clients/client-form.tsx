@@ -39,7 +39,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 email: client.email || '',
                 phone: client.phone || '',
                 address: client.address || '',
-                ubigeo: '', // El ubigeo no se guarda, así que se inicia vacío
+                ubigeo: (client as any).ubigeo || '', // El ubigeo no se guarda, así que se inicia vacío
             });
         } else {
              setFormData({
