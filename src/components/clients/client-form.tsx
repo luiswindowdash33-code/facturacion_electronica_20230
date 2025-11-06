@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -77,6 +78,9 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 toastMessage = 'Cliente encontrado vía API y guardado localmente.';
             } else if (result.source === 'local') {
                 toastMessage = 'Cliente encontrado en la base de datos local.';
+            }
+            if (result.warning) {
+                toast({ variant: 'default', title: 'Advertencia', description: result.warning });
             }
             toast({ title: 'Éxito', description: toastMessage });
         }

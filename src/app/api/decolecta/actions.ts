@@ -35,7 +35,7 @@ export async function queryRucDni(docNumber: string) {
             name: data.razon_social || data.nombre_completo || 'N/A',
             num_doc: data.numero_documento || docNumber,
             address: data.direccion || '',
-            // 'ubigeo' no se usa para evitar errores con la DB actual
+            ubigeo: data.ubigeo || null,
         };
         
         return { data: normalizedData, error: null };
