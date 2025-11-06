@@ -349,32 +349,32 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setIsSearchingClient(true);
     const { data, error, source } = await findClientByDoc(currentClient.num_doc);
     
+    const updatedClientData: Partial<Client> = {
+        num_doc: data?.num_doc || currentClient.num_doc,
+        name: data?.name || '',
+        address: data?.address || '',
+        ubigeo: data?.ubigeo || ''
+    };
+    
     if (error || !data) {
-      const newClientData = { num_doc: currentClient.num_doc, name: '', address: '', ubigeo: '' };
-      setCurrentClient(newClientData);
-      setClientForModal(newClientData);
-      toast({ variant: 'destructive', title: 'Cliente no encontrado', description: error || 'No se pudo encontrar al cliente.' });
+        setClientForModal(updatedClientData);
+        toast({ variant: 'destructive', title: 'Cliente no encontrado', description: error || 'No se pudo encontrar al cliente.' });
     } else {
-      const updatedClient = {
-          id: data.id,
-          code: data.code,
-          num_doc: data.num_doc || currentClient.num_doc,
-          name: data.name || '',
-          address: data.address || '',
-          ubigeo: data.ubigeo || ''
-      };
-      setCurrentClient(updatedClient);
-      setClientForModal(updatedClient);
-      setClientDocType(data.num_doc.length === 11 ? '6' : '1');
-      
-      let toastMessage = 'Cliente cargado con éxito.';
-      if(source === 'local') {
-        toastMessage = 'Cliente encontrado en la base de datos local.';
-      } else if (source === 'api') {
-        toastMessage = 'Cliente encontrado vía API.';
-      }
-      toast({ title: 'Éxito', description: toastMessage });
+        updatedClientData.id = data.id;
+        updatedClientData.code = data.code;
+        setClientDocType(data.num_doc.length === 11 ? '6' : '1');
+        
+        let toastMessage = 'Cliente cargado con éxito.';
+        if(source === 'local') {
+          toastMessage = 'Cliente encontrado en la base de datos local.';
+        } else if (source === 'api') {
+          toastMessage = 'Cliente encontrado vía API.';
+        }
+        toast({ title: 'Éxito', description: toastMessage });
     }
+    
+    setCurrentClient(updatedClientData);
+    setClientForModal(updatedClientData);
     setIsSearchingClient(false);
   };
 
@@ -572,19 +572,21 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   }
   
   const handleOpenClientModal = async () => {
-    // Si no hay un num_doc, es un cliente completamente nuevo.
-    if (!currentClient.num_doc) {
+    let clientDataForModal = { ...currentClient };
+
+    // Si no hay código, significa que es un cliente nuevo o no encontrado en la BD.
+    if (!clientDataForModal.code) {
         const { data: nextCode, error } = await getNextClientCode();
         if (error) {
             toast({ variant: 'destructive', title: 'Error', description: 'No se pudo generar un nuevo código de cliente.' });
-            return;
+        } else {
+            clientDataForModal.code = nextCode || '';
         }
-        setClientForModal({ ...currentClient, code: nextCode });
-    } else {
-        setClientForModal(currentClient);
     }
+    
+    setClientForModal(clientDataForModal);
     setIsClientModalOpen(true);
-  }
+  };
 
 
   const renderErrorDetails = () => {
@@ -884,3 +886,5 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
+
+    
