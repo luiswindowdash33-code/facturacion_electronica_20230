@@ -89,28 +89,51 @@ export async function findClientByDoc(numDoc: string) {
     try {
         if (!numDoc) return { data: null, error: 'Se requiere un número de documento.' };
 
-        // Buscar únicamente en la base de datos local
+        // 1. Buscar en la base de datos local primero.
         const { data: localData, error: localError } = await supabase
             .from('clients')
             .select('name, num_doc, address')
             .eq('num_doc', numDoc)
             .single();
 
-        if (localError) {
-            if (localError.code === 'PGRST116') { // PGRST116: no rows found
-                return { data: null, error: 'El cliente no se encuentra en la base de datos local. Por favor, regístrelo.' };
-            }
+        // Si hay un error que no sea 'no encontrado', lo lanzamos.
+        if (localError && localError.code !== 'PGRST116') {
             console.error('Supabase error finding client:', localError);
             throw new Error(localError.message);
         }
 
-        // Si se encuentra, devolver los datos locales
+        // Si se encuentra localmente, devolver los datos.
         if (localData) {
             return { data: localData, error: null, source: 'local' };
         }
 
-        // Si no se encuentra, simplemente se informa que no existe.
-        return { data: null, error: 'Cliente no encontrado en la base de datos local.' };
+        // 2. Si no se encuentra localmente, intentar buscar en la API de Decolecta.
+        const apiResult = await queryRucDni(numDoc);
+
+        if (apiResult.error || !apiResult.data) {
+            // Si la API también falla, devolvemos el error de la API.
+            return { data: null, error: apiResult.error || 'Cliente no encontrado en la API externa.' };
+        }
+        
+        // 3. Si la API lo encuentra, guardamos el nuevo cliente en nuestra base de datos.
+        const { error: createError } = await supabase.rpc('create_client', {
+            p_address: apiResult.data.address,
+            p_code: `API-${apiResult.data.num_doc}`, // Código autogenerado
+            p_email: null,
+            p_name: apiResult.data.name,
+            p_num_doc: apiResult.data.num_doc,
+            p_phone: null,
+            p_ubigeo: null,
+        });
+
+        if (createError) {
+             console.error('Error creating client from API data:', createError);
+             // Aunque no se pudo guardar, devolvemos los datos para que el usuario pueda usarlos en el momento.
+             return { data: apiResult.data, error: null, source: 'api', warning: 'No se pudo guardar el cliente en la base de datos.' };
+        }
+
+        revalidatePath('/clients');
+        return { data: apiResult.data, error: null, source: 'api' };
 
     } catch (error: any) {
         return { data: null, error: `Error del servidor: ${error.message}` };

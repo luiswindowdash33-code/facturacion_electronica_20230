@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -62,6 +63,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         }
         setIsSearching(true);
         const result = await findClientByDoc(formData.num_doc);
+        
         if (result.error || !result.data) {
             toast({ variant: 'destructive', title: 'Error en Búsqueda', description: result.error || 'No se encontró el cliente.' });
         } else {
@@ -70,7 +72,13 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 name: result.data.name || '',
                 address: result.data.address || '',
             }));
-            toast({ title: 'Cliente Encontrado', description: `Datos cargados para ${result.data.name}.` });
+            let toastMessage = 'Cliente encontrado y datos cargados.';
+            if (result.source === 'api') {
+                toastMessage = 'Cliente encontrado vía API y guardado localmente.';
+            } else if (result.source === 'local') {
+                toastMessage = 'Cliente encontrado en la base de datos local.';
+            }
+            toast({ title: 'Éxito', description: toastMessage });
         }
         setIsSearching(false);
     };

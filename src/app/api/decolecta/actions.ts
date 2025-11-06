@@ -32,11 +32,10 @@ export async function queryRucDni(docNumber: string) {
 
         // Normalizamos la respuesta para que coincida con lo que esperamos
         const normalizedData = {
-            razon_social: data.razon_social || data.nombre_completo || 'N/A',
-            numero_documento: data.numero_documento || docNumber,
-            direccion: data.direccion || '',
-            ubigeo: data.ubigeo || '',
-            // Puedes añadir más campos si los necesitas
+            name: data.razon_social || data.nombre_completo || 'N/A',
+            num_doc: data.numero_documento || docNumber,
+            address: data.direccion || '',
+            // 'ubigeo' no se usa para evitar errores con la DB actual
         };
         
         return { data: normalizedData, error: null };

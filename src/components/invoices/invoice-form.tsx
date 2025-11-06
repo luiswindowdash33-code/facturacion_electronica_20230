@@ -341,22 +341,25 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     if (!clientDoc) { toast({ variant: 'destructive', title: 'Error', description: 'Por favor, ingrese un número de documento.' }); return; }
     
     setIsSearchingClient(true);
-    const { data, error, source } = await findClientByDoc(clientDoc);
+    const { data, error, source, warning } = await findClientByDoc(clientDoc);
     
-    if (error || !data) {
+    if (error && !data) {
       setClientName('');
       setClientAddress('');
       setClientUbigeo('');
-      toast({ variant: 'destructive', title: 'Cliente no encontrado', description: error || 'El RUC/DNI ingresado no se encontró.' });
-    } else {
+      toast({ variant: 'destructive', title: 'Cliente no encontrado', description: error });
+    } else if (data) {
       setClientName(data.name || '');
       setClientAddress(data.address || '');
-      setClientUbigeo(data.ubigeo || '');
       setClientDocType(data.num_doc.length === 11 ? '6' : '1');
-      const toastMessage = source === 'api' 
-        ? 'Cliente encontrado vía API y guardado localmente.'
-        : 'Cliente cargado desde la base de datos local.';
-      toast({ title: 'Cliente encontrado', description: toastMessage });
+      
+      let toastMessage = 'Cliente cargado con éxito.';
+      if(source === 'local') {
+        toastMessage = 'Cliente encontrado en la base de datos local.';
+      } else if (source === 'api') {
+        toastMessage = warning ? `Cliente encontrado en API, pero no se pudo guardar: ${warning}` : 'Cliente encontrado vía API y guardado localmente.';
+      }
+      toast({ title: 'Éxito', description: toastMessage });
     }
     setIsSearchingClient(false);
   };
@@ -448,7 +451,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const invoiceData = {
       ublVersion: "2.1", tipoOperacion: "0101", tipoDoc: tipoDocCod, serie: fullSerie, correlativo: currentCorrelative, fechaEmision: formattedDate, fecVencimiento: formattedDate,
       formaPago: { moneda: "PEN", tipo: "Contado" }, tipoMoneda: "PEN",
-      client: { tipoDoc: clientDocType, numDoc: clientDoc, rznSocial: clientName, address: clientAddress, email: '', ubigeo: clientUbigeo },
+      client: { tipoDoc: clientDocType, numDoc: clientDoc, rznSocial: clientName, address: { direccion: clientAddress }, email: '', ubigeo: clientUbigeo },
       company: { 
           ruc: sunatConfig.ruc,
           razonSocial: sunatConfig.razon_social,
