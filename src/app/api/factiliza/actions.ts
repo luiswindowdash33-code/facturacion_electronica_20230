@@ -5,11 +5,16 @@
 // It is safe to use environment variables here.
 
 export async function queryRucDni(docNumber: string) {
+    // Detectar si es RUC (11 dígitos) o DNI (8 dígitos)
     const isRuc = docNumber.length === 11;
-    // Por ahora, solo manejamos RUC como solicitó el usuario.
-    const type = 'ruc';
-    const token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzOTc5OSIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6ImNvbnN1bHRvciJ9.WezDfBPr5eix3HXXUSWk3SnnhG3yXq4StOOrJ64csSI';
+    const isDni = docNumber.length === 8;
+    
+    if (!isRuc && !isDni) {
+        return { error: 'El número de documento debe tener 8 (DNI) u 11 (RUC) dígitos.', data: null };
+    }
 
+    const type = isRuc ? 'ruc' : 'dni';
+    const token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzOTc5OSIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6ImNvbnN1bHRvciJ9.WezDfBPr5eix3HXXUSWk3SnnhG3yXq4StOOrJ64csSI';
     const url = `https://api.factiliza.com/v1/${type}/info/${docNumber}`;
 
     try {
@@ -34,8 +39,9 @@ export async function queryRucDni(docNumber: string) {
         const resultData = responseData.data;
 
         // Mapeamos los campos de la API a los campos que necesita el formulario.
+        // Se manejan las diferencias entre la respuesta de RUC y DNI.
         const normalizedData = {
-            name: resultData.nombre_o_razon_social || '',
+            name: isRuc ? resultData.nombre_o_razon_social : resultData.nombre_completo,
             num_doc: resultData.numero || docNumber,
             address: resultData.direccion_completa || resultData.direccion || '',
             ubigeo: resultData.ubigeo_sunat || null,
