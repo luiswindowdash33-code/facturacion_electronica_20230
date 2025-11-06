@@ -89,43 +89,28 @@ export async function findClientByDoc(numDoc: string) {
     try {
         if (!numDoc) return { data: null, error: 'Se requiere un número de documento.' };
 
-        // 1. Buscar en la base de datos local
+        // Buscar únicamente en la base de datos local
         const { data: localData, error: localError } = await supabase
             .from('clients')
             .select('name, num_doc, address')
             .eq('num_doc', numDoc)
             .single();
 
-        if (localError && localError.code !== 'PGRST116') { // PGRST116: no rows found
+        if (localError) {
+            if (localError.code === 'PGRST116') { // PGRST116: no rows found
+                return { data: null, error: 'El cliente no se encuentra en la base de datos local. Por favor, regístrelo.' };
+            }
             console.error('Supabase error finding client:', localError);
             throw new Error(localError.message);
         }
 
+        // Si se encuentra, devolver los datos locales
         if (localData) {
             return { data: localData, error: null, source: 'local' };
         }
 
-        // 2. Si no se encuentra, consultar la API externa
-        const apiResult = await queryRucDni(numDoc);
-        if (apiResult.error || !apiResult.data) {
-            return { data: null, error: apiResult.error || 'No se encontró en la base de datos local ni en el servicio externo.' };
-        }
-
-        const apiData = apiResult.data;
-        const newClientData = {
-            num_doc: apiData.numero_documento,
-            name: apiData.razon_social,
-            address: apiData.direccion,
-            code: apiData.numero_documento, // Usar numDoc como código por defecto
-            email: null,
-            phone: null
-        };
-
-        // 3. Guardar el nuevo cliente en la base de datos (sin esperar a que termine)
-        await createClient(newClientData);
-        revalidatePath('/clients');
-        
-        return { data: newClientData, error: null, source: 'api' };
+        // Si no se encuentra, simplemente se informa que no existe.
+        return { data: null, error: 'Cliente no encontrado en la base de datos local.' };
 
     } catch (error: any) {
         return { data: null, error: `Error del servidor: ${error.message}` };
