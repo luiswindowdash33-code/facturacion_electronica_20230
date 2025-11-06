@@ -24,8 +24,19 @@ export async function queryRucDni(docNumber: string) {
         });
 
         if (!response.ok) {
-            const errorData = await response.json();
-            throw new Error(errorData.message || `Error ${response.status} al consultar el documento.`);
+            // Si el error es 401, el token es incorrecto o no está activo.
+            if (response.status === 401) {
+                return { error: `Error de autenticación (401). Verifique que su API Key de Decolecta sea correcta y esté activa.`, data: null };
+            }
+            // Para otros errores, intentamos leer el mensaje que devuelve la API.
+            try {
+                const errorData = await response.json();
+                throw new Error(errorData.message || `Error ${response.status} al consultar el documento.`);
+            } catch (e) {
+                 // Si la respuesta de error no es JSON, usamos el texto plano.
+                 const errorText = await response.text();
+                 throw new Error(errorText || `Error ${response.status} al consultar el documento.`);
+            }
         }
 
         const data = await response.json();
