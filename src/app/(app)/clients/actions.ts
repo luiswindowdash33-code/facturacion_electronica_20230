@@ -89,7 +89,7 @@ export async function findClientByDoc(numDoc: string) {
     try {
         if (!numDoc) return { data: null, error: 'Se requiere un número de documento.' };
 
-        // 1. Buscar en la base de datos local primero.
+        // 1. Buscar en la base de datos local.
         const { data: localData, error: localError } = await supabase
             .from('clients')
             .select('name, num_doc, address')
@@ -107,35 +107,11 @@ export async function findClientByDoc(numDoc: string) {
             return { data: localData, error: null, source: 'local' };
         }
 
-        // 2. Si no se encuentra localmente, intentar buscar en la API de Decolecta.
-        const apiResult = await queryRucDni(numDoc);
-
-        if (apiResult.error || !apiResult.data) {
-            // Si la API también falla, devolvemos el error de la API.
-            return { data: null, error: apiResult.error || 'Cliente no encontrado en la API externa.' };
-        }
-        
-        // 3. Si la API lo encuentra, guardamos el nuevo cliente en nuestra base de datos.
-        const { error: createError } = await supabase.rpc('create_client', {
-            p_address: apiResult.data.address,
-            p_code: `API-${apiResult.data.num_doc}`, // Código autogenerado
-            p_email: null,
-            p_name: apiResult.data.name,
-            p_num_doc: apiResult.data.num_doc,
-            p_phone: null,
-            p_ubigeo: null,
-        });
-
-        if (createError) {
-             console.error('Error creating client from API data:', createError);
-             // Aunque no se pudo guardar, devolvemos los datos para que el usuario pueda usarlos en el momento.
-             return { data: apiResult.data, error: null, source: 'api', warning: 'No se pudo guardar el cliente en la base de datos.' };
-        }
-
-        revalidatePath('/clients');
-        return { data: apiResult.data, error: null, source: 'api' };
+        // 2. Si no se encuentra, devolver un mensaje claro.
+        return { data: null, error: 'Cliente no encontrado. Puede registrarlo manualmente.' };
 
     } catch (error: any) {
+        console.error('Error en findClientByDoc:', error);
         return { data: null, error: `Error del servidor: ${error.message}` };
     }
 }
