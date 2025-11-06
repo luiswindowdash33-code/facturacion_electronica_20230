@@ -20,22 +20,24 @@ export async function queryRucDni(docNumber: string) {
             }
         });
 
-        const data = await response.json();
+        const responseData = await response.json();
 
-        if (!response.ok || data.success === false) {
-             const errorMessage = data.message || `Error ${response.status} al consultar a Factiliza.`;
+        if (!response.ok || responseData.success === false) {
+             const errorMessage = responseData.message || `Error ${response.status} al consultar a Factiliza.`;
              if (response.status === 401) {
                 return { error: `Error de autenticación (401) con Factiliza. Verifique que su API Key sea correcta y esté activa.`, data: null };
             }
             throw new Error(errorMessage);
         }
 
-        // Corregido: Los datos están en la raíz del objeto, no dentro de 'result'.
+        const resultData = responseData.data;
+
+        // Mapeamos los campos de la API a los campos que necesita el formulario.
         const normalizedData = {
-            name: data.nombre_o_razon_social || '',
-            num_doc: data.ruc || docNumber,
-            address: data.direccion_completa || data.direccion || '',
-            ubigeo: data.ubigeo_sunat || data.ubigeo || null,
+            name: resultData.nombre_o_razon_social || '',
+            num_doc: resultData.numero || docNumber,
+            address: resultData.direccion_completa || resultData.direccion || '',
+            ubigeo: resultData.ubigeo_sunat || null,
         };
         
         return { data: normalizedData, error: null };
