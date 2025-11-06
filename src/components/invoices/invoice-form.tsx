@@ -356,6 +356,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       toast({ variant: 'destructive', title: 'Cliente no encontrado', description: error || 'No se pudo encontrar al cliente.' });
     } else {
       const updatedClient = {
+          id: data.id,
+          code: data.code,
           num_doc: data.num_doc || currentClient.num_doc,
           name: data.name || '',
           address: data.address || '',

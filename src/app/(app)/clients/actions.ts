@@ -127,7 +127,7 @@ export async function findClientByDoc(numDoc: string) {
         // 1. Buscar en la base de datos local.
         const { data: localData, error: localError } = await supabase
             .from('clients')
-            .select('name, num_doc, address, ubigeo')
+            .select('id, code, name, num_doc, address, ubigeo')
             .eq('num_doc', numDoc)
             .single();
 
@@ -147,7 +147,7 @@ export async function findClientByDoc(numDoc: string) {
         }
 
         // 3. No intentamos guardar el cliente, solo devolvemos los datos
-        return { data: apiResult.data, error: null, source: 'api' };
+        return { data: { ...apiResult.data, id: undefined, code: undefined }, error: null, source: 'api' };
 
     } catch (error: any) {
         console.error('Error en findClientByDoc:', error);
