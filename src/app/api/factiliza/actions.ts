@@ -6,13 +6,14 @@
 export async function queryRucDni(docNumber: string) {
     const isRuc = docNumber.length === 11;
     const type = isRuc ? 'ruc' : 'dni';
-    const token = process.env.FACTILIZA_API_TOKEN;
+    // Se coloca el token directamente como solicitó el usuario para evitar problemas con variables de entorno.
+    const token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzOTc5OSIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6ImNvbnN1bHRvciJ9.WezDfBPr5eix3HXXUSWk3SnnhG3yXq4StOOrJ64csSI';
 
     if (!token) {
+        // Este chequeo ya no debería fallar, pero se mantiene por seguridad.
         return { error: 'El servicio de consulta no está configurado en el servidor (falta el token de Factiliza).', data: null };
     }
 
-    // La documentación solo muestra RUC. Asumimos una URL similar para DNI.
     const url = `https://api.factiliza.com/v1/${type}/info/${docNumber}`;
 
     try {
@@ -39,7 +40,6 @@ export async function queryRucDni(docNumber: string) {
         }
 
         // Normalizamos la respuesta para que coincida con lo que esperamos.
-        // Asumiendo la estructura de respuesta de Factiliza.
         const result = data.result;
         const normalizedData = {
             name: result.nombre_o_razon_social || result.razon_social || 'N/A',
