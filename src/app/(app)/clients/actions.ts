@@ -96,19 +96,47 @@ export async function findClientByDoc(numDoc: string) {
             .eq('num_doc', numDoc)
             .single();
 
-        // Si hay un error que no sea 'no encontrado', lo lanzamos.
         if (localError && localError.code !== 'PGRST116') {
             console.error('Supabase error finding client:', localError);
             throw new Error(localError.message);
         }
 
-        // Si se encuentra localmente, devolver los datos.
         if (localData) {
             return { data: localData, error: null, source: 'local' };
         }
 
-        // 2. Si no se encuentra, devolver un mensaje claro.
-        return { data: null, error: 'Cliente no encontrado. Puede registrarlo manualmente.' };
+        // 2. Si no se encuentra, consultar la API de Decolecta.
+        const apiResult = await queryRucDni(numDoc);
+
+        if (apiResult.error || !apiResult.data) {
+            return { data: null, error: `No se encontró en la base de datos local. Búsqueda externa: ${apiResult.error || 'No encontrado.'}` };
+        }
+
+        // 3. Si la API tiene éxito, guardar el nuevo cliente en la BD local.
+        try {
+            const { error: createError } = await supabase.rpc('create_client', {
+                p_address: apiResult.data.address,
+                p_code: apiResult.data.num_doc, // Usar el num_doc como código inicial
+                p_email: null,
+                p_name: apiResult.data.name,
+                p_num_doc: apiResult.data.num_doc,
+                p_phone: null,
+                p_ubigeo: null,
+            });
+            if (createError) {
+                // Si falla (ej: ya existe por una condición de carrera), no es un error crítico.
+                // Devolvemos los datos de la API pero con una advertencia.
+                console.warn("Could not auto-save client after API query:", createError.message);
+                return { data: apiResult.data, error: null, source: 'api', warning: "Cliente encontrado en API, pero no se pudo guardar localmente." };
+            }
+             revalidatePath('/clients');
+        } catch (e) {
+            // Manejar error en el RPC
+             console.warn("RPC error on auto-save client:", e);
+        }
+
+        // Devolver los datos de la API.
+        return { data: apiResult.data, error: null, source: 'api' };
 
     } catch (error: any) {
         console.error('Error en findClientByDoc:', error);
