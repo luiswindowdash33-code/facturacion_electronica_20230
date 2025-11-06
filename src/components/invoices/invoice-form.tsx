@@ -65,6 +65,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     address: '',
     ubigeo: '',
   });
+  
+  const [clientForModal, setClientForModal] = useState<Partial<Client> | null>(null);
+
 
   const [isSearchingClient, setIsSearchingClient] = useState(false);
   
@@ -347,15 +350,19 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const { data, error, source } = await findClientByDoc(currentClient.num_doc);
     
     if (error || !data) {
-      setCurrentClient(prev => ({...prev, name: '', address: '', ubigeo: '' }));
+      const newClientData = { num_doc: currentClient.num_doc, name: '', address: '', ubigeo: '' };
+      setCurrentClient(newClientData);
+      setClientForModal(newClientData);
       toast({ variant: 'destructive', title: 'Cliente no encontrado', description: error || 'No se pudo encontrar al cliente.' });
     } else {
-      setCurrentClient(prev => ({
-          ...prev,
+      const updatedClient = {
+          num_doc: data.num_doc || currentClient.num_doc,
           name: data.name || '',
           address: data.address || '',
           ubigeo: data.ubigeo || ''
-      }));
+      };
+      setCurrentClient(updatedClient);
+      setClientForModal(updatedClient);
       setClientDocType(data.num_doc.length === 11 ? '6' : '1');
       
       let toastMessage = 'Cliente cargado con éxito.';
@@ -377,6 +384,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       toast({title: 'Éxito', description: 'Cliente guardado correctamente.'})
       setIsClientModalOpen(false);
       setCurrentClient(prev => ({...prev, ...clientData}));
+      setClientForModal(null);
     }
   }
   
@@ -560,6 +568,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setConfirmationData(null);
     handleSubmit(new Event('submit') as any);
   }
+  
+  const handleOpenClientModal = () => {
+    // Cuando abrimos el modal, le pasamos los datos del cliente actual.
+    // Si no se ha buscado nada, será un objeto vacío. Si se buscó, tendrá datos.
+    setClientForModal(currentClient);
+    setIsClientModalOpen(true);
+  }
 
   const renderErrorDetails = () => {
     const details = confirmationData?.errorDetails;
@@ -681,7 +696,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                     <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" disabled={isSearchingClient || isLoading || processingStatus !== 'idle' || isGenericClient}>
                         {isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}
                     </Button>
-                    <Button type="button" variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)} disabled={isLoading || processingStatus !== 'idle' || isGenericClient}><PlusCircle className="h-4 w-4" /></Button>
+                    <Button type="button" variant="outline" size="icon" onClick={handleOpenClientModal} disabled={isLoading || processingStatus !== 'idle' || isGenericClient}><PlusCircle className="h-4 w-4" /></Button>
                   </div>
                 </div>
               </div>
@@ -803,9 +818,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
       <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Crear Nuevo Cliente</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Crear/Editar Cliente</DialogTitle></DialogHeader>
           <ClientForm 
-            client={null} 
+            client={clientForModal} 
             onSave={handleSaveClient} 
             onCancel={() => setIsClientModalOpen(false)} 
           />
