@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -6,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DialogFooter } from "@/components/ui/dialog";
-import type { Branch } from '@/app/(app)/empresas/page';
-import { Fingerprint } from 'lucide-react';
+import type { Branch } from '@/app/(app)/empresas/sucursales/page';
+import { Fingerprint, MapPin } from 'lucide-react';
 import { Separator } from '../ui/separator';
 
 interface EmpresaFormProps {
@@ -26,6 +25,7 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
         phone: '',
         email: '',
         serie_prefijo: '',
+        ubigeo: '', // Campo nuevo para la UI
     });
 
     useEffect(() => {
@@ -39,6 +39,7 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
                 phone: branch.phone || '',
                 email: branch.email || '',
                 serie_prefijo: branch.serie_prefijo || '',
+                ubigeo: branch.ubigeo || '', // Cargar el ubigeo si existe
             });
         } else {
              setFormData({
@@ -50,6 +51,7 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
                 phone: '',
                 email: '',
                 serie_prefijo: '',
+                ubigeo: '',
             });
         }
     }, [branch]);
@@ -83,6 +85,13 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
                 <div className="space-y-2">
                     <Label htmlFor="direccion">Dirección Fiscal de la Sucursal</Label>
                     <Input id="direccion" value={formData.direccion || ''} onChange={handleChange} required />
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="ubigeo" className="flex items-center gap-2"><MapPin className="h-4 w-4" />Código de UBIGEO</Label>
+                    <Input id="ubigeo" value={formData.ubigeo || ''} onChange={handleChange} placeholder="Ej: 150101 para Lima" required />
+                    <p className="text-xs text-muted-foreground">
+                        Este campo es obligatorio para la facturación electrónica. No se guardará en la base de datos.
+                    </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

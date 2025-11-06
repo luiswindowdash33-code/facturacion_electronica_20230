@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import * as React from 'react';
@@ -25,7 +23,7 @@ import Image from 'next/image';
 import { TicketDialog } from './ticket-dialog';
 import { InvoiceDialog } from './invoice-dialog';
 import type { Product, ProductPackage } from '@/app/(app)/products/page';
-import type { Branch } from '@/app/(app)/empresas/page';
+import type { Branch } from '@/app/(app)/empresas/sucursales/page';
 import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/(app)/invoices/actions';
 import { findClientByDoc } from '@/app/(app)/clients/actions';
 import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
@@ -60,7 +58,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [clientName, setClientName] = useState('');
   const [clientDoc, setClientDoc] = useState('');
   const [clientAddress, setClientAddress] = useState('');
-  const [clientUbigeo, setClientUbigeo] = useState('');
   const [isSearchingClient, setIsSearchingClient] = useState(false);
   
   const [isClient, setIsClient] = useState(false);
@@ -169,7 +166,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
                 const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
                 if (error) throw new Error('No se pudieron cargar las tiendas.');
-                setAllBranches(branchesData || []);
+                const branchesWithUbigeo = (branchesData || []).map(b => ({...b, ubigeo: b.ubigeo || null}));
+                setAllBranches(branchesWithUbigeo);
                 
             } catch (e) {
                 toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario.' });
@@ -194,13 +192,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       setClientDoc('-');
       setClientName('CLIENTES VARIOS');
       setClientAddress('');
-      setClientUbigeo('150101'); // Lima por defecto
       setClientDocType('0');
     } else {
       setClientDoc('');
       setClientName('');
       setClientAddress('');
-      setClientUbigeo('');
       setClientDocType(type === 'factura' ? '6' : '1');
     }
   }, [isGenericClient, type]);
@@ -209,7 +205,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setClientName('');
     setClientDoc('');
     setClientAddress('');
-    setClientUbigeo('');
     setItems([]);
     setDate(new Date());
     setSelectedPayments(['Efectivo']);
@@ -347,7 +342,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     if (error && !data) {
       setClientName('');
       setClientAddress('');
-      setClientUbigeo('');
       toast({ variant: 'destructive', title: 'Cliente no encontrado', description: error });
     } else if (data) {
       setClientName(data.name || '');
@@ -452,7 +446,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const invoiceData = {
       ublVersion: "2.1", tipoOperacion: "0101", tipoDoc: tipoDocCod, serie: fullSerie, correlativo: currentCorrelative, fechaEmision: formattedDate, fecVencimiento: formattedDate,
       formaPago: { moneda: "PEN", tipo: "Contado" }, tipoMoneda: "PEN",
-      client: { tipoDoc: clientDocType, numDoc: clientDoc, rznSocial: clientName, address: { direccion: clientAddress }, email: '', ubigeo: clientUbigeo },
+      client: { tipoDoc: clientDocType, numDoc: clientDoc, rznSocial: clientName, address: { direccion: clientAddress }, email: '' },
       company: { 
           ruc: sunatConfig.ruc,
           razonSocial: sunatConfig.razon_social,
@@ -462,7 +456,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               provincia: companyData.province,
               departamento: companyData.department,
               distrito: companyData.district,
-              ubigueo: "150101"
+              ubigueo: companyData.ubigeo || "150101",
           }
       },
       tienda_id: Number(branchId),

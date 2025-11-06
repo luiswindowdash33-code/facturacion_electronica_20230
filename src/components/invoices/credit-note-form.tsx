@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -22,7 +20,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Badge } from "../ui/badge";
 import { TicketDialog } from './ticket-dialog';
 import { InvoiceDialog } from './invoice-dialog';
-import type { Branch } from "@/app/(app)/empresas/page";
+import type { Branch } from "@/app/(app)/empresas/sucursales/page";
 import { getSunatConfig } from "@/app/(app)/empresas/configuracion-sunat/actions";
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
@@ -117,7 +115,8 @@ export function CreditNoteForm() {
 
                     const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
                     if (error) throw new Error('No se pudieron cargar los datos de las tiendas.');
-                    setAllBranches(branchesData || []);
+                    const branchesWithUbigeo = (branchesData || []).map(b => ({...b, ubigeo: b.ubigeo || null}));
+                    setAllBranches(branchesWithUbigeo);
                     
                 } catch (e) {
                     toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario.' });
@@ -246,7 +245,7 @@ export function CreditNoteForm() {
             razonSocial: sunatConfig.razon_social,
             nombreComercial: companyData.name,
             sucursal_id: branchId,
-            address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigueo: "150101" },
+            address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigueo: companyData.ubigeo || "150101" },
           },
           mtoOperGravadas: subTotal,
           mtoIGV: igv,
@@ -606,7 +605,7 @@ export function CreditNoteForm() {
                 </Dialog>
             )}
             {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
-            {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
+            {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={null} />)}
         </>
     );
 }

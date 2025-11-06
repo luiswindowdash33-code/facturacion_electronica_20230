@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -26,6 +25,7 @@ export type Branch = {
   phone: string;
   email: string;
   serie_prefijo: string;
+  ubigeo: string | null;
 };
 
 function InfoItem({ icon: Icon, label, value }: { icon: React.ElementType, label: string, value: string | null }) {
@@ -90,7 +90,8 @@ export default function SucursalesPage() {
         try {
             const result = await getBranches();
             if (result.error) throw new Error(result.error);
-            const fetchedBranches = result.data || [];
+            // El campo ubigeo no viene de la DB, lo inicializamos aquí
+            const fetchedBranches = (result.data || []).map(b => ({ ...b, ubigeo: b.ubigeo || null }));
             setBranches(fetchedBranches);
             
             if (fetchedBranches.length > 0) {
@@ -123,6 +124,11 @@ export default function SucursalesPage() {
     
     const handleSave = async (formData: Partial<Branch>) => {
         let result;
+        // Aquí actualizamos el estado local de 'branches' con el ubigeo del formulario
+        const updateLocalBranchState = (id: number, ubigeo: string | null) => {
+            setBranches(prev => prev.map(b => b.id === id ? { ...b, ubigeo } : b));
+        };
+
         if (isCreating) {
             result = await createBranch(formData);
              if (result.error) {
@@ -130,7 +136,7 @@ export default function SucursalesPage() {
             } else {
                 toast({ title: 'Éxito', description: 'Sucursal creada correctamente.' });
                 setIsModalOpen(false);
-                fetchBranches();
+                await fetchBranches(); // Recargamos para obtener el ID nuevo
             }
         } else if (selectedBranch) {
             result = await updateBranch(selectedBranch.id, formData);
@@ -138,8 +144,9 @@ export default function SucursalesPage() {
                 toast({ variant: 'destructive', title: 'Error al Actualizar', description: result.error });
             } else {
                 toast({ title: 'Éxito', description: 'Sucursal actualizada correctamente.' });
+                updateLocalBranchState(selectedBranch.id, formData.ubigeo || null);
                 setIsModalOpen(false);
-                fetchBranches();
+                await fetchBranches();
             }
         }
     };
@@ -268,6 +275,7 @@ export default function SucursalesPage() {
                         <Separator className="my-4" />
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
                             <InfoItem icon={MapPin} label="Dirección" value={currentBranch.direccion} />
+                            <InfoItem icon={MapPin} label="Ubigeo" value={currentBranch.ubigeo} />
                             <InfoItem icon={MapPin} label="Distrito" value={currentBranch.district} />
                             <InfoItem icon={MapPin} label="Provincia" value={currentBranch.province} />
                             <InfoItem icon={MapPin} label="Departamento" value={currentBranch.department} />
