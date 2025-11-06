@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -21,13 +20,14 @@ interface ClientFormProps {
 export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const { toast } = useToast();
     const [isSearching, setIsSearching] = useState(false);
-    const [formData, setFormData] = useState<Partial<Client>>({
+    const [formData, setFormData] = useState<Partial<Client> & { ubigeo?: string | null }>({
         code: '',
         num_doc: '',
         name: '',
         email: '',
         phone: '',
         address: '',
+        ubigeo: '', // Añadimos ubigeo al estado del formulario
     });
 
     useEffect(() => {
@@ -39,6 +39,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 email: client.email || '',
                 phone: client.phone || '',
                 address: client.address || '',
+                ubigeo: '', // El ubigeo no se guarda, así que se inicia vacío
             });
         } else {
              setFormData({
@@ -48,6 +49,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 email: '',
                 phone: '',
                 address: '',
+                ubigeo: '',
             });
         }
     }, [client]);
@@ -72,15 +74,13 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 ...prev,
                 name: result.data.name || '',
                 address: result.data.address || '',
+                ubigeo: result.data.ubigeo || '',
             }));
             let toastMessage = 'Cliente encontrado y datos cargados.';
             if (result.source === 'api') {
-                toastMessage = 'Cliente encontrado vía API y guardado localmente.';
+                toastMessage = 'Cliente encontrado vía API.';
             } else if (result.source === 'local') {
                 toastMessage = 'Cliente encontrado en la base de datos local.';
-            }
-            if (result.warning) {
-                toast({ variant: 'default', title: 'Advertencia', description: result.warning });
             }
             toast({ title: 'Éxito', description: toastMessage });
         }
@@ -89,7 +89,9 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        onSave(formData);
+        // El ubigeo no se pasa a onSave, porque no se debe guardar en la DB.
+        const { ubigeo, ...payload } = formData;
+        onSave(payload);
     };
 
     return (
@@ -117,12 +119,16 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     <Input id="address" value={formData.address || ''} onChange={handleChange} placeholder="Se autocompleta al buscar" />
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="email">Correo Electrónico</Label>
-                    <Input id="email" type="email" value={formData.email || ''} onChange={handleChange} placeholder="correo@ejemplo.com" />
+                    <Label htmlFor="ubigeo">Ubigeo</Label>
+                    <Input id="ubigeo" value={formData.ubigeo || ''} onChange={handleChange} placeholder="Se autocompleta al buscar" />
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="phone">Teléfono</Label>
                     <Input id="phone" value={formData.phone || ''} onChange={handleChange} placeholder="987654321" />
+                </div>
+                 <div className="space-y-2 md:col-span-2">
+                    <Label htmlFor="email">Correo Electrónico</Label>
+                    <Input id="email" type="email" value={formData.email || ''} onChange={handleChange} placeholder="correo@ejemplo.com" />
                 </div>
             </div>
             <DialogFooter className="pt-6">

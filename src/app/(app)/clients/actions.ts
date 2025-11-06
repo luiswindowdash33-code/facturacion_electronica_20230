@@ -3,6 +3,7 @@
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
+import { queryRucDni } from "@/app/api/factiliza/actions";
 
 export async function getClients() {
     const supabase = createSupabaseServerClient();
@@ -33,7 +34,7 @@ export async function createClient(clientData: any) {
             p_name: clientData.name,
             p_num_doc: clientData.num_doc,
             p_phone: clientData.phone,
-            p_ubigeo: null, 
+            p_ubigeo: null, // No guardamos ubigeo en la DB
         });
         
         if (error) throw error;
@@ -57,7 +58,7 @@ export async function updateClient(id: number, clientData: any) {
             p_name: clientData.name,
             p_num_doc: clientData.num_doc,
             p_phone: clientData.phone,
-            p_ubigeo: null,
+            p_ubigeo: null, // No guardamos ubigeo en la DB
         });
 
         if (error) throw error;
@@ -101,11 +102,17 @@ export async function findClientByDoc(numDoc: string) {
         }
 
         if (localData) {
-            return { data: localData, error: null, source: 'local' };
+            return { data: { ...localData, ubigeo: null }, error: null, source: 'local' };
         }
         
-        // Si no se encuentra localmente, devolvemos un error claro.
-        return { data: null, error: 'Cliente no encontrado en la base de datos local. Regístrelo manualmente.' };
+        // 2. Si no se encuentra, consultar la API externa (Factiliza)
+        const apiResult = await queryRucDni(numDoc);
+        if (apiResult.error || !apiResult.data) {
+             return { data: null, error: apiResult.error || 'No se encontró el documento en el servicio externo.' };
+        }
+
+        // 3. No intentamos guardar el cliente, solo devolvemos los datos
+        return { data: apiResult.data, error: null, source: 'api' };
 
     } catch (error: any) {
         console.error('Error en findClientByDoc:', error);
