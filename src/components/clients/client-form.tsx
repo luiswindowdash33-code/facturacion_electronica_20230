@@ -20,14 +20,14 @@ interface ClientFormProps {
 export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const { toast } = useToast();
     const [isSearching, setIsSearching] = useState(false);
-    const [formData, setFormData] = useState<Partial<Client> & { ubigeo?: string | null }>({
+    const [formData, setFormData] = useState<Partial<Client>>({
         code: '',
         num_doc: '',
         name: '',
         email: '',
         phone: '',
         address: '',
-        ubigeo: '', // Añadimos ubigeo al estado del formulario
+        ubigeo: '',
     });
 
     useEffect(() => {
@@ -39,7 +39,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 email: client.email || '',
                 phone: client.phone || '',
                 address: client.address || '',
-                ubigeo: (client as any).ubigeo || '', // El ubigeo no se guarda, así que se inicia vacío
+                ubigeo: client.ubigeo || '',
             });
         } else {
              setFormData({
@@ -89,9 +89,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        // El ubigeo no se pasa a onSave, porque no se debe guardar en la DB.
-        const { ubigeo, ...payload } = formData;
-        onSave(payload);
+        onSave(formData);
     };
 
     return (

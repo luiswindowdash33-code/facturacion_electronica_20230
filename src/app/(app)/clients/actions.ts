@@ -34,7 +34,7 @@ export async function createClient(clientData: any) {
             p_name: clientData.name,
             p_num_doc: clientData.num_doc,
             p_phone: clientData.phone,
-            p_ubigeo: null, // No guardamos ubigeo en la DB
+            p_ubigeo: clientData.ubigeo,
         });
         
         if (error) throw error;
@@ -58,7 +58,7 @@ export async function updateClient(id: number, clientData: any) {
             p_name: clientData.name,
             p_num_doc: clientData.num_doc,
             p_phone: clientData.phone,
-            p_ubigeo: null, // No guardamos ubigeo en la DB
+            p_ubigeo: clientData.ubigeo,
         });
 
         if (error) throw error;
@@ -92,7 +92,7 @@ export async function findClientByDoc(numDoc: string) {
         // 1. Buscar en la base de datos local.
         const { data: localData, error: localError } = await supabase
             .from('clients')
-            .select('name, num_doc, address')
+            .select('name, num_doc, address, ubigeo')
             .eq('num_doc', numDoc)
             .single();
 
@@ -102,7 +102,7 @@ export async function findClientByDoc(numDoc: string) {
         }
 
         if (localData) {
-            return { data: { ...localData, ubigeo: null }, error: null, source: 'local' };
+            return { data: { ...localData, ubigeo: localData.ubigeo || null }, error: null, source: 'local' };
         }
         
         // 2. Si no se encuentra, consultar la API externa (Factiliza)

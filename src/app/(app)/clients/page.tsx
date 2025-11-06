@@ -24,6 +24,7 @@ export type Client = {
   email: string | null;
   phone: string | null;
   address: string | null;
+  ubigeo: string | null;
 };
 
 export default function ClientsPage() {
@@ -122,6 +123,7 @@ export default function ClientsPage() {
     email: 'Correo',
     phone: 'Teléfono',
     address: 'Dirección',
+    ubigeo: 'Ubigeo'
   }
 
   const handleSearchColumnChange = (column: keyof Omit<Client, 'id'>) => {
