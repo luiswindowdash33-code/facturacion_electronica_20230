@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -26,7 +25,8 @@ import { TicketDialog } from './ticket-dialog';
 import { InvoiceDialog } from './invoice-dialog';
 import type { Product, ProductPackage } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/page';
-import { getCorrelative, findClientByDoc, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/(app)/invoices/actions';
+import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/(app)/invoices/actions';
+import { findClientByDoc } from '@/app/(app)/clients/actions';
 import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
 import { ProductSelectionModal } from './product-selection-modal';
 import { Checkbox } from '../ui/checkbox';
@@ -58,6 +58,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [clientName, setClientName] = useState('');
   const [clientDoc, setClientDoc] = useState('');
+  const [clientAddress, setClientAddress] = useState('');
+  const [clientUbigeo, setClientUbigeo] = useState('');
+  const [isSearchingClient, setIsSearchingClient] = useState(false);
   
   const [isClient, setIsClient] = useState(false);
   
@@ -189,10 +192,14 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     if (isGenericClient) {
       setClientDoc('-');
       setClientName('CLIENTES VARIOS');
+      setClientAddress('');
+      setClientUbigeo('150101'); // Lima por defecto
       setClientDocType('0');
     } else {
       setClientDoc('');
       setClientName('');
+      setClientAddress('');
+      setClientUbigeo('');
       setClientDocType(type === 'factura' ? '6' : '1');
     }
   }, [isGenericClient, type]);
@@ -200,6 +207,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleFullReset = useCallback(() => {
     setClientName('');
     setClientDoc('');
+    setClientAddress('');
+    setClientUbigeo('');
     setItems([]);
     setDate(new Date());
     setSelectedPayments(['Efectivo']);
@@ -330,15 +339,26 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleSearchClient = async () => {
     if (processingStatus !== 'idle') handleFullReset();
     if (!clientDoc) { toast({ variant: 'destructive', title: 'Error', description: 'Por favor, ingrese un número de documento.' }); return; }
-    const { data, error } = await findClientByDoc(clientDoc);
+    
+    setIsSearchingClient(true);
+    const { data, error, source } = await findClientByDoc(clientDoc);
+    
     if (error || !data) {
       setClientName('');
-      toast({ variant: 'destructive', title: 'Cliente no encontrado', description: error || 'El RUC/DNI ingresado no está registrado.' });
+      setClientAddress('');
+      setClientUbigeo('');
+      toast({ variant: 'destructive', title: 'Cliente no encontrado', description: error || 'El RUC/DNI ingresado no se encontró.' });
     } else {
-      setClientName(data.name);
+      setClientName(data.name || '');
+      setClientAddress(data.address || '');
+      setClientUbigeo(data.ubigeo || '');
       setClientDocType(data.num_doc.length === 11 ? '6' : '1');
-      toast({ title: 'Cliente encontrado', description: `Se ha cargado la información de ${data.name}` });
+      const toastMessage = source === 'api' 
+        ? 'Cliente encontrado vía API y guardado localmente.'
+        : 'Cliente cargado desde la base de datos local.';
+      toast({ title: 'Cliente encontrado', description: toastMessage });
     }
+    setIsSearchingClient(false);
   };
   
   const handlePaymentMethodToggle = (methodId: string) => {
@@ -428,7 +448,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const invoiceData = {
       ublVersion: "2.1", tipoOperacion: "0101", tipoDoc: tipoDocCod, serie: fullSerie, correlativo: currentCorrelative, fechaEmision: formattedDate, fecVencimiento: formattedDate,
       formaPago: { moneda: "PEN", tipo: "Contado" }, tipoMoneda: "PEN",
-      client: { tipoDoc: clientDocType, numDoc: clientDoc, rznSocial: clientName },
+      client: { tipoDoc: clientDocType, numDoc: clientDoc, rznSocial: clientName, address: clientAddress, email: '', ubigeo: clientUbigeo },
       company: { 
           ruc: sunatConfig.ruc,
           razonSocial: sunatConfig.razon_social,
@@ -639,7 +659,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   <Label htmlFor="client-doc">{type === 'factura' ? 'RUC Cliente' : 'DNI Cliente'}</Label>
                   <div className="flex gap-2">
                     <Input id="client-doc" placeholder="Número de documento" value={clientDoc} onChange={(e) => setClientDoc(e.target.value)} disabled={isLoading || processingStatus !== 'idle' || isGenericClient}/>
-                    <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" disabled={isLoading || processingStatus !== 'idle' || isGenericClient}><Search className="h-4 w-4" /></Button>
+                    <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" disabled={isSearchingClient || isLoading || processingStatus !== 'idle' || isGenericClient}>
+                        {isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}
+                    </Button>
                     <Button type="button" variant="outline" size="icon" onClick={() => setIsClientModalOpen(true)} disabled={isLoading || processingStatus !== 'idle' || isGenericClient}><PlusCircle className="h-4 w-4" /></Button>
                   </div>
                 </div>
