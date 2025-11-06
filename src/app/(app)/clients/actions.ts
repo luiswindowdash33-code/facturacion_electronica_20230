@@ -24,20 +24,55 @@ export async function getClients() {
     }
 }
 
+export async function getNextClientCode() {
+    const supabase = createSupabaseServerClient(true);
+    try {
+        const { data, error } = await supabase
+            .from('clients')
+            .select('code')
+            .order('id', { ascending: false })
+            .limit(1)
+            .single();
+
+        if (error && error.code !== 'PGRST116') throw error; // No es un error si no hay filas
+
+        if (!data) {
+            return { data: 'CL001', error: null };
+        }
+
+        const lastCode = data.code;
+        const lastNumber = parseInt(lastCode.replace(/[^0-9]/g, ''), 10);
+        const nextNumber = lastNumber + 1;
+        const nextCode = `CL${String(nextNumber).padStart(3, '0')}`;
+        
+        return { data: nextCode, error: null };
+
+    } catch (error: any) {
+        console.error('Error fetching next client code:', error);
+        return { data: null, error: 'No se pudo generar el código de cliente.' };
+    }
+}
+
+
 export async function createClient(clientData: any) {
     const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('create_client', {
-            p_address: clientData.address,
             p_code: clientData.code,
-            p_email: clientData.email,
-            p_name: clientData.name,
             p_num_doc: clientData.num_doc,
+            p_name: clientData.name,
+            p_email: clientData.email,
             p_phone: clientData.phone,
+            p_address: clientData.address,
             p_ubigeo: clientData.ubigeo,
         });
         
-        if (error) throw error;
+        if (error) {
+             if (error.message.includes('ya existe')) {
+                return { error: `El cliente con el documento '${clientData.num_doc}' ya está registrado.` };
+            }
+            throw error;
+        }
         revalidatePath('/clients');
         return { success: true };
 
@@ -51,13 +86,13 @@ export async function updateClient(id: number, clientData: any) {
     const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('update_client', {
-            p_address: clientData.address,
-            p_code: clientData.code,
-            p_email: clientData.email,
             p_id: id,
-            p_name: clientData.name,
+            p_code: clientData.code,
             p_num_doc: clientData.num_doc,
+            p_name: clientData.name,
+            p_email: clientData.email,
             p_phone: clientData.phone,
+            p_address: clientData.address,
             p_ubigeo: clientData.ubigeo,
         });
 

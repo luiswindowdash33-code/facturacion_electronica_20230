@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DialogFooter } from "../ui/dialog";
 import type { Client } from '@/app/(app)/clients/page';
-import { findClientByDoc } from '@/app/(app)/clients/actions';
+import { findClientByDoc, getNextClientCode } from '@/app/(app)/clients/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Search } from 'lucide-react';
 
@@ -20,6 +20,7 @@ interface ClientFormProps {
 export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const { toast } = useToast();
     const [isSearching, setIsSearching] = useState(false);
+    const [isLoadingCode, setIsLoadingCode] = useState(false);
     const [formData, setFormData] = useState<Partial<Client>>({
         code: '',
         num_doc: '',
@@ -31,28 +32,38 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     });
 
     useEffect(() => {
-        if (client) {
-            setFormData({
-                code: client.code || '',
-                num_doc: client.num_doc || '',
-                name: client.name || '',
-                email: client.email || '',
-                phone: client.phone || '',
-                address: client.address || '',
-                ubigeo: client.ubigeo || '',
-            });
-        } else {
-             setFormData({
-                code: '',
-                num_doc: '',
-                name: '',
-                email: '',
-                phone: '',
-                address: '',
-                ubigeo: '',
-            });
-        }
-    }, [client]);
+        const initializeForm = async () => {
+            if (client) {
+                setFormData({
+                    code: client.code || '',
+                    num_doc: client.num_doc || '',
+                    name: client.name || '',
+                    email: client.email || '',
+                    phone: client.phone || '',
+                    address: client.address || '',
+                    ubigeo: client.ubigeo || '',
+                });
+            } else {
+                setIsLoadingCode(true);
+                const { data: nextCode, error } = await getNextClientCode();
+                if (error) {
+                    toast({ variant: 'destructive', title: 'Error de Código', description: error });
+                }
+                setFormData({
+                    code: nextCode || '',
+                    num_doc: '',
+                    name: '',
+                    email: '',
+                    phone: '',
+                    address: '',
+                    ubigeo: '',
+                });
+                setIsLoadingCode(false);
+            }
+        };
+        initializeForm();
+    }, [client, toast]);
+
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { id, value } = e.target;
@@ -97,7 +108,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4 max-h-[70vh] overflow-y-auto px-1">
                 <div className="space-y-2">
                     <Label htmlFor="code">Código</Label>
-                    <Input id="code" value={formData.code || ''} onChange={handleChange} required />
+                    <Input id="code" value={isLoadingCode ? 'Cargando...' : formData.code || ''} readOnly className="bg-muted/50 font-mono" />
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="num_doc">Número de Documento</Label>
