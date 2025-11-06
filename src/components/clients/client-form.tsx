@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -27,7 +26,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         email: '',
         phone: '',
         address: '',
-        ubigeo: '',
     });
 
     useEffect(() => {
@@ -39,7 +37,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 email: client.email || '',
                 phone: client.phone || '',
                 address: client.address || '',
-                ubigeo: client.ubigeo || '',
             });
         } else {
              setFormData({
@@ -49,7 +46,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 email: '',
                 phone: '',
                 address: '',
-                ubigeo: '',
             });
         }
     }, [client]);
@@ -73,7 +69,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 ...prev,
                 name: result.data.name || '',
                 address: result.data.address || '',
-                ubigeo: result.data.ubigeo || '',
             }));
             toast({ title: 'Cliente Encontrado', description: `Datos cargados para ${result.data.name}.` });
         }
@@ -108,10 +103,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                  <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="address">Dirección</Label>
                     <Input id="address" value={formData.address || ''} onChange={handleChange} placeholder="Se autocompleta al buscar" />
-                </div>
-                 <div className="space-y-2">
-                    <Label htmlFor="ubigeo">Ubigeo</Label>
-                    <Input id="ubigeo" value={formData.ubigeo || ''} onChange={handleChange} placeholder="Se autocompleta al buscar" />
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="email">Correo Electrónico</Label>

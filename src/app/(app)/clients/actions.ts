@@ -34,7 +34,7 @@ export async function createClient(clientData: any) {
             p_name: clientData.name,
             p_num_doc: clientData.num_doc,
             p_phone: clientData.phone,
-            p_ubigeo: clientData.ubigeo, // Añadido
+            p_ubigeo: null, 
         });
         
         if (error) throw error;
@@ -58,7 +58,7 @@ export async function updateClient(id: number, clientData: any) {
             p_name: clientData.name,
             p_num_doc: clientData.num_doc,
             p_phone: clientData.phone,
-            p_ubigeo: clientData.ubigeo, // Añadido
+            p_ubigeo: null,
         });
 
         if (error) throw error;
@@ -92,7 +92,7 @@ export async function findClientByDoc(numDoc: string) {
         // 1. Buscar en la base de datos local
         const { data: localData, error: localError } = await supabase
             .from('clients')
-            .select('name, num_doc, address, ubigeo')
+            .select('name, num_doc, address')
             .eq('num_doc', numDoc)
             .single();
 
@@ -116,7 +116,6 @@ export async function findClientByDoc(numDoc: string) {
             num_doc: apiData.numero_documento,
             name: apiData.razon_social,
             address: apiData.direccion,
-            ubigeo: apiData.ubigeo,
             code: apiData.numero_documento, // Usar numDoc como código por defecto
             email: null,
             phone: null

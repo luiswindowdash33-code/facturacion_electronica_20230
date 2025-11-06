@@ -36,7 +36,7 @@ export default function ClientsPage() {
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [searchColumn, setSearchColumn] = useState<keyof Client>('name');
+  const [searchColumn, setSearchColumn] = useState<keyof Omit<Client, 'id'>>('name');
 
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -115,17 +115,16 @@ export default function ClientsPage() {
 
   const totalPages = Math.ceil(filteredClients.length / itemsPerPage);
   
-  const searchColumnLabels: Record<keyof Client, string> = {
+  const searchColumnLabels: Record<keyof Omit<Client, 'id'>, string> = {
     name: 'Nombre',
     num_doc: 'Num. Documento',
     code: 'Código',
     email: 'Correo',
     phone: 'Teléfono',
     address: 'Dirección',
-    id: 'ID'
   }
 
-  const handleSearchColumnChange = (column: keyof Client) => {
+  const handleSearchColumnChange = (column: keyof Omit<Client, 'id'>) => {
     setSearchColumn(column);
     setSearchTerm('');
   };
