@@ -26,7 +26,7 @@ import { InvoiceDialog } from './invoice-dialog';
 import type { Product, ProductPackage } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/page';
 import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/(app)/invoices/actions';
-import { findClientByDoc, createClient as createClientAction } from '@/app/(app)/clients/actions';
+import { findClientByDoc, createClient as createClientAction, getNextClientCode } from '@/app/(app)/clients/actions';
 import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
 import { ProductSelectionModal } from './product-selection-modal';
 import { Checkbox } from '../ui/checkbox';
@@ -569,12 +569,21 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     handleSubmit(new Event('submit') as any);
   }
   
-  const handleOpenClientModal = () => {
-    // Cuando abrimos el modal, le pasamos los datos del cliente actual.
-    // Si no se ha buscado nada, será un objeto vacío. Si se buscó, tendrá datos.
-    setClientForModal(currentClient);
+  const handleOpenClientModal = async () => {
+    // Si no hay un num_doc, es un cliente completamente nuevo.
+    if (!currentClient.num_doc) {
+        const { data: nextCode, error } = await getNextClientCode();
+        if (error) {
+            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo generar un nuevo código de cliente.' });
+            return;
+        }
+        setClientForModal({ ...currentClient, code: nextCode });
+    } else {
+        setClientForModal(currentClient);
+    }
     setIsClientModalOpen(true);
   }
+
 
   const renderErrorDetails = () => {
     const details = confirmationData?.errorDetails;
