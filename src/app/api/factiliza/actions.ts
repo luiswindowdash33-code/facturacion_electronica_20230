@@ -5,7 +5,8 @@
 
 export async function queryRucDni(docNumber: string) {
     const isRuc = docNumber.length === 11;
-    const type = isRuc ? 'ruc' : 'dni';
+    // Por ahora, solo manejamos RUC como solicitó el usuario.
+    const type = 'ruc';
     const token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzOTc5OSIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6ImNvbnN1bHRvciJ9.WezDfBPr5eix3HXXUSWk3SnnhG3yXq4StOOrJ64csSI';
 
     const url = `https://api.factiliza.com/v1/${type}/info/${docNumber}`;
@@ -19,39 +20,23 @@ export async function queryRucDni(docNumber: string) {
             }
         });
 
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({ message: `Error ${response.status}` }));
+        const data = await response.json();
+
+        if (!response.ok || data.success === false) {
+             const errorMessage = data.message || `Error ${response.status} al consultar a Factiliza.`;
              if (response.status === 401) {
                 return { error: `Error de autenticación (401) con Factiliza. Verifique que su API Key sea correcta y esté activa.`, data: null };
             }
-            throw new Error(errorData.message || `Error ${response.status} al consultar a Factiliza.`);
+            throw new Error(errorMessage);
         }
 
-        const data = await response.json();
-
-        if (data.success === false) {
-             throw new Error(data.message || 'La API de Factiliza devolvió un error.');
-        }
-
-        const result = data.result;
-        
-        let normalizedData;
-
-        if (isRuc) {
-            normalizedData = {
-                name: result.nombre_o_razon_social || '',
-                num_doc: result.ruc || docNumber,
-                address: result.direccion_completa || result.direccion || '',
-                ubigeo: result.ubigeo_sunat || result.ubigeo || null,
-            };
-        } else { // Es DNI
-            normalizedData = {
-                name: result.nombre_completo || `${result.nombres || ''} ${result.apellido_paterno || ''} ${result.apellido_materno || ''}`.trim(),
-                num_doc: result.dni || docNumber,
-                address: result.direccion_completa || result.direccion || '',
-                ubigeo: result.ubigeo_sunat || result.ubigeo || null,
-            };
-        }
+        // Corregido: Los datos están en la raíz del objeto, no dentro de 'result'.
+        const normalizedData = {
+            name: data.nombre_o_razon_social || '',
+            num_doc: data.ruc || docNumber,
+            address: data.direccion_completa || data.direccion || '',
+            ubigeo: data.ubigeo_sunat || data.ubigeo || null,
+        };
         
         return { data: normalizedData, error: null };
 
