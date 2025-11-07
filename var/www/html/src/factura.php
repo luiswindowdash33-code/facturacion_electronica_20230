@@ -1,7 +1,12 @@
 <?php
+// 1. Suprimir warnings para asegurar una respuesta JSON limpia.
+error_reporting(0);
+ini_set('display_errors', 0);
+
 require 'vendor/autoload.php';
-require __DIR__ . '/Factura.php';
-require __DIR__ . '/efectivo.php';
+// Nota: Las siguientes dos líneas no son necesarias si usas autoload.
+// require __DIR__ . '/Factura.php';
+// require __DIR__ . '/efectivo.php';
 
 use Greenter\Model\Response\BillResult;
 use Greenter\Model\Sale\FormaPagos\FormaPagoContado;
@@ -11,15 +16,10 @@ use Greenter\Model\Sale\SaleDetail;
 use Greenter\See;
 use Greenter\Ws\Services\SunatEndpoints;
 
-// 1. Suprimir warnings para asegurar una respuesta JSON limpia.
-error_reporting(0);
-ini_set('display_errors', 0);
-
 // Establecer la zona horaria a la de Perú
 date_default_timezone_set('America/Lima');
 
-
-// Permitir solicitudes desde cualquier origen (para desarrollo)
+// Permitir solicitudes desde cualquier origen
 header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type, Authorization");
