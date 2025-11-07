@@ -11,10 +11,13 @@ use Greenter\Model\Sale\SaleDetail;
 use Greenter\See;
 use Greenter\Ws\Services\SunatEndpoints;
 
+// 1. Suprimir warnings para asegurar una respuesta JSON limpia.
+error_reporting(0);
+ini_set('display_errors', 0);
+
 // Establecer la zona horaria a la de Perú
 date_default_timezone_set('America/Lima');
-error_reporting(E_ALL);
-ini_set('display_errors', 1);
+
 
 // Permitir solicitudes desde cualquier origen (para desarrollo)
 header("Access-Control-Allow-Origin: *");
@@ -48,8 +51,7 @@ try {
         throw new Exception("JSON inváido: " . json_last_error_msg(), 400);
     }
 
-    // *** LA LÍNEA CLAVE ***
-    // Extraer el objeto 'documentoSunat' que está dentro del JSON de n8n
+    // 2. Extraer correctamente el objeto 'documentoSunat' del interior del JSON recibido.
     $data = $n8n_data['documentoSunat'] ?? null;
     if ($data === null) {
         throw new Exception("El objeto 'documentoSunat' no se encontró en los datos recibidos.", 400);
