@@ -28,8 +28,8 @@ try {
     // ✅ RUTAS ABSOLUTAS Y A PRUEBA DE BALAS
     // Usar __DIR__ para asegurar que las rutas funcionen en cualquier servidor.
     // Esto asume que la estructura es /var/www/vendor, /var/www/services, /var/www/html
-    require_once __DIR__ . '/../../vendor/autoload.php';
-    require_once __DIR__ . '/../../services/ErrorHandler.php';
+    require_once __DIR__ . '/../vendor/autoload.php';
+    require_once __DIR__ . '/../services/ErrorHandler.php';
 
     // Usar las clases necesarias
     use Greenter\Ws\Services\SunatEndpoints;
