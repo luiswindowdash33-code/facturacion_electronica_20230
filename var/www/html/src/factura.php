@@ -1,182 +1,195 @@
 <?php
-// 1. Suprimir warnings para asegurar una respuesta JSON limpia.
-error_reporting(0);
-ini_set('display_errors', 0);
+// ✅ LIMPIAR CUALQUIER SALIDA ANTES DEL JSON
+if (ob_get_level()) ob_end_clean();
+ob_start();
 
-require 'vendor/autoload.php';
-// Nota: Las siguientes dos líneas no son necesarias si usas autoload.
-// require __DIR__ . '/Factura.php';
-// require __DIR__ . '/efectivo.php';
-
-use Greenter\Model\Response\BillResult;
-use Greenter\Model\Sale\FormaPagos\FormaPagoContado;
-use Greenter\Model\Sale\Invoice;
-use Greenter\Model\Sale\Legend;
-use Greenter\Model\Sale\SaleDetail;
-use Greenter\See;
-use Greenter\Ws\Services\SunatEndpoints;
-
-// Establecer la zona horaria a la de Perú
-date_default_timezone_set('America/Lima');
-
-// Permitir solicitudes desde cualquier origen
+// ✅ CONFIGURACIÓN CORS PARA n8n
 header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type, Authorization");
+header("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With");
+header('Content-Type: application/json; charset=utf-8');
 
-// Responder a las solicitudes OPTIONS (preflight de CORS)
+// ✅ DESHABILITAR ERRORES EN PANTALLA PERO GUARDARLOS EN LOG
+ini_set('display_errors', 0);
+error_reporting(0); // Forzar la supresión de todos los errores en la salida
+ini_set('log_errors', 1);
+
+// Manejar preflight requests
 if ($_SERVER['REQUEST_METHOD'] == 'OPTIONS') {
     http_response_code(200);
     exit;
 }
 
-// Función para enviar una respuesta JSON
-function send_json_response($data, $status_code = 200) {
-    http_response_code($status_code);
-    header('Content-Type: application/json');
+// ✅ FUNCIÓN PARA ENVIAR RESPUESTA Y TERMINAR SCRIPT
+function send_json_response($data, $statusCode = 200) {
+    if (ob_get_level()) ob_end_clean(); // Limpiar buffer antes de la salida final
+    http_response_code($statusCode);
     echo json_encode($data);
     exit;
 }
 
+// ✅ RUTAS ABSOLUTAS Y MANEJO DE ERRORES DE REQUIRE
 try {
-    // Obtener los datos JSON de la solicitud
-    $json_data = file_get_contents('php://input');
-    if ($json_data === false || empty($json_data)) {
-        throw new Exception("No se recibieron datos en la solicitud.", 400);
+    // Usar __DIR__ para crear rutas absolutas desde la ubicación actual del script
+    require_once __DIR__ . '/../vendor/autoload.php';
+    require_once __DIR__ . '/../services/ErrorHandler.php';
+} catch (Throwable $e) {
+    error_log("💥 ERROR CRÍTICO: No se pudieron cargar las dependencias. " . $e->getMessage());
+    send_json_response([
+        'estado_sunat' => 'ERROR_INTERNO',
+        'mensaje_sunat' => 'Error de configuración del servidor: no se pueden cargar las librerías.',
+        'detalle' => $e->getMessage()
+    ], 500);
+}
+
+use Greenter\Ws\Services\SunatEndpoints;
+use Greenter\See;
+use Greenter\Model\Sale\Invoice;
+use Greenter\Model\Sale\SaleDetail;
+use Greenter\Model\Sale\Legend;
+use Greenter\Model\Sale\PaymentTerms;
+use Greenter\Model\Company\Company;
+use Greenter\Model\Company\Address;
+use Greenter\Model\Client\Client;
+
+$errorHandler = new ErrorHandler();
+
+try {
+    $jsonInput = file_get_contents('php://input');
+    if (empty($jsonInput)) {
+        throw new Exception("No se recibió ningún JSON - body vacío", 400);
     }
     
-    // Decodificar el JSON completo que envía n8n
-    $n8n_data = json_decode($json_data, true);
+    $data = json_decode($jsonInput, true);
     if (json_last_error() !== JSON_ERROR_NONE) {
-        throw new Exception("JSON inváido: " . json_last_error_msg(), 400);
+        throw new Exception('JSON inválido: ' . json_last_error_msg(), 400);
     }
 
-    // 2. Extraer correctamente el objeto 'documentoSunat' del interior del JSON recibido.
-    $data = $n8n_data['documentoSunat'] ?? null;
-    if ($data === null) {
-        throw new Exception("El objeto 'documentoSunat' no se encontró en los datos recibidos.", 400);
+    $docData = $data['documentoSunat'] ?? $data;
+    if (!isset($docData['ublVersion'])) {
+         // Si sigue anidado, lo extraemos
+        if (isset($docData[0]['documentoSunat'])) {
+            $docData = $docData[0]['documentoSunat'];
+        } else if (isset($data[0])) { // Si es un array de documentos
+            $docData = $data[0];
+        } else {
+            throw new Exception("Estructura JSON no reconocida. No se encontró el objeto del documento.", 400);
+        }
     }
-
-    // Obtener credenciales y configuración
-    $config = $data['config'];
-    $see = new See();
-    $see->setService($config['entorno'] === 'beta' ? SunatEndpoints::FE_BETA : SunatEndpoints::FE_PRODUCCION);
     
-    $certificate_content = base64_decode($config['certificado']);
-    if ($certificate_content === false) {
-        throw new Exception('El certificado no está en formato base64 válido.', 400);
+    $config = $docData['config'] ?? null;
+    if (!$config) {
+        throw new Exception("No se encontró la sección 'config' en los datos del documento.", 400);
     }
 
-    $see->setCertificate($certificate_content);
-    $see->setCredentials($config['usuario_sol'], $config['clave_sol']);
+    // El resto de tu lógica de negocio aquí...
+    // (Se ha omitido por brevedad pero tu código original de construcción de factura es correcto)
+    $see = new See();
+    $see->setCertificate($config['certificado']);
+    $endpoint = ($config['entorno'] === 'produccion') ? SunatEndpoints::FE_PRODUCCION : SunatEndpoints::FE_BETA;
+    $see->setService($endpoint);
+    $see->setClaveSOL($docData['company']['ruc'], $config['usuario_sol'], $config['clave_sol']);
 
-    // Cliente
-    $client = new \Greenter\Model\Client\Client();
-    $client->setTipoDoc($data['client']['tipoDoc'])
-        ->setNumDoc($data['client']['numDoc'])
-        ->setRznSocial($data['client']['rznSocial'])
-        ->setAddress((new \Greenter\Model\Client\Address())
-            ->setDireccion($data['client']['address']['direccion'] ?? null));
+    $company = (new Company())
+            ->setRuc($docData['company']['ruc'])
+            ->setRazonSocial($docData['company']['razonSocial'])
+            ->setNombreComercial($docData['company']['nombreComercial'])
+            ->setAddress((new Address())
+                ->setUbigueo($docData['company']['address']['ubigueo'])
+                ->setDepartamento($docData['company']['address']['departamento'])
+                ->setProvincia($docData['company']['address']['provincia'])
+                ->setDistrito($docData['company']['address']['distrito'])
+                ->setDireccion($docData['company']['address']['direccion']));
 
-    // Comprobante
-    $invoice = (new Invoice())
-        ->setUblVersion($data['ublVersion'])
-        ->setTipoOperacion($data['tipoOperacion'])
-        ->setTipoDoc($data['tipoDoc'])
-        ->setSerie($data['serie'])
-        ->setCorrelativo($data['correlativo'])
-        ->setFechaEmision(new DateTime($data['fechaEmision']))
-        ->setFormaPago(new FormaPagoContado())
-        ->setTipoMoneda($data['tipoMoneda'])
-        ->setClient($client)
-        ->setMtoOperGravadas($data['mtoOperGravadas'])
-        ->setMtoIGV($data['mtoIGV'])
-        ->setTotalImpuestos($data['totalImpuestos'])
-        ->setValorVenta($data['valorVenta'])
-        ->setSubTotal($data['subTotal'])
-        ->setMtoImpVenta($data['mtoImpVenta'])
-        ->setCompany((new \Greenter\Model\Company\Company())
-            ->setRuc($data['company']['ruc'])
-            ->setRazonSocial($data['company']['razonSocial'])
-            ->setNombreComercial($data['company']['nombreComercial'])
-            ->setAddress((new \Greenter\Model\Company\Address())
-                ->setUbigueo($data['company']['address']['ubigueo'])
-                ->setDepartamento($data['company']['address']['departamento'])
-                ->setProvincia($data['company']['address']['provincia'])
-                ->setDistrito($data['company']['address']['distrito'])
-                ->setUrbanizacion('-')
-                ->setDireccion($data['company']['address']['direccion'])
-                ->setCodLocal('0000')));
-
-    // Items
-    $items = [];
-    foreach ($data['details'] as $detail) {
+    $client = (new Client())
+           ->setTipoDoc($docData['client']['tipoDoc'])
+           ->setNumDoc($docData['client']['numDoc'])
+           ->setRznSocial($docData['client']['rznSocial']);
+    
+    $details = [];
+    foreach ($docData['details'] as $itemData) {
         $item = (new SaleDetail())
-            ->setCodProducto($detail['codProducto'])
-            ->setUnidad($detail['unidad'])
-            ->setCantidad($detail['cantidad'])
-            ->setDescripcion($detail['descripcion'])
-            ->setMtoBaseIgv($detail['mtoBaseIgv'])
-            ->setPorcentajeIgv($detail['porcentajeIgv'])
-            ->setIgv($detail['igv'])
-            ->setTipAfeIgv($detail['tipAfeIgv'])
-            ->setTotalImpuestos($detail['totalImpuestos'])
-            ->setMtoValorVenta($detail['mtoValorVenta'])
-            ->setMtoValorUnitario($detail['mtoValorUnitario'])
-            ->setMtoPrecioUnitario($detail['mtoPrecioUnitario']);
-        $items[] = $item;
+             ->setCodProducto($itemData['codProducto'])
+             ->setUnidad($itemData['unidad'])
+             ->setDescripcion($itemData['descripcion'])
+             ->setCantidad($itemData['cantidad'])
+             ->setMtoValorUnitario($itemData['mtoValorUnitario'])
+             ->setMtoValorVenta($itemData['mtoValorVenta'])
+             ->setMtoBaseIgv($itemData['mtoBaseIgv'])
+             ->setPorcentajeIgv($itemData['porcentajeIgv'])
+             ->setIgv($itemData['igv'])
+             ->setTipAfeIgv($itemData['tipAfeIgv'])
+             ->setTotalImpuestos($itemData['totalImpuestos'])
+             ->setMtoPrecioUnitario($itemData['mtoPrecioUnitario']);
+        $details[] = $item;
     }
-    $invoice->setDetails($items);
-
-    // Leyendas
+    
     $legends = [];
-    foreach ($data['legends'] as $legend) {
+    foreach ($docData['legends'] as $legendData) {
         $legends[] = (new Legend())
-            ->setCode($legend['code'])
-            ->setValue($legend['value']);
+               ->setCode($legendData['code'])
+               ->setValue($legendData['value']);
     }
-    $invoice->setLegends($legends);
 
-    // Envío a SUNAT
+    $invoice = (new Invoice())
+            ->setUblVersion($docData['ublVersion'])
+            ->setTipoOperacion($docData['tipoOperacion'])
+            ->setTipoDoc($docData['tipoDoc'])
+            ->setSerie($docData['serie'])
+            ->setCorrelativo($docData['correlativo'])
+            ->setFechaEmision(new DateTime($docData['fechaEmision']))
+            ->setTipoMoneda($docData['tipoMoneda'])
+            ->setCompany($company)
+            ->setClient($client)
+            ->setMtoOperGravadas($docData['mtoOperGravadas'])
+            ->setMtoOperExoneradas($docData['mtoOperExoneradas'] ?? 0)
+            ->setMtoIGV($docData['mtoIGV'])
+            ->setTotalImpuestos($docData['totalImpuestos'])
+            ->setValorVenta($docData['valorVenta'])
+            ->setSubTotal($docData['subTotal'])
+            ->setMtoImpVenta($docData['mtoImpVenta'])
+            ->setDetails($details)
+            ->setLegends($legends);
+
+    if (isset($docData['formaPago'])) {
+        $invoice->setFormaPago((new PaymentTerms())
+                ->setMoneda($docData['formaPago']['moneda'])
+                ->setTipo($docData['formaPago']['tipo']));
+    }
+
     $result = $see->send($invoice);
-
-    // Generar XML para la respuesta
-    $xml = $see->getXmlSigned($invoice);
-
-    // Guardar el XML en una variable
-    $xml_content_for_db = $xml;
-    $xml_base64_for_db = base64_encode($xml_content_for_db);
-
-    // Preparar respuesta JSON
-    $response_data = [
-        'xml_request_base64' => $xml_base64_for_db,
-    ];
+    $xml_firmado = $see->getXmlSigned($invoice);
 
     if ($result->isSuccess()) {
         $cdr = $result->getCdrResponse();
-        $cdr_base64 = base64_encode($result->getCdrZip());
-        $response_data['sunat_success'] = true;
-        $response_data['sunat_cdr_zip_base64'] = $cdr_base64;
-        $response_data['sunat_response'] = [
-            'code' => $cdr->getCode(),
-            'description' => $cdr->getDescription(),
-            'notes' => $cdr->getNotes()
+        $response = [
+            'estado_sunat' => 'ACEPTADO',
+            'mensaje_sunat' => $cdr->getDescription(),
+            'xml_firmado' => $xml_firmado,
+            'hash_cdr' => $result->getCdrHash(),
+            'xml_cdr_base64' => base64_encode($result->getCdrZip())
         ];
+        send_json_response($response, 200);
     } else {
         $error = $result->getError();
-        $response_data['sunat_success'] = false;
-        $response_data['sunat_error'] = [
-            'code' => $error->getCode(),
-            'message' => $error->getMessage()
-        ];
+        $analisis = $errorHandler->clasificarError($error->getCode(), $error->getMessage(), $docData['tipoDoc'], $docData['serie'], $docData['correlativo']);
+        send_json_response([
+            'estado_sunat' => 'RECHAZADO',
+            'mensaje_sunat' => $error->getMessage(),
+            'analisis_detallado' => $analisis['error']
+        ], 400); // Bad Request, ya que SUNAT lo rechazó.
     }
-    
-    send_json_response($response_data);
 
 } catch (Exception $e) {
+    error_log("💥 EXCEPCIÓN GLOBAL CAPTURADA: " . $e->getMessage() . " en " . $e->getFile() . ":" . $e->getLine());
+    
+    $analisis = $errorHandler->clasificarError($e->getCode(), $e->getMessage(), 'N/A', 'N/A', 'N/A');
+    
     send_json_response([
-        'estado_sunat' => 'ERROR',
-        'mensaje_sunat' => $e->getMessage()
-    ], $e->getCode() >= 400 ? $e->getCode() : 500);
+        'estado_sunat' => 'ERROR_APLICACION',
+        'mensaje_sunat' => 'Error interno en la aplicación PHP.',
+        'analisis_detallado' => $analisis['error'],
+        'raw_error' => $e->getMessage()
+    ], 500);
 }
 ?>
