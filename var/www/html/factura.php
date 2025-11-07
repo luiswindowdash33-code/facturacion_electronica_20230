@@ -4,16 +4,6 @@ error_reporting(E_ALL);
 ini_set('display_errors', 0); // No mostrar errores en la salida
 ini_set('log_errors', 1);
 
-// Establecer un manejador de errores personalizado
-set_error_handler(function($severity, $message, $file, $line) {
-    // Solo nos interesan los errores que corrompen la salida
-    if (!(error_reporting() & $severity)) {
-        return false;
-    }
-    // Convertir el error en una excepción para que sea capturado por el bloque try-catch
-    throw new ErrorException($message, 0, $severity, $file, $line);
-});
-
 // Función para enviar una respuesta JSON y terminar
 function send_json_response($data, $statusCode = 200) {
     if (ob_get_level()) ob_end_clean();
@@ -26,17 +16,20 @@ function send_json_response($data, $statusCode = 200) {
     exit;
 }
 
+// Iniciar buffer de salida
+ob_start();
+
+// Manejar preflight requests de CORS
 if ($_SERVER['REQUEST_METHOD'] == 'OPTIONS') {
     send_json_response(null, 204);
 }
 
-// Iniciar buffer de salida
-ob_start();
-
 try {
-    // Todas las dependencias dentro del try-catch
-    require_once __DIR__ . '/../vendor/autoload.php';
-    require_once __DIR__ . '/../services/ErrorHandler.php';
+    // ✅ RUTAS ABSOLUTAS Y A PRUEBA DE BALAS
+    // Usar __DIR__ para asegurar que las rutas funcionen en cualquier servidor.
+    // Esto asume que la estructura es /var/www/vendor, /var/www/services, /var/www/html
+    require_once __DIR__ . '/../../vendor/autoload.php';
+    require_once __DIR__ . '/../../services/ErrorHandler.php';
 
     // Usar las clases necesarias
     use Greenter\Ws\Services\SunatEndpoints;
@@ -59,12 +52,12 @@ try {
         throw new Exception('JSON inválido: ' . json_last_error_msg(), 400);
     }
     
-    // N8N puede envolver el JSON en un objeto 'body'. Lo desenvolvemos si existe.
+    // N8N puede envolver el JSON. Lo desenvolvemos si existe.
     if (isset($data['body']) && is_array($data['body'])) {
         $data = $data['body'];
     }
 
-    $docData = $data['documentoSunat'] ?? $data; // Acepta ambas estructuras
+    $docData = $data['documentoSunat'] ?? $data;
 
     if (!isset($docData['config'])) {
         throw new Exception("Estructura JSON no reconocida. No se encontró la sección 'config'.", 400);
@@ -156,6 +149,7 @@ try {
         ]);
     } else {
         $error = $result->getError();
+        // Inicializar ErrorHandler aquí si es necesario para el análisis
         $errorHandler = new ErrorHandler();
         $analisis = $errorHandler->clasificarError($error->getCode(), $error->getMessage(), $docData['tipoDoc'], $docData['serie'], $docData['correlativo']);
         send_json_response([
@@ -168,15 +162,12 @@ try {
 
 } catch (Throwable $e) {
     // Si cualquier cosa falla, se captura aquí y se envía una respuesta JSON de error
-    $errorHandler = new ErrorHandler();
-    $analisis = $errorHandler->clasificarError($e->getCode(), $e->getMessage(), 'N/A', 'N/A', 'N/A');
     send_json_response([
         'estado_sunat' => 'ERROR_APLICACION_PHP',
         'mensaje_error' => $e->getMessage(),
         'archivo' => $e->getFile(),
         'linea' => $e->getLine(),
-        'analisis_detallado' => $analisis['error']
+        'traza' => $e->getTraceAsString() // Añadimos la traza para una depuración más profunda
     ], 500);
 }
 ?>
-    
