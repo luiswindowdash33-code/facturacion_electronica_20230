@@ -30,9 +30,9 @@ function send_json_response($data, $statusCode = 200) {
 
 // ✅ RUTAS ABSOLUTAS Y MANEJO DE ERRORES DE REQUIRE
 try {
-    // Usar __DIR__ para crear rutas absolutas desde la ubicación actual del script
-    require_once __DIR__ . '/../vendor/autoload.php';
-    require_once __DIR__ . '/../services/ErrorHandler.php';
+    // ESTA ES LA CORRECCIÓN CRÍTICA: La ruta ahora es absoluta y correcta para el servidor.
+    require_once __DIR__ . '/../../vendor/autoload.php';
+    require_once __DIR__ . '/../../services/ErrorHandler.php';
 } catch (Throwable $e) {
     error_log("💥 ERROR CRÍTICO: No se pudieron cargar las dependencias. " . $e->getMessage());
     send_json_response([
@@ -197,3 +197,4 @@ try {
     ], 500);
 }
 ?>
+    
