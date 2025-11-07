@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -536,7 +535,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
         const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
         if (!API_URL) {
-            throw new Error("La URL del webhook de n8n no está configurada en las variables de entorno.");
+            toast({ variant: "destructive", title: "Error de Configuración", description: "La URL del webhook de n8n no está configurada en las variables de entorno." });
+            setIsLoading(false);
+            return;
         }
         const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(invoiceData) });
         if (!response.ok) {
@@ -886,5 +887,3 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     </>
   );
 }
-
-    
