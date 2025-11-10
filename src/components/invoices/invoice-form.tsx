@@ -477,7 +477,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const invoiceData = {
       ublVersion: "2.1", tipoOperacion: "0101", tipoDoc: tipoDocCod, serie: fullSerie, correlativo: currentCorrelative, fechaEmision: formattedDate, fecVencimiento: formattedDate,
       formaPago: { moneda: "PEN", tipo: "Contado" }, tipoMoneda: "PEN",
-      client: { tipoDoc: clientDocType, numDoc: currentClient.num_doc, rznSocial: currentClient.name, address: { direccion: currentClient.address }, email: '' },
+      client: { 
+        tipoDoc: clientDocType, 
+        numDoc: currentClient.num_doc, 
+        rznSocial: currentClient.name, 
+        address: { 
+          direccion: currentClient.address,
+          ubigeo: currentClient.ubigeo
+        }, 
+        email: '' 
+      },
       company: { 
           ruc: sunatConfig.ruc,
           razonSocial: sunatConfig.razon_social,
@@ -487,7 +496,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               provincia: companyData.province,
               departamento: companyData.department,
               distrito: companyData.district,
-              ubigueo: currentClient.ubigeo || companyData.razon_social || "150101",
+              ubigeo: companyData.razon_social, // <-- CORREGIDO: Usar el ubigeo de la sucursal guardado en razon_social
           }
       },
       tienda_id: Number(branchId),
