@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -533,7 +534,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const latestIdResult = await getLatestErrorLogId();
         const lastErrorId = latestIdResult.data ?? 0;
 
-        const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
+        const API_URL = "URL_DE_PRUEBA_TEMPORAL";
         if (!API_URL) {
             toast({ variant: "destructive", title: "Error de Configuración", description: "La URL del webhook de n8n no está configurada en las variables de entorno." });
             setIsLoading(false);
@@ -864,12 +865,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>
                 {processingStatus === 'processing' && <p className="text-muted-foreground">Enviando a SUNAT y esperando respuesta. Esto puede tomar unos segundos...</p>}
                 {processingStatus === 'success' && <p className="text-green-600 font-semibold">¡El comprobante fue aceptado por SUNAT!</p>}
-                {processingStatus === 'timeout' && <p className="text-amber-600 font-semibold">No se recibió respuesta de SUNAT. El comprobante puede ser válido. Revise en la sección de consultas.</p>}
+                {processingStatus === 'timeout' && <p className="text-amber-600 font-semibold">No se recibió respuesta de SUNAT. El comprobante puede ser válido. Revise en consultas.</p>}
                 {processingStatus === 'error' && renderErrorDetails()}
             </div>
             <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
-                {processingStatus === 'error' ? (
-                     <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar Envío</Button>
+                 {processingStatus === 'error' ? (
+                    <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar Envío</Button>
                 ) : (
                     <>
                         <Button onClick={() => setIsInvoiceModalOpen(true)} disabled={processingStatus !== 'success'} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button>
@@ -881,9 +882,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           </DialogContent>
         </Dialog>
       )}
-      
       {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
-      {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={null}/>)}
+      {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={null} />)}
     </>
   );
 }
