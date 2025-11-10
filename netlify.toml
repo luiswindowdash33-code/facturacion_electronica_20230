@@ -1,0 +1,6 @@
+[build]
+  # Este comando le dice a Netlify cómo construir tu sitio. Es el estándar para Next.js.
+  command = "npm run build"
+
+  # Esta línea le dice a Netlify dónde encontrará los archivos de tu sitio una vez construido.
+  publish = ".next"
