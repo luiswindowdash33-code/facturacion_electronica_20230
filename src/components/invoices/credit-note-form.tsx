@@ -279,7 +279,7 @@ export function CreditNoteForm() {
             const latestIdResult = await getLatestErrorLogId();
             const lastErrorId = latestIdResult.data ?? 0;
 
-            const API_URL = "https://n8n-1mw5.onrender.com:5678/webhook/e831b055-5695-43d3-a67c-28e1581538b6";
+            const API_URL = "https://n8n-1mw5.onrender.com/webhook/e831b055-5695-43d3-a67c-28e1581538b6";
             if (!API_URL) {
                 throw new Error("La URL del webhook de n8n no está configurada en las variables de entorno.");
             }
