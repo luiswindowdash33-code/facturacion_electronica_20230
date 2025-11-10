@@ -487,7 +487,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               provincia: companyData.province,
               departamento: companyData.department,
               distrito: companyData.district,
-              ubigueo: currentClient.ubigeo || companyData.ubigeo || "150101",
+              ubigueo: currentClient.ubigeo || companyData.razon_social || "150101",
           }
       },
       tienda_id: Number(branchId),
@@ -534,9 +534,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const latestIdResult = await getLatestErrorLogId();
         const lastErrorId = latestIdResult.data ?? 0;
 
-        const API_URL = "https://n8n-1mw5.onrender.com/webhook/e831b055-5695-43d3-a67c-28e1581538b6";
+        const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
         if (!API_URL) {
-            toast({ variant: "destructive", title: "Error de Configuración", description: "La URL del webhook de n8n no está configurada en las variables de entorno." });
+            toast({ variant: "destructive", title: "Error de Configuración", description: "La URL del webhook de n8n no está configurada." });
             setIsLoading(false);
             return;
         }

@@ -246,7 +246,7 @@ export function CreditNoteForm() {
             razonSocial: sunatConfig.razon_social,
             nombreComercial: companyData.name,
             sucursal_id: branchId,
-            address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigueo: companyData.ubigeo || "150101" },
+            address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigueo: companyData.razon_social || "150101" },
           },
           mtoOperGravadas: subTotal,
           mtoIGV: igv,
@@ -279,9 +279,9 @@ export function CreditNoteForm() {
             const latestIdResult = await getLatestErrorLogId();
             const lastErrorId = latestIdResult.data ?? 0;
 
-            const API_URL = "https://n8n-1mw5.onrender.com/webhook/e831b055-5695-43d3-a67c-28e1581538b6";
+            const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
             if (!API_URL) {
-                throw new Error("La URL del webhook de n8n no está configurada en las variables de entorno.");
+                throw new Error("La URL del webhook de n8n no está configurada.");
             }
             const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(creditNoteData) });
             if (!response.ok) {

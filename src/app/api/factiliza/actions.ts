@@ -1,5 +1,6 @@
 
 'use server';
+import 'dotenv/config'
 
 // This is a server-side only file.
 // It is safe to use environment variables here.
@@ -14,7 +15,11 @@ export async function queryRucDni(docNumber: string) {
     }
 
     const type = isRuc ? 'ruc' : 'dni';
-    const token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzOTc5OSIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6ImNvbnN1bHRvciJ9.WezDfBPr5eix3HXXUSWk3SnnhG3yXq4StOOrJ64csSI';
+    const token = process.env.FACTILIZA_API_TOKEN;
+    if (!token) {
+        return { error: 'El token de API para Factiliza no está configurado en el servidor.', data: null };
+    }
+    
     const url = `https://api.factiliza.com/v1/${type}/info/${docNumber}`;
 
     try {
