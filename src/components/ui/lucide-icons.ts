@@ -5,4 +5,4 @@
 // import { Building, Mail, MapPin, Phone, FilePenLine, CheckCircle, ChevronLeft, ChevronRight, Loader2, AlertTriangle, PlusCircle, ShieldOff, Fingerprint, Hash } from "lucide-react";
     
 
-    
+// Cambio técnico para habilitar el commit.
