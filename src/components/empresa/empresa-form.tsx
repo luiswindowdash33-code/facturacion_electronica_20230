@@ -16,7 +16,7 @@ interface EmpresaFormProps {
 }
 
 export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
-    const [formData, setFormData] = useState<Partial<Branch>>({
+    const [formData, setFormData] = useState({
         name: '',
         direccion: '',
         district: '',
@@ -25,7 +25,7 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
         phone: '',
         email: '',
         serie_prefijo: '',
-        ubigeo: '', // Campo nuevo para la UI
+        razon_social: '', // <-- Este campo ahora guardará el UBIGEO
     });
 
     useEffect(() => {
@@ -39,7 +39,7 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
                 phone: branch.phone || '',
                 email: branch.email || '',
                 serie_prefijo: branch.serie_prefijo || '',
-                ubigeo: branch.ubigeo || '', // Cargar el ubigeo si existe
+                razon_social: branch.razon_social || '', // Cargar el ubigeo desde razon_social
             });
         } else {
              setFormData({
@@ -51,7 +51,7 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
                 phone: '',
                 email: '',
                 serie_prefijo: '',
-                ubigeo: '',
+                razon_social: '',
             });
         }
     }, [branch]);
@@ -87,10 +87,10 @@ export function EmpresaForm({ branch, onSave, onCancel }: EmpresaFormProps) {
                     <Input id="direccion" value={formData.direccion || ''} onChange={handleChange} required />
                 </div>
                  <div className="space-y-2">
-                    <Label htmlFor="ubigeo" className="flex items-center gap-2"><MapPin className="h-4 w-4" />Código de UBIGEO</Label>
-                    <Input id="ubigeo" value={formData.ubigeo || ''} onChange={handleChange} required />
+                    <Label htmlFor="razon_social" className="flex items-center gap-2"><MapPin className="h-4 w-4" />Código de UBIGEO</Label>
+                    <Input id="razon_social" value={formData.razon_social || ''} onChange={handleChange} required />
                     <p className="text-xs text-muted-foreground">
-                        Este campo es obligatorio para la facturación electrónica. No se guardará en la base de datos.
+                        Este campo es obligatorio para la facturación electrónica.
                     </p>
                 </div>
 

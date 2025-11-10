@@ -34,8 +34,7 @@ export async function createBranch(branchData: any) {
             p_phone: branchData.phone,
             p_email: branchData.email,
             p_serie_prefijo: branchData.serie_prefijo,
-            // RUC y Razon Social ya no se manejan aquí
-            p_razon_social: null, 
+            p_razon_social: branchData.razon_social, // <-- UBIGEO se guarda aquí
             p_ruc: null
         });
 
@@ -64,8 +63,7 @@ export async function updateBranch(id: number, branchData: any) {
             p_phone: branchData.phone,
             p_email: branchData.email,
             p_serie_prefijo: branchData.serie_prefijo,
-            // RUC y Razon Social ya no se manejan aquí
-            p_razon_social: null,
+            p_razon_social: branchData.razon_social, // <-- UBIGEO se guarda aquí
             p_ruc: null
         });
 
