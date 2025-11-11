@@ -10,12 +10,21 @@ export async function getDashboardStats(tienda_id?: number) {
     const todayStart = startOfToday().toISOString();
     const todayEnd = endOfToday().toISOString();
 
-    let invoicesQuery = supabase
+    // 1. Obtener TODOS los comprobantes del día sin filtro inicial de serie.
+    const { data: allInvoices, error: invoicesError } = await supabase
       .from('FACTURACION_SUNAT')
-      .select('serie_correlativo, tipo_comprobante')
+      .select('id, serie_correlativo, tipo_comprobante, forma_pago, total')
       .gte('fecha_emision', todayStart)
       .lte('fecha_emision', todayEnd);
-      
+    
+    if (invoicesError) {
+      console.error('Error fetching invoices:', invoicesError);
+      throw new Error(`Error al obtener comprobantes: ${invoicesError.message}`);
+    }
+    
+    let filteredInvoices = allInvoices || [];
+
+    // 2. Si se especifica una tienda (tienda_id), AHORA filtramos la lista obtenida.
     if (tienda_id) {
         const { data: branch, error: branchError } = await supabase
             .from('empresas')
@@ -29,23 +38,19 @@ export async function getDashboardStats(tienda_id?: number) {
 
         if (branch?.serie_prefijo) {
             const prefix = branch.serie_prefijo;
-            const orFilter = `serie_correlativo.ilike.F${prefix}%,serie_correlativo.ilike.B${prefix}%,serie_correlativo.ilike.FF${prefix}%,serie_correlativo.ilike.BB${prefix}%`;
-            invoicesQuery = invoicesQuery.or(orFilter);
+            filteredInvoices = filteredInvoices.filter(inv => 
+                inv.serie_correlativo.startsWith(`F${prefix}`) ||
+                inv.serie_correlativo.startsWith(`B${prefix}`) ||
+                inv.serie_correlativo.startsWith(`FF${prefix}`) ||
+                inv.serie_correlativo.startsWith(`BB${prefix}`)
+            );
         } else {
-             // Si hay un branchError o no hay prefijo, la consulta debe devolver 0 resultados para esa tienda.
-             // Aplicamos un filtro imposible para evitar que traiga datos de otras tiendas.
-             invoicesQuery = invoicesQuery.eq('id', -1);
+             filteredInvoices = []; // Si no se encuentra prefijo, no mostrar nada para esa tienda.
         }
     }
 
-    const { data: allInvoices, error: invoicesError } = await invoicesQuery;
-    
-    if (invoicesError) {
-      console.error('Error fetching invoices:', invoicesError);
-      throw new Error(`Error al obtener comprobantes: ${invoicesError.message}`);
-    }
-    
-    if (!allInvoices || allInvoices.length === 0) {
+    // 3. Trabajar con la lista (ya sea completa o filtrada)
+    if (filteredInvoices.length === 0) {
       return { 
         data: {
           dailyInvoicesCount: 0,
@@ -56,13 +61,13 @@ export async function getDashboardStats(tienda_id?: number) {
       };
     }
     
-    const dailyInvoicesCount = allInvoices.length;
+    const dailyInvoicesCount = filteredInvoices.length;
 
-    const saleInvoiceSerials = allInvoices
+    const saleInvoiceSerials = filteredInvoices
       .filter(inv => inv.tipo_comprobante === '01' || inv.tipo_comprobante === '03')
       .map(inv => inv.serie_correlativo);
       
-    const creditNoteSerials = allInvoices
+    const creditNoteSerials = filteredInvoices
       .filter(inv => inv.tipo_comprobante === '07')
       .map(inv => inv.serie_correlativo);
 
@@ -97,7 +102,7 @@ export async function getDashboardStats(tienda_id?: number) {
         if (productSales.length > 0) {
             const productCounts = productSales.reduce((acc, item) => {
                 const productName = item.descripcion_producto || 'N/A';
-                acc[productName] = (acc[productName] || 0) + item.cantidad;
+                acc[productName] = (acc[productName] || 0) + (item.cantidad || 0);
                 return acc;
             }, {} as { [key: string]: number });
             
