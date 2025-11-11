@@ -2,13 +2,13 @@
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
-import { startOfToday, endOfToday } from 'date-fns';
+import { startOfDay, endOfDay } from 'date-fns';
 
 export async function getDashboardStats(tienda_id?: number) {
   try {
     const supabase = createSupabaseServerClient();
-    const todayStart = startOfToday().toISOString();
-    const todayEnd = endOfToday().toISOString();
+    const todayStart = startOfDay(new Date()).toISOString();
+    const todayEnd = endOfDay(new Date()).toISOString();
 
     let invoicesQuery = supabase
       .from('FACTURACION_SUNAT')
@@ -16,8 +16,6 @@ export async function getDashboardStats(tienda_id?: number) {
       .gte('fecha_emision', todayStart)
       .lte('fecha_emision', todayEnd);
       
-    // Si se provee un tienda_id (es decir, NO es el caso de "Todas las tiendas" para el admin),
-    // debemos filtrar por el prefijo de esa tienda.
     if (tienda_id) {
         const { data: branch, error: branchError } = await supabase
             .from('empresas')
@@ -26,18 +24,13 @@ export async function getDashboardStats(tienda_id?: number) {
             .single();
             
         if (branchError || !branch?.serie_prefijo) {
-             // Si hay un error o no se encuentra la tienda, usamos un prefijo imposible para no devolver datos.
-             // Esto es intencional para evitar mostrar datos incorrectos.
-            invoicesQuery = invoicesQuery.ilike('serie_correlativo', '____%'); // Prefijo que no coincide con nada
+            invoicesQuery = invoicesQuery.ilike('serie_correlativo', '____%');
         } else {
             const prefix = branch.serie_prefijo;
-            // Construir el filtro OR para todas las series de esta sucursal
             const orFilter = `serie_correlativo.ilike.F${prefix}%,serie_correlativo.ilike.B${prefix}%,serie_correlativo.ilike.FF${prefix}%,serie_correlativo.ilike.BB${prefix}%`;
             invoicesQuery = invoicesQuery.or(orFilter);
         }
     }
-    // Si NO se provee tienda_id (caso "Todas las tiendas" para admin), no se aplica ningún filtro de prefijo,
-    // por lo que la consulta traerá los comprobantes de todas las tiendas.
 
     const { data: allInvoices, error: invoicesError } = await invoicesQuery;
     
@@ -46,7 +39,6 @@ export async function getDashboardStats(tienda_id?: number) {
       throw new Error(`Error al obtener comprobantes: ${invoicesError.message}`);
     }
     
-    // --- Card 1: Comprobantes del Día ---
     const dailyInvoicesCount = allInvoices.length;
 
     if (allInvoices.length === 0) {
@@ -61,14 +53,13 @@ export async function getDashboardStats(tienda_id?: number) {
     }
 
     const saleInvoiceSerials = allInvoices
-      .filter(inv => inv.tipo_comprobante !== '07') // Excluye notas de crédito
+      .filter(inv => inv.tipo_comprobante !== '07')
       .map(inv => inv.serie_correlativo);
       
     const creditNoteSerials = allInvoices
-      .filter(inv => inv.tipo_comprobante === '07') // Solo notas de crédito
+      .filter(inv => inv.tipo_comprobante === '07')
       .map(inv => inv.serie_correlativo);
 
-    // --- Card 2: Ítems Vendidos (Hoy) ---
     let totalItemsSold = 0;
     if (saleInvoiceSerials.length > 0) {
         const { data: saleItems, error: saleItemsError } = await supabase
@@ -88,8 +79,6 @@ export async function getDashboardStats(tienda_id?: number) {
         totalItemsSold -= itemsToSubtract;
     }
 
-
-    // --- Card 3: Producto Más Vendido (Hoy) ---
     let topProduct = '-';
     if (saleInvoiceSerials.length > 0) {
         const { data: productSales, error: productSalesError } = await supabase
@@ -112,8 +101,6 @@ export async function getDashboardStats(tienda_id?: number) {
         }
     }
 
-
-    // --- Card 4: Pago Más Usado (Hoy) ---
     let topPaymentMethod = '-';
     if (saleInvoiceSerials.length > 0) {
         const { data: payments, error: paymentsError } = await supabase
@@ -139,7 +126,7 @@ export async function getDashboardStats(tienda_id?: number) {
     return { 
       data: {
         dailyInvoicesCount,
-        totalItemsSold: Math.max(0, totalItemsSold), // Asegurar que no sea negativo
+        totalItemsSold: Math.max(0, totalItemsSold),
         topProduct,
         topPaymentMethod,
       }

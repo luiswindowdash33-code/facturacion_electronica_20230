@@ -90,20 +90,20 @@ export default function DashboardPage() {
 
       setLoading(true);
       setError(null);
+      
+      const tiendaIdNum = currentUser.role === 'Administrador' 
+        ? (selectedBranchId === 'all' ? undefined : Number(selectedBranchId))
+        : currentUser.tienda_id;
+
       try {
-        const tiendaIdNum = currentUser.role === 'Administrador' 
-          ? (selectedBranchId === 'all' ? undefined : Number(selectedBranchId))
-          : currentUser.tienda_id;
-
         const statsResult = await getDashboardStats(tiendaIdNum);
-
         if (statsResult.error) {
           throw new Error(statsResult.error);
         }
         setStats(statsResult.data);
-
       } catch (e: any) {
         setError(e.message);
+        setStats(null); // Limpiar stats en caso de error
       } finally {
         setLoading(false);
       }
