@@ -7,11 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Loader2, AlertTriangle, Warehouse, DollarSign, Search } from "lucide-react";
+import { Loader2, AlertTriangle, Warehouse, DollarSign, Search, Store } from "lucide-react";
 import { getInventoryReport } from './actions';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { supabaseClient } from '@/lib/supabaseClient';
+import type { Branch } from '@/app/(app)/empresas/page';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -30,20 +33,39 @@ export default function InventoryReportPage() {
     const [searchTerm, setSearchTerm] = useState('');
     const [currentUser, setCurrentUser] = useState<any>(null);
 
-    useEffect(() => {
-        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
-        if (storedUser) {
-            setCurrentUser(JSON.parse(storedUser));
-        }
+    const [branches, setBranches] = useState<Branch[]>([]);
+    const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
 
+    useEffect(() => {
+        async function loadInitialData() {
+            const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+            if (storedUser) {
+                const user = JSON.parse(storedUser);
+                setCurrentUser(user);
+                if (user.role === 'Colaborador' && user.tienda_id) {
+                    setSelectedBranchId(user.tienda_id.toString());
+                }
+            }
+             if (JSON.parse(storedUser || '{}').role === 'Administrador') {
+                const { data, error } = await supabaseClient.from('empresas').select('*');
+                if (error) {
+                    setError("No se pudieron cargar las tiendas para el filtro.");
+                } else {
+                    setBranches(data || []);
+                }
+            }
+        }
+        loadInitialData();
+    }, []);
+
+    useEffect(() => {
         const fetchData = async () => {
             setLoading(true);
             setError(null);
             try {
                 const result = await getInventoryReport();
                 if (result.error) throw new Error(result.error);
-                // @ts-ignore
-                setAllProducts(result.data || []);
+                setAllProducts((result.data as InventoryProduct[]) || []);
             } catch (e: any) {
                 setError(e.message);
             } finally {
@@ -55,11 +77,17 @@ export default function InventoryReportPage() {
 
     const products = useMemo(() => {
         if (loading || !currentUser) return [];
+        const branchIdNum = selectedBranchId === 'all' ? undefined : Number(selectedBranchId);
+        
         if (currentUser.role === 'Administrador') {
-            return allProducts;
+            if (!branchIdNum) return allProducts; // Todas las tiendas
+            return allProducts.filter(p => p.tienda_id === branchIdNum);
         }
+        
+        // Para Colaborador, siempre filtra por su tienda.
         return allProducts.filter(p => p.tienda_id === currentUser.tienda_id);
-    }, [allProducts, currentUser, loading]);
+
+    }, [allProducts, currentUser, loading, selectedBranchId]);
 
     const filteredProducts = useMemo(() => {
         if (!searchTerm) return products;
@@ -100,8 +128,8 @@ export default function InventoryReportPage() {
             
             <Card className="bg-slate-900">
                 <CardContent className="p-6">
-                    <div className="flex flex-col md:flex-row items-end gap-4">
-                        <div className="flex-1 w-full space-y-2">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
+                        <div className="flex-1 w-full space-y-2 lg:col-span-1">
                            <Label className="text-white">Buscar Producto</Label>
                             <div className="relative">
                                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
@@ -113,6 +141,22 @@ export default function InventoryReportPage() {
                                 />
                             </div>
                         </div>
+                        {currentUser?.role === 'Administrador' && (
+                            <div className="flex-1 w-full space-y-2 lg:col-span-1">
+                                <Label className="text-white flex items-center gap-2"><Store className="h-4 w-4"/> Tienda</Label>
+                                <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
+                                    <SelectTrigger className="bg-slate-800 border-slate-700 text-white">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Todas las tiendas</SelectItem>
+                                        {branches.map(branch => (
+                                            <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
                     </div>
                 </CardContent>
             </Card>
@@ -166,7 +210,7 @@ export default function InventoryReportPage() {
                                         const cost = product.costo_unitario || 0;
                                         const totalValue = stock * cost;
                                         return (
-                                            <TableRow key={product.code} className={cn(index % 2 !== 0 && 'bg-slate-50')}>
+                                            <TableRow key={`${product.code}-${product.tienda_id}`} className={cn(index % 2 !== 0 && 'bg-slate-50')}>
                                                 <TableCell>{product.code}</TableCell>
                                                 <TableCell className="font-medium">{product.description}</TableCell>
                                                 <TableCell className="text-center">{stock}</TableCell>

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Loader2, AlertTriangle, History, ArrowDown, ShoppingCart, SlidersHorizontal, RefreshCw, Upload, Package, CalendarIcon, Search } from "lucide-react";
+import { Loader2, AlertTriangle, History, ArrowDown, ShoppingCart, SlidersHorizontal, RefreshCw, Upload, Package, CalendarIcon, Search, Store } from "lucide-react";
 import { format, startOfDay, endOfDay, subDays } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -18,6 +18,9 @@ import type { DateRange } from "react-day-picker";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Label } from '@/components/ui/label';
+import { supabaseClient } from '@/lib/supabaseClient';
+import type { Branch } from '@/app/(app)/empresas/page';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -59,15 +62,32 @@ export default function InventoryMovementsPage() {
         from: subDays(new Date(), 4),
         to: new Date(),
     });
+    const [branches, setBranches] = useState<Branch[]>([]);
+    const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
 
     useEffect(() => {
-        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
-        if (storedUser) {
-            setCurrentUser(JSON.parse(storedUser));
+        async function loadInitialData() {
+            const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+            if (storedUser) {
+                const user = JSON.parse(storedUser);
+                setCurrentUser(user);
+                if (user.role === 'Colaborador' && user.tienda_id) {
+                    setSelectedBranchId(user.tienda_id.toString());
+                }
+            }
+            if (JSON.parse(storedUser || '{}').role === 'Administrador') {
+                const { data, error } = await supabaseClient.from('empresas').select('*');
+                if (error) {
+                    setError("No se pudieron cargar las tiendas para el filtro.");
+                } else {
+                    setBranches(data || []);
+                }
+            }
         }
+        loadInitialData();
     }, []);
 
-    const fetchData = React.useCallback(async (filters: { dateRange?: DateRange, searchTerm?: string }) => {
+    const fetchData = React.useCallback(async (filters: { dateRange?: DateRange, searchTerm?: string, branchId?: string }) => {
         if (!currentUser) return;
 
         setLoading(true);
@@ -77,11 +97,12 @@ export default function InventoryMovementsPage() {
             if (movementsResult.error) throw new Error(movementsResult.error);
             let movements = movementsResult.data || [];
             
-            if (currentUser.role !== 'Administrador' && currentUser.tienda_id) {
-                movements = movements.filter(m => m.products?.tienda_id === currentUser.tienda_id);
+            const branchIdNum = filters.branchId === 'all' ? undefined : Number(filters.branchId);
+
+            if (branchIdNum) {
+                movements = movements.filter(m => m.products?.tienda_id === branchIdNum);
             }
 
-            // Aplicar filtro de búsqueda si existe
             if (filters.searchTerm) {
                  movements = movements.filter(m => 
                     m.products?.description.toLowerCase().includes(filters.searchTerm!.toLowerCase()) ||
@@ -97,15 +118,17 @@ export default function InventoryMovementsPage() {
             setLoading(false);
         }
     }, [currentUser]);
-
+    
     useEffect(() => {
-        if(currentUser) {
-            fetchData({ dateRange });
-        }
-    }, [currentUser, fetchData]);
+      if(currentUser) {
+          const branchIdToFetch = currentUser.role === 'Administrador' ? selectedBranchId : currentUser.tienda_id.toString();
+          fetchData({ dateRange, searchTerm, branchId: branchIdToFetch });
+      }
+    }, [currentUser, dateRange, searchTerm, selectedBranchId, fetchData]);
 
     const handleFilter = () => {
-        fetchData({ dateRange, searchTerm });
+        const branchIdToFetch = currentUser.role === 'Administrador' ? selectedBranchId : currentUser.tienda_id.toString();
+        fetchData({ dateRange, searchTerm, branchId: branchIdToFetch });
     };
     
     const formatDate = (dateString: string | null) => {
@@ -197,6 +220,22 @@ export default function InventoryMovementsPage() {
                                 </PopoverContent>
                             </Popover>
                         </div>
+                        {currentUser?.role === 'Administrador' && (
+                            <div className="flex-1 w-full space-y-2">
+                                <Label className="text-white flex items-center gap-2"><Store className="h-4 w-4"/> Tienda</Label>
+                                <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
+                                    <SelectTrigger className="bg-slate-800 border-slate-700 text-white">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Todas las tiendas</SelectItem>
+                                        {branches.map(branch => (
+                                            <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
                         <Button className="w-full md:w-auto" onClick={handleFilter}>
                           <Search className="mr-2 h-4 w-4" />
                           Filtrar

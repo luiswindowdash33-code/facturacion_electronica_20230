@@ -5,9 +5,13 @@ import { useEffect, useState } from 'react';
 import { RecentInvoices } from '@/components/dashboard/recent-invoices';
 import { StatCard } from '@/components/dashboard/stat-card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FileText, ShoppingCart, Star, Wallet, AlertTriangle } from 'lucide-react';
+import { FileText, ShoppingCart, Star, Wallet, AlertTriangle, Store } from 'lucide-react';
 import { getDashboardStats } from './actions';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { supabaseClient } from '@/lib/supabaseClient';
+import type { Branch } from '@/app/(app)/empresas/page';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -50,34 +54,48 @@ export default function DashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeUserName, setActiveUserName] = useState('Usuario');
-  const [activeBranchName, setActiveBranchName] = useState('Cargando...');
+  const [currentUser, setCurrentUser] = useState<any>(null);
+
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
+  
+  const activeBranchName = branches.find(b => b.id.toString() === selectedBranchId)?.name || 'Todas las Tiendas';
+
+  useEffect(() => {
+    async function loadInitialData() {
+      const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+      if (storedUser) {
+          const user = JSON.parse(storedUser);
+          setCurrentUser(user);
+          if (user.role === 'Colaborador' && user.tienda_id) {
+              setSelectedBranchId(user.tienda_id.toString());
+          }
+      }
+
+      if (JSON.parse(storedUser || '{}').role === 'Administrador') {
+          const { data, error } = await supabaseClient.from('empresas').select('*');
+          if (error) {
+              setError("No se pudieron cargar las tiendas para el filtro.");
+          } else {
+              setBranches(data || []);
+          }
+      }
+    }
+    loadInitialData();
+  }, []);
 
   useEffect(() => {
     async function loadData() {
+      if (!currentUser) return;
+
       setLoading(true);
       setError(null);
       try {
-        let tiendaId: number | undefined = undefined;
-        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
-        
-        if (storedUser) {
-          const user = JSON.parse(storedUser);
-          setActiveUserName(user.name);
+        const tiendaIdNum = currentUser.role === 'Administrador' 
+          ? (selectedBranchId === 'all' ? undefined : Number(selectedBranchId))
+          : currentUser.tienda_id;
 
-          if (user.role === 'Administrador') {
-            setActiveBranchName('Todas las Tiendas (Vista de Administrador)');
-            tiendaId = undefined; // Admin ve todo
-          } else if (user.empresas?.name) {
-            setActiveBranchName(user.empresas.name);
-            tiendaId = user.tienda_id; // Colaborador ve su tienda por ID
-          } else {
-            setActiveBranchName('Sin tienda asignada');
-            tiendaId = -1; // Un ID imposible para que no traiga nada
-          }
-        }
-
-        const statsResult = await getDashboardStats(tiendaId);
+        const statsResult = await getDashboardStats(tiendaIdNum);
 
         if (statsResult.error) {
           throw new Error(statsResult.error);
@@ -91,18 +109,36 @@ export default function DashboardPage() {
       }
     }
     loadData();
-  }, []);
+  }, [currentUser, selectedBranchId]);
 
   return (
     <main className="flex-1">
       <div className="flex flex-col gap-8 p-4 md:p-8">
-        <header>
-          <h1 className="text-3xl font-bold tracking-tight">
-            Bienvenido, {activeUserName}
-          </h1>
-          <p className="text-muted-foreground">
-            Sucursal: {activeBranchName}
-          </p>
+        <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">
+              Bienvenido, {currentUser?.name || 'Usuario'}
+            </h1>
+            <p className="text-muted-foreground">
+              Viendo datos para: {currentUser?.role === 'Administrador' ? activeBranchName : currentUser?.empresas?.name || 'Sin tienda'}
+            </p>
+          </div>
+          {currentUser?.role === 'Administrador' && (
+             <div className="w-full sm:w-auto space-y-2">
+                <Label htmlFor="branch-select" className="flex items-center gap-2 text-sm"><Store className="h-4 w-4"/> Filtrar por Tienda</Label>
+                <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
+                    <SelectTrigger id="branch-select" className="w-full sm:w-[220px]">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">Todas las tiendas</SelectItem>
+                        {branches.map(branch => (
+                            <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+          )}
         </header>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {loading ? (

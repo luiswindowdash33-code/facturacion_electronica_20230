@@ -10,41 +10,32 @@ export async function getDashboardStats(tienda_id?: number) {
     const todayStart = startOfToday().toISOString();
     const todayEnd = endOfToday().toISOString();
 
-    let serie_prefijo: string | undefined;
-
-    // Si se provee un tienda_id, obtenemos el prefijo de esa tienda
-    if (tienda_id) {
-        const { data: branch, error: branchError } = await supabase
-            .from('empresas')
-            .select('serie_prefijo')
-            .eq('id', tienda_id)
-            .single();
-        if (branchError || !branch) {
-            // Si hay un error o no se encuentra la tienda, usamos un prefijo imposible para no devolver datos.
-            serie_prefijo = '____';
-        } else {
-            serie_prefijo = branch.serie_prefijo;
-        }
-    }
-    // Si no hay tienda_id, es un Admin y serie_prefijo queda undefined para ver todo.
-
-    // 1. Get all invoices for today
     let invoicesQuery = supabase
       .from('FACTURACION_SUNAT')
       .select('serie_correlativo, tipo_comprobante')
       .gte('fecha_emision', todayStart)
       .lte('fecha_emision', todayEnd);
 
-    if (serie_prefijo) {
-        const facturaPrefix = `F${serie_prefijo}`;
-        const boletaPrefix = `B${serie_prefijo}`;
-        const ncFacturaPrefix = `FF${serie_prefijo}`;
-        const ncBoletaPrefix = `BB${serie_prefijo}`;
-        invoicesQuery = invoicesQuery.or(`serie_correlativo.ilike.${facturaPrefix}%,serie_correlativo.ilike.${boletaPrefix}%,serie_correlativo.ilike.${ncFacturaPrefix}%,serie_correlativo.ilike.${ncBoletaPrefix}%`);
+    // Si se provee un tienda_id, filtramos por el prefijo de esa tienda.
+    // Si no se provee tienda_id (vista de Administrador "Todas"), no se aplica este filtro de prefijo.
+    if (tienda_id) {
+        const { data: branch, error: branchError } = await supabase
+            .from('empresas')
+            .select('serie_prefijo')
+            .eq('id', tienda_id)
+            .single();
+            
+        if (branchError || !branch?.serie_prefijo) {
+             // Si hay un error o no se encuentra la tienda, usamos un prefijo imposible para no devolver datos.
+            invoicesQuery = invoicesQuery.or(`serie_correlativo.ilike.____%`);
+        } else {
+            const prefix = branch.serie_prefijo;
+            invoicesQuery = invoicesQuery.or(`serie_correlativo.ilike.F${prefix}%,serie_correlativo.ilike.B${prefix}%,serie_correlativo.ilike.FF${prefix}%,serie_correlativo.ilike.BB${prefix}%`);
+        }
     }
 
     const { data: allInvoices, error: invoicesError } = await invoicesQuery;
-
+    
     if (invoicesError) {
       console.error('Error fetching invoices:', invoicesError);
       throw new Error(`Error al obtener comprobantes: ${invoicesError.message}`);
@@ -65,11 +56,11 @@ export async function getDashboardStats(tienda_id?: number) {
     }
 
     const saleInvoiceSerials = allInvoices
-      .filter(inv => inv.tipo_comprobante !== '07')
+      .filter(inv => inv.tipo_comprobante !== '07') // Excluye notas de crédito
       .map(inv => inv.serie_correlativo);
       
     const creditNoteSerials = allInvoices
-      .filter(inv => inv.tipo_comprobante === '07')
+      .filter(inv => inv.tipo_comprobante === '07') // Solo notas de crédito
       .map(inv => inv.serie_correlativo);
 
     // --- Card 2: Ítems Vendidos (Hoy) ---
@@ -105,7 +96,8 @@ export async function getDashboardStats(tienda_id?: number) {
 
         if (productSales.length > 0) {
             const productCounts = productSales.reduce((acc, item) => {
-                acc[item.descripcion_producto] = (acc[item.descripcion_producto] || 0) + item.cantidad;
+                const productName = item.descripcion_producto || 'N/A';
+                acc[productName] = (acc[productName] || 0) + item.cantidad;
                 return acc;
             }, {} as { [key: string]: number });
             
@@ -128,7 +120,8 @@ export async function getDashboardStats(tienda_id?: number) {
 
         if (payments.length > 0) {
             const paymentCounts = payments.reduce((acc, payment) => {
-                acc[payment.metodo_pago] = (acc[payment.metodo_pago] || 0) + 1;
+                const methodName = payment.metodo_pago || 'N/A';
+                acc[methodName] = (acc[methodName] || 0) + 1;
                 return acc;
             }, {} as { [key: string]: number });
 
@@ -141,7 +134,7 @@ export async function getDashboardStats(tienda_id?: number) {
     return { 
       data: {
         dailyInvoicesCount,
-        totalItemsSold,
+        totalItemsSold: Math.max(0, totalItemsSold), // Asegurar que no sea negativo
         topProduct,
         topPaymentMethod,
       }

@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Search, Loader2, AlertTriangle, CalendarIcon, DollarSign, CreditCard, Smartphone, ChevronDown, FileMinus, FileText, ArrowUpRight, ArrowDownLeft } from "lucide-react";
+import { Search, Loader2, AlertTriangle, CalendarIcon, DollarSign, CreditCard, Smartphone, ChevronDown, FileMinus, FileText, ArrowUpRight, ArrowDownLeft, Store } from "lucide-react";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -20,7 +20,9 @@ import type { DateRange } from "react-day-picker";
 import { Input } from '@/components/ui/input';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-
+import { supabaseClient } from '@/lib/supabaseClient';
+import type { Branch } from '@/app/(app)/empresas/page';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -83,13 +85,33 @@ export default function CashReportPage() {
   const [openCollapsible, setOpenCollapsible] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [initialBalance, setInitialBalance] = useState('0');
+  
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
+  const activeBranchName = branches.find(b => b.id.toString() === selectedBranchId)?.name || 'Todas las Tiendas';
+
 
   useEffect(() => {
-    const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
-    if (storedUser) {
-        const user = JSON.parse(storedUser);
-        setCurrentUser(user);
+    async function loadInitialData() {
+        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+        if (storedUser) {
+            const user = JSON.parse(storedUser);
+            setCurrentUser(user);
+            if (user.role === 'Colaborador' && user.tienda_id) {
+                setSelectedBranchId(user.tienda_id.toString());
+            }
+        }
+        
+        if (JSON.parse(storedUser || '{}').role === 'Administrador') {
+            const { data, error } = await supabaseClient.from('empresas').select('*');
+            if (error) {
+                setError("No se pudieron cargar las tiendas para el filtro.");
+            } else {
+                setBranches(data || []);
+            }
+        }
     }
+    loadInitialData();
   }, []);
 
   const handleGenerateReport = async () => {
@@ -104,8 +126,11 @@ export default function CashReportPage() {
     setDetailedInvoices([]);
 
     try {
-      const tiendaId = currentUser?.role === 'Colaborador' ? currentUser.tienda_id : undefined;
-      const { data, error: fetchError } = await getCashReportByDateRange({from: date.from, to: date.to}, tiendaId);
+      const tiendaIdNum = currentUser?.role === 'Administrador' 
+        ? (selectedBranchId === 'all' ? undefined : Number(selectedBranchId))
+        : currentUser?.tienda_id;
+        
+      const { data, error: fetchError } = await getCashReportByDateRange({from: date.from, to: date.to}, tiendaIdNum);
 
       if (fetchError) {
         throw new Error(fetchError);
@@ -137,7 +162,7 @@ export default function CashReportPage() {
 
     const reportDate = format(new Date(), 'dd/MM/yyyy HH:mm');
     const period = date?.from ? `${format(date.from, 'dd/MM/yyyy')} - ${format(date.to ?? date.from, 'dd/MM/yyyy')}` : 'N/A';
-    const storeName = currentUser?.empresas?.name || 'Todas las Tiendas';
+    const storeName = currentUser?.role === 'Administrador' ? activeBranchName : currentUser?.empresas?.name || 'Sin tienda';
 
     let finalY = 20;
 
@@ -275,8 +300,8 @@ export default function CashReportPage() {
 
       <Card className="bg-slate-900">
         <CardContent className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-            <div className="grid gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+            <div className="grid gap-2 lg:col-span-1">
               <Label htmlFor="date" className="text-white">Rango de Fechas</Label>
               <Popover>
                 <PopoverTrigger asChild>
@@ -315,7 +340,7 @@ export default function CashReportPage() {
                 </PopoverContent>
               </Popover>
             </div>
-             <div className="grid gap-2">
+             <div className="grid gap-2 lg:col-span-1">
                 <Label htmlFor="initial-balance" className="text-white">Saldo Inicial Efectivo (S/)</Label>
                 <Input
                     id="initial-balance"
@@ -326,14 +351,30 @@ export default function CashReportPage() {
                     className="bg-slate-800 border-slate-700 text-white placeholder:text-slate-400"
                 />
             </div>
-            <div className="flex gap-2">
+            {currentUser?.role === 'Administrador' && (
+                <div className="grid gap-2 lg:col-span-1">
+                    <Label htmlFor="branch-select" className="text-white flex items-center gap-2"><Store className="h-4 w-4"/> Tienda</Label>
+                    <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
+                        <SelectTrigger id="branch-select" className="bg-slate-800 border-slate-700 text-white">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Todas las tiendas</SelectItem>
+                            {branches.map(branch => (
+                                <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+            )}
+            <div className="flex gap-2 lg:col-span-1">
                 <Button className="w-full" onClick={handleGenerateReport} disabled={isLoading}>
                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-                Generar Reporte
+                Generar
                 </Button>
                  <Button className="w-full" variant="secondary" onClick={handleDownloadPdf} disabled={!reportSummary || isLoading}>
                     <FileText className="mr-2 h-4 w-4" />
-                    Descargar PDF
+                    PDF
                 </Button>
             </div>
           </div>
