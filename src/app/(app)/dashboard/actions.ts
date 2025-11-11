@@ -109,7 +109,9 @@ export async function getDashboardStats(tienda_id?: number) {
                 return acc;
             }, {} as { [key: string]: number });
             
-            topProduct = Object.entries(productCounts).sort(([, a], [, b]) => b - a)[0][0];
+            if(Object.keys(productCounts).length > 0) {
+                topProduct = Object.entries(productCounts).sort(([, a], [, b]) => b - a)[0][0];
+            }
         }
     }
 
@@ -130,7 +132,9 @@ export async function getDashboardStats(tienda_id?: number) {
                 return acc;
             }, {} as { [key: string]: number });
 
-            topPaymentMethod = Object.entries(paymentCounts).sort(([, a], [, b]) => b - a)[0][0];
+            if(Object.keys(paymentCounts).length > 0) {
+                topPaymentMethod = Object.entries(paymentCounts).sort(([, a], [, b]) => b - a)[0][0];
+            }
         }
     }
 
@@ -148,3 +152,5 @@ export async function getDashboardStats(tienda_id?: number) {
     return { error: `Ocurrió un error en el servidor: ${error.message}` };
   }
 }
+
+    
