@@ -1,3 +1,4 @@
+
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
@@ -14,9 +15,9 @@ export async function getDashboardStats(tienda_id?: number) {
       .select('serie_correlativo, tipo_comprobante')
       .gte('fecha_emision', todayStart)
       .lte('fecha_emision', todayEnd);
-
-    // Si se provee un tienda_id, filtramos por el prefijo de esa tienda.
-    // Si no se provee tienda_id (vista de Administrador "Todas"), no se aplica este filtro de prefijo.
+      
+    // Si se provee un tienda_id (es decir, NO es el caso de "Todas las tiendas" para el admin),
+    // debemos filtrar por el prefijo de esa tienda.
     if (tienda_id) {
         const { data: branch, error: branchError } = await supabase
             .from('empresas')
@@ -26,6 +27,7 @@ export async function getDashboardStats(tienda_id?: number) {
             
         if (branchError || !branch?.serie_prefijo) {
              // Si hay un error o no se encuentra la tienda, usamos un prefijo imposible para no devolver datos.
+             // Esto es intencional para evitar mostrar datos incorrectos.
             invoicesQuery = invoicesQuery.ilike('serie_correlativo', '____%'); // Prefijo que no coincide con nada
         } else {
             const prefix = branch.serie_prefijo;
@@ -34,6 +36,8 @@ export async function getDashboardStats(tienda_id?: number) {
             invoicesQuery = invoicesQuery.or(orFilter);
         }
     }
+    // Si NO se provee tienda_id (caso "Todas las tiendas" para admin), no se aplica ningún filtro de prefijo,
+    // por lo que la consulta traerá los comprobantes de todas las tiendas.
 
     const { data: allInvoices, error: invoicesError } = await invoicesQuery;
     
