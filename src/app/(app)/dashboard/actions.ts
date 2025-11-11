@@ -24,8 +24,8 @@ export async function getDashboardStats(tienda_id?: number) {
       .select('id, serie_correlativo, tipo_comprobante, forma_pago, total')
       .gte('fecha_emision', todayStart)
       .lte('fecha_emision', todayEnd)
-      .not('serie_correlativo', 'is', null) // <-- LÍNEA CLAVE: IGNORAR REGISTROS INVÁLIDOS
-      .not('serie_correlativo', 'eq', '');   // <-- LÍNEA CLAVE: IGNORAR REGISTROS INVÁLIDOS
+      .not('serie_correlativo', 'is', null) 
+      .not('serie_correlativo', 'eq', '');   
 
     if (tienda_id) {
         const { data: branch, error: branchError } = await supabase
@@ -36,8 +36,10 @@ export async function getDashboardStats(tienda_id?: number) {
             
         if (branchError || !branch?.serie_prefijo) {
              console.error(`Error fetching branch prefix for tienda_id ${tienda_id}:`, branchError);
+             // Si no se encuentra el prefijo, forzamos a que la consulta no devuelva nada.
              query = query.or('serie_correlativo.eq.INVALID_SERIE'); 
         } else {
+            // Si encontramos el prefijo, construimos el filtro correctamente.
             const prefix = branch.serie_prefijo;
             const orFilter = `serie_correlativo.ilike.F${prefix}%,serie_correlativo.ilike.B${prefix}%,serie_correlativo.ilike.FF${prefix}%,serie_correlativo.ilike.BB${prefix}%`;
             query = query.or(orFilter);
