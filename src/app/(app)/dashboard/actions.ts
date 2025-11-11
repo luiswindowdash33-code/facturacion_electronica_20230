@@ -152,5 +152,3 @@ export async function getDashboardStats(tienda_id?: number) {
     return { error: `Ocurrió un error en el servidor: ${error.message}` };
   }
 }
-
-    
