@@ -2,13 +2,13 @@
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
-import { startOfDay, endOfDay } from 'date-fns';
+import { startOfToday, endOfToday } from 'date-fns';
 
 export async function getDashboardStats(tienda_id?: number) {
   try {
     const supabase = createSupabaseServerClient();
-    const todayStart = startOfDay(new Date()).toISOString();
-    const todayEnd = endOfDay(new Date()).toISOString();
+    const todayStart = startOfToday().toISOString();
+    const todayEnd = endOfToday().toISOString();
 
     let invoicesQuery = supabase
       .from('FACTURACION_SUNAT')
@@ -23,12 +23,18 @@ export async function getDashboardStats(tienda_id?: number) {
             .eq('id', tienda_id)
             .single();
             
-        if (branchError || !branch?.serie_prefijo) {
-            invoicesQuery = invoicesQuery.ilike('serie_correlativo', '____%');
-        } else {
+        if (branchError) {
+             console.error(`Error fetching branch prefix for tienda_id ${tienda_id}:`, branchError);
+        }
+
+        if (branch?.serie_prefijo) {
             const prefix = branch.serie_prefijo;
             const orFilter = `serie_correlativo.ilike.F${prefix}%,serie_correlativo.ilike.B${prefix}%,serie_correlativo.ilike.FF${prefix}%,serie_correlativo.ilike.BB${prefix}%`;
             invoicesQuery = invoicesQuery.or(orFilter);
+        } else {
+             // Si hay un branchError o no hay prefijo, la consulta debe devolver 0 resultados para esa tienda.
+             // Aplicamos un filtro imposible para evitar que traiga datos de otras tiendas.
+             invoicesQuery = invoicesQuery.eq('id', -1);
         }
     }
 
@@ -39,9 +45,7 @@ export async function getDashboardStats(tienda_id?: number) {
       throw new Error(`Error al obtener comprobantes: ${invoicesError.message}`);
     }
     
-    const dailyInvoicesCount = allInvoices.length;
-
-    if (allInvoices.length === 0) {
+    if (!allInvoices || allInvoices.length === 0) {
       return { 
         data: {
           dailyInvoicesCount: 0,
@@ -51,9 +55,11 @@ export async function getDashboardStats(tienda_id?: number) {
         }
       };
     }
+    
+    const dailyInvoicesCount = allInvoices.length;
 
     const saleInvoiceSerials = allInvoices
-      .filter(inv => inv.tipo_comprobante !== '07')
+      .filter(inv => inv.tipo_comprobante === '01' || inv.tipo_comprobante === '03')
       .map(inv => inv.serie_correlativo);
       
     const creditNoteSerials = allInvoices
