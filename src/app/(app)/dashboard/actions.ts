@@ -1,4 +1,3 @@
-
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
@@ -27,10 +26,12 @@ export async function getDashboardStats(tienda_id?: number) {
             
         if (branchError || !branch?.serie_prefijo) {
              // Si hay un error o no se encuentra la tienda, usamos un prefijo imposible para no devolver datos.
-            invoicesQuery = invoicesQuery.or(`serie_correlativo.ilike.____%`);
+            invoicesQuery = invoicesQuery.ilike('serie_correlativo', '____%'); // Prefijo que no coincide con nada
         } else {
             const prefix = branch.serie_prefijo;
-            invoicesQuery = invoicesQuery.or(`serie_correlativo.ilike.F${prefix}%,serie_correlativo.ilike.B${prefix}%,serie_correlativo.ilike.FF${prefix}%,serie_correlativo.ilike.BB${prefix}%`);
+            // Construir el filtro OR para todas las series de esta sucursal
+            const orFilter = `serie_correlativo.ilike.F${prefix}%,serie_correlativo.ilike.B${prefix}%,serie_correlativo.ilike.FF${prefix}%,serie_correlativo.ilike.BB${prefix}%`;
+            invoicesQuery = invoicesQuery.or(orFilter);
         }
     }
 
