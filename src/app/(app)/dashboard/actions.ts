@@ -4,10 +4,8 @@
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
 import { formatInTimeZone } from 'date-fns-tz';
 
-// Definimos la zona horaria de Perú
 const TIME_ZONE = 'America/Lima';
 
-// Función para obtener el inicio y fin del día en la zona horaria de Perú
 const getPeruvianToday = () => {
     const now = new Date();
     const today = formatInTimeZone(now, TIME_ZONE, 'yyyy-MM-dd');
@@ -16,15 +14,19 @@ const getPeruvianToday = () => {
     return { start, end };
 };
 
-
 export async function getDashboardStats(tienda_id?: number) {
   try {
     const supabase = createSupabaseServerClient();
     const { start: todayStart, end: todayEnd } = getPeruvianToday();
 
-    let orFilter = '';
+    let query = supabase
+      .from('FACTURACION_SUNAT')
+      .select('id, serie_correlativo, tipo_comprobante, forma_pago, total')
+      .gte('fecha_emision', todayStart)
+      .lte('fecha_emision', todayEnd)
+      .not('serie_correlativo', 'is', null) // <-- LÍNEA CLAVE: IGNORAR REGISTROS INVÁLIDOS
+      .not('serie_correlativo', 'eq', '');   // <-- LÍNEA CLAVE: IGNORAR REGISTROS INVÁLIDOS
 
-    // Si se especifica una tienda (para Colaborador o Admin filtrando), construimos el filtro para ESA tienda
     if (tienda_id) {
         const { data: branch, error: branchError } = await supabase
             .from('empresas')
@@ -34,24 +36,12 @@ export async function getDashboardStats(tienda_id?: number) {
             
         if (branchError || !branch?.serie_prefijo) {
              console.error(`Error fetching branch prefix for tienda_id ${tienda_id}:`, branchError);
-             // Si no hay prefijo, la consulta no devolverá nada para esta tienda.
-             orFilter = 'serie_correlativo.eq.INVALID_SERIE'; 
+             query = query.or('serie_correlativo.eq.INVALID_SERIE'); 
         } else {
             const prefix = branch.serie_prefijo;
-            orFilter = `serie_correlativo.ilike.F${prefix}%,serie_correlativo.ilike.B${prefix}%,serie_correlativo.ilike.FF${prefix}%,serie_correlativo.ilike.BB${prefix}%`;
+            const orFilter = `serie_correlativo.ilike.F${prefix}%,serie_correlativo.ilike.B${prefix}%,serie_correlativo.ilike.FF${prefix}%,serie_correlativo.ilike.BB${prefix}%`;
+            query = query.or(orFilter);
         }
-    }
-    // Si no se pasa tienda_id (Admin viendo "Todas"), no se aplica filtro de serie, trayendo todo.
-
-    let query = supabase
-      .from('FACTURACION_SUNAT')
-      .select('id, serie_correlativo, tipo_comprobante, forma_pago, total')
-      .gte('fecha_emision', todayStart)
-      .lte('fecha_emision', todayEnd);
-
-    // Aplicar el filtro de serie SOLO si fue construido
-    if (orFilter) {
-        query = query.or(orFilter);
     }
     
     const { data: allInvoices, error: invoicesError } = await query;
