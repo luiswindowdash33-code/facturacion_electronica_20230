@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Download, FileText, CheckCircle, AlertCircle, AlertTriangle, Printer, Receipt, Loader2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { format } from 'date-fns';
+import { formatInTimeZone } from 'date-fns-tz';
 import { supabaseClient } from '@/lib/supabaseClient';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
@@ -115,9 +115,8 @@ export function RecentInvoices() {
   const formatDate = (dateString: string | null) => {
     if (!dateString) return 'N/A';
     try {
-      const date = new Date(dateString);
-      const userTimezoneOffset = date.getTimezoneOffset() * 60000;
-      return format(new Date(date.getTime() + userTimezoneOffset), 'dd/MM/yyyy');
+        const date = new Date(dateString);
+        return formatInTimeZone(date, 'America/Lima', 'dd/MM/yyyy');
     } catch (error) {
       return dateString.split('T')[0];
     }

@@ -3,27 +3,32 @@
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
 import { formatInTimeZone } from 'date-fns-tz';
+import { startOfDay, endOfDay } from 'date-fns';
 
 const TIME_ZONE = 'America/Lima';
 
-const getPeruvianToday = () => {
+const getPeruvianTodayRange = () => {
     const now = new Date();
-    const today = formatInTimeZone(now, TIME_ZONE, 'yyyy-MM-dd');
-    const start = `${today}T00:00:00.000Z`;
-    const end = `${today}T23:59:59.999Z`;
+    // Obtener la fecha en la zona horaria de Perú
+    const zonedNow = new Date(now.toLocaleString('en-US', { timeZone: TIME_ZONE }));
+    
+    // Obtener el inicio y fin del día en la zona horaria de Perú
+    const start = startOfDay(zonedNow);
+    const end = endOfDay(zonedNow);
+
     return { start, end };
 };
 
 export async function getDashboardStats(tienda_id?: number) {
   try {
     const supabase = createSupabaseServerClient();
-    const { start: todayStart, end: todayEnd } = getPeruvianToday();
-
+    const { start: todayStart, end: todayEnd } = getPeruvianTodayRange();
+    
     let query = supabase
       .from('FACTURACION_SUNAT')
       .select('id, serie_correlativo, tipo_comprobante, forma_pago, total')
-      .gte('fecha_emision', todayStart)
-      .lte('fecha_emision', todayEnd)
+      .gte('fecha_emision', todayStart.toISOString())
+      .lte('fecha_emision', todayEnd.toISOString())
       .not('serie_correlativo', 'is', null) 
       .not('serie_correlativo', 'eq', '');   
 
@@ -36,10 +41,8 @@ export async function getDashboardStats(tienda_id?: number) {
             
         if (branchError || !branch?.serie_prefijo) {
              console.error(`Error fetching branch prefix for tienda_id ${tienda_id}:`, branchError);
-             // Si no se encuentra el prefijo, forzamos a que la consulta no devuelva nada.
-             query = query.or('serie_correlativo.eq.INVALID_SERIE'); 
+             query = query.eq('serie_correlativo', 'INVALID_SERIE'); 
         } else {
-            // Si encontramos el prefijo, construimos el filtro correctamente.
             const prefix = branch.serie_prefijo;
             const orFilter = `serie_correlativo.ilike.F${prefix}%,serie_correlativo.ilike.B${prefix}%,serie_correlativo.ilike.FF${prefix}%,serie_correlativo.ilike.BB${prefix}%`;
             query = query.or(orFilter);

@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Search, Loader2, AlertTriangle, CalendarIcon, DollarSign, CreditCard, Smartphone, ChevronDown, FileMinus, FileText, ArrowUpRight, ArrowDownLeft, Store } from "lucide-react";
-import { format } from 'date-fns';
+import { format, formatInTimeZone } from 'date-fns-tz';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { getCashReportByDateRange } from './actions';
@@ -160,7 +160,7 @@ export default function CashReportPage() {
     const granTotal = netoEfectivo + otrosIngresos;
     const expectedInCash = balance + netoEfectivo;
 
-    const reportDate = format(new Date(), 'dd/MM/yyyy HH:mm');
+    const reportDate = formatInTimeZone(new Date(), 'America/Lima', 'dd/MM/yyyy HH:mm');
     const period = date?.from ? `${format(date.from, 'dd/MM/yyyy')} - ${format(date.to ?? date.from, 'dd/MM/yyyy')}` : 'N/A';
     const storeName = currentUser?.role === 'Administrador' ? activeBranchName : currentUser?.empresas?.name || 'Sin tienda';
 
@@ -230,8 +230,8 @@ export default function CashReportPage() {
             : (inv.tipo_comprobante === '07' ? 'Reembolso' : 'Sin pago');
         const emissionDate = new Date(inv.fecha_emision);
         return [
-            format(emissionDate, 'dd/MM/yyyy'),
-            format(emissionDate, 'HH:mm:ss'),
+            formatInTimeZone(emissionDate, 'America/Lima', 'dd/MM/yyyy'),
+            formatInTimeZone(emissionDate, 'America/Lima', 'HH:mm:ss'),
             inv.serie_correlativo,
             inv.cliente_nombre,
             `S/ ${inv.total.toFixed(2)}`,
@@ -266,9 +266,8 @@ export default function CashReportPage() {
   const formatDate = (dateString: string | null) => {
     if (!dateString) return 'N/A';
     try {
-      const date = new Date(dateString);
-      const userTimezoneOffset = date.getTimezoneOffset() * 60000;
-      return format(new Date(date.getTime() + userTimezoneOffset), 'dd/MM/yyyy HH:mm');
+        const date = new Date(dateString);
+        return formatInTimeZone(date, 'America/Lima', 'dd/MM/yyyy HH:mm');
     } catch (error) {
       return dateString;
     }

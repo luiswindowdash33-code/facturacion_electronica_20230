@@ -12,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Search, Loader2, AlertTriangle, Download, FileText, CheckCircle, AlertCircle, Printer, Receipt } from "lucide-react";
 import { findInvoices } from '../actions';
 import { useToast } from '@/hooks/use-toast';
-import { format } from 'date-fns';
+import { format, formatInTimeZone } from 'date-fns-tz';
 import { Badge } from '@/components/ui/badge';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
@@ -126,8 +126,7 @@ export default function ConsultasPage() {
     if (!dateString) return 'N/A';
     try {
       const date = new Date(dateString);
-      const userTimezoneOffset = date.getTimezoneOffset() * 60000;
-      return format(new Date(date.getTime() + userTimezoneOffset), 'dd/MM/yyyy');
+      return formatInTimeZone(date, 'America/Lima', 'dd/MM/yyyy');
     } catch (error) {
       return dateString.split('T')[0];
     }

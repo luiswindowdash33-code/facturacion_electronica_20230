@@ -13,7 +13,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Archive, PlusCircle, Search, Info, CalendarIcon, CheckCircle, Loader2, AlertTriangle, Printer, Receipt, FileText, Store, Code, MessageSquareWarning, ShieldCheck, FileWarning, AlertCircle as AlertCircleIcon } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn, numberToWords } from "@/lib/utils";
-import { format } from "date-fns";
+import { format, formatInTimeZone } from 'date-fns-tz';
 import { es } from "date-fns/locale";
 import { ClientForm } from "@/components/clients/client-form";
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
@@ -470,7 +470,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
 
     const fullSerie = `${seriePrefix}${serie}`;
-    const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
+    const formattedDate = date ? formatInTimeZone(date, 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX") : formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
     const currentCorrelative = String(correlative).padStart(8, '0');
     const documentNumber = `${fullSerie}-${currentCorrelative}`;
     
@@ -674,7 +674,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   <PopoverTrigger asChild>
                     <Button type="button" variant={"outline"} className={cn("w-full justify-start text-left font-normal",!date && "text-muted-foreground")} disabled={isLoading || processingStatus !== 'idle'}>
                       <CalendarIcon className="mr-2 h-4 w-4" />
-                      {date ? format(date, "dd/MM/yyyy") : <span>Seleccionar fecha</span>}
+                      {date ? format(date, "dd/MM/yyyy", { locale: es }) : <span>Seleccionar fecha</span>}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent>
