@@ -57,7 +57,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const [items, setItems] = useState<InvoiceItem[]>([]);
 
-  // Este estado representa los datos del cliente para la factura actual.
   const [currentClient, setCurrentClient] = useState<Partial<Client> & { ubigeo?: string | null }>({
     num_doc: '',
     name: '',
@@ -348,35 +347,31 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     if (processingStatus !== 'idle') handleFullReset();
 
     setIsSearchingClient(true);
-    let clientDataForModal: Partial<Client> = {};
+    
+    const { data: nextCode, error: codeError } = await getNextClientCode();
+    if(codeError) {
+        toast({ variant: 'destructive', title: 'Error', description: 'No se pudo generar un nuevo código de cliente.' });
+        setIsSearchingClient(false);
+        return;
+    }
 
-    if (currentClient.num_doc && !isGenericClient) {
-        const { data, error, source } = await findClientByDoc(currentClient.num_doc);
-        
-        clientDataForModal = {
-            num_doc: data?.num_doc || currentClient.num_doc,
+    const { num_doc } = currentClient;
+
+    if (num_doc && !isGenericClient) {
+        const { data, error, source } = await findClientByDoc(num_doc);
+        const clientDataForModal: Partial<Client> = {
+            num_doc: data?.num_doc || num_doc,
             name: data?.name || currentClient.name,
             address: data?.address || currentClient.address,
             ubigeo: data?.ubigeo || currentClient.ubigeo,
             id: data?.id,
-            code: data?.code
+            code: data?.code || nextCode || '',
         };
-
-        if (data && source === 'local') {
-             setCurrentClient(clientDataForModal);
-        }
+        setClientForModal(clientDataForModal);
+    } else {
+        setClientForModal({ code: nextCode || '' }); // Para un cliente nuevo sin DNI/RUC previo
     }
     
-    if (!clientDataForModal.code) {
-        const { data: nextCode, error } = await getNextClientCode();
-        if (error) {
-            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo generar un nuevo código de cliente.' });
-        } else {
-            clientDataForModal.code = nextCode || '';
-        }
-    }
-
-    setClientForModal(clientDataForModal);
     setIsClientModalOpen(true);
     setIsSearchingClient(false);
   };
@@ -672,7 +667,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/>
-                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                  <Input value={isLoadingCorrelativo ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
                 </div>
               </div>
             </CardContent>
@@ -707,11 +702,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   </div>
                    <div className="space-y-2">
                      <Label htmlFor="client-address">Dirección</Label>
-                    <Input id="client-address" value={currentClient.address || ''} onChange={(e) => setCurrentClient(p => ({...p, address: e.target.value}))} disabled={isLoading || processingStatus !== 'idle'} />
+                    <Input id="client-address" value={currentClient.address || ''} readOnly className="bg-muted/50" />
                   </div>
                    <div className="space-y-2">
                      <Label htmlFor="client-ubigeo">Ubigeo</Label>
-                    <Input id="client-ubigeo" value={currentClient.ubigeo || ''} onChange={(e) => setCurrentClient(p => ({...p, ubigeo: e.target.value}))} disabled={isLoading || processingStatus !== 'idle'}/>
+                    <Input id="client-ubigeo" value={currentClient.ubigeo || ''} readOnly className="bg-muted/50"/>
                   </div>
                </div>
                <Button type="button" variant="secondary" className="w-full" onClick={handleOpenClientModal} disabled={isLoading || isSearchingClient || processingStatus !== 'idle' || isGenericClient}>
