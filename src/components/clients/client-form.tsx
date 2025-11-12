@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DialogFooter } from "../ui/dialog";
 import type { Client } from '@/app/(app)/clients/page';
-import { findClientByDoc, getNextClientCode } from '@/app/(app)/clients/actions';
+import { getNextClientCode } from '@/app/(app)/clients/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Search } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
@@ -17,13 +17,6 @@ interface ClientFormProps {
     client?: Partial<Client> | null;
     onSave: (data: Partial<Client>) => void;
     onCancel: () => void;
-}
-
-interface UbigeoEntry {
-    departamento: string;
-    provincia: string;
-    distrito: string;
-    ubigeo: string;
 }
 
 export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
@@ -40,7 +33,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         ubigeo: '',
     });
 
-    // --- UBIGEO STATES ---
     const [selectedDepartment, setSelectedDepartment] = useState('');
     const [selectedProvince, setSelectedProvince] = useState('');
     const [selectedDistrict, setSelectedDistrict] = useState('');
@@ -56,12 +48,10 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         if (!selectedDepartment || !selectedProvince) return [];
         return ubigeoData.filter(item => item.departamento === selectedDepartment && item.provincia === selectedProvince).map(item => ({ distrito: item.distrito, ubigeo: item.ubigeo }));
     }, [selectedDepartment, selectedProvince]);
-    // --- END UBIGEO STATES ---
-
 
     useEffect(() => {
         const initializeForm = async () => {
-            if (client && client.id) { // Editing existing client
+            if (client && client.id) {
                 setFormData({
                     code: client.code || '',
                     num_doc: client.num_doc || '',
@@ -76,29 +66,32 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     const match = ubigeoData.find(u => u.ubigeo === client.ubigeo);
                     if (match) {
                         setSelectedDepartment(match.departamento);
-                        // We need to wait for department to set to derive provinces
                         setTimeout(() => setSelectedProvince(match.provincia), 0);
-                        // We need to wait for province to set to derive districts
                         setTimeout(() => setSelectedDistrict(match.distrito), 0);
                     }
                 }
 
-            } else { // Creating a new client
+            } else {
                 setIsLoadingCode(true);
-                const { data: nextCode, error } = await getNextClientCode();
-                if (error) {
-                    toast({ variant: 'destructive', title: 'Error de Código', description: error });
+                try {
+                    const { data: nextCode, error } = await getNextClientCode();
+                    if (error) {
+                        toast({ variant: 'destructive', title: 'Error de Código', description: error });
+                    }
+                    setFormData({
+                        code: client?.code || nextCode || '',
+                        num_doc: client?.num_doc || '',
+                        name: client?.name || '',
+                        email: client?.email || '',
+                        phone: client?.phone || '',
+                        address: client?.address || '',
+                        ubigeo: client?.ubigeo || '',
+                    });
+                } catch (e: any) {
+                     toast({ variant: 'destructive', title: 'Error de Código', description: `No se pudo generar el código de cliente: ${e.message}` });
+                } finally {
+                    setIsLoadingCode(false);
                 }
-                setFormData({
-                    code: client?.code || nextCode || '',
-                    num_doc: client?.num_doc || '',
-                    name: client?.name || '',
-                    email: client?.email || '',
-                    phone: client?.phone || '',
-                    address: client?.address || '',
-                    ubigeo: client?.ubigeo || '',
-                });
-                setIsLoadingCode(false);
             }
         };
         initializeForm();
@@ -150,7 +143,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         onSave(formData);
     };
 
-    // --- UBIGEO HANDLERS ---
     const handleDepartmentChange = (value: string) => {
         setSelectedDepartment(value);
         setSelectedProvince('');
@@ -169,7 +161,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
             setFormData(prev => ({ ...prev, ubigeo: match.ubigeo }));
         }
     };
-    // --- END UBIGEO HANDLERS ---
 
 
     return (
