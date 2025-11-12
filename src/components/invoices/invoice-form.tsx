@@ -667,7 +667,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/>
-                  <Input value={isLoadingCorrelativo ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
                 </div>
               </div>
             </CardContent>
@@ -691,7 +691,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="client-doc">{type === 'factura' ? 'RUC Cliente' : 'DNI/RUC'}</Label>
                     <Input id="client-doc" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} readOnly={isGenericClient} />
@@ -702,7 +702,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   </div>
                    <div className="space-y-2">
                      <Label htmlFor="client-address">Dirección</Label>
-                    <Input id="client-address" value={currentClient.address || ''} readOnly className="bg-muted/50" />
+                    <Input id="client-address" value={currentClient.address || ''} readOnly={false} onChange={(e) => setCurrentClient(p => ({...p, address: e.target.value}))} />
                   </div>
                    <div className="space-y-2">
                      <Label htmlFor="client-ubigeo">Ubigeo</Label>
