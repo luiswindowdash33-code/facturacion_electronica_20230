@@ -25,12 +25,13 @@ import { InvoiceDialog } from './invoice-dialog';
 import type { Product, ProductPackage } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/sucursales/page';
 import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/(app)/invoices/actions';
-import { findClientByDoc, createClient as createClientAction, getNextClientCode } from '@/app/(app)/clients/actions';
+import { findClientByDoc, createClient as createClientAction, getNextClientCode, updateClient } from '@/app/(app)/clients/actions';
 import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
 import { ProductSelectionModal } from './product-selection-modal';
 import { Checkbox } from '../ui/checkbox';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import type { Client } from '@/app/(app)/clients/page';
+import { queryRucDni } from '@/app/api/factiliza/actions';
 
 
 interface InvoiceFormProps {
@@ -66,10 +67,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const [clientForModal, setClientForModal] = useState<Partial<Client> | null>(null);
 
-
   const [isSearchingClient, setIsSearchingClient] = useState(false);
-  
-  const [isClient, setIsClient] = useState(false);
   
   const [serie, setSerie] = useState<string>('');
   const [correlative, setCorrelative] = useState<number | null>(null);
@@ -170,7 +168,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   useEffect(() => {
     const loadInitialData = async () => {
-        setIsClient(true);
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         if (storedUser) {
             try {
@@ -347,43 +344,37 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleOpenClientModal = async () => {
     if (processingStatus !== 'idle') handleFullReset();
 
-    setIsSearchingClient(true);
-    
-    const { data: nextCode, error: codeError } = await getNextClientCode();
-    if(codeError) {
-        toast({ variant: 'destructive', title: 'Error', description: 'No se pudo generar un nuevo código de cliente.' });
-        setIsSearchingClient(false);
-        return;
-    }
-
     const { num_doc } = currentClient;
 
     if (num_doc && !isGenericClient) {
+        setIsSearchingClient(true);
         const { data, error, source } = await findClientByDoc(num_doc);
         const clientDataForModal: Partial<Client> = {
+            id: data?.id,
+            code: data?.code,
             num_doc: data?.num_doc || num_doc,
             name: data?.name || currentClient.name,
             address: data?.address || currentClient.address,
             ubigeo: data?.ubigeo || currentClient.ubigeo,
-            id: data?.id,
-            code: data?.code || nextCode || '',
         };
         setClientForModal(clientDataForModal);
+        setIsSearchingClient(false);
     } else {
-        setClientForModal({ code: nextCode || '' }); // Para un cliente nuevo sin DNI/RUC previo
+        setClientForModal(null);
     }
     
     setIsClientModalOpen(true);
-    setIsSearchingClient(false);
   };
   
 
   const handleSaveClient = async (clientData: Partial<Client>) => {
-    const result = await createClientAction(clientData);
-    if(result.error) {
+    const isEditing = clientData.id;
+    const result = isEditing ? await updateClient(clientData.id!, clientData) : await createClientAction(clientData);
+
+    if (result.error) {
       toast({variant: 'destructive', title: 'Error', description: `No se pudo guardar el cliente: ${result.error}`})
     } else {
-      toast({title: 'Éxito', description: 'Cliente guardado correctamente.'})
+      toast({title: 'Éxito', description: `Cliente ${isEditing ? 'actualizado' : 'guardado'} correctamente.`})
       setIsClientModalOpen(false);
       setCurrentClient(prev => ({...prev, ...clientData}));
       setClientForModal(null);
@@ -668,7 +659,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/>
-                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
                 </div>
               </div>
             </CardContent>
@@ -707,8 +698,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   Buscar / Añadir Cliente
                 </Button>
                 {!isGenericClient && (
-                  <button type="button" onClick={handleOpenClientModal} className='w-full' disabled={areClientDetailsComplete}>
-                    <Alert variant={areClientDetailsComplete ? 'default' : 'destructive'} className={cn(!areClientDetailsComplete && "cursor-pointer hover:bg-destructive/10")}>
+                  <button type="button" onClick={handleOpenClientModal} className={cn('w-full', !areClientDetailsComplete ? 'cursor-pointer' : 'cursor-default')} disabled={areClientDetailsComplete}>
+                    <Alert variant={areClientDetailsComplete ? 'default' : 'destructive'} className={cn(!areClientDetailsComplete && "hover:bg-destructive/10")}>
                         {areClientDetailsComplete ? <CheckCircle className="h-4 w-4 text-green-500" /> : <AlertTriangle className="h-4 w-4" />}
                         <AlertTitle>{areClientDetailsComplete ? "Datos del Cliente Completos" : "Datos Incompletos"}</AlertTitle>
                         <AlertDescription>

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -12,9 +11,10 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, Search } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import ubigeoData from '@/lib/ubigeo-peru.json';
+import { queryRucDni } from '@/app/api/factiliza/actions';
 
 interface ClientFormProps {
-    client?: Client | null;
+    client?: Partial<Client> | null;
     onSave: (data: Partial<Client>) => void;
     onCancel: () => void;
 }
@@ -54,14 +54,14 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
 
     const districts = useMemo(() => {
         if (!selectedDepartment || !selectedProvince) return [];
-        return ubigeoData.filter(item => item.departamento === selectedDepartment && item.provincia === selectedProvince).map(item => item.distrito);
+        return ubigeoData.filter(item => item.departamento === selectedDepartment && item.provincia === selectedProvince).map(item => ({ distrito: item.distrito, ubigeo: item.ubigeo }));
     }, [selectedDepartment, selectedProvince]);
     // --- END UBIGEO STATES ---
 
 
     useEffect(() => {
         const initializeForm = async () => {
-            if (client) {
+            if (client && client.id) { // Editing existing client
                 setFormData({
                     code: client.code || '',
                     num_doc: client.num_doc || '',
@@ -76,25 +76,27 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     const match = ubigeoData.find(u => u.ubigeo === client.ubigeo);
                     if (match) {
                         setSelectedDepartment(match.departamento);
-                        setSelectedProvince(match.provincia);
-                        setSelectedDistrict(match.distrito);
+                        // We need to wait for department to set to derive provinces
+                        setTimeout(() => setSelectedProvince(match.provincia), 0);
+                        // We need to wait for province to set to derive districts
+                        setTimeout(() => setSelectedDistrict(match.distrito), 0);
                     }
                 }
 
-            } else {
+            } else { // Creating a new client
                 setIsLoadingCode(true);
                 const { data: nextCode, error } = await getNextClientCode();
                 if (error) {
                     toast({ variant: 'destructive', title: 'Error de Código', description: error });
                 }
                 setFormData({
-                    code: nextCode || '',
-                    num_doc: '',
-                    name: '',
-                    email: '',
-                    phone: '',
-                    address: '',
-                    ubigeo: '',
+                    code: client?.code || nextCode || '',
+                    num_doc: client?.num_doc || '',
+                    name: client?.name || '',
+                    email: client?.email || '',
+                    phone: client?.phone || '',
+                    address: client?.address || '',
+                    ubigeo: client?.ubigeo || '',
                 });
                 setIsLoadingCode(false);
             }
@@ -114,10 +116,10 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
             return;
         }
         setIsSearching(true);
-        const result = await findClientByDoc(formData.num_doc);
+        const result = await queryRucDni(formData.num_doc);
         
         if (result.error || !result.data) {
-            toast({ variant: 'destructive', title: 'Error en Búsqueda', description: result.error || 'No se encontró el cliente.' });
+            toast({ variant: 'destructive', title: 'Error en Búsqueda', description: result.error || 'No se encontró el documento.' });
         } else {
             const clientData = result.data;
             setFormData(prev => ({
@@ -130,21 +132,15 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 const match = ubigeoData.find(u => u.ubigeo === clientData.ubigeo);
                 if (match) {
                     setSelectedDepartment(match.departamento);
-                    setSelectedProvince(match.provincia);
-                    setSelectedDistrict(match.distrito);
+                    setTimeout(() => setSelectedProvince(match.provincia), 0);
+                    setTimeout(() => setSelectedDistrict(match.distrito), 0);
                 }
             } else {
                 setSelectedDepartment('');
                 setSelectedProvince('');
                 setSelectedDistrict('');
             }
-            let toastMessage = 'Cliente encontrado y datos cargados.';
-            if (result.source === 'api') {
-                toastMessage = 'Cliente encontrado vía API.';
-            } else if (result.source === 'local') {
-                toastMessage = 'Cliente encontrado en la base de datos local.';
-            }
-            toast({ title: 'Éxito', description: toastMessage });
+            toast({ title: 'Éxito', description: "Datos encontrados y cargados en el formulario." });
         }
         setIsSearching(false);
     };
@@ -167,10 +163,10 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         setFormData(prev => ({ ...prev, ubigeo: '' }));
     };
     const handleDistrictChange = (value: string) => {
-        setSelectedDistrict(value);
-        const match = ubigeoData.find(u => u.departamento === selectedDepartment && u.provincia === selectedProvince && u.distrito === value);
+        const match = districts.find(d => d.distrito === value);
         if (match) {
-            setFormData(prev => ({...prev, ubigeo: match.ubigeo}));
+            setSelectedDistrict(match.distrito);
+            setFormData(prev => ({ ...prev, ubigeo: match.ubigeo }));
         }
     };
     // --- END UBIGEO HANDLERS ---
@@ -227,7 +223,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                             <Select value={selectedDistrict} onValueChange={handleDistrictChange} disabled={!selectedProvince}>
                                 <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
                                 <SelectContent>
-                                    {districts.map(dist => <SelectItem key={dist} value={dist}>{dist}</SelectItem>)}
+                                    {districts.map(dist => <SelectItem key={dist.ubigeo} value={dist.distrito}>{dist.distrito}</SelectItem>)}
                                 </SelectContent>
                             </Select>
                         </div>

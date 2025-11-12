@@ -6,7 +6,6 @@ import 'dotenv/config'
 // It is safe to use environment variables here.
 
 export async function queryRucDni(docNumber: string) {
-    // Detectar si es RUC (11 dígitos) o DNI (8 dígitos)
     const isRuc = docNumber.length === 11;
     const isDni = docNumber.length === 8;
     
@@ -15,47 +14,32 @@ export async function queryRucDni(docNumber: string) {
     }
 
     const type = isRuc ? 'ruc' : 'dni';
-    const token = process.env.FACTILIZA_API_TOKEN;
-    if (!token) {
-        return { error: 'El token de API para Factiliza no está configurado en el servidor.', data: null };
-    }
-    
-    const url = `https://api.factiliza.com/v1/${type}/info/${docNumber}`;
+    const url = `https://api.apis.net.pe/v1/${type}?numero=${docNumber}`;
 
     try {
         const response = await fetch(url, {
             method: 'GET',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-            }
+            headers: { 'Content-Type': 'application/json' },
         });
 
         const responseData = await response.json();
 
-        if (!response.ok || responseData.success === false) {
-             const errorMessage = responseData.message || `Error ${response.status} al consultar a Factiliza.`;
-             if (response.status === 401) {
-                return { error: `Error de autenticación (401) con Factiliza. Verifique que su API Key sea correcta y esté activa.`, data: null };
-            }
-            throw new Error(errorMessage);
+        if (!response.ok || responseData.error) {
+             const errorMessage = responseData.message || responseData.error || `Error ${response.status} al consultar la API.`;
+             throw new Error(errorMessage);
         }
 
-        const resultData = responseData.data;
-
-        // Mapeamos los campos de la API a los campos que necesita el formulario.
-        // Se manejan las diferencias entre la respuesta de RUC y DNI.
         const normalizedData = {
-            name: isRuc ? resultData.nombre_o_razon_social : resultData.nombre_completo,
-            num_doc: resultData.numero || docNumber,
-            address: resultData.direccion_completa || resultData.direccion || '',
-            ubigeo: resultData.ubigeo_sunat || null,
+            name: isRuc ? responseData.nombre_o_razon_social : responseData.nombre_completo,
+            num_doc: responseData.numeroDocumento || docNumber,
+            address: responseData.direccion || '',
+            ubigeo: responseData.ubigeo || null,
         };
         
         return { data: normalizedData, error: null };
 
     } catch (error: any) {
-        console.error("Error en queryRucDni (Factiliza):", error);
-        return { error: `No se pudo conectar con el servicio de consulta de Factiliza: ${error.message}`, data: null };
+        console.error("Error en queryRucDni (apis.net.pe):", error);
+        return { error: `No se pudo conectar con el servicio de consulta: ${error.message}`, data: null };
     }
 }
