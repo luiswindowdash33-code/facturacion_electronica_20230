@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -24,7 +23,7 @@ import Image from 'next/image';
 import { TicketDialog } from './ticket-dialog';
 import { InvoiceDialog } from './invoice-dialog';
 import type { Product, ProductPackage } from '@/app/(app)/products/page';
-import type { Branch } from '@/app/(app)/empresas/page';
+import type { Branch } from '@/app/(app)/empresas/sucursales/page';
 import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/(app)/invoices/actions';
 import { findClientByDoc, createClient as createClientAction, getNextClientCode } from '@/app/(app)/clients/actions';
 import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
@@ -127,6 +126,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
   }, [total, totalPaid, items, selectedPayments]);
 
+  const areClientDetailsComplete = useMemo(() => {
+    return !!currentClient.num_doc && currentClient.num_doc !== '-' && !!currentClient.name && !!currentClient.address && !!currentClient.ubigeo;
+  }, [currentClient]);
 
   const fetchCorrelative = useCallback(async (user: any, branchId: string) => {
     setIsLoadingCorrelative(true);
@@ -177,7 +179,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
                 const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
                 if (error) throw new Error('No se pudieron cargar las tiendas.');
-                const branchesWithUbigeo = (branchesData || []).map(b => ({...b, ubigeo: b.ubigeo || null}));
+                const branchesWithUbigeo = (branchesData || []).map(b => ({...b, ubigeo: b.razon_social || null}));
                 setAllBranches(branchesWithUbigeo);
                 
             } catch (e) {
@@ -342,41 +344,43 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const handleItemChange = (id: string, field: keyof InvoiceItem, value: any) => setItems(prevItems => prevItems.map(item => item.id === id ? { ...item, [field]: value } : item));
   const handleItemDelete = (id: string) => setItems(prevItems => prevItems.filter(item => item.id !== id));
   
-  const handleSearchClient = async () => {
+  const handleOpenClientModal = async () => {
     if (processingStatus !== 'idle') handleFullReset();
-    if (!currentClient.num_doc) { toast({ variant: 'destructive', title: 'Error', description: 'Por favor, ingrese un número de documento.' }); return; }
-    
+
     setIsSearchingClient(true);
-    const { data, error, source } = await findClientByDoc(currentClient.num_doc);
-    
-    const updatedClientData: Partial<Client> = {
-        num_doc: data?.num_doc || currentClient.num_doc,
-        name: data?.name || '',
-        address: data?.address || '',
-        ubigeo: data?.ubigeo || ''
-    };
-    
-    if (error || !data) {
-        setClientForModal(updatedClientData);
-        toast({ variant: 'destructive', title: 'Cliente no encontrado', description: error || 'No se pudo encontrar al cliente.' });
-    } else {
-        updatedClientData.id = data.id;
-        updatedClientData.code = data.code;
-        setClientDocType(data.num_doc.length === 11 ? '6' : '1');
+    let clientDataForModal: Partial<Client> = {};
+
+    if (currentClient.num_doc && !isGenericClient) {
+        const { data, error, source } = await findClientByDoc(currentClient.num_doc);
         
-        let toastMessage = 'Cliente cargado con éxito.';
-        if(source === 'local') {
-          toastMessage = 'Cliente encontrado en la base de datos local.';
-        } else if (source === 'api') {
-          toastMessage = 'Cliente encontrado vía API.';
+        clientDataForModal = {
+            num_doc: data?.num_doc || currentClient.num_doc,
+            name: data?.name || currentClient.name,
+            address: data?.address || currentClient.address,
+            ubigeo: data?.ubigeo || currentClient.ubigeo,
+            id: data?.id,
+            code: data?.code
+        };
+
+        if (data && source === 'local') {
+             setCurrentClient(clientDataForModal);
         }
-        toast({ title: 'Éxito', description: toastMessage });
     }
     
-    setCurrentClient(updatedClientData);
-    setClientForModal(updatedClientData);
+    if (!clientDataForModal.code) {
+        const { data: nextCode, error } = await getNextClientCode();
+        if (error) {
+            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo generar un nuevo código de cliente.' });
+        } else {
+            clientDataForModal.code = nextCode || '';
+        }
+    }
+
+    setClientForModal(clientDataForModal);
+    setIsClientModalOpen(true);
     setIsSearchingClient(false);
   };
+  
 
   const handleSaveClient = async (clientData: Partial<Client>) => {
     const result = await createClientAction(clientData);
@@ -395,17 +399,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const isCurrentlySelected = prev.includes(methodId);
         
         if (isCurrentlySelected) {
-            // If it's the last one, do nothing.
             if (prev.length === 1) return prev;
-            // Otherwise, remove it.
             return prev.filter(m => m !== methodId);
         }
         
-        // If not selected, add it.
         return [...prev, methodId];
     });
 
-    // Also remove amount if deselected
     if (selectedPayments.includes(methodId) && selectedPayments.length > 1) {
         setPaymentAmounts(prev => {
             const newAmounts = { ...prev };
@@ -435,6 +435,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       toast({ variant: "destructive", title: "Validación SUNAT", description: "No se puede emitir a 'Cliente Varios' por un monto mayor a S/ 700.00. Debe identificar al cliente." });
       return;
     }
+    if (!isGenericClient && !areClientDetailsComplete) {
+       toast({ variant: "destructive", title: "Datos Incompletos", description: "Faltan datos del cliente. Por favor, complételos antes de emitir." });
+       return;
+    }
+
     setIsLoading(true);
 
     const sunatConfigResult = await getSunatConfig();
@@ -582,23 +587,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     handleSubmit(new Event('submit') as any);
   }
   
-  const handleOpenClientModal = async () => {
-    let clientDataForModal = { ...currentClient };
-
-    // Si no hay código, significa que es un cliente nuevo o no encontrado en la BD.
-    if (!clientDataForModal.code) {
-        const { data: nextCode, error } = await getNextClientCode();
-        if (error) {
-            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo generar un nuevo código de cliente.' });
-        } else {
-            clientDataForModal.code = nextCode || '';
-        }
-    }
-    
-    setClientForModal(clientDataForModal);
-    setIsClientModalOpen(true);
-  };
-
 
   const renderErrorDetails = () => {
     const details = confirmationData?.errorDetails;
@@ -684,7 +672,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/>
-                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
                 </div>
               </div>
             </CardContent>
@@ -707,32 +695,35 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                     )}
                 </div>
             </CardHeader>
-            <CardContent>
-              <div className="flex flex-col md:flex-row gap-4">
-                <div className="flex-1 space-y-2">
-                  <Label htmlFor="client-name">Razón Social / Nombre</Label>
-                  <Input id="client-name" value={currentClient.name || ''} onChange={(e) => setCurrentClient(p => ({...p, name: e.target.value}))} disabled={isLoading || processingStatus !== 'idle' || isGenericClient}/>
-                </div>
-                <div className="flex-1 space-y-2">
-                  <Label htmlFor="client-doc">{type === 'factura' ? 'RUC Cliente' : 'DNI Cliente'}</Label>
-                  <div className="flex gap-2">
-                    <Input id="client-doc" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isLoading || processingStatus !== 'idle' || isGenericClient}/>
-                    <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" disabled={isSearchingClient || isLoading || processingStatus !== 'idle' || isGenericClient}>
-                        {isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}
-                    </Button>
-                    <Button type="button" variant="outline" size="icon" onClick={handleOpenClientModal} disabled={isLoading || processingStatus !== 'idle' || isGenericClient}><PlusCircle className="h-4 w-4" /></Button>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="client-doc">{type === 'factura' ? 'RUC Cliente' : 'DNI/RUC'}</Label>
+                    <Input id="client-doc" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} readOnly={isGenericClient} />
                   </div>
-                </div>
-              </div>
-              {isGenericClient && total > 700 && (
-                <Alert variant="destructive" className="mt-4">
-                    <AlertCircleIcon className="h-4 w-4" />
-                    <AlertTitle>Advertencia</AlertTitle>
-                    <AlertDescription>
-                        Para ventas mayores a S/ 700.00, SUNAT requiere obligatoriamente la identificación del cliente.
-                    </AlertDescription>
-                </Alert>
-              )}
+                  <div className="space-y-2">
+                     <Label htmlFor="client-name">Razón Social / Nombre</Label>
+                    <Input id="client-name" value={currentClient.name || ''} readOnly className="bg-muted/50" />
+                  </div>
+                   <div className="space-y-2">
+                     <Label htmlFor="client-address">Dirección</Label>
+                    <Input id="client-address" value={currentClient.address || ''} onChange={(e) => setCurrentClient(p => ({...p, address: e.target.value}))} disabled={isLoading || processingStatus !== 'idle'} />
+                  </div>
+                   <div className="space-y-2">
+                     <Label htmlFor="client-ubigeo">Ubigeo</Label>
+                    <Input id="client-ubigeo" value={currentClient.ubigeo || ''} onChange={(e) => setCurrentClient(p => ({...p, ubigeo: e.target.value}))} disabled={isLoading || processingStatus !== 'idle'}/>
+                  </div>
+               </div>
+               <Button type="button" variant="secondary" className="w-full" onClick={handleOpenClientModal} disabled={isLoading || isSearchingClient || processingStatus !== 'idle' || isGenericClient}>
+                  {isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Search className="h-4 w-4 mr-2" />}
+                  Buscar / Añadir Cliente
+                </Button>
+                {!isGenericClient && (
+                    <div className={cn("p-2 text-sm font-medium rounded-md flex items-center gap-2 justify-center", areClientDetailsComplete ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800")}>
+                        {areClientDetailsComplete ? <CheckCircle className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
+                        {areClientDetailsComplete ? "Datos del Cliente Completos" : "Faltan datos del cliente"}
+                    </div>
+                )}
             </CardContent>
           </Card>
 
@@ -841,7 +832,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       </form>
 
       <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-[650px]">
           <DialogHeader><DialogTitle>Crear/Editar Cliente</DialogTitle></DialogHeader>
           <ClientForm 
             client={clientForModal} 
