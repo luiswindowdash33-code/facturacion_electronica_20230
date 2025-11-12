@@ -126,8 +126,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   }, [total, totalPaid, items, selectedPayments]);
 
   const areClientDetailsComplete = useMemo(() => {
-    return !!currentClient.num_doc && currentClient.num_doc !== '-' && !!currentClient.name && !!currentClient.address && !!currentClient.ubigeo;
-  }, [currentClient]);
+    if (isGenericClient) return true;
+    return !!currentClient.num_doc && !!currentClient.name && !!currentClient.address && !!currentClient.ubigeo;
+  }, [currentClient, isGenericClient]);
 
   const fetchCorrelative = useCallback(async (user: any, branchId: string) => {
     setIsLoadingCorrelative(true);
@@ -691,33 +692,30 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 </div>
             </CardHeader>
             <CardContent className="space-y-4">
-               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="client-doc">{type === 'factura' ? 'RUC Cliente' : 'DNI/RUC'}</Label>
-                    <Input id="client-doc" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} readOnly={isGenericClient} />
-                  </div>
-                  <div className="space-y-2">
-                     <Label htmlFor="client-name">Razón Social / Nombre</Label>
-                    <Input id="client-name" value={currentClient.name || ''} readOnly className="bg-muted/50" />
-                  </div>
-                   <div className="space-y-2">
-                     <Label htmlFor="client-address">Dirección</Label>
-                    <Input id="client-address" value={currentClient.address || ''} readOnly={false} onChange={(e) => setCurrentClient(p => ({...p, address: e.target.value}))} />
-                  </div>
-                   <div className="space-y-2">
-                     <Label htmlFor="client-ubigeo">Ubigeo</Label>
-                    <Input id="client-ubigeo" value={currentClient.ubigeo || ''} readOnly className="bg-muted/50"/>
-                  </div>
-               </div>
-               <Button type="button" variant="secondary" className="w-full" onClick={handleOpenClientModal} disabled={isLoading || isSearchingClient || processingStatus !== 'idle' || isGenericClient}>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="client-doc">{isGenericClient ? 'Documento' : (type === 'factura' ? 'RUC Cliente' : 'DNI/RUC')}</Label>
+                      <Input id="client-doc" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} readOnly={isGenericClient} />
+                    </div>
+                    <div className="space-y-2">
+                       <Label htmlFor="client-name">Razón Social / Nombre</Label>
+                      <Input id="client-name" value={currentClient.name || ''} readOnly className="bg-muted/50" />
+                    </div>
+                </div>
+                <Button type="button" variant="secondary" className="w-full" onClick={handleOpenClientModal} disabled={isLoading || isSearchingClient || processingStatus !== 'idle' || isGenericClient}>
                   {isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Search className="h-4 w-4 mr-2" />}
                   Buscar / Añadir Cliente
                 </Button>
                 {!isGenericClient && (
-                    <div className={cn("p-2 text-sm font-medium rounded-md flex items-center gap-2 justify-center", areClientDetailsComplete ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800")}>
-                        {areClientDetailsComplete ? <CheckCircle className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-                        {areClientDetailsComplete ? "Datos del Cliente Completos" : "Faltan datos del cliente"}
-                    </div>
+                  <button type="button" onClick={handleOpenClientModal} className='w-full' disabled={areClientDetailsComplete}>
+                    <Alert variant={areClientDetailsComplete ? 'default' : 'destructive'} className={cn(!areClientDetailsComplete && "cursor-pointer hover:bg-destructive/10")}>
+                        {areClientDetailsComplete ? <CheckCircle className="h-4 w-4 text-green-500" /> : <AlertTriangle className="h-4 w-4" />}
+                        <AlertTitle>{areClientDetailsComplete ? "Datos del Cliente Completos" : "Datos Incompletos"}</AlertTitle>
+                        <AlertDescription>
+                            {areClientDetailsComplete ? "El cliente está correctamente identificado." : "Faltan datos del cliente. Haga clic aquí para completarlos."}
+                        </AlertDescription>
+                    </Alert>
+                  </button>
                 )}
             </CardContent>
           </Card>
