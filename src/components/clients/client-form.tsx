@@ -51,7 +51,8 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
 
     useEffect(() => {
         const initializeForm = async () => {
-            if (client && client.id) {
+            // Si es un cliente existente, llenamos el formulario.
+            if (client) {
                 setFormData({
                     code: client.code || '',
                     num_doc: client.num_doc || '',
@@ -66,29 +67,25 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     const match = ubigeoData.find(u => u.ubigeo === client.ubigeo);
                     if (match) {
                         setSelectedDepartment(match.departamento);
+                        // Usamos timeouts para asegurar que el estado se actualice secuencialmente y los selects dependientes se rendericen
                         setTimeout(() => setSelectedProvince(match.provincia), 0);
                         setTimeout(() => setSelectedDistrict(match.distrito), 0);
                     }
                 }
-
+            // Si es un cliente nuevo, generamos el código.
             } else {
                 setIsLoadingCode(true);
                 try {
                     const { data: nextCode, error } = await getNextClientCode();
                     if (error) {
                         toast({ variant: 'destructive', title: 'Error de Código', description: error });
+                        setFormData(prev => ({ ...prev, code: 'ERROR' }));
+                    } else {
+                        setFormData(prev => ({...prev, code: nextCode || ''}));
                     }
-                    setFormData({
-                        code: client?.code || nextCode || '',
-                        num_doc: client?.num_doc || '',
-                        name: client?.name || '',
-                        email: client?.email || '',
-                        phone: client?.phone || '',
-                        address: client?.address || '',
-                        ubigeo: client?.ubigeo || '',
-                    });
                 } catch (e: any) {
                      toast({ variant: 'destructive', title: 'Error de Código', description: `No se pudo generar el código de cliente: ${e.message}` });
+                     setFormData(prev => ({ ...prev, code: 'ERROR' }));
                 } finally {
                     setIsLoadingCode(false);
                 }
