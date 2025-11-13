@@ -24,7 +24,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
     const [isSearching, setIsSearching] = useState(false);
-    const [isLoadingCode, setIsLoadingCode] = useState(true); // Empieza en true
+    const [isLoadingCode, setIsLoadingCode] = useState(!client); 
     const [formData, setFormData] = useState({
         code: '',
         num_doc: '',
@@ -38,15 +38,15 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         distrito: '',
     });
 
-    const departamentos = useMemo(() => [...new Set(ubigeoData.map(item => item.departamento))], []);
+    const departamentos = useMemo(() => [...new Set(ubigeoData.map(item => item.departamento))].sort(), []);
     const [provincias, setProvincias] = useState<string[]>([]);
     const [distritos, setDistritos] = useState<string[]>([]);
 
     const updateUbigeoFields = useCallback((ubigeo: string) => {
         const match = ubigeoData.find(u => u.ubigeo === ubigeo);
         if (match) {
-            const newProvincias = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento).map(u => u.provincia))];
-            const newDistritos = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento && u.provincia === match.provincia).map(u => u.distrito))];
+            const newProvincias = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento).map(u => u.provincia))].sort();
+            const newDistritos = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento && u.provincia === match.provincia).map(u => u.distrito))].sort();
             setProvincias(newProvincias);
             setDistritos(newDistritos);
             setFormData(prev => ({
@@ -80,28 +80,34 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
             } else {
                 // Modo creación
                 setIsLoadingCode(true);
-                const result = await getNextClientCode();
-                if (result.error) {
-                    toast({ variant: 'destructive', title: 'Error de Código', description: result.error });
+                try {
+                    const result = await getNextClientCode();
+                    if (result.error) {
+                        toast({ variant: 'destructive', title: 'Error de Código', description: result.error });
+                        setFormData(prev => ({ ...prev, code: 'ERROR' }));
+                    } else {
+                        setFormData(prev => ({ ...prev, code: result.data || '' }));
+                    }
+                } catch(e: any) {
+                    toast({ variant: 'destructive', title: 'Error Inesperado', description: `No se pudo generar el código: ${e.message}` });
                     setFormData(prev => ({ ...prev, code: 'ERROR' }));
-                } else {
-                    setFormData(prev => ({ ...prev, code: result.data || '' }));
+                } finally {
+                    setIsLoadingCode(false);
                 }
-                setIsLoadingCode(false);
             }
         };
         initializeForm();
     }, [client, toast, updateUbigeoFields]);
 
     const handleDepartamentoChange = (value: string) => {
-        const newProvincias = [...new Set(ubigeoData.filter(u => u.departamento === value).map(u => u.provincia))];
+        const newProvincias = [...new Set(ubigeoData.filter(u => u.departamento === value).map(u => u.provincia))].sort();
         setProvincias(newProvincias);
         setDistritos([]);
         setFormData(prev => ({ ...prev, departamento: value, provincia: '', distrito: '', ubigeo: '' }));
     };
 
     const handleProvinciaChange = (value: string) => {
-        const newDistritos = [...new Set(ubigeoData.filter(u => u.departamento === formData.departamento && u.provincia === value).map(u => u.distrito))];
+        const newDistritos = [...new Set(ubigeoData.filter(u => u.departamento === formData.departamento && u.provincia === value).map(u => u.distrito))].sort();
         setDistritos(newDistritos);
         setFormData(prev => ({ ...prev, provincia: value, distrito: '', ubigeo: '' }));
     };
@@ -163,7 +169,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 <div className="space-y-2">
                     <Label htmlFor="code">Código</Label>
                     <div className="relative">
-                        <Input id="code" value={isLoadingCode ? 'Cargando...' : formData.code} readOnly className="bg-muted/50 font-mono" />
+                        <Input id="code" value={isLoadingCode ? 'Armando...' : formData.code} readOnly className="bg-muted/50 font-mono" />
                          {isLoadingCode && <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin" />}
                     </div>
                 </div>

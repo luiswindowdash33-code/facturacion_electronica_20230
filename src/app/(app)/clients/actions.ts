@@ -27,33 +27,32 @@ export async function getClients() {
 export async function getNextClientCode() {
     const supabase = createSupabaseServerClient(true);
     try {
-        const { data, error } = await supabase
+        // 1. Obtener todos los códigos de cliente.
+        const { data: allClients, error: fetchError } = await supabase
             .from('clients')
-            .select('code')
-            .order('id', { ascending: false })
-            .limit(1)
-            .single();
+            .select('code');
 
-        if (error && error.code !== 'PGRST116') { // PGRST116: no rows found
-             throw new Error(`Error de base de datos: ${error.message}`);
+        if (fetchError) {
+            throw new Error(`Error de base de datos: ${fetchError.message}`);
         }
 
-        if (!data) {
-            // No hay clientes, empezar desde el primero.
+        if (!allClients || allClients.length === 0) {
+            // Si no hay clientes, empezamos desde el primero.
             return { data: 'CL001', error: null };
         }
 
-        const lastCode = data.code;
-        const lastNumberMatch = lastCode.match(/\d+$/);
-        
-        if (!lastNumberMatch) {
-            // Si el último código no tiene un número, no podemos generar el siguiente.
-            // Esto es un caso de error de datos que debería ser manejado.
-            // Por ahora, como fallback, empezamos de 1.
-            return { data: 'CL001', error: null };
-        }
+        // 2. Extraer los números de los códigos que coinciden con el patrón "CL" seguido de dígitos.
+        const codeNumbers = allClients
+            .map(client => {
+                const match = client.code.match(/^CL(\d+)$/);
+                return match ? parseInt(match[1], 10) : 0;
+            })
+            .filter(num => num > 0);
 
-        const lastNumber = parseInt(lastNumberMatch[0], 10);
+        // 3. Encontrar el número más alto.
+        const lastNumber = codeNumbers.length > 0 ? Math.max(...codeNumbers) : 0;
+
+        // 4. Generar el siguiente código.
         const nextNumber = lastNumber + 1;
         const nextCode = `CL${String(nextNumber).padStart(3, '0')}`;
         
