@@ -25,8 +25,8 @@ import { TicketDialog } from './ticket-dialog';
 import { InvoiceDialog } from './invoice-dialog';
 import type { Product, ProductPackage } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/sucursales/page';
-import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, findClientByDoc } from '@/app/(app)/invoices/actions';
-import { createClient as createClientAction, getNextClientCode, updateClient, queryRucDni } from '@/app/(app)/clients/actions';
+import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/(app)/invoices/actions';
+import { createClient as createClientAction, getNextClientCode, updateClient, queryRucDni, findClientByDoc } from '@/app/(app)/clients/actions';
 import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
 import { ProductSelectionModal } from './product-selection-modal';
 import { Checkbox } from '../ui/checkbox';
@@ -384,16 +384,40 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
 
   const handleSaveClient = async (clientData: Partial<Client>) => {
-    const isEditing = clientData.id;
-    const result = isEditing ? await updateClient(clientData.id!, clientData) : await createClientAction(clientData);
+    if (!clientData.num_doc) {
+        toast({variant: 'destructive', title: 'Error', description: 'El número de documento es requerido.'});
+        return;
+    }
 
-    if (result.error) {
-      toast({variant: 'destructive', title: 'Error', description: `No se pudo guardar el cliente: ${result.error}`})
+    const existingClientResult = await findClientByDoc(clientData.num_doc);
+    let result;
+
+    if (existingClientResult.data?.id) {
+        // Cliente existe, actualizar
+        result = await updateClient(existingClientResult.data.id, clientData);
+         if (result.error) {
+            toast({variant: 'destructive', title: 'Error al Actualizar', description: `No se pudo actualizar el cliente: ${result.error}`})
+        } else {
+            toast({title: 'Éxito', description: `Cliente actualizado correctamente.`})
+            setIsClientModalOpen(false);
+            setCurrentClient(prev => ({...prev, ...clientData, id: existingClientResult.data.id }));
+            setClientForModal(null);
+        }
     } else {
-      toast({title: 'Éxito', description: `Cliente ${isEditing ? 'actualizado' : 'guardado'} correctamente.`})
-      setIsClientModalOpen(false);
-      setCurrentClient(prev => ({...prev, ...clientData}));
-      setClientForModal(null);
+        // Cliente no existe, crear
+        result = await createClientAction(clientData);
+        if (result.error) {
+            toast({variant: 'destructive', title: 'Error al Crear', description: `No se pudo guardar el cliente: ${result.error}`})
+        } else {
+            toast({title: 'Éxito', description: `Cliente creado y guardado correctamente.`})
+            setIsClientModalOpen(false);
+            // Volvemos a buscar para tener el ID y datos completos
+            const newClient = await findClientByDoc(clientData.num_doc);
+            if (newClient.data) {
+                setCurrentClient(newClient.data);
+            }
+            setClientForModal(null);
+        }
     }
   }
   
@@ -698,17 +722,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                     )}
                 </div>
             </CardHeader>
-            <CardContent className="space-y-4">
-                 <div className="flex items-end gap-2">
-                    <div className="space-y-2 flex-1">
-                      <Label htmlFor="client-doc">{isGenericClient ? 'Documento' : (type === 'factura' ? 'RUC Cliente' : 'DNI/RUC')}</Label>
-                      <Input id="client-doc" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} readOnly={isGenericClient} />
+             <CardContent className="space-y-4">
+                 <div className="flex flex-col sm:flex-row items-end gap-2">
+                    <div className="space-y-2 flex-grow w-full sm:w-auto">
+                        <Label htmlFor="client-doc">{isGenericClient ? 'Documento' : (type === 'factura' ? 'RUC Cliente' : 'DNI/RUC')}</Label>
+                        <Input id="client-doc" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} readOnly={isGenericClient} />
                     </div>
-                    <div className="space-y-2 flex-1">
+                    <div className="space-y-2 flex-grow w-full sm:w-auto">
                        <Label htmlFor="client-name">Razón Social / Nombre</Label>
                        <Input id="client-name" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-1" />
                     </div>
-                    <Button type="button" variant="secondary" onClick={handleOpenClientModal} disabled={isLoading || isSearchingClient || processingStatus !== 'idle' || isGenericClient} className="h-10">
+                    <Button type="button" variant="secondary" onClick={handleOpenClientModal} disabled={isLoading || isSearchingClient || processingStatus !== 'idle' || isGenericClient} className="h-10 w-full sm:w-auto flex-shrink-0">
                       {isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
                       <span className="hidden sm:inline ml-2">Buscar/Añadir</span>
                     </Button>
@@ -716,14 +740,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
                 {!isGenericClient && (
                   <div className="w-full">
-                    <div className={cn("p-4 rounded-md border text-sm", areClientDetailsComplete ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800')}>
+                     <div className={cn("p-3 rounded-md border text-sm", areClientDetailsComplete ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800')}>
                         <div className="flex items-center gap-2 font-bold">
                             {areClientDetailsComplete ? <CheckCircle className="h-4 w-4 text-green-600" /> : <AlertCircleIcon className="h-4 w-4 text-red-600" />}
-                            <span>{areClientDetailsComplete ? "Datos del Cliente Completos" : "Datos Incompletos"}</span>
+                            <span>{areClientDetailsComplete ? "Información de Cliente Completa" : "Datos Incompletos"}</span>
                         </div>
-                        <p className="text-xs pl-6 mt-1">
-                          {areClientDetailsComplete ? "El cliente está correctamente identificado." : "Faltan datos del cliente (Dirección/Ubigeo). Búsquelo o edítelo para completar."}
-                        </p>
+                        {!areClientDetailsComplete && (
+                           <p className="text-xs pl-6 mt-1">
+                            Faltan datos del cliente (Dirección/Ubigeo). Búsquelo o edítelo para completar la información.
+                          </p>
+                        )}
                     </div>
                   </div>
                 )}
