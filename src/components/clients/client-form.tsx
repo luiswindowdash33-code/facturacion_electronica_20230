@@ -25,6 +25,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const [isLoading, setIsLoading] = useState(false);
     const [isSearching, setIsSearching] = useState(false);
     const [isLoadingCode, setIsLoadingCode] = useState(!client);
+
     const [formData, setFormData] = useState({
         code: '',
         num_doc: '',
@@ -42,28 +43,12 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const [provincias, setProvincias] = useState<string[]>([]);
     const [distritos, setDistritos] = useState<string[]>([]);
 
-    const updateUbigeoFields = useCallback((ubigeo: string) => {
-        const match = ubigeoData.find(u => u.ubigeo === ubigeo);
-        if (match) {
-            const newProvincias = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento).map(u => u.provincia))].sort();
-            const newDistritos = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento && u.provincia === match.provincia).map(u => u.distrito))].sort();
-            setProvincias(newProvincias);
-            setDistritos(newDistritos);
-            setFormData(prev => ({
-                ...prev,
-                departamento: match.departamento,
-                provincia: match.provincia,
-                distrito: match.distrito,
-                ubigeo: ubigeo,
-            }));
-        }
-    }, []);
-
+    // Efecto para inicializar el formulario (crear o editar)
     useEffect(() => {
-        const initializeForm = async () => {
+        const initialize = async () => {
             if (client) {
-                // Modo edición: cargar datos existentes
-                const initialData = {
+                // Modo Edición
+                setFormData({
                     code: client.code || '',
                     num_doc: client.num_doc || '',
                     name: client.name || '',
@@ -71,17 +56,13 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     phone: client.phone || '',
                     address: client.address || '',
                     ubigeo: client.ubigeo || '',
-                    departamento: '', 
-                    provincia: '', 
+                    departamento: '',
+                    provincia: '',
                     distrito: '',
-                };
-                setFormData(initialData);
-                if (initialData.ubigeo) {
-                    updateUbigeoFields(initialData.ubigeo);
-                }
+                });
                 setIsLoadingCode(false);
             } else {
-                // Modo creación: generar nuevo código
+                // Modo Creación
                 setIsLoadingCode(true);
                 try {
                     const result = await getNextClientCode();
@@ -91,16 +72,35 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     } else {
                         setFormData(prev => ({ ...prev, code: result.data || '' }));
                     }
-                } catch(e: any) {
-                    toast({ variant: 'destructive', title: 'Error Inesperado', description: `No se pudo generar el código: ${e.message}` });
-                    setFormData(prev => ({ ...prev, code: 'ERROR' }));
                 } finally {
                     setIsLoadingCode(false);
                 }
             }
         };
-        initializeForm();
-    }, [client, toast, updateUbigeoFields]);
+        initialize();
+    }, [client, toast]);
+
+    // Efecto para actualizar los campos de ubicación cuando el 'ubigeo' cambia en el estado
+    useEffect(() => {
+        if (formData.ubigeo) {
+            const match = ubigeoData.find(u => u.ubigeo === formData.ubigeo);
+            if (match) {
+                const newProvincias = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento).map(u => u.provincia))].sort();
+                const newDistritos = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento && u.provincia === match.provincia).map(u => u.distrito))].sort();
+                
+                setProvincias(newProvincias);
+                setDistritos(newDistritos);
+
+                setFormData(prev => ({
+                    ...prev,
+                    departamento: match.departamento,
+                    provincia: match.provincia,
+                    distrito: match.distrito,
+                }));
+            }
+        }
+    }, [formData.ubigeo]);
+
 
     const handleDepartamentoChange = (value: string) => {
         const newProvincias = [...new Set(ubigeoData.filter(u => u.departamento === value).map(u => u.provincia))].sort();
@@ -136,9 +136,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     address: data.address || '',
                     ubigeo: data.ubigeo || '',
                 }));
-                if (data.ubigeo) {
-                    updateUbigeoFields(data.ubigeo);
-                }
                 toast({ title: 'Éxito', description: `Cliente encontrado en ${source === 'local' ? 'la base de datos local' : 'el servicio externo'}.` });
             } else {
                  toast({ variant: 'destructive', title: 'No Encontrado', description: 'El documento no se encontró en el servicio externo.' });
@@ -244,3 +241,4 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         </form>
     );
 }
+
