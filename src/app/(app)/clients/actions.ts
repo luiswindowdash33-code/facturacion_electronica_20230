@@ -3,7 +3,6 @@
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
-import { queryRucDni } from "@/app/api/factiliza/actions";
 
 export async function getClients() {
     const supabase = createSupabaseServerClient();
@@ -27,7 +26,6 @@ export async function getClients() {
 export async function getNextClientCode() {
     const supabase = createSupabaseServerClient();
     try {
-        // 1. Obtener todos los códigos de cliente.
         const { data: allClients, error: fetchError } = await supabase
             .from('clients')
             .select('code');
@@ -37,11 +35,9 @@ export async function getNextClientCode() {
         }
 
         if (!allClients || allClients.length === 0) {
-            // Si no hay clientes, empezamos desde el primero.
             return { data: 'CL001', error: null };
         }
 
-        // 2. Extraer los números de los códigos que coinciden con el patrón "CL" seguido de dígitos.
         const codeNumbers = allClients
             .map(client => {
                 const match = client.code.match(/^CL(\d+)$/);
@@ -49,10 +45,7 @@ export async function getNextClientCode() {
             })
             .filter(num => num > 0);
 
-        // 3. Encontrar el número más alto.
         const lastNumber = codeNumbers.length > 0 ? Math.max(...codeNumbers) : 0;
-
-        // 4. Generar el siguiente código.
         const nextNumber = lastNumber + 1;
         const nextCode = `CL${String(nextNumber).padStart(3, '0')}`;
         
@@ -135,7 +128,6 @@ export async function findClientByDoc(numDoc: string) {
     try {
         if (!numDoc) return { data: null, error: 'Se requiere un número de documento.' };
 
-        // 1. Buscar en la base de datos local.
         const { data: localData, error: localError } = await supabase
             .from('clients')
             .select('id, code, name, num_doc, address, ubigeo')
@@ -148,17 +140,10 @@ export async function findClientByDoc(numDoc: string) {
         }
 
         if (localData) {
-            return { data: { ...localData, ubigeo: localData.ubigeo || null }, error: null, source: 'local' };
+            return { data: localData, error: null, source: 'local' };
         }
         
-        // 2. Si no se encuentra, consultar la API externa (Factiliza)
-        const apiResult = await queryRucDni(numDoc);
-        if (apiResult.error || !apiResult.data) {
-             return { data: null, error: apiResult.error || 'No se encontró el documento en el servicio externo.' };
-        }
-
-        // 3. No intentamos guardar el cliente, solo devolvemos los datos
-        return { data: { ...apiResult.data, id: undefined, code: undefined }, error: null, source: 'api' };
+        return { data: null, error: 'Cliente no encontrado en la base de datos local.' };
 
     } catch (error: any) {
         console.error('Error en findClientByDoc:', error);

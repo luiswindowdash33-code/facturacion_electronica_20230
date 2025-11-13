@@ -12,6 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, Search } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import ubigeoData from '@/lib/ubigeo-peru.json';
+import { queryRucDni } from '@/app/api/factiliza/actions';
 
 interface ClientFormProps {
     client?: Partial<Client> | null;
@@ -42,7 +43,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const [provincias, setProvincias] = useState<string[]>([]);
     const [distritos, setDistritos] = useState<string[]>([]);
 
-    // Effect to initialize the form for creation or editing
     useEffect(() => {
         const initializeForm = async () => {
             if (client) {
@@ -55,7 +55,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     phone: client.phone || '',
                     address: client.address || '',
                     ubigeo: client.ubigeo || '',
-                    // Location fields will be populated by the other useEffect
                     departamento: '', 
                     provincia: '',
                     distrito: '',
@@ -80,7 +79,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         initializeForm();
     }, [client, toast]);
 
-    // Effect to sync dropdowns whenever formData.ubigeo changes
     useEffect(() => {
         if (formData.ubigeo) {
             const match = ubigeoData.find(u => u.ubigeo === formData.ubigeo);
@@ -91,7 +89,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 setProvincias(newProvincias);
                 setDistritos(newDistritos);
 
-                // Update UI state without overwriting if user is typing
                 setFormData(prev => ({
                     ...prev,
                     departamento: match.departamento,
@@ -127,9 +124,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         setIsSearching(true);
         try {
             const { data, error, source } = await findClientByDoc(formData.num_doc);
-            if (error) {
-                toast({ variant: 'destructive', title: 'Error', description: error });
-            }
             if (data) {
                 setFormData(prev => ({
                     ...prev,
@@ -137,9 +131,20 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     address: data.address || '',
                     ubigeo: data.ubigeo || '',
                 }));
-                toast({ title: 'Éxito', description: `Cliente encontrado en ${source === 'local' ? 'la base de datos local' : 'el servicio externo'}.` });
+                toast({ title: 'Éxito', description: `Cliente encontrado en la base de datos local.` });
             } else {
-                 toast({ variant: 'destructive', title: 'No Encontrado', description: 'El documento no se encontró en el servicio externo.' });
+                 const apiResult = await queryRucDni(formData.num_doc);
+                 if (apiResult.error || !apiResult.data) {
+                    toast({ variant: 'destructive', title: 'No Encontrado', description: apiResult.error || 'No se encontró el documento.' });
+                 } else {
+                    setFormData(prev => ({
+                        ...prev,
+                        name: apiResult.data.name || '',
+                        address: apiResult.data.address || '',
+                        ubigeo: apiResult.data.ubigeo || '',
+                    }));
+                    toast({ title: 'Éxito', description: `Cliente encontrado en el servicio externo.` });
+                 }
             }
         } catch (e: any) {
             toast({ variant: 'destructive', title: 'Error de Búsqueda', description: e.message });
@@ -156,7 +161,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
-        // Exclude UI-only fields for location helpers
         const { departamento, provincia, distrito, ...dataToSave } = formData;
         await onSave(dataToSave);
         setIsLoading(false);
