@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -24,8 +25,8 @@ import { TicketDialog } from './ticket-dialog';
 import { InvoiceDialog } from './invoice-dialog';
 import type { Product, ProductPackage } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/sucursales/page';
-import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, findClientByDoc, queryRucDni } from '@/app/(app)/invoices/actions';
-import { createClient as createClientAction, getNextClientCode, updateClient } from '@/app/(app)/clients/actions';
+import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, findClientByDoc } from '@/app/(app)/invoices/actions';
+import { createClient as createClientAction, getNextClientCode, updateClient, queryRucDni } from '@/app/(app)/clients/actions';
 import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
 import { ProductSelectionModal } from './product-selection-modal';
 import { Checkbox } from '../ui/checkbox';
@@ -698,32 +699,32 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 </div>
             </CardHeader>
             <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-                    <div className="space-y-2 md:col-span-1">
+                 <div className="flex items-end gap-2">
+                    <div className="space-y-2 flex-1">
                       <Label htmlFor="client-doc">{isGenericClient ? 'Documento' : (type === 'factura' ? 'RUC Cliente' : 'DNI/RUC')}</Label>
                       <Input id="client-doc" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} readOnly={isGenericClient} />
                     </div>
-                    <div className="space-y-2 md:col-span-2">
+                    <div className="space-y-2 flex-1">
                        <Label htmlFor="client-name">Razón Social / Nombre</Label>
-                      <div className="flex gap-2">
-                        <Input id="client-name" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-1" />
-                        <Button type="button" variant="secondary" onClick={handleOpenClientModal} disabled={isLoading || isSearchingClient || processingStatus !== 'idle' || isGenericClient}>
-                          {isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                          <span className="hidden sm:inline ml-2">Buscar/Añadir</span>
-                        </Button>
-                      </div>
+                       <Input id="client-name" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-1" />
                     </div>
+                    <Button type="button" variant="secondary" onClick={handleOpenClientModal} disabled={isLoading || isSearchingClient || processingStatus !== 'idle' || isGenericClient} className="h-10">
+                      {isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                      <span className="hidden sm:inline ml-2">Buscar/Añadir</span>
+                    </Button>
                 </div>
 
                 {!isGenericClient && (
                   <div className="w-full">
-                    <Alert variant={areClientDetailsComplete ? 'default' : 'destructive'} className={cn(areClientDetailsComplete ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800')}>
-                        {areClientDetailsComplete ? <CheckCircle className="h-4 w-4 text-green-600" /> : <AlertTriangle className="h-4 w-4 text-red-600" />}
-                        <AlertTitle className="font-bold">{areClientDetailsComplete ? "Datos del Cliente Completos" : "Datos Incompletos"}</AlertTitle>
-                        <AlertDescription className="text-xs">
-                            {areClientDetailsComplete ? "El cliente está correctamente identificado." : "Faltan datos del cliente (Dirección/Ubigeo). Búsquelo o edítelo para completar."}
-                        </AlertDescription>
-                    </Alert>
+                    <div className={cn("p-4 rounded-md border text-sm", areClientDetailsComplete ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800')}>
+                        <div className="flex items-center gap-2 font-bold">
+                            {areClientDetailsComplete ? <CheckCircle className="h-4 w-4 text-green-600" /> : <AlertCircleIcon className="h-4 w-4 text-red-600" />}
+                            <span>{areClientDetailsComplete ? "Datos del Cliente Completos" : "Datos Incompletos"}</span>
+                        </div>
+                        <p className="text-xs pl-6 mt-1">
+                          {areClientDetailsComplete ? "El cliente está correctamente identificado." : "Faltan datos del cliente (Dirección/Ubigeo). Búsquelo o edítelo para completar."}
+                        </p>
+                    </div>
                   </div>
                 )}
             </CardContent>
