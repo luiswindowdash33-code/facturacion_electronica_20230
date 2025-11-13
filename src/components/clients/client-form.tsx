@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -58,29 +59,31 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     }, []);
 
     useEffect(() => {
-        const initializeForm = async () => {
-            if (client) {
-                setFormData({
-                    code: client.code || '',
-                    num_doc: client.num_doc || '',
-                    name: client.name || '',
-                    email: client.email || '',
-                    phone: client.phone || '',
-                    address: client.address || '',
-                    ubigeo: client.ubigeo || '',
-                    departamento: '',
-                    provincia: '',
-                    distrito: '',
-                });
-                if (client.ubigeo) {
-                    updateUbigeoFields(client.ubigeo);
-                }
-            } else {
-                 setFormData({
-                    code: '', num_doc: '', name: '', email: '', phone: '', address: '',
-                    ubigeo: '', departamento: '', provincia: '', distrito: ''
-                });
-                setIsLoadingCode(true);
+        if (client) {
+            setFormData({
+                code: client.code || '',
+                num_doc: client.num_doc || '',
+                name: client.name || '',
+                email: client.email || '',
+                phone: client.phone || '',
+                address: client.address || '',
+                ubigeo: client.ubigeo || '',
+                departamento: '',
+                provincia: '',
+                distrito: '',
+            });
+            if (client.ubigeo) {
+                updateUbigeoFields(client.ubigeo);
+            }
+        } else {
+            // Lógica para nuevo cliente
+            setIsLoadingCode(true);
+            setFormData({
+                code: '', num_doc: '', name: '', email: '', phone: '', address: '',
+                ubigeo: '', departamento: '', provincia: '', distrito: ''
+            });
+
+            const fetchCode = async () => {
                 try {
                     const result = await getNextClientCode();
                      if (result.error) {
@@ -95,10 +98,10 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 } finally {
                     setIsLoadingCode(false);
                 }
-            }
-        };
-
-        initializeForm();
+            };
+            
+            fetchCode();
+        }
     }, [client, toast, updateUbigeoFields]);
 
     const handleDepartamentoChange = (value: string) => {
