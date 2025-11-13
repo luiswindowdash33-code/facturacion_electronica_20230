@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,15 +9,21 @@ import type { Client } from '@/app/(app)/clients/page';
 import { getNextClientCode } from '@/app/(app)/clients/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
+import { findClientByDoc } from '@/app/(app)/clients/actions';
+import { queryRucDni } from '@/app/api/factiliza/actions';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import ubigeoData from '@/lib/ubigeo-peru.json';
 
 interface ClientFormProps {
-    client?: Client | null;
+    client?: Partial<Client> | null;
     onSave: (data: Partial<Client>) => void;
     onCancel: () => void;
 }
 
 export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const { toast } = useToast();
+    const [isLoading, setIsLoading] = useState(false);
+    const [isSearching, setIsSearching] = useState(false);
     const [isLoadingCode, setIsLoadingCode] = useState(false);
     const [formData, setFormData] = useState({
         code: '',
@@ -26,41 +32,122 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         email: '',
         phone: '',
         address: '',
+        ubigeo: '',
+        departamento: '',
+        provincia: '',
+        distrito: '',
     });
 
+    const departamentos = useMemo(() => [...new Set(ubigeoData.map(item => item.departamento))], []);
+    const [provincias, setProvincias] = useState<string[]>([]);
+    const [distritos, setDistritos] = useState<string[]>([]);
+
+    const updateUbigeoFields = useCallback((ubigeo: string) => {
+        const match = ubigeoData.find(u => u.ubigeo === ubigeo);
+        if (match) {
+            setFormData(prev => ({
+                ...prev,
+                departamento: match.departamento,
+                provincia: match.provincia,
+                distrito: match.distrito,
+                ubigeo: ubigeo,
+            }));
+            setProvincias([...new Set(ubigeoData.filter(u => u.departamento === match.departamento).map(u => u.provincia))]);
+            setDistritos([...new Set(ubigeoData.filter(u => u.departamento === match.departamento && u.provincia === match.provincia).map(u => u.distrito))]);
+        }
+    }, []);
+
     useEffect(() => {
-        const initializeForm = async () => {
-            if (client) {
-                setFormData({
-                    code: client.code || '',
-                    num_doc: client.num_doc || '',
-                    name: client.name || '',
-                    email: client.email || '',
-                    phone: client.phone || '',
-                    address: client.address || '',
-                });
-            } else {
-                setIsLoadingCode(true);
-                try {
-                    const { data: nextCode, error } = await getNextClientCode();
-                    if (error) {
-                        toast({ variant: 'destructive', title: 'Error de Código', description: error });
+        if (client) {
+            setFormData({
+                code: client.code || '',
+                num_doc: client.num_doc || '',
+                name: client.name || '',
+                email: client.email || '',
+                phone: client.phone || '',
+                address: client.address || '',
+                ubigeo: client.ubigeo || '',
+                departamento: '',
+                provincia: '',
+                distrito: '',
+            });
+            if (client.ubigeo) {
+                updateUbigeoFields(client.ubigeo);
+            }
+        } else {
+            // Reset and fetch new code
+            setIsLoadingCode(true);
+            setFormData({
+                code: '', num_doc: '', name: '', email: '', phone: '', address: '',
+                ubigeo: '', departamento: '', provincia: '', distrito: ''
+            });
+
+            getNextClientCode()
+                .then(result => {
+                    if (result.error) {
+                        toast({ variant: 'destructive', title: 'Error de Código', description: result.error });
                         setFormData(prev => ({ ...prev, code: 'ERROR' }));
                     } else {
-                        setFormData(prev => ({...prev, code: nextCode || ''}));
+                        setFormData(prev => ({ ...prev, code: result.data || '' }));
                     }
-                } catch (e: any) {
-                     toast({ variant: 'destructive', title: 'Error de Código', description: `No se pudo generar el código de cliente: ${e.message}` });
-                     setFormData(prev => ({ ...prev, code: 'ERROR' }));
-                } finally {
+                })
+                .catch(e => {
+                    toast({ variant: 'destructive', title: 'Error de Código', description: `No se pudo generar el código de cliente: ${e.message}` });
+                    setFormData(prev => ({ ...prev, code: 'ERROR' }));
+                })
+                .finally(() => {
                     setIsLoadingCode(false);
-                }
+                });
+        }
+    }, [client, toast, updateUbigeoFields]);
+
+    const handleDepartamentoChange = (value: string) => {
+        const newProvincias = [...new Set(ubigeoData.filter(u => u.departamento === value).map(u => u.provincia))];
+        setProvincias(newProvincias);
+        setDistritos([]);
+        setFormData(prev => ({ ...prev, departamento: value, provincia: '', distrito: '', ubigeo: '' }));
+    };
+
+    const handleProvinciaChange = (value: string) => {
+        const newDistritos = [...new Set(ubigeoData.filter(u => u.departamento === formData.departamento && u.provincia === value).map(u => u.distrito))];
+        setDistritos(newDistritos);
+        setFormData(prev => ({ ...prev, provincia: value, distrito: '', ubigeo: '' }));
+    };
+
+    const handleDistritoChange = (value: string) => {
+        const match = ubigeoData.find(u => u.departamento === formData.departamento && u.provincia === formData.provincia && u.distrito === value);
+        setFormData(prev => ({ ...prev, distrito: value, ubigeo: match?.ubigeo || '' }));
+    };
+
+
+    const handleSearchDoc = async () => {
+        if (!formData.num_doc) return;
+        setIsSearching(true);
+        try {
+            const { data, error, source } = await findClientByDoc(formData.num_doc);
+            if (error && source !== 'api') {
+                toast({ variant: 'destructive', title: 'Error', description: error });
+                return;
             }
-        };
-        initializeForm();
-    }, [client, toast]);
-
-
+            if (data) {
+                setFormData(prev => ({
+                    ...prev,
+                    name: data.name || '',
+                    address: data.address || '',
+                    ubigeo: data.ubigeo || '',
+                }));
+                if (data.ubigeo) {
+                    updateUbigeoFields(data.ubigeo);
+                }
+                toast({ title: 'Éxito', description: `Cliente encontrado en ${source === 'local' ? 'la base de datos local' : 'el servicio externo'}.` });
+            }
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: 'Error de Búsqueda', description: e.message });
+        } finally {
+            setIsSearching(false);
+        }
+    };
+    
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { id, value } = e.target;
         setFormData(prev => ({ ...prev, [id]: value }));
@@ -68,12 +155,21 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        onSave(formData);
+        setIsLoading(true);
+        // Creamos una copia para no modificar el estado directamente
+        const dataToSave = { ...formData };
+        // Eliminamos los campos que no existen en la tabla 'clients'
+        delete (dataToSave as any).departamento;
+        delete (dataToSave as any).provincia;
+        delete (dataToSave as any).distrito;
+
+        onSave(dataToSave);
+        setIsLoading(false);
     };
 
     return (
         <form onSubmit={handleSubmit}>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3 py-4 max-h-[70vh] overflow-y-auto px-1">
                 <div className="space-y-2">
                     <Label htmlFor="code">Código</Label>
                     <div className="relative">
@@ -81,10 +177,16 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                          {isLoadingCode && <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin" />}
                     </div>
                 </div>
-                <div className="space-y-2">
+                 <div className="space-y-2">
                     <Label htmlFor="num_doc">Número de Documento</Label>
-                    <Input id="num_doc" value={formData.num_doc} onChange={handleChange} required />
+                    <div className="flex gap-2">
+                        <Input id="num_doc" value={formData.num_doc} onChange={handleChange} required />
+                         <Button type="button" size="icon" onClick={handleSearchDoc} disabled={isSearching}>
+                            {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}
+                        </Button>
+                    </div>
                 </div>
+
                 <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="name">Razón Social o Nombre</Label>
                     <Input id="name" value={formData.name} onChange={handleChange} required />
@@ -93,6 +195,39 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     <Label htmlFor="address">Dirección</Label>
                     <Input id="address" value={formData.address} onChange={handleChange} />
                 </div>
+
+                <div className="space-y-2">
+                    <Label htmlFor="departamento">Departamento</Label>
+                    <Select value={formData.departamento} onValueChange={handleDepartamentoChange}>
+                        <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                        <SelectContent>
+                            {departamentos.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="provincia">Provincia</Label>
+                    <Select value={formData.provincia} onValueChange={handleProvinciaChange} disabled={!formData.departamento}>
+                        <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                        <SelectContent>
+                            {provincias.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="distrito">Distrito</Label>
+                    <Select value={formData.distrito} onValueChange={handleDistritoChange} disabled={!formData.provincia}>
+                        <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                        <SelectContent>
+                             {distritos.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="ubigeo">Ubigeo</Label>
+                    <Input id="ubigeo" value={formData.ubigeo} readOnly className="bg-muted/50" />
+                </div>
+                
                 <div className="space-y-2">
                     <Label htmlFor="email">Correo Electrónico</Label>
                     <Input id="email" type="email" value={formData.email} onChange={handleChange} />
@@ -102,10 +237,15 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     <Input id="phone" value={formData.phone} onChange={handleChange} />
                 </div>
             </div>
-            <DialogFooter>
+            <DialogFooter className="pt-6">
                 <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>
-                <Button type="submit">Guardar</Button>
+                <Button type="submit" disabled={isLoading}>
+                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                    Guardar
+                </Button>
             </DialogFooter>
         </form>
     );
 }
+
+    
