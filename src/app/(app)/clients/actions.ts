@@ -143,10 +143,11 @@ export async function findClientByDoc(numDoc: string) {
             return { data: localData, error: null, source: 'local' };
         }
         
-        return { data: null, error: 'Cliente no encontrado en la base de datos local.' };
+        return { data: null, error: 'Cliente no encontrado en la base de datos local.', source: 'not_found' };
 
     } catch (error: any) {
         console.error('Error en findClientByDoc:', error);
-        return { data: null, error: `Error del servidor: ${error.message}` };
+        return { data: null, error: `Error del servidor: ${error.message}`, source: 'error' };
     }
 }
+

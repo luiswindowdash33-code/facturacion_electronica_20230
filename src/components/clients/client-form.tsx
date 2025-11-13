@@ -76,7 +76,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     email: client.email || '',
                     phone: client.phone || '',
                     address: client.address || '',
-                    ubigeo: client.ubigeo || '',
+                    ubigeo: client.ubigeo ?? '',
                     departamento: '', 
                     provincia: '',
                     distrito: '',
@@ -129,8 +129,8 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         if (!formData.num_doc) return;
         setIsSearching(true);
         try {
-            const { data, error } = await findClientByDoc(formData.num_doc);
-            if (data && data.name) { // Ensure data is valid
+            const { data, error, source } = await findClientByDoc(formData.num_doc);
+            if (data && data.name) {
                 setFormData(prev => ({
                     ...prev,
                     name: data.name || '',
