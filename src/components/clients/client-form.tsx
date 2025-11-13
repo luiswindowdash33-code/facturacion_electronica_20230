@@ -1,16 +1,15 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DialogFooter } from "../ui/dialog";
 import type { Client } from '@/app/(app)/clients/page';
-import { getNextClientCode } from '@/app/(app)/clients/actions';
+import { getNextClientCode, findClientByDoc, queryRucDni } from '@/app/(app)/clients/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Search } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { findClientByDoc } from '@/app/(app)/clients/actions';
 import ubigeoData from '@/lib/ubigeo-peru.json';
 
 interface ClientFormProps {
@@ -48,7 +47,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     useEffect(() => {
         const initializeForm = async () => {
             if (client) {
-                setFormData({
+                const initialData = {
                     code: client.code || '',
                     num_doc: client.num_doc || '',
                     name: client.name || '',
@@ -56,7 +55,20 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     phone: client.phone || '',
                     address: client.address || '',
                     ubigeo: client.ubigeo || '',
-                });
+                };
+                setFormData(initialData);
+                
+                if (client.ubigeo) {
+                    const match = ubigeoData.find(item => item.ubigeo === client.ubigeo);
+                    if (match) {
+                        const uniqueProvinces = [...new Set(ubigeoData.filter(item => item.departamento === match.departamento).map(item => item.provincia))];
+                        const uniqueDistricts = [...new Set(ubigeoData.filter(item => item.departamento === match.departamento && item.provincia === match.provincia).map(item => item.distrito))];
+                        setProvinces(uniqueProvinces);
+                        setDistricts(uniqueDistricts);
+                        setSelectedLocation({ department: match.departamento, province: match.provincia, district: match.distrito });
+                    }
+                }
+
                 setIsLoadingCode(false);
             } else {
                 setIsLoadingCode(true);
@@ -75,7 +87,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         };
         initializeForm();
         
-        // Cargar departamentos al inicio
         const uniqueDepartments = [...new Set(ubigeoData.map(item => item.departamento))];
         setDepartments(uniqueDepartments);
 
@@ -86,18 +97,32 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         if (!formData.num_doc) return;
         setIsSearching(true);
         try {
-             const { data, error } = await findClientByDoc(formData.num_doc);
-             if (error || !data) {
-                toast({ variant: 'destructive', title: 'No Encontrado', description: error || 'No se encontró el cliente en la base de datos local.' });
-             } else {
+            // 1. Buscar en la base de datos local primero
+            const localResult = await findClientByDoc(formData.num_doc);
+
+            if (localResult.data && localResult.source === 'local') {
                 setFormData(prev => ({
                     ...prev,
-                    name: data.name || '',
-                    address: data.address || '',
-                    ubigeo: data.ubigeo || '',
+                    name: localResult.data.name || '',
+                    address: localResult.data.address || '',
+                    ubigeo: localResult.data.ubigeo || '',
                 }));
-                toast({ title: 'Éxito', description: `Cliente encontrado en la base de datos.` });
-             }
+                toast({ title: 'Cliente Encontrado', description: 'Se cargaron los datos desde la base de datos local.' });
+            } else {
+                // 2. Si no se encuentra, consultar la API externa
+                const apiResult = await queryRucDni(formData.num_doc);
+                if (apiResult.data) {
+                    setFormData(prev => ({
+                        ...prev,
+                        name: apiResult.data.name || '',
+                        address: apiResult.data.address || '',
+                        ubigeo: apiResult.data.ubigeo || '',
+                    }));
+                    toast({ title: 'Cliente Encontrado', description: 'Datos obtenidos desde el servicio externo.' });
+                } else {
+                    toast({ variant: 'destructive', title: 'No Encontrado', description: apiResult.error || 'No se encontró el cliente en la base de datos ni en el servicio externo.' });
+                }
+            }
         } catch (e: any) {
             toast({ variant: 'destructive', title: 'Error de Búsqueda', description: e.message });
         } finally {
@@ -139,7 +164,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 setFormData(prev => ({ ...prev, ubigeo: match.ubigeo }));
             }
         }
-    }, [selectedLocation.district]);
+    }, [selectedLocation.district, selectedLocation.department, selectedLocation.province]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
