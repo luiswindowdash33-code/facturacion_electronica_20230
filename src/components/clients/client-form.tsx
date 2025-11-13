@@ -169,7 +169,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 <div className="space-y-2">
                     <Label htmlFor="code">Código</Label>
                     <div className="relative">
-                        <Input id="code" value={isLoadingCode ? 'Armando...' : formData.code} readOnly className="bg-muted/50 font-mono" />
+                        <Input id="code" value={isLoadingCode ? 'Cargando...' : formData.code} readOnly className="bg-muted/50 font-mono" />
                          {isLoadingCode && <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin" />}
                     </div>
                 </div>
