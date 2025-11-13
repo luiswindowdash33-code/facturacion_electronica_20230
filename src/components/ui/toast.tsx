@@ -29,9 +29,10 @@ const toastVariants = cva(
   {
     variants: {
       variant: {
-        default: "border bg-background text-foreground border-green-500",
+        default:
+          "bg-green-50 border-green-200 text-green-800 dark:bg-green-900/30 dark:border-green-800 dark:text-green-300",
         destructive:
-          "destructive group border-destructive bg-destructive text-destructive-foreground",
+          "destructive group border-destructive/50 bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive-foreground [&>svg]:text-destructive dark:[&>svg]:text-destructive-foreground",
       },
     },
     defaultVariants: {
@@ -53,9 +54,9 @@ const Toast = React.forwardRef<
     >
       <div className="absolute left-4 top-1/2 -translate-y-1/2">
         {variant === 'destructive' ? (
-          <AlertCircle className="h-6 w-6 text-destructive-foreground" />
+          <AlertCircle className="h-6 w-6" />
         ) : (
-          <CheckCircle className="h-6 w-6 text-green-500" />
+          <CheckCircle className="h-6 w-6 text-green-600" />
         )}
       </div>
        <div className="pl-8">
