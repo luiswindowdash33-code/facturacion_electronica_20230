@@ -42,22 +42,26 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const departamentos = useMemo(() => [...new Set(ubigeoData.map(item => item.departamento))].sort(), []);
     const [provincias, setProvincias] = useState<string[]>([]);
     const [distritos, setDistritos] = useState<string[]>([]);
-
+    
     // Efecto #1: Se ejecuta UNA VEZ al montar para cargar datos iniciales.
     useEffect(() => {
         const initializeForm = async () => {
             if (client) {
-                // MODO EDICIÓN: Carga los datos del cliente, incluido el ubigeo.
-                setFormData(prev => ({
-                    ...prev,
+                // MODO EDICIÓN: Carga los datos del cliente.
+                // Esta es la corrección clave: se cargan los datos directamente.
+                setFormData({
                     code: client.code || '',
                     num_doc: client.num_doc || '',
                     name: client.name || '',
                     email: client.email || '',
                     phone: client.phone || '',
                     address: client.address || '',
-                    ubigeo: client.ubigeo || '',
-                }));
+                    ubigeo: client.ubigeo || '', // Carga el ubigeo desde el cliente.
+                    // Los desplegables se inicializan vacíos y se llenarán con el otro useEffect.
+                    departamento: '', 
+                    provincia: '',
+                    distrito: '',
+                });
                 setIsLoadingCode(false);
             } else {
                 // MODO CREACIÓN: Obtiene el siguiente código de cliente.
@@ -79,6 +83,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     }, [client, toast]);
 
     // Efecto #2: VIGILA el campo 'ubigeo' del estado. Si cambia, actualiza los desplegables.
+    // Este efecto se encarga de que la UI (desplegables) refleje el dato (ubigeo).
     useEffect(() => {
         const ubigeoCode = formData.ubigeo;
         if (ubigeoCode && ubigeoCode.length === 6) {
@@ -86,20 +91,20 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
             if (match) {
                 const newProvincias = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento).map(u => u.provincia))].sort();
                 const newDistritos = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento && u.provincia === match.provincia).map(u => u.distrito))].sort();
-
+                
                 setProvincias(newProvincias);
                 setDistritos(newDistritos);
 
-                // Actualiza los desplegables sin crear un bucle infinito
-                if (formData.departamento !== match.departamento || formData.provincia !== match.provincia || formData.distrito !== match.distrito) {
-                    setFormData(prev => ({
-                        ...prev,
-                        departamento: match.departamento,
-                        provincia: match.provincia,
-                        distrito: match.distrito,
-                    }));
-                }
+                setFormData(prev => ({
+                    ...prev,
+                    departamento: match.departamento,
+                    provincia: match.provincia,
+                    distrito: match.distrito,
+                }));
             }
+        } else {
+            // Si el ubigeo se borra o es inválido, resetea los desplegables.
+            setFormData(prev => ({...prev, departamento: '', provincia: '', distrito: ''}));
         }
     }, [formData.ubigeo]);
 
@@ -243,3 +248,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         </form>
     );
 }
+
+
+    
