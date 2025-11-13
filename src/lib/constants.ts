@@ -40,9 +40,9 @@ export const NAV_LINKS: NavLink[] = [
     label: 'Comprobantes', 
     icon: FileText,
     subLinks: [
-      { href: '/invoices/new-invoice', label: 'Crear Factura', icon: PlusCircle },
-      { href: '/invoices/new-receipt', label: 'Crear Boleta', icon: PlusCircle },
-      { href: '/invoices/new-credit-note', label: 'Crear Nota de Crédito', icon: FileMinus },
+      { href: '/invoices/new-invoice', label: 'Factura', icon: PlusCircle },
+      { href: '/invoices/new-receipt', label: 'Boleta', icon: PlusCircle },
+      { href: '/invoices/new-credit-note', label: 'Nota de Crédito', icon: FileMinus },
       { href: '/invoices/consultas', label: 'Consultas', icon: Search },
     ]
   },
