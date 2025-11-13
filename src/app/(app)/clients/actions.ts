@@ -34,14 +34,26 @@ export async function getNextClientCode() {
             .limit(1)
             .single();
 
-        if (error && error.code !== 'PGRST116') throw error; // No es un error si no hay filas
+        if (error && error.code !== 'PGRST116') { // PGRST116: no rows found
+             throw new Error(`Error de base de datos: ${error.message}`);
+        }
 
         if (!data) {
+            // No hay clientes, empezar desde el primero.
             return { data: 'CL001', error: null };
         }
 
         const lastCode = data.code;
-        const lastNumber = parseInt(lastCode.replace(/[^0-9]/g, ''), 10);
+        const lastNumberMatch = lastCode.match(/\d+$/);
+        
+        if (!lastNumberMatch) {
+            // Si el último código no tiene un número, no podemos generar el siguiente.
+            // Esto es un caso de error de datos que debería ser manejado.
+            // Por ahora, como fallback, empezamos de 1.
+            return { data: 'CL001', error: null };
+        }
+
+        const lastNumber = parseInt(lastNumberMatch[0], 10);
         const nextNumber = lastNumber + 1;
         const nextCode = `CL${String(nextNumber).padStart(3, '0')}`;
         
@@ -49,7 +61,7 @@ export async function getNextClientCode() {
 
     } catch (error: any) {
         console.error('Error fetching next client code:', error);
-        return { data: null, error: 'No se pudo generar el código de cliente.' };
+        return { data: null, error: `No se pudo generar el código de cliente: ${error.message}` };
     }
 }
 

@@ -11,7 +11,6 @@ import { getNextClientCode } from '@/app/(app)/clients/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Search } from 'lucide-react';
 import { findClientByDoc } from '@/app/(app)/clients/actions';
-import { queryRucDni } from '@/app/api/factiliza/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import ubigeoData from '@/lib/ubigeo-peru.json';
 
@@ -25,7 +24,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
     const [isSearching, setIsSearching] = useState(false);
-    const [isLoadingCode, setIsLoadingCode] = useState(false);
+    const [isLoadingCode, setIsLoadingCode] = useState(true); // Empieza en true
     const [formData, setFormData] = useState({
         code: '',
         num_doc: '',
@@ -46,6 +45,10 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const updateUbigeoFields = useCallback((ubigeo: string) => {
         const match = ubigeoData.find(u => u.ubigeo === ubigeo);
         if (match) {
+            const newProvincias = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento).map(u => u.provincia))];
+            const newDistritos = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento && u.provincia === match.provincia).map(u => u.distrito))];
+            setProvincias(newProvincias);
+            setDistritos(newDistritos);
             setFormData(prev => ({
                 ...prev,
                 departamento: match.departamento,
@@ -53,55 +56,41 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 distrito: match.distrito,
                 ubigeo: ubigeo,
             }));
-            setProvincias([...new Set(ubigeoData.filter(u => u.departamento === match.departamento).map(u => u.provincia))]);
-            setDistritos([...new Set(ubigeoData.filter(u => u.departamento === match.departamento && u.provincia === match.provincia).map(u => u.distrito))]);
         }
     }, []);
 
     useEffect(() => {
-        if (client) {
-            setFormData({
-                code: client.code || '',
-                num_doc: client.num_doc || '',
-                name: client.name || '',
-                email: client.email || '',
-                phone: client.phone || '',
-                address: client.address || '',
-                ubigeo: client.ubigeo || '',
-                departamento: '',
-                provincia: '',
-                distrito: '',
-            });
-            if (client.ubigeo) {
-                updateUbigeoFields(client.ubigeo);
-            }
-        } else {
-            // Lógica para nuevo cliente
-            setIsLoadingCode(true);
-            setFormData({
-                code: '', num_doc: '', name: '', email: '', phone: '', address: '',
-                ubigeo: '', departamento: '', provincia: '', distrito: ''
-            });
-
-            const fetchCode = async () => {
-                try {
-                    const result = await getNextClientCode();
-                     if (result.error) {
-                        toast({ variant: 'destructive', title: 'Error de Código', description: result.error });
-                        setFormData(prev => ({ ...prev, code: 'ERROR' }));
-                    } else {
-                        setFormData(prev => ({ ...prev, code: result.data || '' }));
-                    }
-                } catch (e: any) {
-                    toast({ variant: 'destructive', title: 'Error de Código', description: `No se pudo generar el código de cliente: ${e.message}` });
-                    setFormData(prev => ({ ...prev, code: 'ERROR' }));
-                } finally {
-                    setIsLoadingCode(false);
+        const initializeForm = async () => {
+            if (client) {
+                // Modo edición
+                setIsLoadingCode(false);
+                setFormData({
+                    code: client.code || '',
+                    num_doc: client.num_doc || '',
+                    name: client.name || '',
+                    email: client.email || '',
+                    phone: client.phone || '',
+                    address: client.address || '',
+                    ubigeo: client.ubigeo || '',
+                    departamento: '', provincia: '', distrito: '',
+                });
+                if (client.ubigeo) {
+                    updateUbigeoFields(client.ubigeo);
                 }
-            };
-            
-            fetchCode();
-        }
+            } else {
+                // Modo creación
+                setIsLoadingCode(true);
+                const result = await getNextClientCode();
+                if (result.error) {
+                    toast({ variant: 'destructive', title: 'Error de Código', description: result.error });
+                    setFormData(prev => ({ ...prev, code: 'ERROR' }));
+                } else {
+                    setFormData(prev => ({ ...prev, code: result.data || '' }));
+                }
+                setIsLoadingCode(false);
+            }
+        };
+        initializeForm();
     }, [client, toast, updateUbigeoFields]);
 
     const handleDepartamentoChange = (value: string) => {
@@ -159,9 +148,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
-        // Creamos una copia para no modificar el estado directamente
         const dataToSave = { ...formData };
-        // Eliminamos los campos que no existen en la tabla 'clients'
         delete (dataToSave as any).departamento;
         delete (dataToSave as any).provincia;
         delete (dataToSave as any).distrito;
@@ -242,7 +229,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
             </div>
             <DialogFooter className="pt-6">
                 <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>
-                <Button type="submit" disabled={isLoading}>
+                <Button type="submit" disabled={isLoading || isLoadingCode}>
                     {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
                     Guardar
                 </Button>
