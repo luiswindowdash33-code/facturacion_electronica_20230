@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,7 +9,8 @@ import type { Client } from '@/app/(app)/clients/page';
 import { getNextClientCode } from '@/app/(app)/clients/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Search } from 'lucide-react';
-import { queryRucDni } from '@/app/api/factiliza/actions';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { findClientByDoc } from '@/app/(app)/clients/actions';
 
 interface ClientFormProps {
     client?: Partial<Client> | null;
@@ -34,11 +34,9 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         ubigeo: '',
     });
 
-    // EFECTO ÚNICO: Carga los datos iniciales al abrir el formulario (para creación o edición).
     useEffect(() => {
         const initializeForm = async () => {
             if (client) {
-                // MODO EDICIÓN: Carga todos los datos del cliente, incluido el ubigeo.
                 setFormData({
                     code: client.code || '',
                     num_doc: client.num_doc || '',
@@ -50,7 +48,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 });
                 setIsLoadingCode(false);
             } else {
-                // MODO CREACIÓN: Obtiene el siguiente código de cliente.
                 setIsLoadingCode(true);
                 try {
                     const result = await getNextClientCode();
@@ -73,17 +70,17 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         if (!formData.num_doc) return;
         setIsSearching(true);
         try {
-             const apiResult = await queryRucDni(formData.num_doc);
-             if (apiResult.error || !apiResult.data) {
-                toast({ variant: 'destructive', title: 'No Encontrado', description: apiResult.error || 'No se encontró el documento.' });
+             const { data, error } = await findClientByDoc(formData.num_doc);
+             if (error || !data) {
+                toast({ variant: 'destructive', title: 'No Encontrado', description: error || 'No se encontró el cliente en la base de datos local.' });
              } else {
                 setFormData(prev => ({
                     ...prev,
-                    name: apiResult.data.name || '',
-                    address: apiResult.data.address || '',
-                    ubigeo: apiResult.data.ubigeo || '',
+                    name: data.name || '',
+                    address: data.address || '',
+                    ubigeo: data.ubigeo || '',
                 }));
-                toast({ title: 'Éxito', description: `Cliente encontrado en el servicio externo.` });
+                toast({ title: 'Éxito', description: `Cliente encontrado en la base de datos.` });
              }
         } catch (e: any) {
             toast({ variant: 'destructive', title: 'Error de Búsqueda', description: e.message });
@@ -133,6 +130,30 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     <Input id="address" value={formData.address} onChange={handleChange} />
                 </div>
 
+                <div className="grid grid-cols-3 gap-x-2 md:col-span-2">
+                    <div className="space-y-2">
+                        <Label htmlFor="departamento">Departamento</Label>
+                        <Select>
+                            <SelectTrigger id="departamento"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                            <SelectContent></SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="provincia">Provincia</Label>
+                        <Select>
+                            <SelectTrigger id="provincia"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                            <SelectContent></SelectContent>
+                        </Select>
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="distrito">Distrito</Label>
+                        <Select>
+                            <SelectTrigger id="distrito"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                            <SelectContent></SelectContent>
+                        </Select>
+                    </div>
+                </div>
+                
                 <div className="space-y-2">
                     <Label htmlFor="ubigeo">Ubigeo</Label>
                     <Input id="ubigeo" value={formData.ubigeo} onChange={handleChange} />
