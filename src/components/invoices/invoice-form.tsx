@@ -24,14 +24,13 @@ import { TicketDialog } from './ticket-dialog';
 import { InvoiceDialog } from './invoice-dialog';
 import type { Product, ProductPackage } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/sucursales/page';
-import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/(app)/invoices/actions';
-import { findClientByDoc, createClient as createClientAction, getNextClientCode, updateClient } from '@/app/(app)/clients/actions';
+import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, findClientByDoc, queryRucDni } from '@/app/(app)/invoices/actions';
+import { createClient as createClientAction, getNextClientCode, updateClient } from '@/app/(app)/clients/actions';
 import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
 import { ProductSelectionModal } from './product-selection-modal';
 import { Checkbox } from '../ui/checkbox';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import type { Client } from '@/app/(app)/clients/page';
-import { queryRucDni } from '@/app/api/factiliza/actions';
 
 
 interface InvoiceFormProps {
@@ -349,15 +348,31 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     if (num_doc && !isGenericClient) {
         setIsSearchingClient(true);
         const { data, error, source } = await findClientByDoc(num_doc);
-        const clientDataForModal: Partial<Client> = {
-            id: data?.id,
-            code: data?.code,
-            num_doc: data?.num_doc || num_doc,
-            name: data?.name || currentClient.name,
-            address: data?.address || currentClient.address,
-            ubigeo: data?.ubigeo || currentClient.ubigeo,
-        };
-        setClientForModal(clientDataForModal);
+        
+        if (source === 'local' && data) {
+             const clientDataForModal: Partial<Client> = {
+                id: data?.id,
+                code: data?.code,
+                num_doc: data?.num_doc || num_doc,
+                name: data?.name || currentClient.name,
+                address: data?.address || currentClient.address,
+                ubigeo: data?.ubigeo || currentClient.ubigeo,
+            };
+            setClientForModal(clientDataForModal);
+        } else {
+             const apiResult = await queryRucDni(num_doc);
+             if (apiResult.data) {
+                const clientDataForModal: Partial<Client> = {
+                    num_doc: apiResult.data.num_doc,
+                    name: apiResult.data.name,
+                    address: apiResult.data.address,
+                    ubigeo: apiResult.data.ubigeo,
+                };
+                setClientForModal(clientDataForModal);
+             } else {
+                setClientForModal({ num_doc }); // Pre-fill with the typed number
+             }
+        }
         setIsSearchingClient(false);
     } else {
         setClientForModal(null);
@@ -659,7 +674,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 <Label>Serie y Correlativo</Label>
                 <div className="flex gap-2">
                   <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/>
-                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
+                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
                 </div>
               </div>
             </CardContent>
@@ -683,30 +698,33 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 </div>
             </CardHeader>
             <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                    <div className="space-y-2 md:col-span-1">
                       <Label htmlFor="client-doc">{isGenericClient ? 'Documento' : (type === 'factura' ? 'RUC Cliente' : 'DNI/RUC')}</Label>
                       <Input id="client-doc" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} readOnly={isGenericClient} />
                     </div>
-                    <div className="space-y-2">
+                    <div className="space-y-2 md:col-span-2">
                        <Label htmlFor="client-name">Razón Social / Nombre</Label>
-                      <Input id="client-name" value={currentClient.name || ''} readOnly className="bg-muted/50" />
+                      <div className="flex gap-2">
+                        <Input id="client-name" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-1" />
+                        <Button type="button" variant="secondary" onClick={handleOpenClientModal} disabled={isLoading || isSearchingClient || processingStatus !== 'idle' || isGenericClient}>
+                          {isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                          <span className="hidden sm:inline ml-2">Buscar/Añadir</span>
+                        </Button>
+                      </div>
                     </div>
                 </div>
-                <Button type="button" variant="secondary" className="w-full" onClick={handleOpenClientModal} disabled={isLoading || isSearchingClient || processingStatus !== 'idle' || isGenericClient}>
-                  {isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Search className="h-4 w-4 mr-2" />}
-                  Buscar / Añadir Cliente
-                </Button>
+
                 {!isGenericClient && (
-                  <button type="button" onClick={handleOpenClientModal} className={cn('w-full', !areClientDetailsComplete ? 'cursor-pointer' : 'cursor-default')} disabled={areClientDetailsComplete}>
-                    <Alert variant={areClientDetailsComplete ? 'default' : 'destructive'} className={cn(!areClientDetailsComplete && "hover:bg-destructive/10")}>
-                        {areClientDetailsComplete ? <CheckCircle className="h-4 w-4 text-green-500" /> : <AlertTriangle className="h-4 w-4" />}
-                        <AlertTitle>{areClientDetailsComplete ? "Datos del Cliente Completos" : "Datos Incompletos"}</AlertTitle>
-                        <AlertDescription>
-                            {areClientDetailsComplete ? "El cliente está correctamente identificado." : "Faltan datos del cliente. Haga clic aquí para completarlos."}
+                  <div className="w-full">
+                    <Alert variant={areClientDetailsComplete ? 'default' : 'destructive'} className={cn(areClientDetailsComplete ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800')}>
+                        {areClientDetailsComplete ? <CheckCircle className="h-4 w-4 text-green-600" /> : <AlertTriangle className="h-4 w-4 text-red-600" />}
+                        <AlertTitle className="font-bold">{areClientDetailsComplete ? "Datos del Cliente Completos" : "Datos Incompletos"}</AlertTitle>
+                        <AlertDescription className="text-xs">
+                            {areClientDetailsComplete ? "El cliente está correctamente identificado." : "Faltan datos del cliente (Dirección/Ubigeo). Búsquelo o edítelo para completar."}
                         </AlertDescription>
                     </Alert>
-                  </button>
+                  </div>
                 )}
             </CardContent>
           </Card>
