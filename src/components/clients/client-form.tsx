@@ -1,16 +1,15 @@
 
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DialogFooter } from "../ui/dialog";
 import type { Client } from '@/app/(app)/clients/page';
-import { getNextClientCode } from '@/app/(app)/clients/actions';
+import { getNextClientCode, findClientByDoc } from '@/app/(app)/clients/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Search } from 'lucide-react';
-import { findClientByDoc } from '@/app/(app)/clients/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import ubigeoData from '@/lib/ubigeo-peru.json';
 
@@ -43,11 +42,11 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const [provincias, setProvincias] = useState<string[]>([]);
     const [distritos, setDistritos] = useState<string[]>([]);
 
-    // Efecto para inicializar el formulario (crear o editar)
+    // Effect to initialize the form for creation or editing
     useEffect(() => {
-        const initialize = async () => {
+        const initializeForm = async () => {
             if (client) {
-                // Modo Edición
+                // Edit mode
                 setFormData({
                     code: client.code || '',
                     num_doc: client.num_doc || '',
@@ -56,13 +55,14 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     phone: client.phone || '',
                     address: client.address || '',
                     ubigeo: client.ubigeo || '',
-                    departamento: '',
+                    // Location fields will be populated by the other useEffect
+                    departamento: '', 
                     provincia: '',
                     distrito: '',
                 });
                 setIsLoadingCode(false);
             } else {
-                // Modo Creación
+                // Create mode
                 setIsLoadingCode(true);
                 try {
                     const result = await getNextClientCode();
@@ -77,10 +77,10 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 }
             }
         };
-        initialize();
+        initializeForm();
     }, [client, toast]);
 
-    // Efecto para actualizar los campos de ubicación cuando el 'ubigeo' cambia en el estado
+    // Effect to sync dropdowns whenever formData.ubigeo changes
     useEffect(() => {
         if (formData.ubigeo) {
             const match = ubigeoData.find(u => u.ubigeo === formData.ubigeo);
@@ -91,6 +91,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 setProvincias(newProvincias);
                 setDistritos(newDistritos);
 
+                // Update UI state without overwriting if user is typing
                 setFormData(prev => ({
                     ...prev,
                     departamento: match.departamento,
@@ -155,7 +156,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
-        // Excluimos los campos de departamento/provincia/distrito que solo son para el UI
+        // Exclude UI-only fields for location helpers
         const { departamento, provincia, distrito, ...dataToSave } = formData;
         await onSave(dataToSave);
         setIsLoading(false);
@@ -241,4 +242,3 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         </form>
     );
 }
-
