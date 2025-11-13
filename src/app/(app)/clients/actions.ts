@@ -66,7 +66,7 @@ export async function getNextClientCode() {
 
 
 export async function createClient(clientData: any) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     try {
         const { error } = await supabase.rpc('create_client', {
             p_code: clientData.code,
@@ -94,7 +94,7 @@ export async function createClient(clientData: any) {
 }
 
 export async function updateClient(id: number, clientData: any) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     try {
         const { error } = await supabase.rpc('update_client', {
             p_id: id,
@@ -118,7 +118,7 @@ export async function updateClient(id: number, clientData: any) {
 }
 
 export async function deleteClient(id: number) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     try {
         const { error } = await supabase.rpc('delete_client', { p_id: id });
         if (error) throw error;

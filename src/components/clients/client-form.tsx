@@ -24,7 +24,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
     const [isSearching, setIsSearching] = useState(false);
-    const [isLoadingCode, setIsLoadingCode] = useState(!client); 
+    const [isLoadingCode, setIsLoadingCode] = useState(!client);
     const [formData, setFormData] = useState({
         code: '',
         num_doc: '',
@@ -62,8 +62,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     useEffect(() => {
         const initializeForm = async () => {
             if (client) {
-                // Modo edición
-                setIsLoadingCode(false);
+                // Modo edición: cargar datos existentes
                 setFormData({
                     code: client.code || '',
                     num_doc: client.num_doc || '',
@@ -77,8 +76,9 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 if (client.ubigeo) {
                     updateUbigeoFields(client.ubigeo);
                 }
+                setIsLoadingCode(false);
             } else {
-                // Modo creación
+                // Modo creación: generar nuevo código
                 setIsLoadingCode(true);
                 try {
                     const result = await getNextClientCode();
@@ -151,15 +151,12 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         setFormData(prev => ({ ...prev, [id]: value }));
     };
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
-        const dataToSave = { ...formData };
-        delete (dataToSave as any).departamento;
-        delete (dataToSave as any).provincia;
-        delete (dataToSave as any).distrito;
-
-        onSave(dataToSave);
+        // Excluimos los campos de departamento/provincia/distrito que solo son para el UI
+        const { departamento, provincia, distrito, ...dataToSave } = formData;
+        await onSave(dataToSave);
         setIsLoading(false);
     };
 
