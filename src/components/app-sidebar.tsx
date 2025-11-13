@@ -147,16 +147,15 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
             })}
         </SidebarMenu>
       </SidebarContent>
-      <SidebarFooter className='flex-col items-start gap-4'>
-          <Separator className="bg-sidebar-border/50" />
-            <div className="flex items-center justify-between w-full">
+      <SidebarFooter className='flex-col items-start gap-2'>
+          <Separator className="bg-sidebar-border/50 mb-2" />
+            <div className="flex items-center justify-between w-full p-2 rounded-md hover:bg-sidebar-accent">
             <div className='flex items-center gap-2'>
                 <Moon className="h-5 w-5"/>
                 <span>Dark Mode</span>
             </div>
             <Switch id="dark-mode-desktop" checked={isDarkMode} onCheckedChange={toggleTheme} />
           </div>
-          <Separator className="bg-sidebar-border/50"/>
         <button onClick={handleLogout} className="flex items-center gap-2 w-full p-2 rounded-md hover:bg-sidebar-accent">
           <LogOut className="h-5 w-5" />
           <span>Cerrar sesión</span>
