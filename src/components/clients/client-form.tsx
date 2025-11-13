@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,7 +8,7 @@ import { DialogFooter } from "../ui/dialog";
 import type { Client } from '@/app/(app)/clients/page';
 import { getNextClientCode } from '@/app/(app)/clients/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Search } from 'lucide-react';
 import { findClientByDoc } from '@/app/(app)/clients/actions';
 import { queryRucDni } from '@/app/api/factiliza/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
@@ -58,47 +58,47 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     }, []);
 
     useEffect(() => {
-        if (client) {
-            setFormData({
-                code: client.code || '',
-                num_doc: client.num_doc || '',
-                name: client.name || '',
-                email: client.email || '',
-                phone: client.phone || '',
-                address: client.address || '',
-                ubigeo: client.ubigeo || '',
-                departamento: '',
-                provincia: '',
-                distrito: '',
-            });
-            if (client.ubigeo) {
-                updateUbigeoFields(client.ubigeo);
-            }
-        } else {
-            // Reset and fetch new code
-            setIsLoadingCode(true);
-            setFormData({
-                code: '', num_doc: '', name: '', email: '', phone: '', address: '',
-                ubigeo: '', departamento: '', provincia: '', distrito: ''
-            });
-
-            getNextClientCode()
-                .then(result => {
-                    if (result.error) {
+        const initializeForm = async () => {
+            if (client) {
+                setFormData({
+                    code: client.code || '',
+                    num_doc: client.num_doc || '',
+                    name: client.name || '',
+                    email: client.email || '',
+                    phone: client.phone || '',
+                    address: client.address || '',
+                    ubigeo: client.ubigeo || '',
+                    departamento: '',
+                    provincia: '',
+                    distrito: '',
+                });
+                if (client.ubigeo) {
+                    updateUbigeoFields(client.ubigeo);
+                }
+            } else {
+                 setFormData({
+                    code: '', num_doc: '', name: '', email: '', phone: '', address: '',
+                    ubigeo: '', departamento: '', provincia: '', distrito: ''
+                });
+                setIsLoadingCode(true);
+                try {
+                    const result = await getNextClientCode();
+                     if (result.error) {
                         toast({ variant: 'destructive', title: 'Error de Código', description: result.error });
                         setFormData(prev => ({ ...prev, code: 'ERROR' }));
                     } else {
                         setFormData(prev => ({ ...prev, code: result.data || '' }));
                     }
-                })
-                .catch(e => {
+                } catch (e: any) {
                     toast({ variant: 'destructive', title: 'Error de Código', description: `No se pudo generar el código de cliente: ${e.message}` });
                     setFormData(prev => ({ ...prev, code: 'ERROR' }));
-                })
-                .finally(() => {
+                } finally {
                     setIsLoadingCode(false);
-                });
-        }
+                }
+            }
+        };
+
+        initializeForm();
     }, [client, toast, updateUbigeoFields]);
 
     const handleDepartamentoChange = (value: string) => {
@@ -247,5 +247,3 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         </form>
     );
 }
-
-    
