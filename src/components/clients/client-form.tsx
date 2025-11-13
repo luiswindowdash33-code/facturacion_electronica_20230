@@ -63,7 +63,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         const initializeForm = async () => {
             if (client) {
                 // Modo edición: cargar datos existentes
-                setFormData({
+                const initialData = {
                     code: client.code || '',
                     num_doc: client.num_doc || '',
                     name: client.name || '',
@@ -71,10 +71,13 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     phone: client.phone || '',
                     address: client.address || '',
                     ubigeo: client.ubigeo || '',
-                    departamento: '', provincia: '', distrito: '',
-                });
-                if (client.ubigeo) {
-                    updateUbigeoFields(client.ubigeo);
+                    departamento: '', 
+                    provincia: '', 
+                    distrito: '',
+                };
+                setFormData(initialData);
+                if (initialData.ubigeo) {
+                    updateUbigeoFields(initialData.ubigeo);
                 }
                 setIsLoadingCode(false);
             } else {
@@ -123,9 +126,8 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         setIsSearching(true);
         try {
             const { data, error, source } = await findClientByDoc(formData.num_doc);
-            if (error && source !== 'api') {
+            if (error) {
                 toast({ variant: 'destructive', title: 'Error', description: error });
-                return;
             }
             if (data) {
                 setFormData(prev => ({
@@ -138,6 +140,8 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     updateUbigeoFields(data.ubigeo);
                 }
                 toast({ title: 'Éxito', description: `Cliente encontrado en ${source === 'local' ? 'la base de datos local' : 'el servicio externo'}.` });
+            } else {
+                 toast({ variant: 'destructive', title: 'No Encontrado', description: 'El documento no se encontró en el servicio externo.' });
             }
         } catch (e: any) {
             toast({ variant: 'destructive', title: 'Error de Búsqueda', description: e.message });
