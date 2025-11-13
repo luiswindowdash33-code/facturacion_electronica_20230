@@ -147,8 +147,8 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
             })}
         </SidebarMenu>
       </SidebarContent>
-      <SidebarFooter className='flex-col items-start gap-2'>
-          <Separator className="bg-sidebar-border/50 mb-2" />
+      <SidebarFooter className='flex-col items-start gap-1 p-2'>
+          <Separator className="bg-sidebar-border/50 mb-1" />
             <div className="flex items-center justify-between w-full p-2 rounded-md hover:bg-sidebar-accent">
             <div className='flex items-center gap-2'>
                 <Moon className="h-5 w-5"/>
