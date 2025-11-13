@@ -25,7 +25,7 @@ export async function getClients() {
 }
 
 export async function getNextClientCode() {
-    const supabase = createSupabaseServerClient(true);
+    const supabase = createSupabaseServerClient();
     try {
         // 1. Obtener todos los códigos de cliente.
         const { data: allClients, error: fetchError } = await supabase
