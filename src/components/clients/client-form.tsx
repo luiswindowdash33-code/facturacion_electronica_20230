@@ -43,6 +43,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const [provincias, setProvincias] = useState<string[]>([]);
     const [distritos, setDistritos] = useState<string[]>([]);
     
+    // Función para actualizar los desplegables a partir de un código de ubigeo
     const updateUbigeoFields = useCallback((ubigeoCode: string) => {
         const match = ubigeoData.find(u => u.ubigeo === ubigeoCode);
         if (match) {
@@ -65,10 +66,11 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         }
     }, []);
 
+    // Efecto #1: Se ejecuta UNA VEZ al montar. Carga datos iniciales.
     useEffect(() => {
         const initializeForm = async () => {
             if (client) {
-                // Edit mode
+                // Modo Edición: Carga los datos del cliente
                 setFormData({
                     code: client.code || '',
                     num_doc: client.num_doc || '',
@@ -76,17 +78,14 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     email: client.email || '',
                     phone: client.phone || '',
                     address: client.address || '',
-                    ubigeo: client.ubigeo ?? '',
+                    ubigeo: client.ubigeo ?? '', // Usar ?? para manejar null
                     departamento: '', 
                     provincia: '',
                     distrito: '',
                 });
-                if(client.ubigeo) {
-                    updateUbigeoFields(client.ubigeo);
-                }
                 setIsLoadingCode(false);
             } else {
-                // Create mode
+                // Modo Creación: Obtiene el siguiente código de cliente
                 setIsLoadingCode(true);
                 try {
                     const result = await getNextClientCode();
@@ -102,7 +101,14 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
             }
         };
         initializeForm();
-    }, [client, toast, updateUbigeoFields]);
+    }, [client, toast]);
+
+    // Efecto #2: Vigila el campo 'ubigeo' del estado. Si cambia, actualiza los desplegables.
+    useEffect(() => {
+        if (formData.ubigeo) {
+            updateUbigeoFields(formData.ubigeo);
+        }
+    }, [formData.ubigeo, updateUbigeoFields]);
 
 
     const handleDepartamentoChange = (value: string) => {
@@ -168,9 +174,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { id, value } = e.target;
         setFormData(prev => ({ ...prev, [id]: value }));
-        if (id === 'ubigeo') {
-            updateUbigeoFields(value);
-        }
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
