@@ -222,7 +222,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="ubigeo">Ubigeo</Label>
-                    <Input id="ubigeo" value={formData.ubigeo} readOnly className="bg-muted/50" />
+                    <Input id="ubigeo" value={formData.ubigeo} onChange={(e) => setFormData(p => ({ ...p, ubigeo: e.target.value }))} />
                 </div>
                 
                 <div className="space-y-2">
