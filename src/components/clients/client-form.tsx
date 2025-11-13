@@ -10,8 +10,6 @@ import type { Client } from '@/app/(app)/clients/page';
 import { getNextClientCode } from '@/app/(app)/clients/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Search } from 'lucide-react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-import ubigeoData from '@/lib/ubigeo-peru.json';
 import { queryRucDni } from '@/app/api/factiliza/actions';
 
 interface ClientFormProps {
@@ -34,23 +32,14 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         phone: '',
         address: '',
         ubigeo: '',
-        departamento: '',
-        provincia: '',
-        distrito: '',
     });
 
-    const departamentos = useMemo(() => [...new Set(ubigeoData.map(item => item.departamento))].sort(), []);
-    const [provincias, setProvincias] = useState<string[]>([]);
-    const [distritos, setDistritos] = useState<string[]>([]);
-    
-    // EFECTO 1: Carga los datos iniciales al abrir el formulario (para creación o edición).
+    // EFECTO ÚNICO: Carga los datos iniciales al abrir el formulario (para creación o edición).
     useEffect(() => {
         const initializeForm = async () => {
             if (client) {
                 // MODO EDICIÓN: Carga todos los datos del cliente, incluido el ubigeo.
-                setFormData(prev => ({
-                    ...prev,
-                    id: client.id,
+                setFormData({
                     code: client.code || '',
                     num_doc: client.num_doc || '',
                     name: client.name || '',
@@ -58,7 +47,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     phone: client.phone || '',
                     address: client.address || '',
                     ubigeo: client.ubigeo || '',
-                }));
+                });
                 setIsLoadingCode(false);
             } else {
                 // MODO CREACIÓN: Obtiene el siguiente código de cliente.
@@ -79,55 +68,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         initializeForm();
     }, [client, toast]);
 
-    // EFECTO 2: Vigila el campo `ubigeo`. Si cambia, actualiza los desplegables.
-    useEffect(() => {
-        const ubigeoCode = formData.ubigeo;
-        if (ubigeoCode && ubigeoCode.length === 6) {
-            const match = ubigeoData.find(u => u.ubigeo === ubigeoCode);
-            if (match) {
-                const newProvincias = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento).map(u => u.provincia))].sort();
-                const newDistritos = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento && u.provincia === match.provincia).map(u => u.distrito))].sort();
-                
-                setProvincias(newProvincias);
-                setDistritos(newDistritos);
-
-                // Sincroniza los desplegables con el valor del ubigeo.
-                setFormData(prev => ({
-                    ...prev,
-                    departamento: match.departamento,
-                    provincia: match.provincia,
-                    distrito: match.distrito,
-                }));
-            }
-        } else {
-            // Si el ubigeo se borra o es inválido, resetea los desplegables.
-            setFormData(prev => ({...prev, departamento: '', provincia: '', distrito: ''}));
-        }
-    }, [formData.ubigeo]);
-
-
-    const handleDepartamentoChange = (value: string) => {
-        const newProvincias = [...new Set(ubigeoData.filter(u => u.departamento === value).map(u => u.provincia))].sort();
-        setProvincias(newProvincias);
-        setDistritos([]);
-        setFormData(prev => ({ ...prev, departamento: value, provincia: '', distrito: '', ubigeo: '' }));
-    };
-
-    const handleProvinciaChange = (value: string) => {
-        const newDistritos = [...new Set(ubigeoData.filter(u => u.departamento === formData.departamento && u.provincia === value).map(u => u.distrito))].sort();
-        setDistritos(newDistritos);
-        setFormData(prev => ({ ...prev, provincia: value, distrito: '', ubigeo: '' }));
-    };
-
-    const handleDistritoChange = (value: string) => {
-        const match = ubigeoData.find(u => u.departamento === formData.departamento && u.provincia === formData.provincia && u.distrito === value);
-        // La única acción es actualizar el campo de texto ubigeo.
-        setFormData(prev => ({
-            ...prev,
-            distrito: value,
-            ubigeo: match?.ubigeo || ''
-        }));
-    };
 
     const handleSearchDoc = async () => {
         if (!formData.num_doc) return;
@@ -137,7 +77,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
              if (apiResult.error || !apiResult.data) {
                 toast({ variant: 'destructive', title: 'No Encontrado', description: apiResult.error || 'No se encontró el documento.' });
              } else {
-                // Actualiza el estado con los datos de la API. El useEffect se encargará de los desplegables.
                 setFormData(prev => ({
                     ...prev,
                     name: apiResult.data.name || '',
@@ -161,8 +100,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
-        const { departamento, provincia, distrito, ...dataToSave } = formData;
-        await onSave(dataToSave);
+        await onSave(formData);
         setIsLoading(false);
     };
 
@@ -196,33 +134,6 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 </div>
 
                 <div className="space-y-2">
-                    <Label htmlFor="departamento">Departamento</Label>
-                    <Select value={formData.departamento} onValueChange={handleDepartamentoChange}>
-                        <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                        <SelectContent>
-                            {departamentos.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="provincia">Provincia</Label>
-                    <Select value={formData.provincia} onValueChange={handleProvinciaChange} disabled={!formData.departamento}>
-                        <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                        <SelectContent>
-                            {provincias.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="distrito">Distrito</Label>
-                    <Select value={formData.distrito} onValueChange={handleDistritoChange} disabled={!formData.provincia}>
-                        <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                        <SelectContent>
-                             {distritos.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="space-y-2">
                     <Label htmlFor="ubigeo">Ubigeo</Label>
                     <Input id="ubigeo" value={formData.ubigeo} onChange={handleChange} />
                 </div>
@@ -231,7 +142,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     <Label htmlFor="email">Correo Electrónico</Label>
                     <Input id="email" type="email" value={formData.email} onChange={handleChange} />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="phone">Teléfono</Label>
                     <Input id="phone" value={formData.phone} onChange={handleChange} />
                 </div>
