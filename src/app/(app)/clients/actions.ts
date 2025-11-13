@@ -140,9 +140,11 @@ export async function findClientByDoc(numDoc: string) {
         }
 
         if (localData) {
+            // Cliente encontrado en la base de datos local. Devolver sus datos.
             return { data: localData, error: null, source: 'local' };
         }
         
+        // Cliente no encontrado en la base de datos local. No se llama a API externa.
         return { data: null, error: 'Cliente no encontrado en la base de datos local.', source: 'not_found' };
 
     } catch (error: any) {
@@ -150,4 +152,3 @@ export async function findClientByDoc(numDoc: string) {
         return { data: null, error: `Error del servidor: ${error.message}`, source: 'error' };
     }
 }
-

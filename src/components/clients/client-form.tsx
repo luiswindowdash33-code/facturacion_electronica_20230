@@ -43,25 +43,22 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const [provincias, setProvincias] = useState<string[]>([]);
     const [distritos, setDistritos] = useState<string[]>([]);
     
-    // Efecto #1: Se ejecuta UNA VEZ al montar para cargar datos iniciales.
+    // EFECTO 1: Carga los datos iniciales al abrir el formulario (para creación o edición).
     useEffect(() => {
         const initializeForm = async () => {
             if (client) {
-                // MODO EDICIÓN: Carga los datos del cliente.
-                // Esta es la corrección clave: se cargan los datos directamente.
-                setFormData({
+                // MODO EDICIÓN: Carga todos los datos del cliente, incluido el ubigeo.
+                setFormData(prev => ({
+                    ...prev,
+                    id: client.id,
                     code: client.code || '',
                     num_doc: client.num_doc || '',
                     name: client.name || '',
                     email: client.email || '',
                     phone: client.phone || '',
                     address: client.address || '',
-                    ubigeo: client.ubigeo || '', // Carga el ubigeo desde el cliente.
-                    // Los desplegables se inicializan vacíos y se llenarán con el otro useEffect.
-                    departamento: '', 
-                    provincia: '',
-                    distrito: '',
-                });
+                    ubigeo: client.ubigeo || '',
+                }));
                 setIsLoadingCode(false);
             } else {
                 // MODO CREACIÓN: Obtiene el siguiente código de cliente.
@@ -82,8 +79,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         initializeForm();
     }, [client, toast]);
 
-    // Efecto #2: VIGILA el campo 'ubigeo' del estado. Si cambia, actualiza los desplegables.
-    // Este efecto se encarga de que la UI (desplegables) refleje el dato (ubigeo).
+    // EFECTO 2: Vigila el campo `ubigeo`. Si cambia, actualiza los desplegables.
     useEffect(() => {
         const ubigeoCode = formData.ubigeo;
         if (ubigeoCode && ubigeoCode.length === 6) {
@@ -95,6 +91,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 setProvincias(newProvincias);
                 setDistritos(newDistritos);
 
+                // Sincroniza los desplegables con el valor del ubigeo.
                 setFormData(prev => ({
                     ...prev,
                     departamento: match.departamento,
@@ -124,13 +121,13 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
 
     const handleDistritoChange = (value: string) => {
         const match = ubigeoData.find(u => u.departamento === formData.departamento && u.provincia === formData.provincia && u.distrito === value);
+        // La única acción es actualizar el campo de texto ubigeo.
         setFormData(prev => ({
             ...prev,
             distrito: value,
             ubigeo: match?.ubigeo || ''
         }));
     };
-
 
     const handleSearchDoc = async () => {
         if (!formData.num_doc) return;
@@ -140,6 +137,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
              if (apiResult.error || !apiResult.data) {
                 toast({ variant: 'destructive', title: 'No Encontrado', description: apiResult.error || 'No se encontró el documento.' });
              } else {
+                // Actualiza el estado con los datos de la API. El useEffect se encargará de los desplegables.
                 setFormData(prev => ({
                     ...prev,
                     name: apiResult.data.name || '',
@@ -248,6 +246,3 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         </form>
     );
 }
-
-
-    
