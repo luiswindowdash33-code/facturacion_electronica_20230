@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, Search } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { findClientByDoc } from '@/app/(app)/clients/actions';
+import ubigeoData from '@/lib/ubigeo-peru.json';
 
 interface ClientFormProps {
     client?: Partial<Client> | null;
@@ -32,6 +33,16 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         phone: '',
         address: '',
         ubigeo: '',
+    });
+
+    const [departments, setDepartments] = useState<string[]>([]);
+    const [provinces, setProvinces] = useState<string[]>([]);
+    const [districts, setDistricts] = useState<string[]>([]);
+
+    const [selectedLocation, setSelectedLocation] = useState({
+        department: '',
+        province: '',
+        district: ''
     });
 
     useEffect(() => {
@@ -63,6 +74,11 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
             }
         };
         initializeForm();
+        
+        // Cargar departamentos al inicio
+        const uniqueDepartments = [...new Set(ubigeoData.map(item => item.departamento))];
+        setDepartments(uniqueDepartments);
+
     }, [client, toast]);
 
 
@@ -92,6 +108,23 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { id, value } = e.target;
         setFormData(prev => ({ ...prev, [id]: value }));
+    };
+
+    const handleDepartmentChange = (department: string) => {
+        setSelectedLocation({ department, province: '', district: '' });
+        const uniqueProvinces = [...new Set(ubigeoData.filter(item => item.departamento === department).map(item => item.provincia))];
+        setProvinces(uniqueProvinces);
+        setDistricts([]);
+    };
+
+    const handleProvinceChange = (province: string) => {
+        setSelectedLocation(prev => ({ ...prev, province, district: '' }));
+        const uniqueDistricts = [...new Set(ubigeoData.filter(item => item.departamento === selectedLocation.department && item.provincia === province).map(item => item.distrito))];
+        setDistricts(uniqueDistricts);
+    };
+
+    const handleDistrictChange = (district: string) => {
+        setSelectedLocation(prev => ({ ...prev, district }));
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -133,23 +166,29 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 <div className="grid grid-cols-3 gap-x-2 md:col-span-2">
                     <div className="space-y-2">
                         <Label htmlFor="departamento">Departamento</Label>
-                        <Select>
+                        <Select onValueChange={handleDepartmentChange} value={selectedLocation.department}>
                             <SelectTrigger id="departamento"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                            <SelectContent></SelectContent>
+                            <SelectContent>
+                                {departments.map(dep => <SelectItem key={dep} value={dep}>{dep}</SelectItem>)}
+                            </SelectContent>
                         </Select>
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="provincia">Provincia</Label>
-                        <Select>
+                        <Select onValueChange={handleProvinceChange} value={selectedLocation.province} disabled={!selectedLocation.department}>
                             <SelectTrigger id="provincia"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                            <SelectContent></SelectContent>
+                            <SelectContent>
+                                {provinces.map(prov => <SelectItem key={prov} value={prov}>{prov}</SelectItem>)}
+                            </SelectContent>
                         </Select>
                     </div>
                      <div className="space-y-2">
                         <Label htmlFor="distrito">Distrito</Label>
-                        <Select>
+                        <Select onValueChange={handleDistrictChange} value={selectedLocation.district} disabled={!selectedLocation.province}>
                             <SelectTrigger id="distrito"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                            <SelectContent></SelectContent>
+                            <SelectContent>
+                                {districts.map(dist => <SelectItem key={dist} value={dist}>{dist}</SelectItem>)}
+                            </SelectContent>
                         </Select>
                     </div>
                 </div>
