@@ -1,4 +1,3 @@
-
 'use server';
 import 'dotenv/config'
 
@@ -10,7 +9,7 @@ export async function queryRucDni(docNumber: string) {
     const isDni = docNumber.length === 8;
     
     if (!isRuc && !isDni) {
-        return { error: 'El número de documento debe tener 8 (DNI) u 11 (RUC) dígitos.', data: null };
+        return { error: 'El número de documento debe tener 8 (DNI) o 11 (RUC) dígitos.', data: null };
     }
 
     const type = isRuc ? 'ruc' : 'dni';
@@ -30,7 +29,7 @@ export async function queryRucDni(docNumber: string) {
         }
 
         const normalizedData = {
-            name: isRuc ? responseData.nombre_o_razon_social : responseData.nombre_completo,
+            name: isRuc ? responseData.nombre : (responseData.nombres + ' ' + responseData.apellidoPaterno + ' ' + responseData.apellidoMaterno).trim(),
             num_doc: responseData.numeroDocumento || docNumber,
             address: responseData.direccion || '',
             ubigeo: responseData.ubigeo || null,
@@ -39,7 +38,7 @@ export async function queryRucDni(docNumber: string) {
         return { data: normalizedData, error: null };
 
     } catch (error: any) {
-        console.error("Error en queryRucDni (apis.net.pe):", error);
+        console.error("Error en queryRucDni (api.apis.net.pe):", error);
         return { error: `No se pudo conectar con el servicio de consulta: ${error.message}`, data: null };
     }
 }
