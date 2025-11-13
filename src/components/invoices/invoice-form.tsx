@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -724,17 +725,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </CardHeader>
              <CardContent className="space-y-4">
                  <div className="flex flex-col sm:flex-row items-end gap-2">
-                    <div className="space-y-2 flex-grow w-full sm:w-auto">
+                    <div className="space-y-2 flex-grow">
                         <Label htmlFor="client-doc">{isGenericClient ? 'Documento' : (type === 'factura' ? 'RUC Cliente' : 'DNI/RUC')}</Label>
                         <Input id="client-doc" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} readOnly={isGenericClient} />
                     </div>
-                    <div className="space-y-2 flex-grow w-full sm:w-auto">
+                    <div className="space-y-2 flex-grow-[2] w-full sm:w-auto">
                        <Label htmlFor="client-name">Razón Social / Nombre</Label>
                        <Input id="client-name" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-1" />
                     </div>
-                    <Button type="button" variant="secondary" onClick={handleOpenClientModal} disabled={isLoading || isSearchingClient || processingStatus !== 'idle' || isGenericClient} className="h-10 w-full sm:w-auto flex-shrink-0">
+                    <Button type="button" onClick={handleOpenClientModal} disabled={isLoading || isSearchingClient || processingStatus !== 'idle' || isGenericClient} className="h-10 w-full sm:w-auto flex-shrink-0">
                       {isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                      <span className="hidden sm:inline ml-2">Buscar/Añadir</span>
+                      <span className="ml-2">Buscar/Añadir</span>
                     </Button>
                 </div>
 
