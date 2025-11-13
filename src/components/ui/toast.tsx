@@ -30,9 +30,9 @@ const toastVariants = cva(
     variants: {
       variant: {
         default:
-          "border-slate-700 bg-slate-900 text-slate-50",
+          "border-slate-700 bg-slate-900 text-slate-50 dark:bg-primary dark:text-primary-foreground dark:border-primary-foreground/20",
         destructive:
-          "destructive group border-red-900 bg-slate-900 text-slate-50",
+          "destructive group border-red-900 bg-slate-900 text-slate-50 dark:bg-red-700 dark:text-white dark:border-red-900",
       },
     },
     defaultVariants: {
@@ -52,11 +52,13 @@ const Toast = React.forwardRef<
       className={cn(toastVariants({ variant }), className)}
       {...props}
     >
-      <div className="absolute left-4 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-white">
+      <div className={cn("absolute left-4 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full",
+          variant === 'destructive' ? 'bg-white dark:bg-red-200' : 'bg-white dark:bg-primary-foreground/20'
+      )}>
         {variant === 'destructive' ? (
           <AlertTriangle className="h-5 w-5 text-red-600" />
         ) : (
-          <CheckCircle className="h-5 w-5 text-green-600" />
+          <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-300" />
         )}
       </div>
        <div className="pl-10">
@@ -89,7 +91,7 @@ const ToastClose = React.forwardRef<
   <ToastPrimitives.Close
     ref={ref}
     className={cn(
-      "absolute right-2 top-2 rounded-md p-1 text-slate-400 opacity-100 transition-opacity hover:text-slate-50 focus:opacity-100 focus:outline-none focus:ring-2 group-hover:opacity-100",
+      "absolute right-2 top-2 rounded-md p-1 text-slate-400 dark:text-slate-200 opacity-100 transition-opacity hover:text-slate-50 dark:hover:text-white focus:opacity-100 focus:outline-none focus:ring-2 group-hover:opacity-100",
       className
     )}
     toast-close=""
