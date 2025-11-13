@@ -126,6 +126,20 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const handleDistrictChange = (district: string) => {
         setSelectedLocation(prev => ({ ...prev, district }));
     };
+    
+    useEffect(() => {
+        if (selectedLocation.department && selectedLocation.province && selectedLocation.district) {
+            const match = ubigeoData.find(
+                item =>
+                    item.departamento === selectedLocation.department &&
+                    item.provincia === selectedLocation.province &&
+                    item.distrito === selectedLocation.district
+            );
+            if (match) {
+                setFormData(prev => ({ ...prev, ubigeo: match.ubigeo }));
+            }
+        }
+    }, [selectedLocation.district]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
