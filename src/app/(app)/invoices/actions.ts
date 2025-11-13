@@ -124,7 +124,7 @@ export async function findClientByDoc(numDoc: string) {
 
 
 export async function updateCorrelative(tipo_documento: string, serie_prefijo: string, sucursal_id: string) {
-    const supabase = createSupabaseServerClient(true);
+    const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('actualizar_correlativo', {
             p_tipo_documento: tipo_documento,
@@ -199,4 +199,3 @@ export async function checkForNewErrorLog(lastKnownId: number) {
         return { error: e.message };
     }
 }
-

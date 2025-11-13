@@ -28,7 +28,7 @@ export async function getSunatConfig() {
 }
 
 export async function saveSunatConfig(configData: SunatConfigPayload) {
-    const supabase = createSupabaseServerClient(true);
+    const supabase = createSupabaseServerClient();
     try {
         // 1. Intentar obtener la configuración existente.
         const { data: existingConfig, error: fetchError } = await supabase

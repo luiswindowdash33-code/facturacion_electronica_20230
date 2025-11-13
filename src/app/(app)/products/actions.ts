@@ -231,7 +231,7 @@ export async function getProductPackages(productId: number) {
 }
 
 export async function upsertProductPackage(packageData: ProductPackagePayload) {
-    const supabase = createSupabaseServerClient(true);
+    const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('upsert_product_package', {
             p_id: packageData.id || null,
@@ -250,7 +250,7 @@ export async function upsertProductPackage(packageData: ProductPackagePayload) {
 }
 
 export async function deleteProductPackage(packageId: number) {
-    const supabase = createSupabaseServerClient(true);
+    const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('delete_product_package', { p_package_id: packageId });
         if (error) throw error;
