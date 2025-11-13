@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DialogFooter } from "../ui/dialog";
 import type { Client } from '@/app/(app)/clients/page';
-import { getNextClientCode, findClientByDoc } from '@/app/(app)/clients/actions';
+import { getNextClientCode } from '@/app/(app)/clients/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Search } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
@@ -42,50 +42,25 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
     const departamentos = useMemo(() => [...new Set(ubigeoData.map(item => item.departamento))].sort(), []);
     const [provincias, setProvincias] = useState<string[]>([]);
     const [distritos, setDistritos] = useState<string[]>([]);
-    
-    // Función para actualizar los desplegables a partir de un código de ubigeo
-    const updateUbigeoFields = useCallback((ubigeoCode: string) => {
-        const match = ubigeoData.find(u => u.ubigeo === ubigeoCode);
-        if (match) {
-            const newProvincias = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento).map(u => u.provincia))].sort();
-            const newDistritos = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento && u.provincia === match.provincia).map(u => u.distrito))].sort();
-            
-            setProvincias(newProvincias);
-            setDistritos(newDistritos);
 
-            setFormData(prev => ({
-                ...prev,
-                departamento: match.departamento,
-                provincia: match.provincia,
-                distrito: match.distrito,
-            }));
-        } else {
-             setProvincias([]);
-             setDistritos([]);
-             setFormData(prev => ({ ...prev, departamento: '', provincia: '', distrito: '' }));
-        }
-    }, []);
-
-    // Efecto #1: Se ejecuta UNA VEZ al montar. Carga datos iniciales.
+    // Efecto #1: Se ejecuta UNA VEZ al montar para cargar datos iniciales.
     useEffect(() => {
         const initializeForm = async () => {
             if (client) {
-                // Modo Edición: Carga los datos del cliente
-                setFormData({
+                // MODO EDICIÓN: Carga los datos del cliente, incluido el ubigeo.
+                setFormData(prev => ({
+                    ...prev,
                     code: client.code || '',
                     num_doc: client.num_doc || '',
                     name: client.name || '',
                     email: client.email || '',
                     phone: client.phone || '',
                     address: client.address || '',
-                    ubigeo: client.ubigeo ?? '', // Usar ?? para manejar null
-                    departamento: '', 
-                    provincia: '',
-                    distrito: '',
-                });
+                    ubigeo: client.ubigeo || '',
+                }));
                 setIsLoadingCode(false);
             } else {
-                // Modo Creación: Obtiene el siguiente código de cliente
+                // MODO CREACIÓN: Obtiene el siguiente código de cliente.
                 setIsLoadingCode(true);
                 try {
                     const result = await getNextClientCode();
@@ -103,12 +78,30 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         initializeForm();
     }, [client, toast]);
 
-    // Efecto #2: Vigila el campo 'ubigeo' del estado. Si cambia, actualiza los desplegables.
+    // Efecto #2: VIGILA el campo 'ubigeo' del estado. Si cambia, actualiza los desplegables.
     useEffect(() => {
-        if (formData.ubigeo) {
-            updateUbigeoFields(formData.ubigeo);
+        const ubigeoCode = formData.ubigeo;
+        if (ubigeoCode && ubigeoCode.length === 6) {
+            const match = ubigeoData.find(u => u.ubigeo === ubigeoCode);
+            if (match) {
+                const newProvincias = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento).map(u => u.provincia))].sort();
+                const newDistritos = [...new Set(ubigeoData.filter(u => u.departamento === match.departamento && u.provincia === match.provincia).map(u => u.distrito))].sort();
+
+                setProvincias(newProvincias);
+                setDistritos(newDistritos);
+
+                // Actualiza los desplegables sin crear un bucle infinito
+                if (formData.departamento !== match.departamento || formData.provincia !== match.provincia || formData.distrito !== match.distrito) {
+                    setFormData(prev => ({
+                        ...prev,
+                        departamento: match.departamento,
+                        provincia: match.provincia,
+                        distrito: match.distrito,
+                    }));
+                }
+            }
         }
-    }, [formData.ubigeo, updateUbigeoFields]);
+    }, [formData.ubigeo]);
 
 
     const handleDepartamentoChange = (value: string) => {
@@ -126,8 +119,11 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
 
     const handleDistritoChange = (value: string) => {
         const match = ubigeoData.find(u => u.departamento === formData.departamento && u.provincia === formData.provincia && u.distrito === value);
-        const newUbigeo = match?.ubigeo || '';
-        setFormData(prev => ({ ...prev, distrito: value, ubigeo: newUbigeo }));
+        setFormData(prev => ({
+            ...prev,
+            distrito: value,
+            ubigeo: match?.ubigeo || ''
+        }));
     };
 
 
@@ -135,35 +131,18 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         if (!formData.num_doc) return;
         setIsSearching(true);
         try {
-            const { data, error, source } = await findClientByDoc(formData.num_doc);
-            if (data && data.name) {
+             const apiResult = await queryRucDni(formData.num_doc);
+             if (apiResult.error || !apiResult.data) {
+                toast({ variant: 'destructive', title: 'No Encontrado', description: apiResult.error || 'No se encontró el documento.' });
+             } else {
                 setFormData(prev => ({
                     ...prev,
-                    name: data.name || '',
-                    address: data.address || '',
-                    ubigeo: data.ubigeo || '',
+                    name: apiResult.data.name || '',
+                    address: apiResult.data.address || '',
+                    ubigeo: apiResult.data.ubigeo || '',
                 }));
-                if(data.ubigeo) {
-                    updateUbigeoFields(data.ubigeo);
-                }
-                toast({ title: 'Éxito', description: `Cliente encontrado en la base de datos local.` });
-            } else {
-                 const apiResult = await queryRucDni(formData.num_doc);
-                 if (apiResult.error || !apiResult.data) {
-                    toast({ variant: 'destructive', title: 'No Encontrado', description: apiResult.error || 'No se encontró el documento.' });
-                 } else {
-                    setFormData(prev => ({
-                        ...prev,
-                        name: apiResult.data.name || '',
-                        address: apiResult.data.address || '',
-                        ubigeo: apiResult.data.ubigeo || '',
-                    }));
-                     if(apiResult.data.ubigeo) {
-                        updateUbigeoFields(apiResult.data.ubigeo);
-                    }
-                    toast({ title: 'Éxito', description: `Cliente encontrado en el servicio externo.` });
-                 }
-            }
+                toast({ title: 'Éxito', description: `Cliente encontrado en el servicio externo.` });
+             }
         } catch (e: any) {
             toast({ variant: 'destructive', title: 'Error de Búsqueda', description: e.message });
         } finally {
@@ -264,4 +243,3 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         </form>
     );
 }
-
