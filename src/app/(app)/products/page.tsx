@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from "react";
@@ -368,9 +367,9 @@ export default function ProductsPage() {
                         STOCK <ArrowUpDown className="ml-2 h-3 w-3"/>
                       </Button>
                     </TableHead>
-                    <TableHead className="w-[130px]">
+                    <TableHead className="w-[120px]">
                       <Button variant="ghost" onClick={() => handleSort('costo_unitario')} className="text-white hover:bg-slate-700 p-2 h-auto w-full justify-end text-xs">
-                        COSTO UNIT. <ArrowUpDown className="ml-2 h-3 w-3"/>
+                        COST. UNIT. <ArrowUpDown className="ml-2 h-3 w-3"/>
                       </Button>
                     </TableHead>
                      <TableHead className="w-[120px]">
