@@ -285,13 +285,13 @@ export default function ConsultasPage() {
                 </Popover>
               </div>
               <div className="flex justify-end gap-2 w-full md:w-auto">
-                 <Button variant="destructive" onClick={handleClear} disabled={isLoading} className="flex-shrink-0">
-                  <X className="mr-2 h-4 w-4" />
-                  Limpiar
-                </Button>
                 <Button onClick={handleSearch} disabled={isLoading} className="flex-shrink-0">
                   {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                   Buscar
+                </Button>
+                <Button variant="destructive" onClick={handleClear} disabled={isLoading} className="flex-shrink-0">
+                  <X className="mr-2 h-4 w-4" />
+                  Limpiar
                 </Button>
               </div>
             </div>
