@@ -417,20 +417,20 @@ export default function ProductsPage() {
                       
                       return (
                         <TableRow key={product.id}>
-                          <TableCell>{product.code}</TableCell>
+                          <TableCell className="w-[100px]">{product.code}</TableCell>
                           <TableCell className="font-medium">{product.description}</TableCell>
-                          <TableCell>{product.category || '-'}</TableCell>
-                          <TableCell className="text-center">
+                          <TableCell className="w-[150px]">{product.category || '-'}</TableCell>
+                          <TableCell className="w-[120px] text-center">
                             {product.empresas?.name ? (
                               <Badge className={cn("text-white border-transparent", branchColor)}>{product.empresas.name}</Badge>
                             ) : (
                               <Badge variant="destructive">Sin Asignar</Badge>
                             )}
                           </TableCell>
-                          <TableCell className="text-center font-bold text-base">{product.stock ?? 0}</TableCell>
-                          <TableCell className="text-right font-medium text-blue-600">{formatCurrency(product.costo_unitario)}</TableCell>
-                          <TableCell className="text-right font-semibold">{formatCurrency(product.price)}</TableCell>
-                          <TableCell>
+                          <TableCell className="w-[100px] text-center font-bold text-sm">{product.stock ?? 0}</TableCell>
+                          <TableCell className="w-[120px] text-right font-medium text-blue-600">{formatCurrency(product.costo_unitario)}</TableCell>
+                          <TableCell className="w-[120px] text-right font-semibold">{formatCurrency(product.price)}</TableCell>
+                          <TableCell className="w-[220px]">
                             <div className="flex gap-2 justify-center">
                               <Button size="icon" variant="outline" onClick={() => handleOpenPurchaseModal(product)} title="Registrar Compra">
                                 <ArrowDown className="h-4 w-4 text-green-600" />
@@ -568,5 +568,3 @@ export default function ProductsPage() {
     </>
   );
 }
-
-    
