@@ -9,10 +9,11 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Search, Loader2, AlertTriangle, Download, FileText, CheckCircle, AlertCircle, Printer, Receipt } from "lucide-react";
+import { Search, Loader2, AlertTriangle, Download, FileText, CheckCircle, AlertCircle, Printer, Receipt, CalendarIcon } from "lucide-react";
 import { findInvoices } from '../actions';
 import { useToast } from '@/hooks/use-toast';
 import { format, formatInTimeZone } from 'date-fns-tz';
+import { es } from 'date-fns/locale';
 import { Badge } from '@/components/ui/badge';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
@@ -20,6 +21,10 @@ import { TicketDialog } from '@/components/invoices/ticket-dialog';
 import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import { supabaseClient } from '@/lib/supabaseClient';
 import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
+import { Calendar } from '@/components/ui/calendar';
+import type { DateRange } from "react-day-picker";
 
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -57,6 +62,7 @@ export default function ConsultasPage() {
   const { toast } = useToast();
   const [ruc, setRuc] = useState('');
   const [serieCorrelativo, setSerieCorrelativo] = useState('');
+  const [date, setDate] = useState<DateRange | undefined>();
   const [results, setResults] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,11 +85,11 @@ export default function ConsultasPage() {
   }, []);
 
   const handleSearch = async () => {
-    if (!ruc && !serieCorrelativo) {
+    if (!ruc && !serieCorrelativo && !date) {
       toast({
         variant: 'destructive',
         title: 'Error de Búsqueda',
-        description: 'Por favor, ingrese un RUC/DNI o una Serie y Correlativo.',
+        description: 'Por favor, ingrese al menos un criterio de búsqueda (RUC, Serie o Fecha).',
       });
       return;
     }
@@ -92,7 +98,7 @@ export default function ConsultasPage() {
     setError(null);
     setSearched(true);
 
-    const { data, error: fetchError } = await findInvoices({ ruc, serieCorrelativo });
+    const { data, error: fetchError } = await findInvoices({ ruc, serieCorrelativo, dateRange: date });
 
     if (fetchError) {
       setError(fetchError.message);
@@ -215,21 +221,61 @@ export default function ConsultasPage() {
             </BreadcrumbList>
           </Breadcrumb>
           <h1 className="text-3xl font-bold tracking-tight mt-4">Consulta de Comprobantes</h1>
-          <p className="text-muted-foreground">Busque comprobantes por RUC/DNI del cliente o por número de documento.</p>
+          <p className="text-muted-foreground">Busque comprobantes por RUC/DNI, número de documento o rango de fechas.</p>
         </header>
 
         <Card className="bg-slate-900">
           <CardContent className="p-6">
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
-              <div className="md:col-span-2 space-y-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
+              <div className="lg:col-span-2 space-y-2">
                 <Label htmlFor="ruc" className="text-white">RUC / DNI Cliente</Label>
                 <Input id="ruc" placeholder="Ingrese el RUC o DNI" value={ruc} onChange={(e) => setRuc(e.target.value)} className="bg-slate-800 border-slate-700 text-white placeholder:text-slate-400" />
               </div>
-              <div className="md:col-span-2 space-y-2">
+              <div className="lg:col-span-1 space-y-2">
                 <Label htmlFor="serie-correlativo" className="text-white">Serie y Correlativo</Label>
                 <Input id="serie-correlativo" placeholder="Ej: F001-123" value={serieCorrelativo} onChange={(e) => setSerieCorrelativo(e.target.value)} className="bg-slate-800 border-slate-700 text-white placeholder:text-slate-400" />
               </div>
-              <div className="md:col-span-1">
+              <div className="grid gap-2 lg:col-span-2">
+                <Label htmlFor="date" className="text-white">Rango de Fechas</Label>
+                 <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      id="date"
+                      variant={"outline"}
+                      className={cn(
+                        "w-full justify-start text-left font-normal bg-slate-800 border-slate-700 text-white hover:bg-slate-700 hover:text-white",
+                        !date && "text-slate-400"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {date?.from ? (
+                        date.to ? (
+                          <>
+                            {format(date.from, "LLL dd, y", {locale: es})} -{" "}
+                            {format(date.to, "LLL dd, y", {locale: es})}
+                          </>
+                        ) : (
+                          format(date.from, "LLL dd, y", {locale: es})
+                        )
+                      ) : (
+                        <span>Seleccionar rango</span>
+                      )}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      initialFocus
+                      mode="range"
+                      defaultMonth={date?.from}
+                      selected={date}
+                      onSelect={setDate}
+                      locale={es}
+                      numberOfMonths={2}
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+              <div className="lg:col-span-1">
                 <Button className="w-full" onClick={handleSearch} disabled={isLoading}>
                   {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                   Buscar
@@ -349,7 +395,7 @@ export default function ConsultasPage() {
                     <TableRow>
                       <TableCell colSpan={10} className="h-48 text-center">
                         <p className="font-semibold">Realice una búsqueda</p>
-                        <p className="text-muted-foreground">Ingrese un RUC/DNI o número de documento para empezar.</p>
+                        <p className="text-muted-foreground">Ingrese un criterio de búsqueda para empezar.</p>
                       </TableCell>
                     </TableRow>
                   )}

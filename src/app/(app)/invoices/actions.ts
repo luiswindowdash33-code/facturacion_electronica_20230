@@ -3,6 +3,7 @@
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
 import { revalidatePath } from 'next/cache';
+import { startOfDay, endOfDay } from 'date-fns';
 
 export async function getCorrelative(tipoDocCod: string, currentSeriePrefix: string, activeBranchId: string) {
     const supabase = createSupabaseServerClient();
@@ -67,7 +68,7 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
   }
 }
 
-export async function findInvoices({ ruc, serieCorrelativo }: { ruc?: string; serieCorrelativo?: string }) {
+export async function findInvoices({ ruc, serieCorrelativo, dateRange }: { ruc?: string; serieCorrelativo?: string, dateRange?: { from?: Date, to?: Date } }) {
   const supabase = createSupabaseServerClient();
   try {
     let query = supabase
@@ -81,6 +82,13 @@ export async function findInvoices({ ruc, serieCorrelativo }: { ruc?: string; se
     if (serieCorrelativo) {
       query = query.eq('serie_correlativo', serieCorrelativo);
     }
+    if (dateRange?.from) {
+      query = query.gte('fecha_emision', startOfDay(dateRange.from).toISOString());
+    }
+    if (dateRange?.to) {
+      query = query.lte('fecha_emision', endOfDay(dateRange.to).toISOString());
+    }
+
 
     const { data, error } = await query;
 
