@@ -359,26 +359,26 @@ export default function ProductsPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-slate-900 hover:bg-slate-800">
-                    <TableHead className="text-white w-[120px]">CÓDIGO</TableHead>
-                    <TableHead className="text-white">DESCRIPCIÓN</TableHead>
-                    <TableHead className="text-white w-[150px]">CATEGORÍA</TableHead>
-                    <TableHead className="text-white w-[180px] text-center">TIENDA</TableHead>
-                    <TableHead className="w-[120px]">
-                      <Button variant="ghost" onClick={() => handleSort('stock')} className="text-white hover:bg-slate-700 p-2 h-auto w-full justify-center">
-                        STOCK <ArrowUpDown className="ml-2 h-4 w-4"/>
+                    <TableHead className="text-white w-[100px] text-xs">CÓDIGO</TableHead>
+                    <TableHead className="text-white text-xs">DESCRIPCIÓN</TableHead>
+                    <TableHead className="text-white w-[150px] text-xs">CATEGORÍA</TableHead>
+                    <TableHead className="text-white w-[120px] text-center text-xs">TIENDA</TableHead>
+                    <TableHead className="w-[100px]">
+                      <Button variant="ghost" onClick={() => handleSort('stock')} className="text-white hover:bg-slate-700 p-2 h-auto w-full justify-center text-xs">
+                        STOCK <ArrowUpDown className="ml-2 h-3 w-3"/>
                       </Button>
                     </TableHead>
-                    <TableHead className="w-[140px]">
-                      <Button variant="ghost" onClick={() => handleSort('costo_unitario')} className="text-white hover:bg-slate-700 p-2 h-auto w-full justify-end">
-                        COSTO UNIT. <ArrowUpDown className="ml-2 h-4 w-4"/>
+                    <TableHead className="w-[130px]">
+                      <Button variant="ghost" onClick={() => handleSort('costo_unitario')} className="text-white hover:bg-slate-700 p-2 h-auto w-full justify-end text-xs">
+                        COSTO UNIT. <ArrowUpDown className="ml-2 h-3 w-3"/>
                       </Button>
                     </TableHead>
-                     <TableHead className="w-[140px]">
-                      <Button variant="ghost" onClick={() => handleSort('price')} className="text-white hover:bg-slate-700 p-2 h-auto w-full justify-end">
-                        P. VENTA <ArrowUpDown className="ml-2 h-4 w-4"/>
+                     <TableHead className="w-[120px]">
+                      <Button variant="ghost" onClick={() => handleSort('price')} className="text-white hover:bg-slate-700 p-2 h-auto w-full justify-end text-xs">
+                        P. VENTA <ArrowUpDown className="ml-2 h-3 w-3"/>
                       </Button>
                     </TableHead>
-                    <TableHead className="text-center text-white w-[220px]">ACCIONES</TableHead>
+                    <TableHead className="text-center text-white w-[220px] text-xs">ACCIONES</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -427,7 +427,7 @@ export default function ProductsPage() {
                               <Badge variant="destructive">Sin Asignar</Badge>
                             )}
                           </TableCell>
-                          <TableCell className="text-center font-bold text-lg">{product.stock ?? 0}</TableCell>
+                          <TableCell className="text-center font-bold text-base">{product.stock ?? 0}</TableCell>
                           <TableCell className="text-right font-medium text-blue-600">{formatCurrency(product.costo_unitario)}</TableCell>
                           <TableCell className="text-right font-semibold">{formatCurrency(product.price)}</TableCell>
                           <TableCell>
