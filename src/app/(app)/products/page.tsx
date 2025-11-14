@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { ProductPackagesModal } from "@/components/products/product-packages-modal";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Pagination, PaginationContent, PaginationItem, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -84,6 +85,10 @@ export default function ProductsPage() {
   const [searchColumn, setSearchColumn] = useState<keyof Pick<Product, 'code' | 'description' | 'category'>>('description');
 
   const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>(null);
+  
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+
 
   const searchColumnLabels: Record<keyof Pick<Product, 'code' | 'description' | 'category' | 'empresas'>, string> = {
     code: 'Código',
@@ -230,6 +235,7 @@ export default function ProductsPage() {
 
 
   const processedProducts = useMemo(() => {
+    setCurrentPage(1);
     let filtered = [...allProducts];
 
     if (currentUser?.role !== 'Administrador') {
@@ -258,6 +264,13 @@ export default function ProductsPage() {
 
     return filtered;
   }, [allProducts, currentUser, searchTerm, searchColumn, sortConfig]);
+
+  const paginatedProducts = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return processedProducts.slice(startIndex, startIndex + itemsPerPage);
+  }, [processedProducts, currentPage, itemsPerPage]);
+
+  const totalPages = Math.ceil(processedProducts.length / itemsPerPage);
 
   const formatCurrency = (amount: number | null) => {
     if (amount === null || amount === undefined) return 'S/ 0.00';
@@ -301,7 +314,8 @@ export default function ProductsPage() {
         
         <Card>
           <CardContent className="p-6">
-            <div className="flex flex-col sm:flex-row items-center gap-2 mb-6">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
+              <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto">
                 <Input 
                     placeholder={`Buscar por ${searchColumnLabels[searchColumn as keyof typeof searchColumnLabels]}...`}
                     className="w-full sm:max-w-xs"
@@ -322,6 +336,24 @@ export default function ProductsPage() {
                     {currentUser?.role === 'Administrador' && <DropdownMenuItem onSelect={() => setSearchColumn('empresas' as any)}>Tienda</DropdownMenuItem>}
                   </DropdownMenuContent>
                 </DropdownMenu>
+              </div>
+              <div className="flex items-center gap-2 w-full md:w-auto justify-end">
+                <span className="text-sm text-muted-foreground">Mostrar:</span>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline">
+                      {itemsPerPage} <ChevronDown className="ml-2 h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    {[10, 20, 50, 100].map(size => (
+                      <DropdownMenuItem key={size} onSelect={() => setItemsPerPage(size)}>
+                        {size}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
             <div className="overflow-x-auto">
               <Table>
@@ -367,7 +399,7 @@ export default function ProductsPage() {
                           </div>
                       </TableCell>
                     </TableRow>
-                  ) : processedProducts.length === 0 ? (
+                  ) : paginatedProducts.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={8} className="h-48 text-center">
                          <div className="flex flex-col items-center gap-2">
@@ -378,7 +410,7 @@ export default function ProductsPage() {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    processedProducts.map((product) => {
+                    paginatedProducts.map((product) => {
                       const branchColor = product.tienda_id
                         ? BRANCH_COLORS[(product.tienda_id - 1) % BRANCH_COLORS.length]
                         : "bg-gray-400";
@@ -437,6 +469,31 @@ export default function ProductsPage() {
                 </TableBody>
               </Table>
             </div>
+            {!loading && totalPages > 1 && (
+              <div className="flex items-center justify-between pt-6">
+                <div className="text-sm text-muted-foreground">
+                  Página {currentPage} de {totalPages}. (Total: {processedProducts.length} productos)
+                </div>
+                <Pagination>
+                  <PaginationContent>
+                    <PaginationItem>
+                      <PaginationPrevious 
+                        href="#"
+                        onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.max(1, p - 1)); }}
+                        className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''}
+                      />
+                    </PaginationItem>
+                    <PaginationItem>
+                      <PaginationNext
+                        href="#"
+                        onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.min(totalPages, p + 1)); }}
+                        className={currentPage === totalPages ? 'pointer-events-none opacity-50' : ''}
+                      />
+                    </PaginationItem>
+                  </PaginationContent>
+                </Pagination>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
