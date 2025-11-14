@@ -265,12 +265,12 @@ export default function ProductsPage() {
     return filtered;
   }, [allProducts, currentUser, searchTerm, searchColumn, sortConfig]);
 
+  const totalPages = Math.ceil(processedProducts.length / itemsPerPage);
+
   const paginatedProducts = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
     return processedProducts.slice(startIndex, startIndex + itemsPerPage);
   }, [processedProducts, currentPage, itemsPerPage]);
-
-  const totalPages = Math.ceil(processedProducts.length / itemsPerPage);
 
   const formatCurrency = (amount: number | null) => {
     if (amount === null || amount === undefined) return 'S/ 0.00';
@@ -469,29 +469,31 @@ export default function ProductsPage() {
                 </TableBody>
               </Table>
             </div>
-            {!loading && totalPages > 1 && (
+            {!loading && processedProducts.length > 0 && (
               <div className="flex items-center justify-between pt-6">
                 <div className="text-sm text-muted-foreground">
                   Página {currentPage} de {totalPages}. (Total: {processedProducts.length} productos)
                 </div>
-                <Pagination>
-                  <PaginationContent>
-                    <PaginationItem>
-                      <PaginationPrevious 
-                        href="#"
-                        onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.max(1, p - 1)); }}
-                        className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''}
-                      />
-                    </PaginationItem>
-                    <PaginationItem>
-                      <PaginationNext
-                        href="#"
-                        onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.min(totalPages, p + 1)); }}
-                        className={currentPage === totalPages ? 'pointer-events-none opacity-50' : ''}
-                      />
-                    </PaginationItem>
-                  </PaginationContent>
-                </Pagination>
+                {totalPages > 1 && (
+                  <Pagination>
+                    <PaginationContent>
+                      <PaginationItem>
+                        <PaginationPrevious 
+                          href="#"
+                          onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.max(1, p - 1)); }}
+                          className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''}
+                        />
+                      </PaginationItem>
+                      <PaginationItem>
+                        <PaginationNext
+                          href="#"
+                          onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.min(totalPages, p + 1)); }}
+                          className={currentPage === totalPages ? 'pointer-events-none opacity-50' : ''}
+                        />
+                      </PaginationItem>
+                    </PaginationContent>
+                  </Pagination>
+                )}
               </div>
             )}
           </CardContent>
