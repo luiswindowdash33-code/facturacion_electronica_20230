@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Search, Loader2, AlertTriangle, Download, FileText, CheckCircle, AlertCircle, Printer, Receipt, CalendarIcon } from "lucide-react";
+import { Search, Loader2, AlertTriangle, Download, FileText, CheckCircle, AlertCircle, Printer, Receipt, CalendarIcon, X } from "lucide-react";
 import { findInvoices } from '../actions';
 import { useToast } from '@/hooks/use-toast';
 import { format, formatInTimeZone } from 'date-fns-tz';
@@ -122,6 +122,15 @@ export default function ConsultasPage() {
 
     setIsLoading(false);
   };
+
+  const handleClear = () => {
+    setRuc('');
+    setSerieCorrelativo('');
+    setDate(undefined);
+    setResults([]);
+    setSearched(false);
+    setError(null);
+  };
   
   const formatCurrency = (amount: number | null | undefined) => {
     if (amount === null || amount === undefined) return 'S/ 0.00';
@@ -226,12 +235,12 @@ export default function ConsultasPage() {
 
         <Card className="bg-slate-900">
           <CardContent className="p-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-7 gap-4 items-end">
               <div className="lg:col-span-2 space-y-2">
                 <Label htmlFor="ruc" className="text-white">RUC / DNI Cliente</Label>
                 <Input id="ruc" placeholder="Ingrese el RUC o DNI" value={ruc} onChange={(e) => setRuc(e.target.value)} className="bg-slate-800 border-slate-700 text-white placeholder:text-slate-400" />
               </div>
-              <div className="lg:col-span-1 space-y-2">
+              <div className="lg:col-span-2 space-y-2">
                 <Label htmlFor="serie-correlativo" className="text-white">Serie y Correlativo</Label>
                 <Input id="serie-correlativo" placeholder="Ej: F001-123" value={serieCorrelativo} onChange={(e) => setSerieCorrelativo(e.target.value)} className="bg-slate-800 border-slate-700 text-white placeholder:text-slate-400" />
               </div>
@@ -275,10 +284,14 @@ export default function ConsultasPage() {
                   </PopoverContent>
                 </Popover>
               </div>
-              <div className="lg:col-span-1">
+              <div className="lg:col-span-1 flex gap-2">
                 <Button className="w-full" onClick={handleSearch} disabled={isLoading}>
                   {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                   Buscar
+                </Button>
+                <Button variant="outline" className="w-full" onClick={handleClear} disabled={isLoading}>
+                  <X className="mr-2 h-4 w-4" />
+                  Limpiar
                 </Button>
               </div>
             </div>
