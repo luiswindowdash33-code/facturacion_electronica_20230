@@ -285,7 +285,7 @@ export default function ConsultasPage() {
                 </Popover>
               </div>
               <div className="flex justify-end gap-2 w-full md:w-auto">
-                <Button variant="outline" onClick={handleClear} disabled={isLoading} className="flex-shrink-0">
+                 <Button variant="destructive" onClick={handleClear} disabled={isLoading} className="flex-shrink-0">
                   <X className="mr-2 h-4 w-4" />
                   Limpiar
                 </Button>
