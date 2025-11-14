@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from "react";
@@ -163,7 +162,7 @@ export default function ClientsPage() {
             <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
               <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto">
                 <Input 
-                  placeholder="Buscar..." 
+                  placeholder={`Buscar por ${searchColumnLabels[searchColumn]}...`}
                   className="w-full sm:max-w-xs"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
@@ -206,14 +205,14 @@ export default function ClientsPage() {
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>CÓDIGO</TableHead>
-                    <TableHead>NUM. DOCUMENTO</TableHead>
-                    <TableHead>NOMBRE</TableHead>
-                    <TableHead>CORREO</TableHead>
-                    <TableHead>TELÉFONO</TableHead>
-                    <TableHead>DIRECCIÓN</TableHead>
-                    <TableHead className="text-center">ACCIONES</TableHead>
+                  <TableRow className="bg-slate-900 hover:bg-slate-800">
+                    <TableHead className="text-white">CÓDIGO</TableHead>
+                    <TableHead className="text-white">NUM. DOCUMENTO</TableHead>
+                    <TableHead className="text-white">NOMBRE</TableHead>
+                    <TableHead className="text-white">CORREO</TableHead>
+                    <TableHead className="text-white">TELÉFONO</TableHead>
+                    <TableHead className="text-white">DIRECCIÓN</TableHead>
+                    <TableHead className="text-center text-white">ACCIONES</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -259,12 +258,12 @@ export default function ClientsPage() {
                         <TableCell>{client.address || '-'}</TableCell>
                         <TableCell>
                           <div className="flex gap-2 justify-center">
-                             <Button size="icon" variant="outline" onClick={() => handleEdit(client)} className="text-green-600 border-green-600/50 hover:bg-green-50 hover:text-green-700">
-                              <FilePenLine className="h-4 w-4" />
+                             <Button size="icon" variant="outline" onClick={() => handleEdit(client)} title="Editar Cliente">
+                              <FilePenLine className="h-4 w-4 text-blue-600" />
                             </Button>
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
-                                <Button size="icon" variant="destructive">
+                                <Button size="icon" variant="destructive" title="Eliminar Cliente">
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
                               </AlertDialogTrigger>
@@ -290,11 +289,12 @@ export default function ClientsPage() {
               </Table>
             </div>
 
-            {!loading && totalPages > 1 && (
+            {paginatedClients.length > 0 && (
               <div className="flex items-center justify-between pt-6">
                 <div className="text-sm text-muted-foreground">
-                  Página {currentPage} de {totalPages}
+                  Página {currentPage} de {totalPages}. (Total: {filteredClients.length} clientes)
                 </div>
+                {totalPages > 1 && (
                 <Pagination>
                   <PaginationContent>
                     <PaginationItem>
@@ -313,6 +313,7 @@ export default function ClientsPage() {
                     </PaginationItem>
                   </PaginationContent>
                 </Pagination>
+                )}
               </div>
             )}
           </CardContent>
