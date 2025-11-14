@@ -368,14 +368,14 @@ export default function ProductsPage() {
                         STOCK <ArrowUpDown className="ml-2 h-4 w-4"/>
                       </Button>
                     </TableHead>
-                    <TableHead className="w-[160px]">
+                    <TableHead className="w-[140px]">
                       <Button variant="ghost" onClick={() => handleSort('costo_unitario')} className="text-white hover:bg-slate-700 p-2 h-auto w-full justify-end">
                         COSTO UNIT. <ArrowUpDown className="ml-2 h-4 w-4"/>
                       </Button>
                     </TableHead>
-                     <TableHead className="w-[160px]">
+                     <TableHead className="w-[140px]">
                       <Button variant="ghost" onClick={() => handleSort('price')} className="text-white hover:bg-slate-700 p-2 h-auto w-full justify-end">
-                        PRECIO VENTA <ArrowUpDown className="ml-2 h-4 w-4"/>
+                        P. VENTA <ArrowUpDown className="ml-2 h-4 w-4"/>
                       </Button>
                     </TableHead>
                     <TableHead className="text-center text-white w-[220px]">ACCIONES</TableHead>
