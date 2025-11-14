@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from "react";
@@ -7,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { PlusCircle, FilePenLine, Trash2, Loader2, PackageSearch, AlertTriangle, SlidersHorizontal, Upload, ArrowDown } from "lucide-react";
+import { PlusCircle, FilePenLine, Trash2, Loader2, PackageSearch, AlertTriangle, SlidersHorizontal, Upload, ArrowDown, ChevronDown, ArrowUpDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { createManualProduct, updateProduct, deleteProduct, getBranchesForForm, ProductPayload, adjustStock } from "./actions";
 import { getProducts } from "./queries";
@@ -19,6 +20,8 @@ import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { ProductPackagesModal } from "@/components/products/product-packages-modal";
+import { Input } from "@/components/ui/input";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -49,6 +52,9 @@ export type Product = {
   product_packages: ProductPackage[];
 };
 
+type SortKey = 'stock' | 'costo_unitario' | 'price';
+type SortDirection = 'asc' | 'desc';
+
 const BRANCH_COLORS = [
   "bg-blue-600",
   "bg-green-600",
@@ -73,6 +79,19 @@ export default function ProductsPage() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [currentUser, setCurrentUser] = useState<any>(null);
+
+  const [searchTerm, setSearchTerm] = useState('');
+  const [searchColumn, setSearchColumn] = useState<keyof Pick<Product, 'code' | 'description' | 'category'>>('description');
+
+  const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>(null);
+
+  const searchColumnLabels: Record<keyof Pick<Product, 'code' | 'description' | 'category' | 'empresas'>, string> = {
+    code: 'Código',
+    description: 'Descripción',
+    category: 'Categoría',
+    empresas: 'Tienda'
+  };
+
 
   useEffect(() => {
     const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
@@ -110,14 +129,6 @@ export default function ProductsPage() {
   useEffect(() => {
     refreshData();
   }, []);
-
-  const products = useMemo(() => {
-    if (loading || !currentUser) return [];
-    if (currentUser.role === 'Administrador') {
-      return allProducts;
-    }
-    return allProducts.filter(p => p.tienda_id === currentUser.tienda_id);
-  }, [allProducts, currentUser, loading]);
 
   const handleCreate = () => {
     setSelectedProduct(null);
@@ -209,6 +220,45 @@ export default function ProductsPage() {
     }
   };
 
+  const handleSort = (key: SortKey) => {
+    let direction: SortDirection = 'asc';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
+      direction = 'desc';
+    }
+    setSortConfig({ key, direction });
+  };
+
+
+  const processedProducts = useMemo(() => {
+    let filtered = [...allProducts];
+
+    if (currentUser?.role !== 'Administrador') {
+      filtered = filtered.filter(p => p.tienda_id === currentUser.tienda_id);
+    }
+    
+    if (searchTerm) {
+      filtered = filtered.filter(product => {
+        if (searchColumn === 'empresas') {
+          return product.empresas?.name.toLowerCase().includes(searchTerm.toLowerCase());
+        }
+        const value = product[searchColumn as keyof Product];
+        return String(value).toLowerCase().includes(searchTerm.toLowerCase());
+      });
+    }
+    
+    if (sortConfig !== null) {
+      filtered.sort((a, b) => {
+        const aValue = a[sortConfig.key] ?? -Infinity;
+        const bValue = b[sortConfig.key] ?? -Infinity;
+        if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
+        if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
+        return 0;
+      });
+    }
+
+    return filtered;
+  }, [allProducts, currentUser, searchTerm, searchColumn, sortConfig]);
+
   const formatCurrency = (amount: number | null) => {
     if (amount === null || amount === undefined) return 'S/ 0.00';
     return `S/ ${amount.toFixed(2)}`;
@@ -251,6 +301,28 @@ export default function ProductsPage() {
         
         <Card>
           <CardContent className="p-6">
+            <div className="flex flex-col sm:flex-row items-center gap-2 mb-6">
+                <Input 
+                    placeholder={`Buscar por ${searchColumnLabels[searchColumn as keyof typeof searchColumnLabels]}...`}
+                    className="w-full sm:max-w-xs"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                />
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" className="w-full sm:w-auto justify-between">
+                      <span>Buscar en: {searchColumnLabels[searchColumn as keyof typeof searchColumnLabels]}</span>
+                      <ChevronDown className="ml-2 h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuItem onSelect={() => setSearchColumn('description')}>Descripción</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSearchColumn('code')}>Código</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSearchColumn('category')}>Categoría</DropdownMenuItem>
+                    {currentUser?.role === 'Administrador' && <DropdownMenuItem onSelect={() => setSearchColumn('empresas' as any)}>Tienda</DropdownMenuItem>}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
@@ -259,9 +331,21 @@ export default function ProductsPage() {
                     <TableHead className="text-white">DESCRIPCIÓN</TableHead>
                     <TableHead className="text-white w-[150px]">CATEGORÍA</TableHead>
                     <TableHead className="text-white w-[180px] text-center">TIENDA</TableHead>
-                    <TableHead className="text-center text-white w-[100px]">STOCK</TableHead>
-                    <TableHead className="text-right text-white">COSTO UNITARIO</TableHead>
-                    <TableHead className="text-right text-white">PRECIO VENTA</TableHead>
+                    <TableHead className="w-[120px]">
+                      <Button variant="ghost" onClick={() => handleSort('stock')} className="text-white hover:bg-slate-700 p-2 h-auto w-full justify-center">
+                        STOCK <ArrowUpDown className="ml-2 h-4 w-4"/>
+                      </Button>
+                    </TableHead>
+                    <TableHead className="w-[160px]">
+                      <Button variant="ghost" onClick={() => handleSort('costo_unitario')} className="text-white hover:bg-slate-700 p-2 h-auto w-full justify-end">
+                        COSTO UNIT. <ArrowUpDown className="ml-2 h-4 w-4"/>
+                      </Button>
+                    </TableHead>
+                     <TableHead className="w-[160px]">
+                      <Button variant="ghost" onClick={() => handleSort('price')} className="text-white hover:bg-slate-700 p-2 h-auto w-full justify-end">
+                        PRECIO VENTA <ArrowUpDown className="ml-2 h-4 w-4"/>
+                      </Button>
+                    </TableHead>
                     <TableHead className="text-center text-white w-[220px]">ACCIONES</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -283,18 +367,18 @@ export default function ProductsPage() {
                           </div>
                       </TableCell>
                     </TableRow>
-                  ) : products.length === 0 ? (
+                  ) : processedProducts.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={8} className="h-48 text-center">
                          <div className="flex flex-col items-center gap-2">
                             <PackageSearch className="h-8 w-8 text-muted-foreground"/>
-                            <p className="font-semibold">No hay productos registrados</p>
-                            <p className="text-muted-foreground text-sm">Haga clic en 'Nuevo Producto' para empezar.</p>
+                            <p className="font-semibold">{searchTerm ? 'No se encontraron productos' : 'No hay productos registrados'}</p>
+                            <p className="text-muted-foreground text-sm">{searchTerm ? 'Pruebe con otros criterios de búsqueda.' : "Haga clic en 'Nuevo Producto' para empezar."}</p>
                         </div>
                       </TableCell>
                     </TableRow>
                   ) : (
-                    products.map((product) => {
+                    processedProducts.map((product) => {
                       const branchColor = product.tienda_id
                         ? BRANCH_COLORS[(product.tienda_id - 1) % BRANCH_COLORS.length]
                         : "bg-gray-400";
@@ -311,7 +395,7 @@ export default function ProductsPage() {
                               <Badge variant="destructive">Sin Asignar</Badge>
                             )}
                           </TableCell>
-                          <TableCell className="text-center">{product.stock ?? 0}</TableCell>
+                          <TableCell className="text-center font-bold text-lg">{product.stock ?? 0}</TableCell>
                           <TableCell className="text-right font-medium text-blue-600">{formatCurrency(product.costo_unitario)}</TableCell>
                           <TableCell className="text-right font-semibold">{formatCurrency(product.price)}</TableCell>
                           <TableCell>
