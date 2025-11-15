@@ -45,6 +45,10 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  env: {
+    WHATSAPP_API_URL: process.env.WHATSAPP_API_URL,
+    WHATSAPP_API_TOKEN: process.env.WHATSAPP_API_TOKEN,
+  }
 };
 
 export default nextConfig;
