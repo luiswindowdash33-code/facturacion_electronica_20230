@@ -1,4 +1,3 @@
-
 'use client';
 import { AppSidebar } from '@/components/app-sidebar';
 import { usePathname, useRouter } from 'next/navigation';
@@ -108,8 +107,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
         <div className="flex flex-col">
           <MobileHeader onSidebarToggle={() => setSheetOpen(!isSheetOpen)} isSheetOpen={isSheetOpen} setSheetOpen={setSheetOpen} />
-          <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
-            {hasAccess ? children : <AccessDenied />}
+          <main className="flex-1 overflow-auto">
+            <div className="p-4 lg:p-6 lg:gap-6">
+                {hasAccess ? children : <AccessDenied />}
+            </div>
           </main>
         </div>
     </div>
