@@ -102,17 +102,17 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="relative flex min-h-screen w-full bg-muted/40 md:grid md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
-        <div className="hidden md:block">
-          <AppSidebar />
-        </div>
-        <div className="flex flex-col">
-          <MobileHeader onSidebarToggle={() => setSheetOpen(!isSheetOpen)} isSheetOpen={isSheetOpen} setSheetOpen={setSheetOpen} />
-          <main className="flex-1 overflow-auto">
-            <div className="p-4 lg:p-6 lg:gap-6">
-                {hasAccess ? children : <AccessDenied />}
-            </div>
-          </main>
-        </div>
+      <div className="hidden md:block">
+        <AppSidebar />
+      </div>
+      <div className="flex flex-col">
+        <MobileHeader onSidebarToggle={() => setSheetOpen(!isSheetOpen)} isSheetOpen={isSheetOpen} setSheetOpen={setSheetOpen} />
+        <main className="flex flex-col flex-1 gap-4 overflow-auto">
+          <div className="flex-1">
+            {hasAccess ? children : <AccessDenied />}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
