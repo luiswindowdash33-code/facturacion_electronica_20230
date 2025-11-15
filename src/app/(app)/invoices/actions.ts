@@ -207,3 +207,46 @@ export async function checkForNewErrorLog(lastKnownId: number) {
         return { error: e.message };
     }
 }
+
+export async function sendWhatsApp(data: any) {
+    const { to, message } = data;
+    const url = process.env.WHATSAPP_API_URL;
+    const token = process.env.WHATSAPP_API_TOKEN;
+
+    if (!url || !token) {
+        return { error: 'La configuración de la API de WhatsApp no está completa.' };
+    }
+
+    try {
+        // Aquí iría la lógica para obtener el token de sesión de 24h
+        // y luego enviar el mensaje.
+        // Por ahora, solo simulamos el éxito.
+        console.log(`Simulando envío a ${to}: ${message}`);
+        console.log(`Usando URL: ${url} y Token (parcial): ${token.substring(0, 5)}...`);
+        
+        // Simulación de una llamada a la API
+        // const response = await fetch(url, {
+        //     method: 'POST',
+        //     headers: {
+        //         'Content-Type': 'application/json',
+        //         'Authorization': `Bearer ${token}` // O el token de sesión
+        //     },
+        //     body: JSON.stringify({
+        //         number: to,
+        //         message: message,
+        //         // ... otros parámetros como el archivo
+        //     })
+        // });
+        
+        // if (!response.ok) {
+        //     const errorData = await response.json();
+        //     throw new Error(errorData.message || 'Error en el servidor de WhatsApp');
+        // }
+
+        return { success: true };
+
+    } catch (error: any) {
+        console.error("Error en sendWhatsApp:", error);
+        return { error: error.message };
+    }
+}
