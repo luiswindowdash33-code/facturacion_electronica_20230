@@ -725,11 +725,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </CardHeader>
              <CardContent className="space-y-4">
                  <div className="flex flex-col sm:flex-row items-end gap-2">
-                    <div className="space-y-2 flex-grow">
+                    <div className="space-y-2 w-full sm:flex-grow">
                         <Label htmlFor="client-doc">{isGenericClient ? 'Documento' : (type === 'factura' ? 'RUC Cliente' : 'DNI/RUC')}</Label>
                         <Input id="client-doc" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} readOnly={isGenericClient} />
                     </div>
-                    <div className="space-y-2 flex-grow-[2] w-full sm:w-auto">
+                    <div className="space-y-2 w-full sm:flex-grow-[2]">
                        <Label htmlFor="client-name">Razón Social / Nombre</Label>
                        <Input id="client-name" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-1" />
                     </div>
@@ -844,7 +844,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   <div className="flex justify-between font-bold text-lg"><span>Importe Total:</span><span>S/ {total.toFixed(2)}</span></div>
                   
                   {items.length > 0 && paymentStatus && (
-                     <div className={cn("flex justify-between font-bold p-2 rounded-md text-3xl", paymentStatus.color)}>
+                     <div className={cn("flex justify-between font-bold p-2 rounded-md text-2xl lg:text-3xl", paymentStatus.color)}>
                         <span className="uppercase">{paymentStatus.label}:</span>
                         <span className="font-mono">{paymentStatus.text}</span>
                     </div>
