@@ -1,22 +1,44 @@
-# Usamos una imagen base ligera de Linux
-FROM debian:bullseye-slim
+# === Fase de Dependencias ===
+# Usamos una imagen ligera de Node.js
+FROM node:20-alpine AS deps
 
 # Establecemos el directorio de trabajo dentro del contenedor
 WORKDIR /app
 
-# Actualizamos la lista de paquetes e instalamos wget y ca-certificates para poder descargar archivos de forma segura
-RUN apt-get update && \
-    apt-get install -y wget ca-certificates && \
-    rm -rf /var/lib/apt/lists/*
+# Copiamos los archivos de definición de dependencias
+COPY package.json ./
 
-# Descargamos el ejecutable de WhatsApp desde la URL proporcionada
-RUN wget -O whatsapp-linux-amd64 "https://github.com/apis-net-pe/whatsapp-client/releases/download/v1.0.0/whatsapp-linux-amd64"
+# Instalamos solo las dependencias de producción para mantener la imagen ligera
+RUN npm install --only=production
 
-# Le damos permisos de ejecución al archivo descargado
-RUN chmod +x whatsapp-linux-amd64
+# === Fase de Construcción (Builder) ===
+# Usamos la misma imagen para construir la aplicación
+FROM node:20-alpine AS builder
+WORKDIR /app
 
-# El comando final que se ejecutará cuando el contenedor inicie.
-# Este comando inicia el puente de WhatsApp.
-# Las credenciales (usuario, contraseña, número) se proporcionarán como
-# variables de entorno directamente en la configuración del servicio de Render.
-CMD ["./whatsapp-linux-amd64"]
+# Copiamos las dependencias ya instaladas de la fase anterior
+COPY --from=deps /app/node_modules ./node_modules
+# Copiamos todo el resto del código del proyecto
+COPY . .
+
+# Creamos la compilación de producción de Next.js
+RUN npm run build
+
+# === Fase Final (Runner) ===
+# Usamos una imagen final aún más ligera para ejecutar la aplicación
+FROM node:20-alpine AS runner
+WORKDIR /app
+
+# Establecemos el entorno a "producción"
+ENV NODE_ENV=production
+
+# Copiamos los archivos necesarios para ejecutar la aplicación desde la fase de construcción
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+
+# Exponemos el puerto 3000, que es el que Next.js usa por defecto
+EXPOSE 3000
+
+# El comando para iniciar la aplicación
+CMD ["node", "server.js"]
