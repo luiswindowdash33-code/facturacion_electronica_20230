@@ -1,39 +1,25 @@
-# Etapa 1: Construcción (Builder)
-# Usamos una imagen de Node.js completa para instalar dependencias y construir el proyecto.
-FROM node:20-alpine AS builder
-
-# Establecemos el directorio de trabajo dentro del contenedor
+# 1. Base image for installing dependencies
+FROM node:20-alpine AS deps
 WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
 
-# Copiamos los archivos de manifiesto del proyecto (package.json y package-lock.json)
-COPY package*.json ./
-
-# Instalamos las dependencias del proyecto
-RUN npm install
-
-# Copiamos el resto del código fuente del proyecto
+# 2. Base image for building the application
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-
-# Construimos la aplicación de Next.js para producción
 RUN npm run build
 
-# Etapa 2: Producción (Runner)
-# Usamos una imagen más ligera de Node.js para la versión final.
-FROM node:20-alpine
-
-# Establecemos el directorio de trabajo
+# 3. Final image for running the application
+FROM node:20-alpine AS runner
 WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
 
-# Copiamos las dependencias de producción desde la etapa de construcción
-COPY --from=builder /app/node_modules ./node_modules
-# Copiamos el proyecto construido desde la etapa de construcción
-COPY --from=builder /app/.next ./.next
-# Copiamos los archivos de configuración de Next.js y el manifiesto
-COPY next.config.ts .
-COPY package.json .
-
-# Exponemos el puerto 3000, que es el que usa Next.js para ejecutarse
 EXPOSE 3000
+ENV PORT 3000
 
-# El comando para iniciar la aplicación cuando el contenedor se ejecute
-CMD ["npm", "start"]
+CMD ["node", "server.js"]
