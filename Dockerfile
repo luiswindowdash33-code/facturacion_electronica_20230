@@ -1,31 +1,39 @@
-# 1. Base Image: Use an official Node.js image.
-# Using a specific version is better for stability.
-FROM node:20-slim
+# Etapa 1: Construcción (Builder)
+# Usamos una imagen de Node.js completa para instalar dependencias y construir el proyecto.
+FROM node:20-alpine AS builder
 
-# 2. Set Working Directory: Create a directory inside the container
-# where our app code will live.
+# Establecemos el directorio de trabajo dentro del contenedor
 WORKDIR /app
 
-# 3. Copy package files: Copy the package.json and package-lock.json
-# to the working directory. We copy these first to leverage Docker's caching.
-# If these files don't change, Docker won't re-run 'npm install'.
+# Copiamos los archivos de manifiesto del proyecto (package.json y package-lock.json)
 COPY package*.json ./
 
-# 4. Install Dependencies: Install the project dependencies.
+# Instalamos las dependencias del proyecto
 RUN npm install
 
-# 5. Copy App Code: Copy the rest of your application's code
-# into the working directory.
+# Copiamos el resto del código fuente del proyecto
 COPY . .
 
-# 6. Build the Application: Run the build script defined in package.json
-# to create a production-ready build.
+# Construimos la aplicación de Next.js para producción
 RUN npm run build
 
-# 7. Expose Port: Tell Docker that the container will listen on port 3000.
-# This is the default port for Next.js.
+# Etapa 2: Producción (Runner)
+# Usamos una imagen más ligera de Node.js para la versión final.
+FROM node:20-alpine
+
+# Establecemos el directorio de trabajo
+WORKDIR /app
+
+# Copiamos las dependencias de producción desde la etapa de construcción
+COPY --from=builder /app/node_modules ./node_modules
+# Copiamos el proyecto construido desde la etapa de construcción
+COPY --from=builder /app/.next ./.next
+# Copiamos los archivos de configuración de Next.js y el manifiesto
+COPY next.config.ts .
+COPY package.json .
+
+# Exponemos el puerto 3000, que es el que usa Next.js para ejecutarse
 EXPOSE 3000
 
-# 8. Start Command: The command to run when the container starts.
-# This will start the production server.
+# El comando para iniciar la aplicación cuando el contenedor se ejecute
 CMD ["npm", "start"]
