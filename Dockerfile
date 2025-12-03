@@ -15,12 +15,15 @@ RUN npm run build
 FROM node:20-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
+
 COPY --from=builder /app/public ./public
+# Copia la aplicación standalone
 COPY --from=builder /app/.next/standalone ./
+# Copia los assets estáticos
 COPY --from=builder /app/.next/static ./.next/static
 
-EXPOSE 3000
-ENV PORT 3000
+# Expone el puerto que la aplicación usará
+EXPOSE 8080
 
-# El comando para iniciar la aplicación
+# El comando para iniciar la aplicación. Next.js usará el puerto del package.json.
 CMD ["npm", "start"]
