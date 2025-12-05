@@ -47,7 +47,6 @@ interface ParsedData {
     leyenda: string;
   };
   payment: {
-    formaPago: string;
     condVenta: string;
     payments: { method: string, amount: number }[];
   };
@@ -399,7 +398,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         <div id="ticket-content" ref={ticketRef} className="font-mono text-xs p-2" style={{ fontFamily: "'Courier New', Courier, monospace", background: 'white', color: 'black' }}>
             <div className="text-center space-y-px">
                 <p className="font-bold uppercase text-base">{company.nombreComercial}</p>
-                <p className="font-bold text-base">RUC: {company.ruc}</p>
+                <p className="font-bold text-sm">RUC: {company.ruc}</p>
                 <p className="uppercase text-[8pt]">{company.direccion}</p>
             </div>
 
@@ -484,7 +483,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             <div className="mt-2 space-y-px">
                 <p>COND.VENTA: {payment.condVenta}</p>
                 {payment.payments.map((p, i) => (
-                    <p key={i} className="uppercase">PAGO {p.method}: S/ {p.amount.toFixed(2)}</p>
+                    <p key={i} className="uppercase">{p.method}: S/ {p.amount.toFixed(2)}</p>
                 ))}
                 <p>Observaciones: </p>
             </div>
