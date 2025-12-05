@@ -385,7 +385,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                             )}
                         </div>
                         <div>
-                             <p className="font-bold text-3xl">{company.nombreComercial}</p>
+                             <p className="font-bold text-2xl">{company.nombreComercial}</p>
                              <p className="text-[10px]">{company.direccion}</p>
                              <p className="text-[10px]">{company.distrito} - {company.provincia} - {company.departamento}</p>
                              <p className="text-[10px]">Tel: {company.phone || '-'}</p>
@@ -394,7 +394,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                     </div>
                 </div>
                 
-                 <div className="col-span-4 border border-gray-400 p-1 text-center flex flex-col justify-center">
+                 <div className="col-span-4 border border-gray-400 text-center flex flex-col justify-center">
                     <p className="font-bold text-lg">R.U.C. N° {invoice.ruc}</p>
                     <p className="font-bold text-lg">{invoice.tipoDoc}</p>
                     <p className="font-bold text-2xl">{invoice.serieCorrelativo}</p>
@@ -521,5 +521,3 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
     </Dialog>
   );
 }
-
-    
