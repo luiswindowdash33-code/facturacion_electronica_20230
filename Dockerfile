@@ -16,8 +16,6 @@ FROM base as build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# Esta variable de entorno es necesaria para el build si hay advertencias de linting
-ENV NEXT_LINT_ERRORS_DISABLED=1
 RUN npm run build
 
 # ---- Runner ----
@@ -37,7 +35,6 @@ COPY --from=build /app/src/lib/ubigeo-peru.json ./src/lib/ubigeo-peru.json
 
 # 3. Define el puerto y arranca la aplicación.
 EXPOSE 8080
-ENV PORT 8080
+ENV PORT=8080
 
-# Este comando ejecuta el servidor de Next.js en modo standalone.
-CMD ["node", "server.js"]
+CMD ["npm", "start"]
