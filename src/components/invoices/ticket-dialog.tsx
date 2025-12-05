@@ -122,19 +122,20 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const itemNodes = docNode.getElementsByTagName(isCreditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine');
 
         const items = Array.from(itemNodes).map(item => {
-          const priceNode = item.getElementsByTagName('cac:Price')[0];
-          const valorUnitario = parseFloat(getTagValue(priceNode, 'cbc:PriceAmount') || '0');
-          const quantity = parseFloat(getTagValue(item, isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || '0');
-          const lineTotal = parseFloat(getTagValue(item, 'cbc:LineExtensionAmount') || '0');
+            const pricingRef = item.getElementsByTagName('cac:PricingReference')[0];
+            const priceWithTaxNode = pricingRef?.getElementsByTagName('cac:AlternativeConditionPrice')[0];
+            const unitPriceWithTax = parseFloat(getTagValue(priceWithTaxNode, 'cbc:PriceAmount') || '0');
+
+            const quantity = parseFloat(getTagValue(item, isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || '0');
+            const totalLineWithTax = parseFloat(getTagValue(item, 'cbc:LineExtensionAmount') || '0');
           
-          return {
-            quantity: quantity,
-            unit: getAttributeValue(item, 'unitCode', isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || 'NIU',
-            code: getTagValue(item.getElementsByTagName('cac:Item')[0]?.getElementsByTagName('cac:SellersItemIdentification')[0], 'cbc:ID'),
-            description: getTagValue(item.getElementsByTagName('cac:Item')[0], 'cbc:Description'),
-            unitPrice: valorUnitario,
-            total: lineTotal,
-          }
+            return {
+                quantity: quantity,
+                unit: getAttributeValue(item, 'unitCode', isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || 'NIU',
+                description: getTagValue(item.getElementsByTagName('cac:Item')[0], 'cbc:Description'),
+                unitPrice: unitPriceWithTax, // Precio Unitario CON IGV
+                total: totalLineWithTax, // Total de Línea SIN IGV
+            }
         });
         
         const serieCorrelativo = getTagValue(docNode, 'cbc:ID');
@@ -146,6 +147,10 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         let clientTipoDocString = 'DOC.';
         if (clientTipoDocCod === '6') clientTipoDocString = 'RUC';
         else if (clientTipoDocCod === '1') clientTipoDocString = 'DNI';
+
+        const clientRznSocialNode = customerParty?.getElementsByTagName('cac:PartyLegalEntity')[0];
+        const clientRznSocial = clientRznSocialNode ? getTagValue(clientRznSocialNode, 'cbc:RegistrationName') : '';
+
 
         const issueDate = getTagValue(docNode, 'cbc:IssueDate');
         const issueTime = getTagValue(docNode, 'cbc:IssueTime');
@@ -213,7 +218,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           },
           client: {
             numDoc: clientNumDoc,
-            rznSocial: getTagValue(customerParty, 'cac:Party/cac:PartyLegalEntity/cbc:RegistrationName'),
+            rznSocial: clientRznSocial,
             tipoDoc: clientTipoDocString,
             tipoDocCod: clientTipoDocCod,
           },
@@ -398,7 +403,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         <div id="ticket-content" ref={ticketRef} className="font-mono text-xs p-2" style={{ fontFamily: "'Courier New', Courier, monospace", background: 'white', color: 'black' }}>
             <div className="text-center space-y-px">
                 <p className="font-bold uppercase text-base">{company.nombreComercial}</p>
-                <p style={{ textShadow: '0.5px 0 0 #000' }} className="font-bold text-sm">RUC: {company.ruc}</p>
+                <p className="font-bold text-sm" style={{textShadow: '0.5px 0 0 #000'}}>RUC: {company.ruc}</p>
                 <p className="uppercase text-[8pt]">{company.direccion}</p>
             </div>
 
@@ -420,7 +425,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             <div className="divider my-2 border-t border-dashed border-black"></div>
 
             <div className="space-y-px">
-                 <p className="uppercase"><span style={{ textShadow: '0.5px 0 0 #000' }} className="font-bold">CLIENTE:</span> {client.rznSocial}</p>
+                 <p className="uppercase"><span style={{ textShadow: '0.5px 0 0 #000' }} className="font-bold">CLIENTE:</span><span> {client.rznSocial}</span></p>
                  <p className="uppercase"><span style={{ textShadow: '0.5px 0 0 #000' }} className="font-bold">{client.tipoDoc}:</span> {client.numDoc}</p>
             </div>
 
@@ -447,10 +452,10 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                     {items.map((item, index) => (
                         <React.Fragment key={index}>
                           <tr className="item-line">
-                              <td className="align-top">{item.quantity}</td>
+                              <td className="align-top pr-2">{item.quantity}</td>
                               <td className="uppercase align-top">{item.description}</td>
-                              <td className="text-right align-top">{formatCurrency(item.unitPrice * 1.18)}</td>
-                              <td className="text-right align-top">{formatCurrency(item.total * 1.18)}</td>
+                              <td className="text-right align-top">{formatCurrency(item.unitPrice)}</td>
+                              <td className="text-right align-top">{formatCurrency(item.unitPrice * item.quantity)}</td>
                           </tr>
                         </React.Fragment>
                     ))}
