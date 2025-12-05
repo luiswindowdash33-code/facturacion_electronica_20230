@@ -213,7 +213,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           },
           client: {
             numDoc: clientNumDoc,
-            rznSocial: getTagValue(customerParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
+            rznSocial: getTagValue(customerParty, 'cac:Party/cac:PartyLegalEntity/cbc:RegistrationName'),
             tipoDoc: clientTipoDocString,
             tipoDocCod: clientTipoDocCod,
           },
@@ -398,7 +398,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         <div id="ticket-content" ref={ticketRef} className="font-mono text-xs p-2" style={{ fontFamily: "'Courier New', Courier, monospace", background: 'white', color: 'black' }}>
             <div className="text-center space-y-px">
                 <p className="font-bold uppercase text-base">{company.nombreComercial}</p>
-                <p className="font-bold text-sm">RUC: {company.ruc}</p>
+                <p style={{ textShadow: '0.5px 0 0 #000' }} className="font-bold text-sm">RUC: {company.ruc}</p>
                 <p className="uppercase text-[8pt]">{company.direccion}</p>
             </div>
 
@@ -420,12 +420,12 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             <div className="divider my-2 border-t border-dashed border-black"></div>
 
             <div className="space-y-px">
-                 <p className="uppercase"><span className="font-bold" style={{textShadow: '0.5px 0 0 #000'}}>CLIENTE:</span> {client.rznSocial}</p>
-                 <p className="uppercase"><span className="font-bold" style={{textShadow: '0.5px 0 0 #000'}}>{client.tipoDoc}:</span> {client.numDoc}</p>
+                 <p className="uppercase"><span style={{ textShadow: '0.5px 0 0 #000' }} className="font-bold">CLIENTE:</span> {client.rznSocial}</p>
+                 <p className="uppercase"><span style={{ textShadow: '0.5px 0 0 #000' }} className="font-bold">{client.tipoDoc}:</span> {client.numDoc}</p>
             </div>
 
             <div className="grid grid-cols-2 mt-2">
-                 <span><span className="font-bold" style={{textShadow: '0.5px 0 0 #000'}}>FECHA:</span> {formatDate(invoice.fechaEmision)}</span>
+                 <span><span style={{ textShadow: '0.5px 0 0 #000' }} className="font-bold">FECHA:</span> {formatDate(invoice.fechaEmision)}</span>
                  <span className="text-right">HORA: {formatTime(invoice.horaEmision)}</span>
             </div>
 
@@ -451,9 +451,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                               <td className="uppercase align-top">{item.description}</td>
                               <td className="text-right align-top">{formatCurrency(item.unitPrice * 1.18)}</td>
                               <td className="text-right align-top">{formatCurrency(item.total * 1.18)}</td>
-                          </tr>
-                          <tr className="description-line">
-                              <td colSpan={4} className="uppercase text-gray-700">CÓDIGO: {item.code}</td>
                           </tr>
                         </React.Fragment>
                     ))}
