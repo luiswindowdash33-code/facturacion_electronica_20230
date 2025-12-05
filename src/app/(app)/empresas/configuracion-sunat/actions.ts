@@ -44,7 +44,7 @@ export async function saveSunatConfig(configData: SunatConfigPayload) {
 
         const dataToSave = {
             ruc: configData.ruc,
-            razon_social: configData.razonSocial,
+            razon_social: configData.razonSocial, // CORRECCIÓN: mapear razonSocial a razon_social
             sol_user: configData.sol_user,
             sol_pass: configData.sol_pass,
             environment: configData.entorno,
