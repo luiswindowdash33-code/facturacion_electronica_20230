@@ -375,7 +375,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
     return (
         <div ref={invoiceRef} className="p-4 bg-white text-black text-xs leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
             <div className="grid grid-cols-12 gap-4">
-                 <div className="col-span-7 flex flex-col justify-center">
+                 <div className="col-span-8 flex flex-col justify-center">
                     <div className="flex items-center gap-4">
                         <div className="relative w-40 h-24 flex-shrink-0">
                             {company.logoBase64 ? (
@@ -385,16 +385,16 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                             )}
                         </div>
                         <div>
-                             <p className="font-bold text-2xl">{company.nombreComercial}</p>
+                             <p className="font-bold text-3xl">{company.nombreComercial}</p>
                              <p className="text-[10px]">{company.direccion}</p>
                              <p className="text-[10px]">{company.distrito} - {company.provincia} - {company.departamento}</p>
                              <p className="text-[10px]">Tel: {company.phone || '-'}</p>
-                            <p className="text-[10px]">Email: {company.email || '-'}</p>
+                             <p className="text-[10px]">Email: {company.email || '-'}</p>
                         </div>
                     </div>
                 </div>
                 
-                 <div className="col-span-5 border border-gray-400 p-1 text-center flex flex-col justify-center">
+                 <div className="col-span-4 border border-gray-400 p-1 text-center flex flex-col justify-center">
                     <p className="font-bold text-lg">R.U.C. N° {invoice.ruc}</p>
                     <p className="font-bold text-lg">{invoice.tipoDoc}</p>
                     <p className="font-bold text-2xl">{invoice.serieCorrelativo}</p>
@@ -521,3 +521,5 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
     </Dialog>
   );
 }
+
+    
