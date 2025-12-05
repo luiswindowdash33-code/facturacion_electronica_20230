@@ -420,8 +420,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             <div className="divider my-2 border-t border-dashed border-black"></div>
 
             <div className="space-y-px">
-                <p className="uppercase">CLIENTE: {client.rznSocial}</p>
-                <p className="uppercase">{client.tipoDoc}: {client.numDoc}</p>
+                 <p className="uppercase">CLIENTE: {client.rznSocial}</p>
+                 <p className="uppercase">{client.tipoDoc}: {client.numDoc}</p>
             </div>
 
             <div className="grid grid-cols-2 mt-2">
@@ -482,7 +482,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             <div className="divider my-2 border-t border-dashed border-black"></div>
             <div className="mt-2 space-y-px">
                 <p>COND.VENTA: {payment.condVenta}</p>
-                {payment.payments.map((p, i) => (
+                 {payment.payments.map((p, i) => (
                     <p key={i} className="uppercase">{p.method}: S/ {p.amount.toFixed(2)}</p>
                 ))}
                 <p>Observaciones: </p>
@@ -520,3 +520,5 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     </Dialog>
   );
 }
+
+    
