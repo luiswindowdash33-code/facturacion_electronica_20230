@@ -28,6 +28,7 @@ interface ParsedData {
     provincia: string;
     departamento: string;
     email: string;
+    phone: string;
     logoBase64: string | null;
   };
   invoice: {
@@ -219,6 +220,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             provincia: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cbc:CountrySubentity'),
             departamento: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cbc:CityName'),
             email: getTagValue(supplierParty, 'cac:Party/cac:Contact/cbc:ElectronicMail'),
+            phone: getTagValue(supplierParty, 'cac:Party/cac:Contact/cbc:Telephone'),
             logoBase64: logoBase64,
           },
           invoice: {
@@ -382,13 +384,11 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                         )}
                     </div>
                      <div className="flex flex-col justify-center">
-                        <p className="font-bold text-base">{company.nombreComercial}</p>
-                        {company.razonSocial !== company.nombreComercial && (
-                            <p>{company.razonSocial}</p>
-                        )}
+                        <p className="font-bold text-xl">{company.nombreComercial}</p>
                         <p className="text-[9px]">{company.direccion}</p>
                         <p className="text-[9px]">{company.distrito} - {company.provincia} - {company.departamento}</p>
-                        <p className="text-[9px]">{company.email}</p>
+                        <p className="text-[9px]">Tel: {company.phone || '-'}</p>
+                        <p className="text-[9px]">Email: {company.email || '-'}</p>
                     </div>
                 </div>
                 
