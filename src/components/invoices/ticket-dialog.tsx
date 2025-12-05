@@ -135,8 +135,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                 quantity: quantity,
                 unit: getAttributeValue(item, 'unitCode', isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || 'NIU',
                 description: getTagValue(item.getElementsByTagName('cac:Item')[0], 'cbc:Description'),
-                unitPrice: vvu, // Valor Unitario SIN IGV
-                total: puWithTax * quantity, // Total de línea CON IGV
+                unitPrice: vvu,
+                total: puWithTax * quantity,
             }
         });
         
@@ -413,8 +413,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             <div className="divider my-2 border-t border-dashed border-black"></div>
             
             <div className="text-center">
-                <p className="font-bold uppercase">{invoice.tipoDoc}</p>
-                <p className="font-bold">{invoice.serieCorrelativo}</p>
+                <p className="font-bold text-sm uppercase" style={{ textShadow: '0.5px 0 0 #000' }}>{invoice.tipoDoc}</p>
+                <p className="font-bold text-sm" style={{ textShadow: '0.5px 0 0 #000' }}>{invoice.serieCorrelativo}</p>
             </div>
 
             {invoice.docAfectado && (
