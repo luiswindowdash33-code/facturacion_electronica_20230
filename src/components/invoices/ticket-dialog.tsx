@@ -226,7 +226,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             leyenda: leyenda,
           },
           payment: {
-            formaPago: 'EFECTIVO', // Deprecated, will be replaced by breakdown
             condVenta: 'CONTADO',
             payments: paymentDetails,
           },
@@ -400,7 +399,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         <div id="ticket-content" ref={ticketRef} className="font-mono text-xs p-2" style={{ fontFamily: "'Courier New', Courier, monospace", background: 'white', color: 'black' }}>
             <div className="text-center space-y-px">
                 <p className="font-bold uppercase text-base">{company.nombreComercial}</p>
-                <p className="font-bold">RUC: {company.ruc}</p>
+                <p className="font-bold text-base">RUC: {company.ruc}</p>
                 <p className="uppercase text-[8pt]">{company.direccion}</p>
             </div>
 
