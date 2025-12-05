@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Loader2, Printer } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import QRCode from 'qrcode';
+import { supabaseClient } from '@/lib/supabaseClient';
 
 interface TicketDialogProps {
   isOpen: boolean;
@@ -48,6 +49,7 @@ interface ParsedData {
   payment: {
     formaPago: string;
     condVenta: string;
+    payments: { method: string, amount: number }[];
   };
   qrData: string;
 }
@@ -182,6 +184,18 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         
         const qrData = `${companyRuc}|${tipoDocCod}|${serie}|${numero}|${totalIgv.toFixed(2)}|${totalVenta.toFixed(2)}|${issueDate}|${clientTipoDocCod}|${clientNumDoc}|${digestValue}`;
         
+        // --- Fetch payment details ---
+        let paymentDetails: { method: string, amount: number }[] = [];
+        const { data: dbPayments, error: dbError } = await supabaseClient
+            .from('DETALLE_PAGOS')
+            .select('metodo_pago, monto')
+            .eq('serie_correlativo_factura', serieCorrelativo);
+
+        if (!dbError && dbPayments) {
+            paymentDetails = dbPayments.map(p => ({ method: p.metodo_pago, amount: p.monto }));
+        }
+        // --- End fetch payment details ---
+
         const data: ParsedData = {
           company: {
             ruc: companyRuc,
@@ -200,7 +214,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
           },
           client: {
             numDoc: clientNumDoc,
-            rznSocial: getTagValue(customerParty, 'cbc:Name'),
+            rznSocial: getTagValue(customerParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
             tipoDoc: clientTipoDocString,
             tipoDocCod: clientTipoDocCod,
           },
@@ -212,8 +226,9 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             leyenda: leyenda,
           },
           payment: {
-            formaPago: 'EFECTIVO',
+            formaPago: 'EFECTIVO', // Deprecated, will be replaced by breakdown
             condVenta: 'CONTADO',
+            payments: paymentDetails,
           },
           qrData: qrData,
         };
@@ -436,8 +451,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                           <tr className="item-line">
                               <td className="align-top">{item.quantity}</td>
                               <td className="uppercase align-top">{item.description}</td>
-                              <td className="text-right align-top">{formatCurrency(item.unitPrice)}</td>
-                              <td className="text-right align-top">{formatCurrency(item.total)}</td>
+                              <td className="text-right align-top">{formatCurrency(item.unitPrice * 1.18)}</td>
+                              <td className="text-right align-top">{formatCurrency(item.total * 1.18)}</td>
                           </tr>
                           <tr className="description-line">
                               <td colSpan={4} className="uppercase text-gray-700">CÓDIGO: {item.code}</td>
@@ -466,9 +481,12 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             
             <p className="mt-2 text-xs uppercase text-black">SON: {totals.leyenda}</p>
             
+            <div className="divider my-2 border-t border-dashed border-black"></div>
             <div className="mt-2 space-y-px text-black">
-                <p>FORMA DE PAGO: {payment.formaPago}</p>
                 <p>COND.VENTA: {payment.condVenta}</p>
+                {payment.payments.map((p, i) => (
+                    <p key={i} className="uppercase">PAGO {p.method}: S/ {p.amount.toFixed(2)}</p>
+                ))}
                 <p>Observaciones: </p>
             </div>
             
