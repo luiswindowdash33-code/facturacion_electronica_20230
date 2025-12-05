@@ -420,12 +420,12 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             <div className="divider my-2 border-t border-dashed border-black"></div>
 
             <div className="space-y-px">
-                 <p className="uppercase">CLIENTE: {client.rznSocial}</p>
-                 <p className="uppercase">{client.tipoDoc}: {client.numDoc}</p>
+                 <p className="uppercase"><span className="font-bold" style={{textShadow: '0.5px 0 0 #000'}}>CLIENTE:</span> {client.rznSocial}</p>
+                 <p className="uppercase"><span className="font-bold" style={{textShadow: '0.5px 0 0 #000'}}>{client.tipoDoc}:</span> {client.numDoc}</p>
             </div>
 
             <div className="grid grid-cols-2 mt-2">
-                 <span>FECHA: {formatDate(invoice.fechaEmision)}</span>
+                 <span><span className="font-bold" style={{textShadow: '0.5px 0 0 #000'}}>FECHA:</span> {formatDate(invoice.fechaEmision)}</span>
                  <span className="text-right">HORA: {formatTime(invoice.horaEmision)}</span>
             </div>
 
@@ -520,5 +520,3 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     </Dialog>
   );
 }
-
-    
