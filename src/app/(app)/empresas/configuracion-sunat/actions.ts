@@ -28,7 +28,7 @@ export async function getSunatConfig() {
 }
 
 export async function saveSunatConfig(configData: SunatConfigPayload) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true); // Usar la clave de servicio para tener permisos de escritura.
     try {
         // 1. Intentar obtener la configuración existente.
         const { data: existingConfig, error: fetchError } = await supabase
@@ -44,7 +44,7 @@ export async function saveSunatConfig(configData: SunatConfigPayload) {
 
         const dataToSave = {
             ruc: configData.ruc,
-            razon_social: configData.razonSocial, // CORRECCIÓN: mapear razonSocial a razon_social
+            razon_social: configData.razonSocial,
             sol_user: configData.sol_user,
             sol_pass: configData.sol_pass,
             environment: configData.entorno,
