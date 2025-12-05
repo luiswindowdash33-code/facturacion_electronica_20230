@@ -375,24 +375,26 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
     return (
         <div ref={invoiceRef} className="p-4 bg-white text-black text-xs leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
             <div className="grid grid-cols-12 gap-4">
-                 <div className="col-span-7 flex items-center gap-4">
-                    <div className="relative w-40 h-24 flex-shrink-0">
-                        {company.logoBase64 ? (
-                           <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain"/>
-                        ) : (
-                            <div className="w-full h-full flex items-center justify-center border border-gray-300"><p className="text-center text-lg font-bold text-gray-400">LOGO</p></div>
-                        )}
-                    </div>
-                     <div className="flex flex-col justify-center">
-                        <p className="font-bold text-xl">{company.nombreComercial}</p>
-                        <p className="text-[9px]">{company.direccion}</p>
-                        <p className="text-[9px]">{company.distrito} - {company.provincia} - {company.departamento}</p>
-                        <p className="text-[9px]">Tel: {company.phone || '-'}</p>
-                        <p className="text-[9px]">Email: {company.email || '-'}</p>
+                 <div className="col-span-7 flex flex-col justify-center">
+                    <div className="flex items-center gap-4">
+                        <div className="relative w-40 h-24 flex-shrink-0">
+                            {company.logoBase64 ? (
+                               <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain"/>
+                            ) : (
+                                <div className="w-full h-full flex items-center justify-center border border-gray-300"><p className="text-center text-lg font-bold text-gray-400">LOGO</p></div>
+                            )}
+                        </div>
+                        <div>
+                             <p className="font-bold text-2xl">{company.nombreComercial}</p>
+                             <p className="text-[10px]">{company.direccion}</p>
+                             <p className="text-[10px]">{company.distrito} - {company.provincia} - {company.departamento}</p>
+                             <p className="text-[10px]">Tel: {company.phone || '-'}</p>
+                            <p className="text-[10px]">Email: {company.email || '-'}</p>
+                        </div>
                     </div>
                 </div>
                 
-                 <div className="col-span-5 border border-gray-400 p-2 text-center flex flex-col justify-center">
+                 <div className="col-span-5 border border-gray-400 p-1 text-center flex flex-col justify-center">
                     <p className="font-bold text-lg">R.U.C. N° {invoice.ruc}</p>
                     <p className="font-bold text-lg">{invoice.tipoDoc}</p>
                     <p className="font-bold text-2xl">{invoice.serieCorrelativo}</p>
