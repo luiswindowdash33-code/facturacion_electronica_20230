@@ -164,7 +164,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const totalTaxNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
         const totalIgv = parseFloat(totalTaxNode ? getTagValue(totalTaxNode, 'cbc:TaxAmount') : '0');
         
-        const monetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0];
+        const monetaryTotalNode = docNode.getElementsByTagName(isCreditNote ? 'cac:RequestedMonetaryTotal' : 'cac:LegalMonetaryTotal')[0];
         const totalVenta = parseFloat(monetaryTotalNode ? getTagValue(monetaryTotalNode, 'cbc:PayableAmount') : '0');
         
         let totalGravada;
@@ -406,7 +406,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         <div id="ticket-content" ref={ticketRef} className="font-mono text-xs p-2" style={{ fontFamily: "'Courier New', Courier, monospace", background: 'white', color: 'black' }}>
             <div className="text-center space-y-px">
                 <p className="font-bold uppercase text-base">{company.nombreComercial}</p>
-                <p style={{ textShadow: '0.5px 0 0 #000' }} className="font-bold text-sm">RUC: {company.ruc}</p>
+                <p className="font-bold text-sm" style={{textShadow: '0.5px 0 0 #000'}}>RUC: {company.ruc}</p>
                 <p className="uppercase text-[8pt]">{company.direccion}</p>
             </div>
 
@@ -442,9 +442,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                 <thead>
                     <tr className="font-bold">
                         <th className="text-left w-[15%]">CANT</th>
-                        <th className="text-left w-[55%]">DESCRIPCION</th>
-                        <th className="text-right w-[15%]">P.UNIT</th>
-                        <th className="text-right w-[15%]">TOTAL</th>
+                        <th className="text-left">DESCRIPCION</th>
+                        <th className="text-right w-[30%]">PRECIO</th>
                     </tr>
                 </thead>
             </table>
@@ -457,8 +456,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                           <tr className="item-line">
                               <td className="align-top pr-1">{item.quantity}</td>
                               <td className="uppercase align-top pr-1">{item.description}</td>
-                              <td className="text-right align-top pr-1">{formatCurrency(item.unitPrice)}</td>
-                              <td className="text-right align-top">{formatCurrency(item.total)}</td>
+                              <td className="text-right align-top">{formatCurrency(item.unitPrice)}</td>
                           </tr>
                         </React.Fragment>
                     ))}
