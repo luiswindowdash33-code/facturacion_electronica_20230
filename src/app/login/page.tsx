@@ -1,13 +1,14 @@
+
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Gem, Loader2, AlertTriangle } from 'lucide-react';
-import { loginUser } from '../(app)/users/actions';
+import { Gem, Loader2, AlertTriangle, UserPlus } from 'lucide-react';
+import { loginUser, checkIfUsersExist } from '../(app)/users/actions';
 import { useToast } from '@/hooks/use-toast';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -18,7 +19,19 @@ export default function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isCheckingUsers, setIsCheckingUsers] = useState(true);
+  const [noUsersExist, setNoUsersExist] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function checkFirstRun() {
+        setIsCheckingUsers(true);
+        const result = await checkIfUsersExist();
+        setNoUsersExist(!result.data);
+        setIsCheckingUsers(false);
+    }
+    checkFirstRun();
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,7 +45,6 @@ export default function LoginPage() {
         throw new Error(result.error || 'Credenciales inválidas.');
       }
       
-      // Store user info in local storage
       localStorage.setItem(ACTIVE_USER_STORAGE_KEY, JSON.stringify(result.data));
 
       toast({
@@ -40,7 +52,6 @@ export default function LoginPage() {
         description: `Has iniciado sesión como ${result.data.name}.`,
       });
       
-      // Redirect to dashboard, the layout will handle storing branch info
       router.push('/dashboard');
 
     } catch (err: any) {
@@ -49,8 +60,20 @@ export default function LoginPage() {
     }
   };
 
+  const handleSetup = () => {
+    router.push('/users');
+  }
+
+  if (isCheckingUsers) {
+    return (
+        <div className="flex items-center justify-center min-h-screen bg-muted/40">
+            <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        </div>
+    );
+  }
+
   return (
-    <div className="flex items-center justify-center min-h-screen bg-muted/40">
+    <div className="flex items-center justify-center min-h-screen bg-muted/40 p-4">
       <Card className="w-full max-w-sm">
         <form onSubmit={handleLogin}>
           <CardHeader className="text-center">
@@ -60,33 +83,45 @@ export default function LoginPage() {
                 </div>
                 <span className="font-bold text-2xl tracking-tight">FacturaPro33</span>
             </div>
-            <CardTitle className="text-2xl">Iniciar Sesión</CardTitle>
+            <CardTitle className="text-2xl">{noUsersExist ? 'Bienvenido' : 'Iniciar Sesión'}</CardTitle>
             <CardDescription>
-              Ingrese sus credenciales para acceder al sistema.
+              {noUsersExist 
+                ? 'No se encontraron usuarios. Ingrese para configurar la cuenta de administrador.' 
+                : 'Ingrese sus credenciales para acceder al sistema.'
+              }
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="username">Usuario</Label>
-              <Input
-                id="username"
-                type="text"
-                placeholder="jperez"
-                required
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Contraseña</Label>
-              <Input
-                id="password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
+             {noUsersExist ? (
+                <div className="p-4 bg-blue-50 border-l-4 border-blue-400 text-blue-700 text-center">
+                    <p className="font-semibold">Primeros Pasos</p>
+                    <p className="text-sm">Haga clic en el botón de abajo para crear el primer usuario administrador.</p>
+                </div>
+             ) : (
+                <>
+                    <div className="space-y-2">
+                    <Label htmlFor="username">Usuario</Label>
+                    <Input
+                        id="username"
+                        type="text"
+                        placeholder="jperez"
+                        required
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                    />
+                    </div>
+                    <div className="space-y-2">
+                    <Label htmlFor="password">Contraseña</Label>
+                    <Input
+                        id="password"
+                        type="password"
+                        required
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                    />
+                    </div>
+                </>
+            )}
             {error && (
               <div className="flex items-center gap-2 text-sm text-destructive">
                 <AlertTriangle className="h-4 w-4" />
@@ -95,10 +130,17 @@ export default function LoginPage() {
             )}
           </CardContent>
           <CardFooter>
-            <Button className="w-full" type="submit" disabled={isLoading}>
-              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Ingresar
-            </Button>
+            {noUsersExist ? (
+                <Button className="w-full" type="button" onClick={handleSetup}>
+                    <UserPlus className="mr-2 h-4 w-4" />
+                    Configurar Administrador
+                </Button>
+            ) : (
+                <Button className="w-full" type="submit" disabled={isLoading}>
+                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Ingresar
+                </Button>
+            )}
           </CardFooter>
         </form>
       </Card>

@@ -4,6 +4,27 @@
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
 
+export async function checkIfUsersExist() {
+  const supabase = createSupabaseServerClient();
+  try {
+    const { count, error } = await supabase
+      .from('users')
+      .select('*', { count: 'exact', head: true });
+
+    if (error) {
+      console.error('Error counting users:', error);
+      // En caso de duda, asumimos que los usuarios existen para no bloquear la app.
+      return { data: true };
+    }
+    
+    return { data: (count || 0) > 0 };
+
+  } catch (error: any) {
+    console.error('Catch block error in checkIfUsersExist:', error);
+    return { data: true }; // Medida de seguridad
+  }
+}
+
 export async function createUser(userData: any) {
   const supabase = createSupabaseServerClient();
   try {
