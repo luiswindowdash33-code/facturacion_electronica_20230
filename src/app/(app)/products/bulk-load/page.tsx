@@ -25,8 +25,8 @@ type ProductExcelRow = {
   categoria?: string;
   costo_unitario?: number;
   stock?: number;
-  unidades_caja?: number;
-  precio_caja?: number;
+  unidades_2?: number;
+  precio_2?: number;
 };
 
 const normalizeHeader = (header: string) => {
@@ -49,8 +49,8 @@ const headerMapping: { [key: string]: keyof ProductExcelRow } = {
   'precio': 'precio_venta',
   'afectacionigv': 'tipo_afectacion_igv',
   'categoria': 'categoria',
-  'preciocaja': 'precio_caja',
-  'unidadescaja': 'unidades_caja',
+  'precio2': 'precio_2',
+  'unidades2': 'unidades_2',
   'tiendaid': 'tienda_id'
 };
 
@@ -132,8 +132,8 @@ export default function BulkLoadPage() {
       category: row.categoria ? String(row.categoria) : null,
       costo_unitario: row.costo_unitario ? Number(row.costo_unitario) : null,
       stock_change: row.stock ? Number(row.stock) : 0, // This is the change/initial amount
-      box_units: row.unidades_caja ? Number(row.unidades_caja) : null,
-      box_price: row.precio_caja ? Number(row.precio_caja) : null,
+      box_units: row.unidades_2 ? Number(row.unidades_2) : null,
+      box_price: row.precio_2 ? Number(row.precio_2) : null,
       tienda_id: Number(row.tienda_id),
     }));
     
@@ -160,8 +160,8 @@ export default function BulkLoadPage() {
               precio_venta: 120.50,
               afectacion_igv: "Gravado - Operación Onerosa",
               categoria: "Ejemplo",
-              precio_caja: 1400.00,
-              unidades_caja: 12,
+              precio_2: 1400.00,
+              unidades_2: 12,
               tienda_id: 1,
           }
       ];
