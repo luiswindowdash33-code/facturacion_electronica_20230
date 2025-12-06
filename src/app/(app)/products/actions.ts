@@ -60,7 +60,7 @@ export async function createManualProduct(productData: ProductPayload) {
 }
 
 
-export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
+export async function updateProduct(id: number, productData: Partial<ProductPayload & { box_units: number | null, box_price: number | null }>) {
     const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('update_product', {
@@ -73,8 +73,8 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
             p_costo_unitario: productData.costo_unitario,
             p_tienda_id: productData.tienda_id,
             p_unit_cod: productData.unit_cod,
-            p_box_units: null, // Campo obsoleto
-            p_box_price: null, // Campo obsoleto
+            p_box_units: productData.box_units, 
+            p_box_price: productData.box_price,
         });
 
         if (error) {
@@ -136,24 +136,24 @@ export async function bulkUpsertProducts(products: any[]) {
 
     for (const product of products) {
         try {
-            // Intentamos crear o actualizar el producto usando la función individual
-            const { error } = await supabase.rpc('create_product_with_stock', {
+            // Intentamos crear el producto.
+            const { error: createError } = await supabase.rpc('create_product_with_stock', {
                 p_code: product.code,
                 p_description: product.description,
                 p_price: product.price,
                 p_igv_type: product.igv_type,
                 p_category: product.category,
                 p_costo_unitario: product.costo_unitario,
-                p_box_units: null,
-                p_box_price: null,
+                p_box_units: product.box_units,
+                p_box_price: product.box_price,
                 p_tienda_id: product.tienda_id,
-                p_stock_inicial: product.stock_change, // La función espera stock_inicial
+                p_stock_inicial: product.stock_change,
                 p_unit_cod: product.unit_cod || 'NIU'
             });
 
-            if (error) {
+            if (createError) {
                 // Si el producto ya existe (llave duplicada), intentamos actualizarlo.
-                if (error.message.includes('duplicate key value violates unique constraint')) {
+                if (createError.message.includes('duplicate key value violates unique constraint')) {
                     // Primero, obtenemos el ID del producto existente.
                     const { data: existingProduct, error: findError } = await supabase
                         .from('products')
@@ -175,8 +175,8 @@ export async function bulkUpsertProducts(products: any[]) {
                         p_igv_type: product.igv_type,
                         p_category: product.category,
                         p_costo_unitario: product.costo_unitario,
-                        p_box_units: null,
-                        p_box_price: null,
+                        p_box_units: product.box_units,
+                        p_box_price: product.box_price,
                         p_tienda_id: product.tienda_id,
                         p_unit_cod: product.unit_cod || 'NIU'
                     });
@@ -197,7 +197,7 @@ export async function bulkUpsertProducts(products: any[]) {
                     results.push({ upserted_code: product.code, status: 'UPDATED', message: 'Producto actualizado y stock ajustado.' });
 
                 } else {
-                    throw error; // Otro tipo de error
+                    throw createError; // Otro tipo de error en la creación
                 }
             } else {
                  results.push({ upserted_code: product.code, status: 'CREATED', message: 'Producto creado exitosamente.' });
