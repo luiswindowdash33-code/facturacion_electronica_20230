@@ -13,6 +13,8 @@ import { FileUp, ListChecks, Loader2, AlertTriangle, Download, Upload, CheckCirc
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { bulkUpsertProducts } from '../actions';
 import { Badge } from '@/components/ui/badge';
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
+import Link from 'next/link';
 
 type ProductExcelRow = {
   codigo: string;
@@ -172,7 +174,26 @@ export default function BulkLoadPage() {
   return (
     <div className="flex flex-col gap-6 p-4 md:p-8">
       <header>
-        <h1 className="text-3xl font-bold tracking-tight">Carga y Actualización Masiva</h1>
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink asChild>
+                <Link href="/dashboard">Dashboard</Link>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+               <BreadcrumbLink asChild>
+                <Link href="/products">Catálogo de Productos</Link>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>Carga Masiva</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+        <h1 className="text-3xl font-bold tracking-tight mt-4">Carga y Actualización Masiva</h1>
         <p className="text-muted-foreground">Crea nuevos productos o actualiza el stock y precios de existentes.</p>
       </header>
       
