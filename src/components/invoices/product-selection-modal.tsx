@@ -19,7 +19,6 @@ interface ProductSelectionModalProps {
   onProductSelect: (product: Product, type: 'unit' | ProductPackage | 'box') => void;
 }
 
-// Extend Product type to include the fields from the previous change
 interface ProductWithBoxPrice extends Product {
     box_units: number | null;
     box_price: number | null;
@@ -39,7 +38,6 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
         setSelectedProduct(null);
         setSearchTerm('');
         try {
-          // getProducts now returns all fields including box_price and box_units
           const result = await getProducts();
           if (result.error) throw new Error(result.error);
           setProducts((result.data as ProductWithBoxPrice[]) || []);
@@ -60,6 +58,11 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
       p.code.toLowerCase().includes(searchTerm.toLowerCase())
     );
   }, [products, searchTerm]);
+
+  const maxPackages = useMemo(() => {
+    if (filteredProducts.length === 0) return 0;
+    return Math.max(...filteredProducts.map(p => p.product_packages.length));
+  }, [filteredProducts]);
 
   const formatCurrency = (amount: number | null) => {
     if (amount === null || amount === undefined) return '-';
@@ -100,11 +103,13 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                     <Table>
                       <TableHeader className="sticky top-0 bg-muted z-10">
                         <TableRow>
-                          <TableHead>Descripción</TableHead>
+                          <TableHead className="min-w-[250px]">Descripción</TableHead>
                           <TableHead className="w-24 text-center">Stock</TableHead>
                           <TableHead className="w-28 text-right">P. Unitario</TableHead>
                           <TableHead className="w-28 text-right">Precio 2</TableHead>
-                          <TableHead className="w-48">Otros Paquetes</TableHead>
+                          {Array.from({ length: maxPackages }).map((_, i) => (
+                              <TableHead key={i} className="w-28 text-right">Precio {i + 3}</TableHead>
+                          ))}
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -118,13 +123,11 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                             <TableCell className="text-center">{product.stock ?? '-'}</TableCell>
                             <TableCell className="text-right">{formatCurrency(product.price)}</TableCell>
                             <TableCell className="text-right">{formatCurrency(product.box_price)}</TableCell>
-                            <TableCell>
-                              <div className="flex flex-wrap gap-1">
-                                {product.product_packages.map(pkg => (
-                                    <Badge key={pkg.id} variant="secondary">{pkg.name} x{pkg.unit_amount}</Badge>
-                                ))}
-                              </div>
-                            </TableCell>
+                            {Array.from({ length: maxPackages }).map((_, i) => (
+                                <TableCell key={i} className="text-right">
+                                    {product.product_packages[i] ? formatCurrency(product.product_packages[i].price) : '-'}
+                                </TableCell>
+                            ))}
                           </TableRow>
                         ))}
                       </TableBody>
@@ -156,14 +159,14 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                                 Precio 2 ({formatCurrency(selectedProduct.box_price)})
                             </Button>
                         )}
-                        {selectedProduct.product_packages.map(pkg => (
+                        {selectedProduct.product_packages.map((pkg, i) => (
                             <Button 
                                 key={pkg.id}
                                 variant="secondary"
                                 className="bg-slate-900 text-white hover:bg-slate-700 w-full"
                                 onClick={() => onProductSelect(selectedProduct, pkg)}
                             >
-                                Por {pkg.name} ({formatCurrency(pkg.price)})
+                                Precio {i + 3} ({formatCurrency(pkg.price)})
                             </Button>
                         ))}
                     </div>
