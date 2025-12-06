@@ -16,15 +16,21 @@ import { Badge } from '../ui/badge';
 interface ProductSelectionModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onProductSelect: (product: Product, type: 'unit' | ProductPackage) => void;
+  onProductSelect: (product: Product, type: 'unit' | ProductPackage | 'box') => void;
+}
+
+// Extend Product type to include the fields from the previous change
+interface ProductWithBoxPrice extends Product {
+    box_units: number | null;
+    box_price: number | null;
 }
 
 export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: ProductSelectionModalProps) {
   const { toast } = useToast();
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<ProductWithBoxPrice[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<ProductWithBoxPrice | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -33,9 +39,10 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
         setSelectedProduct(null);
         setSearchTerm('');
         try {
+          // getProducts now returns all fields including box_price and box_units
           const result = await getProducts();
           if (result.error) throw new Error(result.error);
-          setProducts(result.data || []);
+          setProducts((result.data as ProductWithBoxPrice[]) || []);
         } catch (error: any) {
           toast({ variant: 'destructive', title: 'Error', description: `No se pudieron cargar los productos: ${error.message}` });
         } finally {
@@ -90,35 +97,37 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                    <Table className="table-fixed">
-                    <TableHeader className="sticky top-0 bg-muted z-10">
+                    <Table>
+                      <TableHeader className="sticky top-0 bg-muted z-10">
                         <TableRow>
-                        <TableHead>Descripción</TableHead>
-                        <TableHead className="text-center">Stock</TableHead>
-                        <TableHead className="text-right">P. Unitario</TableHead>
-                        <TableHead>Paquetes Disponibles</TableHead>
+                          <TableHead>Descripción</TableHead>
+                          <TableHead className="w-24 text-center">Stock</TableHead>
+                          <TableHead className="w-28 text-right">P. Unitario</TableHead>
+                          <TableHead className="w-28 text-right">Precio 2</TableHead>
+                          <TableHead className="w-48">Otros Paquetes</TableHead>
                         </TableRow>
-                    </TableHeader>
-                    <TableBody>
+                      </TableHeader>
+                      <TableBody>
                         {filteredProducts.map((product) => (
-                        <TableRow 
+                          <TableRow 
                             key={product.id} 
                             onClick={() => setSelectedProduct(product)}
                             className={cn("cursor-pointer transition-colors", selectedProduct?.id === product.id && "bg-primary/20 hover:bg-primary/30")}
-                        >
+                          >
                             <TableCell className="font-medium">{product.description}</TableCell>
                             <TableCell className="text-center">{product.stock ?? '-'}</TableCell>
                             <TableCell className="text-right">{formatCurrency(product.price)}</TableCell>
+                            <TableCell className="text-right">{formatCurrency(product.box_price)}</TableCell>
                             <TableCell>
-                                <div className="flex flex-wrap gap-1">
-                                    {product.product_packages.map(pkg => (
-                                        <Badge key={pkg.id} variant="secondary">{pkg.name} x{pkg.unit_amount}</Badge>
-                                    ))}
-                                </div>
+                              <div className="flex flex-wrap gap-1">
+                                {product.product_packages.map(pkg => (
+                                    <Badge key={pkg.id} variant="secondary">{pkg.name} x{pkg.unit_amount}</Badge>
+                                ))}
+                              </div>
                             </TableCell>
-                        </TableRow>
+                          </TableRow>
                         ))}
-                    </TableBody>
+                      </TableBody>
                     </Table>
                 </div>
               )}
@@ -134,10 +143,19 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                             Stock: <span className="text-lg font-bold text-amber-600">{selectedProduct.stock ?? '-'}</span>
                         </p>
                     </div>
-                    <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto">
+                    <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
                         <Button onClick={() => onProductSelect(selectedProduct, 'unit')} className="w-full">
                             Por Unidad ({formatCurrency(selectedProduct.price)})
                         </Button>
+                        {selectedProduct.box_price && (
+                             <Button 
+                                variant="outline"
+                                className="w-full"
+                                onClick={() => onProductSelect(selectedProduct, 'box')}
+                            >
+                                Precio 2 ({formatCurrency(selectedProduct.box_price)})
+                            </Button>
+                        )}
                         {selectedProduct.product_packages.map(pkg => (
                             <Button 
                                 key={pkg.id}

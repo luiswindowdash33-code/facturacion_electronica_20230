@@ -288,42 +288,43 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     return () => clearInterval(intervalId);
 }, [lastSubmittedInvoice, processingStatus, userData, selectedBranchId, tipoDocCod, seriePrefix]);
 
-  const handleProductSelect = (product: Product, selection: 'unit' | ProductPackage) => {
+  const handleProductSelect = (product: Product, selection: 'unit' | ProductPackage | 'box') => {
     if (processingStatus !== 'idle') handleFullReset();
 
     let salePriceWithoutTax: number;
-    let quantity: number;
     let description: string;
-    let baseUnitIgvType: string = product.igv_type;
+    let isPackage = false;
     let finalPrice: number;
+    const baseUnitIgvType: string = product.igv_type;
     let unitCode = product.unit_cod || 'NIU';
 
     if (selection === 'unit') {
         finalPrice = product.price;
-        quantity = 1;
         description = product.description;
-    } else {
+    } else if (selection === 'box') {
+        const productWithBox = product as (Product & {box_price: number | null, box_units: number | null});
+        finalPrice = productWithBox.box_price || 0;
+        description = `${product.description} (Paquete: Precio 2 x${productWithBox.box_units || 1})`;
+        isPackage = true;
+    } else { // ProductPackage
         finalPrice = selection.price;
-        quantity = selection.unit_amount;
         description = `${product.description} (Paquete: ${selection.name})`;
+        isPackage = true;
     }
     
     salePriceWithoutTax = baseUnitIgvType.startsWith('Gravado') ? finalPrice / 1.18 : finalPrice;
     
-    const unitPriceForItem = salePriceWithoutTax;
-
     const newItem: InvoiceItem = { 
-        id: `${product.id}_${selection === 'unit' ? 'unit' : selection.id}_${Date.now()}`, 
+        id: `${product.id}_${selection === 'unit' ? 'unit' : (selection === 'box' ? 'box' : selection.id)}_${Date.now()}`, 
         code: product.code, 
         description: description, 
         quantity: 1,
-        unitPrice: unitPriceForItem,
+        unitPrice: salePriceWithoutTax,
         igv_type: baseUnitIgvType,
-        isPackage: selection !== 'unit',
+        isPackage: isPackage,
         unitCode: unitCode
     };
 
-    const isPackage = newItem.isPackage;
     const existingItemIndex = isPackage ? -1 : items.findIndex(item => item.code === newItem.code && !item.isPackage);
 
     if (existingItemIndex > -1) {

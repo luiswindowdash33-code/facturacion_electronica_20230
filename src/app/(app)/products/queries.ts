@@ -21,6 +21,8 @@ export async function getProducts() {
                 unit_cod,
                 category,
                 tienda_id,
+                box_price,
+                box_units,
                 empresas (
                     id,
                     name
