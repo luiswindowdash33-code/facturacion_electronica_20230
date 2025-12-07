@@ -33,41 +33,41 @@ export type NavLink = {
 };
 
 export const NAV_LINKS: NavLink[] = [
-  { href: '/dashboard', label: 'Resumen', icon: FileText },
-  { href: '/dashboard-pro', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/app/dashboard', label: 'Resumen', icon: FileText },
+  { href: '/app/dashboard-pro', label: 'Dashboard', icon: LayoutDashboard },
   { 
-    href: '/invoices', 
+    href: '/app/invoices', 
     label: 'Comprobantes', 
     icon: FileText,
     subLinks: [
-      { href: '/invoices/new-invoice', label: 'Factura', icon: PlusCircle },
-      { href: '/invoices/new-receipt', label: 'Boleta', icon: PlusCircle },
-      { href: '/invoices/new-credit-note', label: 'Nota de Crédito', icon: FileMinus },
-      { href: '/invoices/consultas', label: 'Consultas', icon: Search },
+      { href: '/app/invoices/new-invoice', label: 'Factura', icon: PlusCircle },
+      { href: '/app/invoices/new-receipt', label: 'Boleta', icon: PlusCircle },
+      { href: '/app/invoices/new-credit-note', label: 'Nota de Crédito', icon: FileMinus },
+      { href: '/app/invoices/consultas', label: 'Consultas', icon: Search },
     ]
   },
    { 
-    href: '/reports', 
+    href: '/app/reports', 
     label: 'Reportes', 
     icon: AreaChart,
     subLinks: [
-      { href: '/reports/cash-report', label: 'Reporte de Caja', icon: DollarSign },
-      { href: '/reports/inventory-movements', label: 'Kardex de Inventario', icon: History },
-      { href: '/reports/inventory-report', label: 'Inventario Valorizado', icon: Warehouse },
+      { href: '/app/reports/cash-report', label: 'Reporte de Caja', icon: DollarSign },
+      { href: '/app/reports/inventory-movements', label: 'Kardex de Inventario', icon: History },
+      { href: '/app/reports/inventory-report', label: 'Inventario Valorizado', icon: Warehouse },
     ]
   },
-  { href: '/products', label: 'Productos', icon: Box },
-  { href: '/clients', label: 'Clientes', icon: Users },
+  { href: '/app/products', label: 'Productos', icon: Box },
+  { href: '/app/clients', label: 'Clientes', icon: Users },
   { 
-    href: '/empresas', 
+    href: '/app/empresas', 
     label: 'Empresa', 
     icon: Briefcase,
     subLinks: [
-        { href: '/empresas/sucursales', label: 'Sucursales', icon: Briefcase },
-        { href: '/empresas/configuracion-sunat', label: 'Configuración SUNAT', icon: Settings },
+        { href: '/app/empresas/sucursales', label: 'Sucursales', icon: Briefcase },
+        { href: '/app/empresas/configuracion-sunat', label: 'Configuración SUNAT', icon: Settings },
     ]
   },
-  { href: '/users', label: 'Usuarios', icon: UserCog },
+  { href: '/app/users', label: 'Usuarios', icon: UserCog },
 ];
 
 export const sunatUnits = [

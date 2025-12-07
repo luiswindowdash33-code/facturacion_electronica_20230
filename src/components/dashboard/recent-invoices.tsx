@@ -16,7 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
 import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import { cn } from '@/lib/utils';
-import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
+import { getSunatConfig } from '@/app/app/empresas/configuracion-sunat/actions';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 

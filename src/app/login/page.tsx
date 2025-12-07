@@ -52,7 +52,7 @@ export default function LoginPage() {
         description: `Has iniciado sesión como ${result.data.name}.`,
       });
       
-      router.push('/dashboard');
+      router.push('/app/dashboard');
 
     } catch (err: any) {
       setError(err.message);
@@ -61,7 +61,7 @@ export default function LoginPage() {
   };
 
   const handleSetup = () => {
-    router.push('/users');
+    router.push('/app/users');
   }
 
   if (isCheckingUsers) {

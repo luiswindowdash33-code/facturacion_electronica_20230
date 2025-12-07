@@ -178,13 +178,13 @@ export default function BulkLoadPage() {
           <BreadcrumbList>
             <BreadcrumbItem>
               <BreadcrumbLink asChild>
-                <Link href="/dashboard">Dashboard</Link>
+                <Link href="/app/dashboard">Dashboard</Link>
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
                <BreadcrumbLink asChild>
-                <Link href="/products">Catálogo de Productos</Link>
+                <Link href="/app/products">Catálogo de Productos</Link>
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />

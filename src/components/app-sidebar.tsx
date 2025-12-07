@@ -27,25 +27,25 @@ interface AppSidebarProps {
 }
 
 const iconMapping: { [key: string]: React.ElementType } = {
-  '/dashboard': LayoutDashboard,
-  '/dashboard-pro': LayoutDashboard,
-  '/invoices': FileText,
-  '/products': Box,
-  '/reports': AreaChart,
-  '/clients': Users,
-  '/empresas': Briefcase,
-  '/users': UserCog,
+  '/app/dashboard': LayoutDashboard,
+  '/app/dashboard-pro': LayoutDashboard,
+  '/app/invoices': FileText,
+  '/app/products': Box,
+  '/app/reports': AreaChart,
+  '/app/clients': Users,
+  '/app/empresas': Briefcase,
+  '/app/users': UserCog,
 };
 
 const iconColors: { [key: string]: string } = {
-  '/dashboard': 'text-sky-500',
-  '/dashboard-pro': 'text-indigo-500',
-  '/invoices': 'text-blue-500',
-  '/products': 'text-amber-500',
-  '/reports': 'text-fuchsia-500',
-  '/clients': 'text-teal-500',
-  '/empresas': 'text-rose-500',
-  '/users': 'text-slate-500',
+  '/app/dashboard': 'text-sky-500',
+  '/app/dashboard-pro': 'text-indigo-500',
+  '/app/invoices': 'text-blue-500',
+  '/app/products': 'text-amber-500',
+  '/app/reports': 'text-fuchsia-500',
+  '/app/clients': 'text-teal-500',
+  '/app/empresas': 'text-rose-500',
+  '/app/users': 'text-slate-500',
 };
 
 export function AppSidebar({ onLinkClick }: AppSidebarProps) {
@@ -65,7 +65,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
       setCurrentUser(user);
     }
     
-    const parentPath = `/${pathname.split('/')[1]}`;
+    const parentPath = `/app/${pathname.split('/')[2]}`;
     if(NAV_LINKS.some(link => link.href === parentPath && link.subLinks)) {
       setOpenMenu(parentPath);
     }
@@ -108,7 +108,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
       <SidebarContent>
         <SidebarMenu className="gap-4 mt-8">
             {NAV_LINKS.map((link) => {
-               if (currentUser?.role !== 'Administrador' && (link.href === '/users' || link.href === '/empresas')) {
+               if (currentUser?.role !== 'Administrador' && (link.href === '/app/users' || link.href === '/app/empresas')) {
                     return null;
                 }
             
@@ -196,7 +196,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
                 const LinkIcon = iconMapping[link.href] || link.icon;
                 const color = iconColors[link.href] || 'text-primary';
                 
-                 if (currentUser?.role !== 'Administrador' && (link.href === '/users' || link.href === '/empresas')) {
+                 if (currentUser?.role !== 'Administrador' && (link.href === '/app/users' || link.href === '/app/empresas')) {
                     return null;
                 }
 

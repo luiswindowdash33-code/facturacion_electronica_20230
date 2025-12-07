@@ -284,7 +284,7 @@ export default function ProductsPage() {
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem>
-                <BreadcrumbLink href="/dashboard">Dashboard</BreadcrumbLink>
+                <BreadcrumbLink href="/app/dashboard">Dashboard</BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
@@ -299,7 +299,7 @@ export default function ProductsPage() {
             </div>
             <div className="flex gap-2 w-full md:w-auto">
                 <Button variant="outline" asChild className="w-full">
-                  <Link href="/products/bulk-load">
+                  <Link href="/app/products/bulk-load">
                     <Upload className="h-4 w-4 mr-2"/>
                     Carga Masiva
                   </Link>

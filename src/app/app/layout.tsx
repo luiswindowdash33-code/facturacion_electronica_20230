@@ -47,7 +47,7 @@ function AccessDenied() {
         <p className="text-muted-foreground mb-6">
           No tienes los permisos necesarios para acceder a esta sección. Por favor, contacta a un administrador si crees que esto es un error.
         </p>
-        <Button onClick={() => router.push('/dashboard')}>
+        <Button onClick={() => router.push('/app/dashboard')}>
           Volver al Dashboard
         </Button>
       </div>
@@ -89,7 +89,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }
   }, [router]);
 
-  const isAdminPage = ['/users', '/empresas', '/empresas/sucursales', '/empresas/configuracion-sunat'].includes(pathname);
+  const isAdminPage = ['/app/users', '/app/empresas', '/app/empresas/sucursales', '/app/empresas/configuracion-sunat'].includes(pathname);
   const hasAccess = currentUser?.role === 'Administrador' || !isAdminPage;
 
   if (!isClient) {

@@ -173,7 +173,7 @@ export default function SunatConfigPage() {
         <header>
             <Breadcrumb>
                 <BreadcrumbList>
-                <BreadcrumbItem><BreadcrumbLink href="/dashboard">Dashboard</BreadcrumbLink></BreadcrumbItem>
+                <BreadcrumbItem><BreadcrumbLink href="/app/dashboard">Dashboard</BreadcrumbLink></BreadcrumbItem>
                 <BreadcrumbSeparator />
                 <BreadcrumbItem><BreadcrumbPage>Empresa</BreadcrumbPage></BreadcrumbItem>
                 <BreadcrumbSeparator />
