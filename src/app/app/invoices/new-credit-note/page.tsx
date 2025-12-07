@@ -1,3 +1,4 @@
+
 import { CreditNoteForm } from '@/components/invoices/credit-note-form';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 

@@ -9,12 +9,19 @@ export type ProductPayload = {
     description: string;
     price: number;
     igv_type: string;
+    unit_cod: string;
     category?: string | null;
     costo_unitario?: number | null;
-    box_units?: number | null;
-    box_price?: number | null;
     tienda_id?: number | null;
     stock_inicial?: number | null;
+};
+
+export type ProductPackagePayload = {
+    id?: number;
+    product_id: number;
+    name: string;
+    unit_amount: number;
+    price: number;
 };
 
 
@@ -28,10 +35,11 @@ export async function createManualProduct(productData: ProductPayload) {
             p_igv_type: productData.igv_type,
             p_category: productData.category,
             p_costo_unitario: productData.costo_unitario,
-            p_box_units: productData.box_units,
-            p_box_price: productData.box_price,
             p_tienda_id: productData.tienda_id,
-            p_stock_inicial: productData.stock_inicial
+            p_stock_inicial: productData.stock_inicial,
+            p_unit_cod: productData.unit_cod,
+            p_box_units: null, // Campo obsoleto
+            p_box_price: null, // Campo obsoleto
         });
 
         if (error) {
@@ -52,7 +60,7 @@ export async function createManualProduct(productData: ProductPayload) {
 }
 
 
-export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
+export async function updateProduct(id: number, productData: Partial<ProductPayload & { box_units: number | null, box_price: number | null }>) {
     const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('update_product', {
@@ -63,9 +71,10 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
             p_igv_type: productData.igv_type,
             p_category: productData.category,
             p_costo_unitario: productData.costo_unitario,
-            p_box_units: productData.box_units,
+            p_tienda_id: productData.tienda_id,
+            p_unit_cod: productData.unit_cod,
+            p_box_units: productData.box_units, 
             p_box_price: productData.box_price,
-            p_tienda_id: productData.tienda_id
         });
 
         if (error) {
@@ -203,6 +212,56 @@ export async function bulkUpsertProducts(products: any[]) {
     revalidatePath('/reports/inventory-movements');
     return { data: results, error: null };
 }
+
+// --- START: Funciones para Paquetes de Productos ---
+
+export async function getProductPackages(productId: number) {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { data, error } = await supabase
+            .from('product_packages')
+            .select('*')
+            .eq('product_id', productId)
+            .order('name');
+        if (error) throw error;
+        return { data };
+    } catch (error: any) {
+        return { error: `Error al obtener los paquetes: ${error.message}` };
+    }
+}
+
+export async function upsertProductPackage(packageData: ProductPackagePayload) {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { error } = await supabase.rpc('upsert_product_package', {
+            p_id: packageData.id || null,
+            p_product_id: packageData.product_id,
+            p_name: packageData.name,
+            p_unit_amount: packageData.unit_amount,
+            p_price: packageData.price
+        });
+        if (error) throw error;
+        revalidatePath('/products');
+        return { success: true };
+    } catch (error: any) {
+        console.error('Error al guardar el paquete vía RPC:', error);
+        return { error: `Error al guardar el paquete: ${error.message}` };
+    }
+}
+
+export async function deleteProductPackage(packageId: number) {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { error } = await supabase.rpc('delete_product_package', { p_package_id: packageId });
+        if (error) throw error;
+        revalidatePath('/products');
+        return { success: true };
+    } catch (error: any) {
+        return { error: `Error al eliminar el paquete: ${error.message}` };
+    }
+}
+
+// --- END: Funciones para Paquetes de Productos ---
 
 
 // Obtener todas las tiendas para el formulario
