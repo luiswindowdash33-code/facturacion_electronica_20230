@@ -1,4 +1,3 @@
-
 'use server';
 
 // Este archivo contendrá la lógica específica para comunicarse con el puente de WhatsApp.
