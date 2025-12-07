@@ -339,13 +339,18 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
             const previousSales = previousPeriodData.products.find(p => p.description === product.description);
             const trend = calculateComparison(currentSales?.totalRevenue ?? 0, previousSales?.totalRevenue ?? 0);
             
+            const grossProfit = currentSales?.grossProfit ?? 0;
+            const totalRevenue = currentSales?.totalRevenue ?? 0;
+            const grossMarginPercentage = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
+            
             rotationProducts.push({
                 id: product.id,
                 name: product.description,
                 unitsSold: unitsSold,
-                totalRevenue: currentSales?.totalRevenue ?? 0,
+                totalRevenue: totalRevenue,
                 rotationRate,
-                grossMargin: currentSales?.grossProfit ?? 0,
+                grossMargin: grossProfit,
+                grossMarginPercentage: grossMarginPercentage,
                 inventoryDays: isFinite(inventoryDays) ? Math.round(inventoryDays) : '∞',
                 trend,
             });

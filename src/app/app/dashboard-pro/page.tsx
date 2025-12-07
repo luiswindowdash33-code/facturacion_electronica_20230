@@ -536,6 +536,7 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
                               <TableHead className="w-[10%] text-right">Total S/</TableHead>
                               <TableHead className="w-[10%] text-center">Rotación</TableHead>
                               <TableHead className="w-[10%] text-right">Margen S/</TableHead>
+                              <TableHead className="w-[10%] text-center font-semibold">Margen %</TableHead>
                               <TableHead className="w-[10%] text-center">Días Stock</TableHead>
                               <TableHead className="w-[15%] text-center">Tendencia</TableHead>
                           </TableRow>
@@ -551,6 +552,7 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
                                       <TableCell className="text-right py-1">{formatCurrency(p.totalRevenue)}</TableCell>
                                       <TableCell className="text-center font-bold py-1">{isFinite(p.rotationRate) ? `${p.rotationRate.toFixed(1)}x` : 'N/A'}</TableCell>
                                       <TableCell className={cn("text-right font-medium py-1", p.grossMargin >= 0 ? "text-green-600" : "text-red-600")}>{formatCurrency(p.grossMargin)}</TableCell>
+                                      <TableCell className={cn("text-center font-bold py-1", p.grossMarginPercentage >= 0 ? "text-green-600" : "text-red-600")}>{formatPercentage(p.grossMarginPercentage)}</TableCell>
                                       <TableCell className="text-center py-1">{p.inventoryDays}</TableCell>
                                       <TableCell>{renderTrend(p.trend)}</TableCell>
                                   </TableRow>
