@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Gem, Loader2, AlertTriangle, UserPlus } from 'lucide-react';
-import { loginUser, checkIfUsersExist } from '../(app)/users/actions';
+import { loginUser, checkIfUsersExist } from '@/app/app/users/actions';
 import { useToast } from '@/hooks/use-toast';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
