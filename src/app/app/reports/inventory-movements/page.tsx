@@ -295,7 +295,7 @@ export default function InventoryMovementsPage() {
                                 ) : (
                                     allMovements.map((movement, index) => {
                                         const config = getMovementConfig(movement);
-                                        const isOutgoing = movement.movement_type === 'venta';
+                                        const isOutgoing = movement.quantity < 0;
                                         const displayQuantity = Math.abs(movement.quantity);
                                         const sign = isOutgoing ? '-' : '+';
                                         
