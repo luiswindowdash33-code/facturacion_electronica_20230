@@ -24,15 +24,15 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import Image from 'next/image';
 import { TicketDialog } from './ticket-dialog';
 import { InvoiceDialog } from './invoice-dialog';
-import type { Product, ProductPackage } from '@/app/(app)/products/page';
-import type { Branch } from '@/app/(app)/empresas/sucursales/page';
-import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/(app)/invoices/actions';
-import { createClient as createClientAction, getNextClientCode, updateClient, queryRucDni, findClientByDoc } from '@/app/(app)/clients/actions';
-import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
+import type { Product, ProductPackage } from '@/app/app/products/page';
+import type { Branch } from '@/app/app/empresas/sucursales/page';
+import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/app/invoices/actions';
+import { createClient as createClientAction, getNextClientCode, updateClient, queryRucDni, findClientByDoc } from '@/app/app/clients/actions';
+import { getSunatConfig } from '@/app/app/empresas/configuracion-sunat/actions';
 import { ProductSelectionModal } from './product-selection-modal';
 import { Checkbox } from '../ui/checkbox';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
-import type { Client } from '@/app/(app)/clients/page';
+import type { Client } from '@/app/app/clients/page';
 
 
 interface InvoiceFormProps {
