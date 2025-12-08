@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Loader2, AlertTriangle, History, ArrowDown, ShoppingCart, SlidersHorizontal, RefreshCw, Upload, Package, CalendarIcon, Search, Store } from "lucide-react";
-import { format, startOfWeek, endOfDay } from 'date-fns';
+import { format, endOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { getInventoryMovements } from './actions';
@@ -53,17 +53,13 @@ const movementTypeConfig = {
 export default function InventoryMovementsPage() {
     const [allMovements, setAllMovements] = useState<Movement[]>([]);
     
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(false); // No cargar al inicio
     const [error, setError] = useState<string | null>(null);
     const [currentUser, setCurrentUser] = useState<any>(null);
+    const [searched, setSearched] = useState(false);
 
     const [searchTerm, setSearchTerm] = useState('');
-    const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
-        const today = new Date();
-        const start = startOfWeek(today, { weekStartsOn: 1 }); // 1 = Lunes
-        const end = endOfDay(today);
-        return { from: start, to: end };
-    });
+    const [dateRange, setDateRange] = useState<DateRange | undefined>();
     const [branches, setBranches] = useState<Branch[]>([]);
     const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
 
@@ -91,7 +87,7 @@ export default function InventoryMovementsPage() {
 
     const fetchData = React.useCallback(async (filters: { dateRange?: DateRange, searchTerm?: string, branchId?: string }) => {
         if (!currentUser) return;
-
+        setSearched(true);
         setLoading(true);
         setError(null);
         try {
@@ -121,13 +117,6 @@ export default function InventoryMovementsPage() {
         }
     }, [currentUser]);
     
-    useEffect(() => {
-      if(currentUser) {
-          const branchIdToFetch = currentUser.role === 'Administrador' ? selectedBranchId : currentUser.tienda_id.toString();
-          fetchData({ dateRange, searchTerm, branchId: branchIdToFetch });
-      }
-    }, [currentUser, dateRange, searchTerm, selectedBranchId, fetchData]);
-
     const handleFilter = () => {
         const branchIdToFetch = currentUser.role === 'Administrador' ? selectedBranchId : currentUser.tienda_id.toString();
         fetchData({ dateRange, searchTerm, branchId: branchIdToFetch });
@@ -279,14 +268,26 @@ export default function InventoryMovementsPage() {
                                             </div>
                                         </TableCell>
                                     </TableRow>
-                                ) : allMovements.length === 0 ? (
+                                ) : searched && allMovements.length === 0 ? (
                                     <TableRow>
                                         <TableCell colSpan={7} className="h-48 text-center">
                                             <div className="flex flex-col items-center gap-2">
                                                 <History className="h-8 w-8 text-muted-foreground"/>
                                                 <p className="font-semibold">No se encontraron movimientos</p>
                                                 <p className="text-muted-foreground text-sm">
-                                                    {searchTerm || dateRange ? "Pruebe con otros filtros." : "No hay movimientos en los últimos 5 días."}
+                                                    Pruebe con otros filtros.
+                                                </p>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                ) : !searched ? (
+                                    <TableRow>
+                                        <TableCell colSpan={7} className="h-48 text-center">
+                                            <div className="flex flex-col items-center gap-2">
+                                                <History className="h-8 w-8 text-muted-foreground"/>
+                                                <p className="font-semibold">Realice una búsqueda</p>
+                                                <p className="text-muted-foreground text-sm">
+                                                    Utilice los filtros para ver los movimientos de inventario.
                                                 </p>
                                             </div>
                                         </TableCell>

@@ -2,9 +2,9 @@
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
-import { subDays, startOfDay, endOfDay } from 'date-fns';
+import { subDays, endOfDay } from 'date-fns';
 
-export async function getInventoryMovements(filters: { dateRange?: { from: Date, to: Date }}) {
+export async function getInventoryMovements(filters: { dateRange?: { from?: Date, to?: Date }}) {
     const supabase = createSupabaseServerClient();
     try {
         let query = supabase
