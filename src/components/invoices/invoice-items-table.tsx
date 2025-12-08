@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Input } from "@/components/ui/input";
@@ -30,9 +31,14 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
     };
 
     const handleQuantityChange = (id: string, value: string) => {
-        const newQuantity = parseInt(value, 10);
-        // Si el valor está vacío o no es un número válido, se trata como 0 para evitar errores de NaN.
-        onItemChange(id, 'quantity', isNaN(newQuantity) ? 0 : newQuantity);
+        if (value === '') {
+            onItemChange(id, 'quantity', 0);
+        } else {
+            const newQuantity = parseInt(value, 10);
+            if (!isNaN(newQuantity)) {
+                onItemChange(id, 'quantity', newQuantity);
+            }
+        }
     };
 
     const getUnitAbbreviation = (code?: string) => {
@@ -70,7 +76,7 @@ export function InvoiceItemsTable({ items, onItemChange, onItemDelete }: Invoice
                             <TableCell className="py-1">
                                 <Input
                                     type="number"
-                                    value={item.quantity}
+                                    value={item.quantity === 0 ? '' : item.quantity}
                                     onChange={(e) => handleQuantityChange(item.id, e.target.value)}
                                     className="h-8 w-full min-w-[70px] text-center"
                                     readOnly={item.isPackage}
