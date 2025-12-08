@@ -1,3 +1,4 @@
+
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
@@ -33,7 +34,7 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
   try {
     const { data: invoiceData, error: invoiceError } = await supabase
       .from('FACTURACION_SUNAT')
-      .select('cliente_nombre, Ruc, total, subtotal, igv')
+      .select('cliente_nombre, Ruc, total, subtotal, igv, forma_pago, serie_correlativo')
       .eq('serie_correlativo', serieCorrelativo)
       .single();
 
@@ -204,6 +205,56 @@ export async function checkForNewErrorLog(lastKnownId: number) {
     } catch (e: any) {
         console.error('Catch block error in checkForNewErrorLog:', e);
         return { error: e.message };
+    }
+}
+
+
+export async function registerCreditNotePayment(
+    creditNoteSerial: string, 
+    affectedInvoiceSerial: string,
+    totalAmount: number,
+    reimbursementMethod: string,
+    tienda_id: number
+) {
+    const supabase = createSupabaseServerClient();
+    
+    try {
+        // Para Anulación
+        if (reimbursementMethod === 'Anulacion') {
+            // "Pagar" la factura original como anulada
+            const { error: invoiceError } = await supabase.from('DETALLE_PAGOS').insert({
+                serie_correlativo_factura: affectedInvoiceSerial,
+                metodo_pago: 'Anulacion',
+                monto: Math.abs(totalAmount),
+                tienda_id
+            });
+            if (invoiceError) throw new Error(`Error al anular pago de factura original: ${invoiceError.message}`);
+
+            // Registrar la NC como anulación
+            const { error: ncError } = await supabase.from('DETALLE_PAGOS').insert({
+                serie_correlativo_factura: creditNoteSerial,
+                metodo_pago: 'Anulacion',
+                monto: -Math.abs(totalAmount),
+                tienda_id
+            });
+            if (ncError) throw new Error(`Error al registrar pago de NC: ${ncError.message}`);
+        } else {
+            // Para Devolución (Efectivo, Yape, etc.)
+            const { error } = await supabase.from('DETALLE_PAGOS').insert({
+                serie_correlativo_factura: creditNoteSerial,
+                metodo_pago: reimbursementMethod,
+                monto: -Math.abs(totalAmount),
+                tienda_id
+            });
+            if (error) throw new Error(`Error al registrar reembolso: ${error.message}`);
+        }
+        
+        revalidatePath('/reports/cash-report');
+        return { success: true };
+
+    } catch (error: any) {
+        console.error('Error en registerCreditNotePayment:', error);
+        return { error: error.message };
     }
 }
 
