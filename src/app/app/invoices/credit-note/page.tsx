@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Info, CalendarIcon, Archive, Loader2, CheckCircle, AlertTriangle, FileText, Receipt, Store, Code, MessageSquareWarning, ShieldCheck, FileWarning, Wallet } from "lucide-react";
+import { Search, Info, CalendarIcon, Archive, Loader2, CheckCircle, AlertTriangle, FileText, Receipt, Store, Code, MessageSquareWarning, ShieldCheck, FileWarning, Wallet, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { cn, numberToWords } from "@/lib/utils";
@@ -23,9 +23,9 @@ import { TicketDialog } from '@/components/invoices/ticket-dialog';
 import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import type { Branch } from "@/app/app/empresas/sucursales/page";
 import { getSunatConfig } from "@/app/app/empresas/configuracion-sunat/actions";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
-type ReimbursementStatus = 'pending' | 'selecting' | 'saving' | 'done';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 const creditNoteMotives: { [key: string]: string } = {
@@ -69,8 +69,8 @@ export default function CreditNotePage() {
     const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
     const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string, errorDetails?: any} | null>(null);
     
-    const [reimbursementStatus, setReimbursementStatus] = useState<ReimbursementStatus>('pending');
     const [selectedReimbursementMethod, setSelectedReimbursementMethod] = useState('');
+    const [isSavingReimbursement, setIsSavingReimbursement] = useState(false);
 
     const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
     const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
@@ -90,7 +90,7 @@ export default function CreditNotePage() {
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) {
              toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.'});
-             setIsLoadingCorrelativo(false);
+             setIsLoadingCorrelative(false);
              return;
         }
 
@@ -169,10 +169,18 @@ export default function CreditNotePage() {
                 return;
             }
             if (result.data) {
-                 if (result.data.header.forma_pago === 'Anulacion') {
-                    toast({ variant: 'destructive', title: 'Comprobante Anulado', description: 'Este comprobante ya fue anulado y no se puede generar otra Nota de Crédito sobre él.' });
+                const { data: payments, error: paymentError } = await supabaseClient
+                    .from('DETALLE_PAGOS')
+                    .select('metodo_pago')
+                    .eq('serie_correlativo_factura', result.data.header.serie_correlativo);
+                
+                if (paymentError) console.error("Error fetching payments for invoice");
+
+                if (payments?.some(p => p.metodo_pago === 'Anulacion')) {
+                     toast({ variant: 'destructive', title: 'Comprobante Anulado', description: 'Este comprobante ya fue anulado y no se puede generar otra Nota de Crédito sobre él.' });
                     return;
                 }
+
                 const parsedItems = result.data.items.map(item => ({
                     ...item,
                     cantidad: Number(item.cantidad),
@@ -206,7 +214,8 @@ export default function CreditNotePage() {
         setProcessingStatus('idle');
         setConfirmationData(null);
         setIsTicketModalOpen(false);
-        setReimbursementStatus('pending');
+        setSelectedReimbursementMethod('');
+        setIsSavingReimbursement(false);
         
         if (userData?.role === 'Administrador') {
             setSelectedBranchId('');
@@ -347,9 +356,6 @@ export default function CreditNotePage() {
                 setProcessingStatus('success');
                 if (lastSubmittedInvoice.isAnulacion) {
                     await registerCreditNotePayment(lastSubmittedInvoice.serie_correlativo, affectedInvoice!.header.serie_correlativo, lastSubmittedInvoice.total, 'Anulacion', branchId);
-                    setReimbursementStatus('done');
-                } else {
-                    setReimbursementStatus('selecting');
                 }
                 setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
                 return;
@@ -386,7 +392,7 @@ export default function CreditNotePage() {
 
     const handleRegisterReimbursement = async () => {
         if (!selectedReimbursementMethod || !lastSubmittedInvoice) return;
-        setReimbursementStatus('saving');
+        setIsSavingReimbursement(true);
         const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
 
         const result = await registerCreditNotePayment(
@@ -401,8 +407,10 @@ export default function CreditNotePage() {
             toast({ variant: 'destructive', title: 'Error', description: `No se pudo registrar el reembolso: ${result.error}` });
         } else {
             toast({ title: 'Éxito', description: 'Reembolso registrado correctamente.' });
-            setReimbursementStatus('done');
+            setSelectedReimbursementMethod('');
         }
+        setIsSavingReimbursement(false);
+        onClose();
     };
 
 
@@ -416,7 +424,6 @@ export default function CreditNotePage() {
         setProcessingStatus('idle');
         setLastSubmittedInvoice(null);
         setConfirmationData(null);
-        setReimbursementStatus('pending');
         handleSubmit(new Event('submit') as any);
     }
 
@@ -425,6 +432,13 @@ export default function CreditNotePage() {
         setAffectedInvoice(null);
         setSearchValues({ serie: '', correlativo: '' });
     };
+
+    const onClose = () => {
+        setIsConfirmationModalOpen(false);
+        handleFullReset();
+    }
+    
+    const isDone = processingStatus === 'success' && (lastSubmittedInvoice?.isAnulacion || selectedReimbursementMethod);
 
     const renderErrorDetails = () => {
         const details = confirmationData?.errorDetails;
@@ -489,30 +503,24 @@ export default function CreditNotePage() {
             if (lastSubmittedInvoice?.isAnulacion) {
                  return <p className="text-muted-foreground">La operación fue una anulación y se ha registrado correctamente sin afectar la caja.</p>
             }
-            switch (reimbursementStatus) {
-                case 'selecting':
-                    return (
-                        <div className="space-y-4 text-left">
-                            <Label>¿Cómo se reintegró el monto de S/ {lastSubmittedInvoice?.total.toFixed(2)} al cliente?</Label>
-                            <Select onValueChange={setSelectedReimbursementMethod}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Seleccionar método de reembolso..."/>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {paymentMethods.map(method => (
-                                        <SelectItem key={method.id} value={method.id}>{method.label}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    );
-                case 'saving':
-                    return <p className="text-muted-foreground flex items-center justify-center gap-2"><Loader2 className="h-4 w-4 animate-spin"/> Guardando registro de reembolso...</p>
-                case 'done':
-                    return <p className="text-green-600 font-semibold">¡El registro del reembolso también fue exitoso!</p>
-                default:
-                    return <p className="text-green-600 font-semibold">¡La nota de crédito fue aceptada por SUNAT!</p>;
+            if (selectedReimbursementMethod) {
+                 return <p className="text-green-600 font-semibold">¡El registro del reembolso también fue exitoso!</p>
             }
+            return (
+                <div className="space-y-4 text-left">
+                    <Label>¿Cómo se reintegró el monto de S/ {lastSubmittedInvoice?.total.toFixed(2)} al cliente?</Label>
+                    <Select onValueChange={setSelectedReimbursementMethod}>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Seleccionar método de reembolso..."/>
+                        </SelectTrigger>
+                        <SelectContent>
+                            {paymentMethods.map(method => (
+                                <SelectItem key={method.id} value={method.id}>{method.label}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+            );
         }
         
         // Default statuses
@@ -524,20 +532,20 @@ export default function CreditNotePage() {
 
     const renderConfirmationFooter = () => {
         if (processingStatus === 'success') {
-            if (reimbursementStatus === 'selecting') {
-                 return <Button onClick={handleRegisterReimbursement} disabled={!selectedReimbursementMethod || reimbursementStatus === 'saving'} className="w-full">
-                            {reimbursementStatus === 'saving' ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Wallet className="mr-2 h-4 w-4" />}
-                            Registrar Reembolso
-                        </Button>
-            }
-            if(reimbursementStatus === 'done' || reimbursementStatus === 'saving') {
-                return (
+            if (lastSubmittedInvoice?.isAnulacion) {
+                 return (
                     <>
                         <Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button>
                         <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button>
-                        <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Finalizar y Crear Otra</Button>
+                        <Button onClick={onClose} variant="outline" className="w-full">Finalizar y Crear Otra</Button>
                     </>
-                )
+                 )
+            }
+            if(selectedReimbursementMethod){
+                 return <Button onClick={handleRegisterReimbursement} disabled={isSavingReimbursement} className="w-full">
+                            {isSavingReimbursement ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Wallet className="mr-2 h-4 w-4" />}
+                            Registrar Reembolso
+                        </Button>
             }
         }
 
@@ -545,7 +553,7 @@ export default function CreditNotePage() {
             return <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar Envío</Button>
         }
         
-        return <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Cerrar</Button>
+        return <Button onClick={onClose} variant="outline" className="w-full">Cerrar</Button>
     }
 
     return (
@@ -699,7 +707,7 @@ export default function CreditNotePage() {
             </form>
             {confirmationData && (
                 <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); setIsConfirmationModalOpen(isOpen); }}>
-                    <DialogContent className="sm:max-w-md" onInteractOutside={(e) => { if (processingStatus === 'processing' || reimbursementStatus === 'saving') e.preventDefault(); }}>
+                    <DialogContent className="sm:max-w-md" onInteractOutside={(e) => { if (processingStatus === 'processing' || isSavingReimbursement) e.preventDefault(); }}>
                         <DialogHeader className="items-center text-center">
                             <div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : (processingStatus === 'error' || processingStatus === 'timeout') ? 'bg-red-100' : 'bg-blue-100' )}>
                                 {processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}
@@ -731,5 +739,3 @@ export default function CreditNotePage() {
       </div>
     );
 }
-
-    
