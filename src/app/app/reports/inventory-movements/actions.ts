@@ -7,14 +7,7 @@ import { subDays, startOfDay, endOfDay } from 'date-fns';
 export async function getInventoryMovements(filters: { dateRange?: { from: Date, to: Date }}) {
     const supabase = createSupabaseServerClient();
     try {
-        let range = filters.dateRange;
-        if (!range) {
-            const to = endOfDay(new Date());
-            const from = startOfDay(subDays(new Date(), 4));
-            range = { from, to };
-        }
-
-        let movementsQuery = supabase
+        let query = supabase
             .from('inventory_movements')
             .select(`
                 id,
@@ -34,13 +27,13 @@ export async function getInventoryMovements(filters: { dateRange?: { from: Date,
             `)
             .order('created_at', { ascending: false });
 
-        if (range?.from && range?.to) {
-            movementsQuery = movementsQuery
-                .gte('created_at', range.from.toISOString())
-                .lte('created_at', range.to.toISOString());
+        if (filters.dateRange?.from && filters.dateRange?.to) {
+            query = query
+                .gte('created_at', filters.dateRange.from.toISOString())
+                .lte('created_at', endOfDay(filters.dateRange.to).toISOString());
         }
 
-        const { data: movements, error: movementsError } = await movementsQuery;
+        const { data: movements, error: movementsError } = await query;
 
         if (movementsError) {
             console.error('Error fetching inventory movements:', movementsError);
