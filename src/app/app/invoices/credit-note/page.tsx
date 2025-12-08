@@ -22,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
 import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import type { Branch } from "@/app/(app)/empresas/sucursales/page";
-import { getSunatConfig } from "@/app/(app)/empresas/configuracion-sunat/actions";
+import { getSunatConfig } from "@/app/app/empresas/configuracion-sunat/actions";
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 type ReimbursementStatus = 'pending' | 'selecting' | 'saving' | 'done';
@@ -43,7 +43,7 @@ const paymentMethods = [
   { id: 'Saldo a Favor', label: 'Crédito para Cliente' },
 ];
 
-export function CreditNoteForm() {
+export default function CreditNotePage() {
     const { toast } = useToast();
     const [date, setDate] = useState<Date | undefined>(new Date());
     const [affectedDocType, setAffectedDocType] = useState('factura');
@@ -117,7 +117,7 @@ export function CreditNoteForm() {
         } finally {
             setIsLoadingCorrelative(false);
         }
-    }, [toast, allBranches, tipoDocCod]);
+    }, [toast, allBranches]);
 
     useEffect(() => {
         const loadInitialData = async () => {
@@ -549,6 +549,25 @@ export function CreditNoteForm() {
     }
 
     return (
+      <div className="flex flex-col gap-4 p-4 md:p-8">
+       <header>
+         <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink href="/app/dashboard">Dashboard</BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbLink href="/app/invoices">Comprobantes</BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>Nota de Crédito</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+        <h1 className="text-3xl font-bold tracking-tight mt-4">Nueva Nota de Crédito</h1>
+      </header>
         <>
             <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
                 <div className="md:col-span-2 space-y-6">
@@ -709,7 +728,6 @@ export function CreditNoteForm() {
             {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
             {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={null} />)}
         </>
+      </div>
     );
 }
-
-    
