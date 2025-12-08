@@ -13,7 +13,7 @@ import { cn, numberToWords } from "@/lib/utils";
 import { useState, useEffect, useCallback } from "react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { getInvoiceDetails, getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, registerCreditNotePayment } from "@/app/(app)/invoices/actions";
+import { getInvoiceDetails, getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, registerCreditNotePayment } from "@/app/app/invoices/actions";
 import { useToast } from "@/hooks/use-toast";
 import { CreditNoteItemsTable, type CreditNoteItem } from "@/components/invoices/credit-note-items-table";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -21,7 +21,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Badge } from "@/components/ui/badge";
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
 import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
-import type { Branch } from "@/app/(app)/empresas/sucursales/page";
+import type { Branch } from "@/app/app/empresas/sucursales/page";
 import { getSunatConfig } from "@/app/app/empresas/configuracion-sunat/actions";
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
@@ -90,7 +90,7 @@ export default function CreditNotePage() {
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) {
              toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.'});
-             setIsLoadingCorrelative(false);
+             setIsLoadingCorrelativo(false);
              return;
         }
 
@@ -731,3 +731,5 @@ export default function CreditNotePage() {
       </div>
     );
 }
+
+    
