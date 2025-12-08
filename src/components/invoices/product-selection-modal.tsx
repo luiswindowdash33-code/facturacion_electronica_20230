@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -148,7 +148,7 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                     </div>
                     <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
                         <Button onClick={() => onProductSelect(selectedProduct, 'unit')} className="w-full">
-                            Por Unidad ({formatCurrency(selectedProduct.price)})
+                            Añadir Unidad ({formatCurrency(selectedProduct.price)})
                         </Button>
                         {selectedProduct.box_price && (
                              <Button 
@@ -156,7 +156,7 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                                 className="w-full"
                                 onClick={() => onProductSelect(selectedProduct, 'box')}
                             >
-                                Precio 2 ({formatCurrency(selectedProduct.box_price)})
+                                Añadir P2 ({formatCurrency(selectedProduct.box_price)})
                             </Button>
                         )}
                         {selectedProduct.product_packages.map((pkg, i) => (
@@ -166,15 +166,18 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
                                 className="bg-slate-900 text-white hover:bg-slate-700 w-full"
                                 onClick={() => onProductSelect(selectedProduct, pkg)}
                             >
-                                Precio {i + 3} ({formatCurrency(pkg.price)})
+                                Añadir P{i + 3} ({formatCurrency(pkg.price)})
                             </Button>
                         ))}
                     </div>
                 </>
             ) : (
-                <div className="w-full text-center text-muted-foreground">Seleccione un producto de la lista.</div>
+                <div className="w-full text-center text-muted-foreground">Seleccione un producto de la lista para añadirlo.</div>
             )}
         </div>
+        <DialogFooter className="p-4 border-t">
+          <Button onClick={onClose} className="w-full">Finalizar Selección</Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

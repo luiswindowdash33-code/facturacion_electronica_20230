@@ -336,8 +336,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     } else {
         setItems(prevItems => [...prevItems, newItem]);
     }
-
-    setIsProductModalOpen(false);
+    
+    toast({
+        title: "Producto Añadido",
+        description: `Se añadió "${newItem.description}" al comprobante.`,
+    });
   };
   
   const handleItemChange = (id: string, field: keyof InvoiceItem, value: any) => setItems(prevItems => prevItems.map(item => item.id === id ? { ...item, [field]: value } : item));
