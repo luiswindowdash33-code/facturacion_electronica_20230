@@ -21,7 +21,7 @@ import { Input } from '@/components/ui/input';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { supabaseClient } from '@/lib/supabaseClient';
-import type { Branch } from '@/app/app/empresas/page';
+import type { Branch } from '@/app/(app)/empresas/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -32,6 +32,8 @@ interface SummaryData {
     Tarjeta: number;
     Yape: number;
     Plin: number;
+    SaldoAFavor: number;
+    Anulacion?: number; // Puede no estar siempre
 }
 
 interface PaymentDetail {
@@ -56,6 +58,7 @@ const paymentMethodIcons: { [key: string]: React.ElementType } = {
   Tarjeta: CreditCard,
   Yape: Smartphone,
   Plin: Smartphone,
+  SaldoAFavor: DollarSign,
 };
 
 const paymentMethodColors: { [key: string]: string } = {
@@ -64,6 +67,7 @@ const paymentMethodColors: { [key: string]: string } = {
   Tarjeta: 'text-blue-600',
   Yape: 'text-purple-600',
   Plin: 'text-sky-600',
+  SaldoAFavor: 'text-orange-500'
 };
 
 const paymentMethodBadgeColors: { [key: string]: string } = {
@@ -71,6 +75,12 @@ const paymentMethodBadgeColors: { [key: string]: string } = {
   tarjeta: 'bg-blue-100 text-blue-800 border-blue-200',
   yape: 'bg-purple-100 text-purple-800 border-purple-200',
   plin: 'bg-sky-100 text-sky-800 border-sky-200',
+  anulacion: 'bg-gray-200 text-gray-800 border-gray-300',
+  'dev. efectivo': 'bg-red-100 text-red-800 border-red-200',
+  'dev. yape': 'bg-red-100 text-red-800 border-red-200',
+  'dev. plin': 'bg-red-100 text-red-800 border-red-200',
+  'dev. tarjeta': 'bg-red-100 text-red-800 border-red-200',
+  'saldo a favor': 'bg-orange-100 text-orange-800 border-orange-200',
 };
 
 export default function CashReportPage() {
@@ -225,18 +235,30 @@ export default function CashReportPage() {
     finalY += 7;
 
     const tableBody = detailedInvoices.map(inv => {
-        const paymentBreakdown = inv.payments.length > 0
-            ? inv.payments.map(p => `${p.method.charAt(0).toUpperCase() + p.method.slice(1)}: S/ ${p.amount.toFixed(2)}`).join('\n')
-            : (inv.tipo_comprobante === '07' ? 'Reembolso' : 'Sin pago');
-        const emissionDate = new Date(inv.fecha_emision);
-        return [
-            formatInTimeZone(emissionDate, 'America/Lima', 'dd/MM/yyyy'),
-            formatInTimeZone(emissionDate, 'America/Lima', 'HH:mm:ss'),
-            inv.serie_correlativo,
-            inv.cliente_nombre,
-            `S/ ${inv.total.toFixed(2)}`,
-            paymentBreakdown
-        ];
+      const isCreditNote = inv.tipo_comprobante === '07';
+      let paymentBreakdown = 'Sin Pago';
+
+      if (inv.payments.length > 0) {
+        paymentBreakdown = inv.payments.map(p => {
+          if (p.method.toLowerCase() === 'anulacion') {
+            return 'Anulación';
+          }
+          if (isCreditNote) {
+            return `Dev. ${p.method}: S/ ${Math.abs(p.amount).toFixed(2)}`;
+          }
+          return `${p.method}: S/ ${p.amount.toFixed(2)}`;
+        }).join('\n');
+      }
+        
+      const emissionDate = new Date(inv.fecha_emision);
+      return [
+          formatInTimeZone(emissionDate, 'America/Lima', 'dd/MM/yyyy'),
+          formatInTimeZone(emissionDate, 'America/Lima', 'HH:mm:ss'),
+          inv.serie_correlativo,
+          inv.cliente_nombre,
+          `S/ ${inv.total.toFixed(2)}`,
+          paymentBreakdown
+      ];
     });
 
     autoTable(doc, {
@@ -244,7 +266,7 @@ export default function CashReportPage() {
         head: [['Fecha', 'Hora', 'Documento', 'Cliente', 'Total Factura', 'Desglose de Pago']],
         body: tableBody,
         foot: [
-            [{ content: 'Total Ventas Netas:', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/ ${granTotal.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }],
+            [{ content: 'Total Ventas Netas:', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/ ${granTotal.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }, {content: ''}],
         ],
         theme: 'striped',
         headStyles: { fillColor: [22, 22, 22], textColor: 255, fontSize: 10 },
@@ -278,6 +300,22 @@ export default function CashReportPage() {
     return `S/ ${Math.abs(amount).toFixed(2)}`;
   };
 
+
+  const getPaymentBadge = (payment: PaymentDetail, isCreditNote: boolean) => {
+    let label = payment.method;
+    let variant = payment.method.toLowerCase();
+    
+    if (isCreditNote && label.toLowerCase() !== 'anulacion') {
+      label = `Dev. ${payment.method}`;
+      variant = `dev. ${payment.method.toLowerCase()}`;
+    }
+
+    return (
+      <Badge key={`${label}-${payment.amount}`} variant="outline" className={cn("font-normal", paymentMethodBadgeColors[variant] || '')}>
+        {label}
+      </Badge>
+    );
+  };
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-8">
@@ -409,6 +447,7 @@ export default function CashReportPage() {
                 <StatCard title="Tarjeta" icon={paymentMethodIcons.Tarjeta} value={`S/ ${(reportSummary.Tarjeta || 0).toFixed(2)}`} className={paymentMethodColors.Tarjeta} />
                 <StatCard title="Yape" icon={paymentMethodIcons.Yape} value={`S/ ${(reportSummary.Yape || 0).toFixed(2)}`} className={paymentMethodColors.Yape} />
                 <StatCard title="Plin" icon={paymentMethodIcons.Plin} value={`S/ ${(reportSummary.Plin || 0).toFixed(2)}`} className={paymentMethodColors.Plin} />
+                 <StatCard title="Saldo a Favor (NC)" icon={paymentMethodIcons.SaldoAFavor} value={`S/ ${Math.abs(reportSummary.SaldoAFavor || 0).toFixed(2)}`} className={paymentMethodColors.SaldoAFavor} />
                 <Card className="sm:col-span-2 lg:col-span-3 xl:col-span-5 bg-primary/10 border-primary">
                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium text-primary">Total General Neto</CardTitle>
@@ -442,13 +481,14 @@ export default function CashReportPage() {
                   {detailedInvoices.length > 0 ? (
                     detailedInvoices.map((invoice) => {
                       const isCreditNote = invoice.tipo_comprobante === '07';
+                      const isAnulacion = invoice.payments.some(p => p.method.toLowerCase() === 'anulacion');
                       const isCollapsible = isCreditNote || invoice.payments.length > 1;
                       const isOpen = openCollapsible === invoice.id;
 
                       return (
                         <React.Fragment key={invoice.id}>
                           <TableRow 
-                              className={cn(isOpen && "bg-muted/50", isCollapsible && "cursor-pointer", isCreditNote && "bg-red-50 hover:bg-red-100/60 data-[state=selected]:bg-red-100 text-red-900")}
+                              className={cn("transition-colors", isOpen && "bg-muted/50", isCollapsible && "cursor-pointer", isCreditNote && !isAnulacion && "bg-red-50 hover:bg-red-100/60 data-[state=selected]:bg-red-100 text-red-900", isAnulacion && "bg-gray-100 hover:bg-gray-200/60")}
                               onClick={() => isCollapsible && setOpenCollapsible(isOpen ? null : invoice.id)}
                           >
                               <TableCell className="py-2">
@@ -472,35 +512,30 @@ export default function CashReportPage() {
                               <TableCell className="py-2">{invoice.cliente_nombre}</TableCell>
                               <TableCell className="py-2">
                                 <div className="flex flex-wrap gap-1">
-                                    {invoice.payments.length > 0 ? invoice.payments.map((p, index) => (
-                                      <Badge key={index} variant="outline" className={cn("font-normal", paymentMethodBadgeColors[p.method.toLowerCase()] || '')}>
-                                          {p.method}
-                                      </Badge>
-                                    )) : (isCreditNote && <Badge variant="destructive">Reembolso</Badge>)}
+                                    {invoice.payments.length > 0 
+                                      ? invoice.payments.map((p) => getPaymentBadge(p, isCreditNote)) 
+                                      : <Badge variant="secondary">Sin Pago</Badge>
+                                    }
                                 </div>
                               </TableCell>
                               <TableCell className={cn("text-right py-2 font-semibold", isCreditNote && "text-red-600")}>{ isCreditNote && '-'}{formatCurrency(invoice.total)}</TableCell>
                           </TableRow>
                           {isCollapsible && isOpen && (
-                              <TableRow className={cn("bg-muted/50", isCreditNote && "bg-red-50/50")}>
+                              <TableRow className={cn("bg-muted/50", isCreditNote && !isAnulacion && "bg-red-50/50", isAnulacion && "bg-gray-100/80")}>
                                   <TableCell colSpan={6} className="p-0">
                                     <div className="p-4 pl-16 space-y-2">
                                       {isCreditNote ? (
-                                        <>
-                                          {invoice.doc_afectado && (
-                                            <div className="text-sm">
-                                              <span className="font-semibold text-foreground">Documento Afectado:</span>
-                                              <span className="text-muted-foreground ml-2">{invoice.doc_afectado}</span>
-                                            </div>
-                                          )}
-                                        </>
+                                        <div className="text-sm">
+                                          <span className="font-semibold text-foreground">Documento Afectado:</span>
+                                          <span className="text-muted-foreground ml-2">{invoice.doc_afectado || 'N/A'}</span>
+                                        </div>
                                       ) : (
                                         <>
                                           <h4 className="font-semibold text-foreground">Desglose de Pagos:</h4>
                                           <ul className="list-disc pl-5 space-y-1 text-sm text-muted-foreground">
                                           {invoice.payments.map((p, index) => (
                                               <li key={index}>
-                                              <span className="font-medium text-foreground capitalize">{p.method}:</span> {formatCurrency(p.amount)}
+                                                <span className="font-medium text-foreground capitalize">{p.method}:</span> {formatCurrency(p.amount)}
                                               </li>
                                           ))}
                                           </ul>

@@ -76,17 +76,23 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
         Yape: 0,
         Plin: 0,
         SaldoAFavor: 0,
+        Anulacion: 0
     };
 
     if (payments) {
         for (const payment of payments) {
-            if (payment.metodo_pago && typeof payment.monto === 'number' && payment.metodo_pago !== 'Anulacion') {
-                const methodName = payment.metodo_pago.charAt(0).toUpperCase() + payment.metodo_pago.slice(1).toLowerCase();
-                if (methodName === 'Efectivo') {
-                    if(payment.monto > 0) summary.IngresosEfectivo += payment.monto;
-                    else summary.SalidasEfectivoNC += payment.monto; // Monto ya es negativo
-                } else if (summary.hasOwnProperty(methodName)) {
-                    summary[methodName] += payment.monto;
+            if (payment.metodo_pago && typeof payment.monto === 'number') {
+                const isCreditNotePayment = payment.monto < 0;
+                
+                if (payment.metodo_pago.toLowerCase() === 'efectivo') {
+                    if(isCreditNotePayment) summary.SalidasEfectivoNC += payment.monto; // Monto ya es negativo
+                    else summary.IngresosEfectivo += payment.monto;
+                } else if (payment.metodo_pago.toLowerCase() === 'saldoafavor') {
+                    summary.SaldoAFavor += payment.monto;
+                } else if (payment.metodo_pago.toLowerCase() === 'anulacion') {
+                    summary.Anulacion += payment.monto;
+                } else if (summary.hasOwnProperty(payment.metodo_pago)) {
+                    summary[payment.metodo_pago] += payment.monto;
                 }
             }
         }
