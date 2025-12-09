@@ -232,7 +232,10 @@ export default function CreditNotePage() {
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
         const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
-        if (!affectedInvoice || !motive || !reimbursementMethod || !userData || !branchId || !creditNoteCorrelativo) {
+        
+        const isReimbursementValid = motive === '01' || (motive !== '01' && reimbursementMethod);
+
+        if (!affectedInvoice || !motive || !isReimbursementValid || !userData || !branchId || !creditNoteCorrelativo) {
             toast({ variant: "destructive", title: "Datos incompletos", description: "Por favor, complete todos los campos requeridos, incluyendo tienda, motivo y método de reembolso." });
             return;
         }
@@ -260,7 +263,7 @@ export default function CreditNotePage() {
         const motiveDescription = creditNoteMotives[motive] || 'ANULACION';
 
         const isClienteVarios = affectedInvoice.header.Ruc === '-';
-        const clientUbigeo = isClienteVarios ? companyData.razon_social : affectedInvoice.header.cliente_ubigeo;
+        const clientUbigeo = isClienteVarios ? companyData.ubigeo : affectedInvoice.header.cliente_ubigeo;
         const clientTipoDoc = isClienteVarios ? '0' : (affectedInvoice.header.Ruc.length === 11 ? '6' : '1');
         
         const creditNoteData = {
@@ -287,7 +290,7 @@ export default function CreditNotePage() {
             razonSocial: sunatConfig.razon_social,
             nombreComercial: companyData.name,
             sucursal_id: branchId,
-            address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigeo: companyData.razon_social || "150101" },
+            address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigeo: companyData.ubigeo },
           },
           mtoOperGravadas: subTotal,
           mtoIGV: igv,
