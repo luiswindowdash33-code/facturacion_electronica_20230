@@ -148,16 +148,18 @@ export default function CreditNotePage() {
         }
     }, [userData, affectedDocType, selectedBranchId, fetchCorrelative, allBranches]);
 
-    // Lógica para el selector de reembolso condicional
     useEffect(() => {
-        if (motive === '01') { // Anulación de la operación
+        if (motive === '01') { 
             setReimbursementMethod('Anulacion');
-        } else if (motive) { // Otro motivo que no es anulación
-            setReimbursementMethod(''); // Limpiar para forzar al usuario a elegir
-        } else { // Sin motivo
+        } else if (motive) { 
+            if (reimbursementMethod === 'Anulacion') {
+                setReimbursementMethod(''); 
+            }
+        } else {
             setReimbursementMethod('');
         }
-    }, [motive]);
+    }, [motive, reimbursementMethod]);
+
 
     const handleSearchInvoice = async () => {
         if (!searchValues.serie || !searchValues.correlativo) {
@@ -233,7 +235,7 @@ export default function CreditNotePage() {
         event.preventDefault();
         const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
         
-        const isReimbursementValid = motive === '01' || (motive !== '01' && reimbursementMethod);
+        const isReimbursementValid = motive === '01' || (motive !== '01' && !!reimbursementMethod);
 
         if (!affectedInvoice || !motive || !isReimbursementValid || !userData || !branchId || !creditNoteCorrelativo) {
             toast({ variant: "destructive", title: "Datos incompletos", description: "Por favor, complete todos los campos requeridos, incluyendo tienda, motivo y método de reembolso." });
@@ -312,7 +314,6 @@ export default function CreditNotePage() {
           })),
           legends: [ { code: "1000", value: totalInWords } ],
           payments: [{ monto: -total, metodo_pago: reimbursementMethod }],
-          // Si es anulación, se debe registrar también el pago de la factura original
           anulacion_details: motive === '01' ? {
               factura_original_serie: affectedInvoice.header.serie_correlativo,
               monto_anulacion: total,
@@ -377,8 +378,7 @@ export default function CreditNotePage() {
                 const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
                 await updateCorrelative(tipoDocCod, creditNoteSeriePrefix, branchId);
                 
-                // Registro del pago/reembolso después de la confirmación
-                if (motive !== '01') { // No es anulación
+                if (motive !== '01') {
                     await registerCreditNotePayment(lastSubmittedInvoice.serie_correlativo, -total, reimbursementMethod);
                 }
                 
