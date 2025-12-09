@@ -21,7 +21,7 @@ import { Input } from '@/components/ui/input';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { supabaseClient } from '@/lib/supabaseClient';
-import type { Branch } from '@/app/(app)/empresas/page';
+import type { Branch } from '@/app/(app)/empresas/sucursales/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -80,7 +80,7 @@ const paymentMethodBadgeColors: { [key: string]: string } = {
   'dev. yape': 'bg-red-100 text-red-800 border-red-200',
   'dev. plin': 'bg-red-100 text-red-800 border-red-200',
   'dev. tarjeta': 'bg-red-100 text-red-800 border-red-200',
-  'saldo a favor': 'bg-orange-100 text-orange-800 border-orange-200',
+  'saldoafavor': 'bg-orange-100 text-orange-800 border-orange-200',
 };
 
 export default function CashReportPage() {
@@ -159,7 +159,7 @@ export default function CashReportPage() {
   };
   
   const handleDownloadPdf = () => {
-    if (!reportSummary) return;
+    if (!reportSummary || !detailedInvoices) return;
 
     const doc = new jsPDF();
     const balance = parseFloat(initialBalance) || 0;
@@ -241,7 +241,7 @@ export default function CashReportPage() {
       if (inv.payments.length > 0) {
         paymentBreakdown = inv.payments.map(p => {
           if (p.method.toLowerCase() === 'anulacion') {
-            return 'Anulación';
+            return `Anulación (Afecta a: ${inv.doc_afectado || 'N/A'})`;
           }
           if (isCreditNote) {
             return `Dev. ${p.method}: S/ ${Math.abs(p.amount).toFixed(2)}`;
@@ -303,15 +303,15 @@ export default function CashReportPage() {
 
   const getPaymentBadge = (payment: PaymentDetail, isCreditNote: boolean) => {
     let label = payment.method;
-    let variant = payment.method.toLowerCase();
-    
+    let variantKey = payment.method.toLowerCase().replace(/\s+/g, '');
+
     if (isCreditNote && label.toLowerCase() !== 'anulacion') {
       label = `Dev. ${payment.method}`;
-      variant = `dev. ${payment.method.toLowerCase()}`;
+      variantKey = `dev. ${payment.method.toLowerCase()}`;
     }
-
+    
     return (
-      <Badge key={`${label}-${payment.amount}`} variant="outline" className={cn("font-normal", paymentMethodBadgeColors[variant] || '')}>
+      <Badge key={`${label}-${payment.amount}`} variant="outline" className={cn("font-normal", paymentMethodBadgeColors[variantKey] || '')}>
         {label}
       </Badge>
     );
@@ -579,3 +579,5 @@ function StatCard({ title, icon: Icon, value, className }: { title: string; icon
     </Card>
   );
 }
+
+    
