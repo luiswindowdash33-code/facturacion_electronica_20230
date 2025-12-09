@@ -287,7 +287,7 @@ export default function CreditNotePage() {
             razonSocial: sunatConfig.razon_social,
             nombreComercial: companyData.name,
             sucursal_id: branchId,
-            address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigueo: companyData.razon_social || "150101" },
+            address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigeo: companyData.razon_social || "150101" },
           },
           mtoOperGravadas: subTotal,
           mtoIGV: igv,
