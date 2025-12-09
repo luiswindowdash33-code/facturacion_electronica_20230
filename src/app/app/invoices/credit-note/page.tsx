@@ -13,7 +13,7 @@ import { cn, numberToWords } from "@/lib/utils";
 import { useState, useEffect, useCallback } from "react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { getInvoiceDetails, getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from "@/app/app/invoices/actions";
+import { getInvoiceDetails, getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, registerCreditNotePayment } from "@/app/app/invoices/actions";
 import { useToast } from "@/hooks/use-toast";
 import { CreditNoteItemsTable, type CreditNoteItem } from "@/components/invoices/credit-note-items-table";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -258,6 +258,10 @@ export default function CreditNotePage() {
         const documentNumber = `${fullSerie}-${currentCorrelative}`;
         const formattedDate = date ? new Date(date).toISOString() : new Date().toISOString();
         const motiveDescription = creditNoteMotives[motive] || 'ANULACION';
+
+        const isClienteVarios = affectedInvoice.header.Ruc === '-';
+        const clientUbigeo = isClienteVarios ? companyData.razon_social : affectedInvoice.header.cliente_ubigeo;
+        const clientTipoDoc = isClienteVarios ? '0' : (affectedInvoice.header.Ruc.length === 11 ? '6' : '1');
         
         const creditNoteData = {
           ublVersion: "2.1",
@@ -271,9 +275,12 @@ export default function CreditNotePage() {
           desMotivo: motiveDescription,
           tipoMoneda: "PEN",
           client: {
-            tipoDoc: affectedInvoice.header.Ruc.length === 11 ? '6' : '1',
-            numDoc: Number(affectedInvoice.header.Ruc),
+            tipoDoc: clientTipoDoc,
+            numDoc: isClienteVarios ? '-' : Number(affectedInvoice.header.Ruc),
             rznSocial: affectedInvoice.header.cliente_nombre,
+            address: {
+                ubigeo: clientUbigeo
+            }
           },
           company: {
             ruc: sunatConfig.ruc,
@@ -301,10 +308,7 @@ export default function CreditNotePage() {
             mtoPrecioUnitario: item.valor_unitario * 1.18,
           })),
           legends: [ { code: "1000", value: totalInWords } ],
-          // Datos de pago que van al webhook para ser guardados en DETALLE_PAGOS
-          payments: motive === '01' 
-            ? [{ monto: total, metodo_pago: 'Anulacion' }] 
-            : [{ monto: -total, metodo_pago: reimbursementMethod }],
+          payments: [{ monto: -total, metodo_pago: reimbursementMethod }],
           // Si es anulación, se debe registrar también el pago de la factura original
           anulacion_details: motive === '01' ? {
               factura_original_serie: affectedInvoice.header.serie_correlativo,
@@ -369,6 +373,12 @@ export default function CreditNotePage() {
                 clearInterval(intervalId);
                 const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
                 await updateCorrelative(tipoDocCod, creditNoteSeriePrefix, branchId);
+                
+                // Registro del pago/reembolso después de la confirmación
+                if (motive !== '01') { // No es anulación
+                    await registerCreditNotePayment(lastSubmittedInvoice.serie_correlativo, -total, reimbursementMethod);
+                }
+                
                 setProcessingStatus('success');
                 setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
                 return;
@@ -400,7 +410,7 @@ export default function CreditNotePage() {
         intervalId = setInterval(poll, pollInterval);
 
         return () => clearInterval(intervalId);
-    }, [lastSubmittedInvoice, processingStatus, userData, selectedBranchId, tipoDocCod, creditNoteSeriePrefix, affectedInvoice]);
+    }, [lastSubmittedInvoice, processingStatus, userData, selectedBranchId, tipoDocCod, creditNoteSeriePrefix, affectedInvoice, motive, reimbursementMethod, total]);
 
 
     const handleCloseConfirmationModal = () => {

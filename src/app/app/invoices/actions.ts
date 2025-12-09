@@ -46,6 +46,28 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
       throw invoiceError;
     }
 
+    // Paso 2 (Nuevo): Buscar el cliente en la tabla `clients` para obtener su ubigeo
+    let clientData = null;
+    if (invoiceData.Ruc && invoiceData.Ruc !== '-') {
+        const { data: client, error: clientError } = await supabase
+            .from('clients')
+            .select('ubigeo')
+            .eq('num_doc', invoiceData.Ruc)
+            .single();
+
+        if (clientError && clientError.code !== 'PGRST116') {
+            console.error('Error fetching client ubigeo:', clientError);
+        } else if (client) {
+            clientData = client;
+        }
+    }
+    
+    // Unir los datos del cliente con los de la factura
+    const enrichedHeader = {
+        ...invoiceData,
+        cliente_ubigeo: clientData?.ubigeo || null,
+    };
+
     const { data: itemsData, error: itemsError } = await supabase
       .from('DETALLE_PRODUCTOS')
       .select('codigo_producto, descripcion_producto, cantidad, valor_unitario, total_linea')
@@ -58,7 +80,7 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
 
     return {
       data: {
-        header: invoiceData,
+        header: enrichedHeader,
         items: itemsData,
       },
     };
@@ -233,8 +255,8 @@ export async function sendWhatsApp(data: any) {
         //         'Authorization': `Bearer ${token}` // O el token de sesión
         //     },
         //     body: JSON.stringify({
-        //         number: to,
-        //         message: message,
+        //         "number": to,
+        //         "message": message,
         //         // ... otros parámetros como el archivo
         //     })
         // });
@@ -250,4 +272,22 @@ export async function sendWhatsApp(data: any) {
         console.error("Error en sendWhatsApp:", error);
         return { error: error.message };
     }
+}
+
+export async function registerCreditNotePayment(serieCorrelativo: string, monto: number, metodoPago: string) {
+  const supabase = createSupabaseServerClient();
+  try {
+      const { error } = await supabase
+          .from('DETALLE_PAGOS')
+          .insert({
+              serie_correlativo_factura: serieCorrelativo,
+              monto: monto, // Será negativo
+              metodo_pago: metodoPago
+          });
+      if (error) throw error;
+      return { success: true };
+  } catch(error: any) {
+      console.error("Error registering credit note payment:", error);
+      return { error: `No se pudo registrar el reembolso: ${error.message}`};
+  }
 }

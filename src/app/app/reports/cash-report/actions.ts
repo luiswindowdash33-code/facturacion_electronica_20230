@@ -51,7 +51,7 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
     if (!invoices || invoices.length === 0) {
       return { 
         data: { 
-          summary: { IngresosEfectivo: 0, SalidasEfectivoNC: 0, Tarjeta: 0, Yape: 0, Plin: 0 },
+          summary: { IngresosEfectivo: 0, SalidasEfectivoNC: 0, Tarjeta: 0, Yape: 0, Plin: 0, SaldoAFavor: 0 },
           invoices: [] 
         } 
       };
@@ -75,14 +75,16 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
         Tarjeta: 0,
         Yape: 0,
         Plin: 0,
+        SaldoAFavor: 0,
     };
 
     if (payments) {
         for (const payment of payments) {
-            if (payment.metodo_pago && typeof payment.monto === 'number') {
+            if (payment.metodo_pago && typeof payment.monto === 'number' && payment.metodo_pago !== 'Anulacion') {
                 const methodName = payment.metodo_pago.charAt(0).toUpperCase() + payment.metodo_pago.slice(1).toLowerCase();
                 if (methodName === 'Efectivo') {
-                    summary.IngresosEfectivo += payment.monto;
+                    if(payment.monto > 0) summary.IngresosEfectivo += payment.monto;
+                    else summary.SalidasEfectivoNC += payment.monto; // Monto ya es negativo
                 } else if (summary.hasOwnProperty(methodName)) {
                     summary[methodName] += payment.monto;
                 }
@@ -90,13 +92,6 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
         }
     }
     
-    invoices.forEach(invoice => {
-        if (invoice.tipo_comprobante === '07') {
-           // total is already negative for credit notes
-           summary.SalidasEfectivoNC += invoice.total;
-        }
-    });
-
     const detailedInvoices = invoices.map(invoice => {
       const invoicePayments = payments?.filter(p => p.serie_correlativo_factura === invoice.serie_correlativo) || [];
       return {
