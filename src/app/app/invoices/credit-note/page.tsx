@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -268,6 +269,8 @@ export default function CreditNotePage() {
         const clientUbigeo = isClienteVarios ? companyData.ubigeo : affectedInvoice.header.cliente_ubigeo;
         const clientTipoDoc = isClienteVarios ? '0' : (affectedInvoice.header.Ruc.length === 11 ? '6' : '1');
         
+        const finalReimbursementMethod = motive === '01' ? 'Anulacion' : reimbursementMethod;
+
         const creditNoteData = {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
@@ -292,7 +295,7 @@ export default function CreditNotePage() {
             razonSocial: sunatConfig.razon_social,
             nombreComercial: companyData.name,
             sucursal_id: branchId,
-            address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigeo: companyData.ubigeo },
+            address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigeo: companyData.razon_social },
           },
           mtoOperGravadas: subTotal,
           mtoIGV: igv,
@@ -313,12 +316,7 @@ export default function CreditNotePage() {
             mtoPrecioUnitario: item.valor_unitario * 1.18,
           })),
           legends: [ { code: "1000", value: totalInWords } ],
-          payments: [{ monto: -total, metodo_pago: reimbursementMethod }],
-          anulacion_details: motive === '01' ? {
-              factura_original_serie: affectedInvoice.header.serie_correlativo,
-              monto_anulacion: total,
-              metodo_pago: 'Anulacion'
-          } : null,
+          payments: [{ monto: -total, metodo_pago: finalReimbursementMethod }],
           config: {
             certificado: sunatConfig.certificate_pem,
             usuario_sol: sunatConfig.sol_user,
