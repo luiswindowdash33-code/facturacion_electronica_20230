@@ -311,23 +311,11 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
             return { data: null }; // No hay notas de crédito, no hay nada más que hacer.
         }
         
-        // 2. Extraer los `serie_correlativo` de todas las NC encontradas.
-        const creditNoteSerials = creditNotesHeaders.map(nc => nc.serie_correlativo);
-
-        // 3. Buscar todos los items de esas notas de crédito en DETALLE_PRODUCTOS.
-        const { data: allCreditNoteItems, error: itemsError } = await supabase
-            .from('DETALLE_PRODUCTOS')
-            .select('serie_correlativo_factura, codigo_producto, descripcion_producto, cantidad, valor_unitario, total_linea')
-            .in('serie_correlativo_factura', creditNoteSerials);
-
-        if (itemsError) {
-             throw new Error(`Error al buscar ítems de las notas de crédito: ${itemsError.message}`);
-        }
-        
         const parser = new XMLParser({ ignoreAttributes: false, removeNSPrefix: true });
+        const creditNotesInfo = [];
 
-        // 4. Procesar y combinar la información, asegurando que cada item se asocie con su NC.
-        const creditNotesInfo = creditNotesHeaders.map(ncHeader => {
+        // 2. Procesar cada nota de crédito por separado.
+        for (const ncHeader of creditNotesHeaders) {
             let motivo = 'No especificado';
             if (ncHeader.xml_request_base64) {
                 try {
@@ -340,16 +328,25 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
                     motivo = 'Error al leer motivo del XML.';
                 }
             }
-            
-            // Filtrar los items que pertenecen a esta nota de crédito específica.
-            const itemsForThisNC = allCreditNoteItems?.filter(item => item.serie_correlativo_factura === ncHeader.serie_correlativo) || [];
-            
-            return { 
-                serie_correlativo: ncHeader.serie_correlativo, 
+
+            // 3. Buscar los items de esta nota de crédito específica en DETALLE_PRODUCTOS.
+            const { data: itemsForThisNC, error: itemsError } = await supabase
+                .from('DETALLE_PRODUCTOS')
+                .select('serie_correlativo_factura, codigo_producto, descripcion_producto, cantidad, valor_unitario, total_linea')
+                .eq('serie_correlativo_factura', ncHeader.serie_correlativo);
+
+            if (itemsError) {
+                console.warn(`No se pudieron cargar los ítems para la N.C. ${ncHeader.serie_correlativo}: ${itemsError.message}`);
+                // Continuar con la siguiente nota de crédito si esta falla.
+                continue;
+            }
+
+            creditNotesInfo.push({
+                serie_correlativo: ncHeader.serie_correlativo,
                 motivo: motivo,
-                items: itemsForThisNC
-            };
-        });
+                items: itemsForThisNC || []
+            });
+        }
         
         return { data: creditNotesInfo };
 

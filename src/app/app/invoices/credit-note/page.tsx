@@ -186,30 +186,32 @@ export default function CreditNotePage() {
         const serieCorrelativo = `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`;
 
         try {
-            const invoiceResult = await getInvoiceDetails(serieCorrelativo);
+            const [invoiceResult, ncResult] = await Promise.all([
+                getInvoiceDetails(serieCorrelativo),
+                getAffectedDocumentInfo(serieCorrelativo)
+            ]);
+            
             if (invoiceResult.error) {
                 toast({ variant: 'destructive', title: 'Error', description: invoiceResult.error });
                 setIsSearching(false);
                 return;
             }
-            
+
             let combinedItems: CreditNoteItem[] = [];
             
-            if (invoiceResult.data) {
+            if (invoiceResult.data?.items) {
                 const parsedItems = invoiceResult.data.items.map(item => ({
                     ...item,
                     id: `inv-${item.codigo_producto}-${Math.random()}`,
                     cantidad: Number(item.cantidad),
                     valor_unitario: Number(item.valor_unitario),
-                    total_linea: Number(item.cantidad) * Number(item.valor_unitario),
+                    total_linea: Number(item.total_linea),
                     isCreditNoteItem: false,
                     creditNoteOrigin: '',
                 }));
                 combinedItems.push(...parsedItems);
-                setAffectedInvoice({ header: invoiceResult.data.header, items: [] }); 
             }
             
-            const ncResult = await getAffectedDocumentInfo(serieCorrelativo);
             if (ncResult.error) {
                 toast({ variant: 'destructive', title: 'Advertencia', description: `No se pudieron verificar las NC: ${ncResult.error}` });
             }
