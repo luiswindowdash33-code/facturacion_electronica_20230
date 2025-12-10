@@ -314,7 +314,7 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
             attributeNamePrefix: "@_",
             textNodeName: "#text",
             parseAttributeValue: true,
-            removeNSPrefix: true, // Esto simplifica el acceso a las etiquetas
+            removeNSPrefix: true,
         });
         
         const creditNotesInfo = [];
@@ -324,11 +324,9 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
                 const xmlString = Buffer.from(nc.xml_request_base64, 'base64').toString('utf8');
                 const jsonObj = parser.parse(xmlString);
                 
-                // Usar una función para obtener valores de forma segura
-                const getNestedValue = (obj: any, path: string) => path.split('.').reduce((o, k) => (o && o[k]) ? o[k] : undefined, obj);
-
-                const motiveCode = getNestedValue(jsonObj, 'CreditNote.DiscrepancyResponse.ResponseCode');
-                const motiveDescription = getNestedValue(jsonObj, 'CreditNote.DiscrepancyResponse.Description');
+                const discrepancyResponse = jsonObj.CreditNote?.DiscrepancyResponse;
+                const motiveCode = discrepancyResponse?.ResponseCode;
+                const motiveDescription = discrepancyResponse?.Description;
                 
                 creditNotesInfo.push({
                     serie_correlativo: nc.serie_correlativo,
@@ -344,5 +342,3 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         return { error: `No se pudo procesar la información del documento: ${error.message}` };
     }
 }
-
-    
