@@ -186,7 +186,6 @@ export default function CreditNotePage() {
         const serieCorrelativo = `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`;
 
         try {
-            // 1. Obtener detalles de la factura original
             const invoiceResult = await getInvoiceDetails(serieCorrelativo);
             if (invoiceResult.error) {
                 toast({ variant: 'destructive', title: 'Error', description: invoiceResult.error });
@@ -195,9 +194,11 @@ export default function CreditNotePage() {
             }
             
             let combinedItems: CreditNoteItem[] = [];
+            let itemCounter = 0; // Para generar IDs únicos
             if (invoiceResult.data) {
                 const parsedItems = invoiceResult.data.items.map(item => ({
                     ...item,
+                    id: `item-${itemCounter++}`,
                     cantidad: Number(item.cantidad),
                     valor_unitario: Number(item.valor_unitario),
                     total_linea: Number(item.cantidad) * Number(item.valor_unitario),
@@ -205,10 +206,9 @@ export default function CreditNotePage() {
                     creditNoteOrigin: '',
                 }));
                 combinedItems.push(...parsedItems);
-                setAffectedInvoice({ header: invoiceResult.data.header, items: [] }); // Inicializa con cabecera
+                setAffectedInvoice({ header: invoiceResult.data.header, items: [] }); 
             }
             
-            // 2. Buscar si tiene notas de crédito
             const ncResult = await getAffectedDocumentInfo(serieCorrelativo);
             if (ncResult.error) {
                 toast({ variant: 'destructive', title: 'Advertencia', description: `No se pudieron verificar las NC: ${ncResult.error}` });
@@ -218,15 +218,15 @@ export default function CreditNotePage() {
                  setExistingCreditNotes(ncResult.data);
                  setIsInfoModalOpen(true);
                  
-                 // 3. Añadir items de las notas de crédito a la tabla
                  ncResult.data.forEach(nc => {
                      if (nc.items && nc.items.length > 0) {
                          const ncItems = nc.items.map(item => ({
                              ...item,
-                             cantidad: -Math.abs(Number(item.cantidad)), // Cantidad en negativo
+                             id: `nc-item-${itemCounter++}`,
+                             cantidad: -Math.abs(Number(item.cantidad)),
                              valor_unitario: Number(item.valor_unitario),
-                             total_linea: -Math.abs(Number(item.total_linea)), // Total en negativo
-                             isCreditNoteItem: true, // Marcar como item de NC
+                             total_linea: -Math.abs(Number(item.total_linea)),
+                             isCreditNoteItem: true, 
                              creditNoteOrigin: nc.serie_correlativo,
                          }));
                          combinedItems.push(...ncItems);
@@ -250,7 +250,7 @@ export default function CreditNotePage() {
         if (!affectedInvoice) return;
     
         const newItems = affectedInvoice.items.map(item => {
-            if (item.codigo_producto === id) {
+            if (item.id === id) {
                 const newItem = { ...item, [field]: value };
                 if (field === 'cantidad') {
                     newItem.total_linea = newItem.valor_unitario * value;
@@ -265,7 +265,7 @@ export default function CreditNotePage() {
 
     const handleItemDelete = (id: string) => {
         if (affectedInvoice) {
-            const newItems = affectedInvoice.items.filter(item => item.codigo_producto !== id);
+            const newItems = affectedInvoice.items.filter(item => item.id !== id);
             setAffectedInvoice(prev => prev ? ({ ...prev, items: newItems }) : null);
         }
     };

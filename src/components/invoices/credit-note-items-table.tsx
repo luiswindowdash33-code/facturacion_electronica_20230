@@ -1,16 +1,21 @@
+
 'use client';
 
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "../ui/button";
 import { Trash2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export interface CreditNoteItem {
+    id: string; // <-- Campo único
     codigo_producto: string;
     descripcion_producto: string;
     cantidad: number;
     valor_unitario: number; 
     total_linea: number; // Este es el total SIN IGV
+    isCreditNoteItem: boolean;
+    creditNoteOrigin: string;
 }
 
 interface CreditNoteItemsTableProps {
@@ -44,17 +49,21 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
             </TableHeader>
             <TableBody>
                 {items.map((item) => (
-                    <TableRow key={item.codigo_producto}>
+                    <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60 data-[state=selected]:bg-red-100")}>
                         <TableCell className="py-1">
                             <Input
                                 type="number"
                                 value={item.cantidad}
-                                onChange={(e) => handleQuantityChange(item.codigo_producto, e.target.value)}
-                                className="h-8 w-full min-w-[70px] text-center"
+                                onChange={(e) => handleQuantityChange(item.id, e.target.value)}
+                                className={cn("h-8 w-full min-w-[70px] text-center", item.isCreditNoteItem && "font-semibold text-red-600")}
+                                readOnly={item.isCreditNoteItem}
                             />
                         </TableCell>
                         <TableCell className="py-1">{item.codigo_producto}</TableCell>
-                        <TableCell className="py-1">{item.descripcion_producto}</TableCell>
+                        <TableCell className="py-1">
+                            {item.descripcion_producto}
+                            {item.isCreditNoteItem && <span className="text-xs text-red-700 block">(Devolución en N.C. {item.creditNoteOrigin})</span>}
+                        </TableCell>
                         <TableCell className="py-1 text-right">
                              <Input
                                 type="text"
@@ -64,9 +73,9 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                             />
                         </TableCell>
                         {/* El total que se muestra es el valor de venta CON IGV */}
-                        <TableCell className="py-1 text-right">S/ {(Number(item.total_linea) * 1.18).toFixed(2)}</TableCell>
+                        <TableCell className={cn("py-1 text-right", item.isCreditNoteItem && "text-red-600 font-semibold")}>S/ {(Number(item.total_linea) * 1.18).toFixed(2)}</TableCell>
                         <TableCell className="py-1 text-center">
-                            <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.codigo_producto)} className="h-8 w-8">
+                            <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)} className="h-8 w-8" disabled={item.isCreditNoteItem}>
                                 <Trash2 className="h-4 w-4" />
                             </Button>
                         </TableCell>
