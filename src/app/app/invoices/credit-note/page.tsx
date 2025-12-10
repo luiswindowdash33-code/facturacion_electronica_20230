@@ -191,9 +191,10 @@ export default function CreditNotePage() {
             if (infoResult.data && infoResult.data.length > 0) {
                 const parsedNotes = infoResult.data.map(nc => {
                     let motivo = 'No especificado';
+                    // El campo `xml_base64` ahora contiene el string de XML plano.
                     if (nc.xml_base64) {
                         try {
-                            const xmlString = atob(nc.xml_base64);
+                            const xmlString = nc.xml_base64; // No se decodifica
                             const parser = new DOMParser();
                             const xmlDoc = parser.parseFromString(xmlString, "application/xml");
                             const descriptionNode = xmlDoc.querySelector("DiscrepancyResponse Description");
