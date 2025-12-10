@@ -309,7 +309,14 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
             return { data: null }; // No hay notas de crédito, todo bien.
         }
 
-        const parser = new XMLParser({ ignoreAttributes: false });
+        const parser = new XMLParser({
+            ignoreAttributes: false,
+            attributeNamePrefix: "@_",
+            textNodeName: "#text",
+            parseAttributeValue: true,
+            removeNSPrefix: true, // Esto simplifica el acceso a las etiquetas
+        });
+        
         const creditNotesInfo = [];
 
         for (const nc of creditNotes) {
@@ -317,10 +324,11 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
                 const xmlString = Buffer.from(nc.xml_request_base64, 'base64').toString('utf8');
                 const jsonObj = parser.parse(xmlString);
                 
+                // Usar una función para obtener valores de forma segura
                 const getNestedValue = (obj: any, path: string) => path.split('.').reduce((o, k) => (o && o[k]) ? o[k] : undefined, obj);
 
-                const motiveCode = getNestedValue(jsonObj, 'CreditNote.cac:DiscrepancyResponse.cbc:ResponseCode');
-                const motiveDescription = getNestedValue(jsonObj, 'CreditNote.cac:DiscrepancyResponse.cbc:Description');
+                const motiveCode = getNestedValue(jsonObj, 'CreditNote.DiscrepancyResponse.ResponseCode');
+                const motiveDescription = getNestedValue(jsonObj, 'CreditNote.DiscrepancyResponse.Description');
                 
                 creditNotesInfo.push({
                     serie_correlativo: nc.serie_correlativo,
@@ -336,3 +344,5 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         return { error: `No se pudo procesar la información del documento: ${error.message}` };
     }
 }
+
+    
