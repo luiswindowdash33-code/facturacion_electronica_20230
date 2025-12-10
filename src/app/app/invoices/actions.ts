@@ -311,9 +311,9 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         }
         
         const parser = new XMLParser({
-            ignoreAttributes: true, // Ignorar atributos para simplificar
-            removeNSPrefix: true,    // ¡Esta es la clave! Elimina prefijos como cbc:
-            parseTagValue: true,    // Convierte valores de texto a tipos primitivos si es posible
+            ignoreAttributes: false,
+            removeNSPrefix: true, // Esto es clave para simplificar las etiquetas
+            parseTagValue: true,
             trimValues: true,
         });
         
@@ -326,8 +326,6 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
                     const jsonObj = parser.parse(xmlString);
                     
                     const discrepancyResponse = jsonObj.CreditNote?.DiscrepancyResponse;
-                    
-                    // Aseguramos que accedemos a Description como string
                     const motiveDescription = discrepancyResponse?.Description?.toString();
                     const motiveCode = discrepancyResponse?.ResponseCode?.toString();
                     
