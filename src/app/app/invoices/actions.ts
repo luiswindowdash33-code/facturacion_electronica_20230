@@ -298,24 +298,24 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
     const supabase = createSupabaseServerClient();
     try {
         // 1. Buscar las notas de crédito relacionadas a la factura original.
-        const { data: creditNotes, error: cnError } = await supabase
+        const { data: creditNotesHeaders, error: cnError } = await supabase
             .from('FACTURACION_SUNAT')
-            .select('serie_correlativo, xml_request_base64') // xml para el motivo
+            .select('serie_correlativo, xml_request_base64')
             .eq('doc_afectado', serieCorrelativo);
 
         if (cnError) {
             throw new Error(`Error al buscar notas de crédito: ${cnError.message}`);
         }
 
-        if (!creditNotes || creditNotes.length === 0) {
+        if (!creditNotesHeaders || creditNotesHeaders.length === 0) {
             return { data: null }; // No hay notas de crédito, no hay nada más que hacer.
         }
         
         // 2. Extraer los `serie_correlativo` de todas las NC encontradas.
-        const creditNoteSerials = creditNotes.map(nc => nc.serie_correlativo);
+        const creditNoteSerials = creditNotesHeaders.map(nc => nc.serie_correlativo);
 
         // 3. Buscar todos los items de esas notas de crédito en DETALLE_PRODUCTOS.
-        const { data: creditNoteItems, error: itemsError } = await supabase
+        const { data: allCreditNoteItems, error: itemsError } = await supabase
             .from('DETALLE_PRODUCTOS')
             .select('serie_correlativo_factura, codigo_producto, descripcion_producto, cantidad, valor_unitario, total_linea')
             .in('serie_correlativo_factura', creditNoteSerials);
@@ -326,12 +326,12 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         
         const parser = new XMLParser({ ignoreAttributes: false, removeNSPrefix: true });
 
-        // 4. Procesar y combinar la información.
-        const creditNotesInfo = creditNotes.map(nc => {
+        // 4. Procesar y combinar la información, asegurando que cada item se asocie con su NC.
+        const creditNotesInfo = creditNotesHeaders.map(ncHeader => {
             let motivo = 'No especificado';
-            if (nc.xml_request_base64) {
+            if (ncHeader.xml_request_base64) {
                 try {
-                    const parsedXml = parser.parse(nc.xml_request_base64);
+                    const parsedXml = parser.parse(ncHeader.xml_request_base64);
                     const creditNoteNode = parsedXml.CreditNote;
                     motivo = creditNoteNode?.DiscrepancyResponse?.Description || 'No especificado';
                 } catch (e: any) {
@@ -341,10 +341,10 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
             }
             
             // Filtrar los items que pertenecen a esta nota de crédito específica.
-            const itemsForThisNC = creditNoteItems?.filter(item => item.serie_correlativo_factura === nc.serie_correlativo) || [];
+            const itemsForThisNC = allCreditNoteItems?.filter(item => item.serie_correlativo_factura === ncHeader.serie_correlativo) || [];
             
             return { 
-                serie_correlativo: nc.serie_correlativo, 
+                serie_correlativo: ncHeader.serie_correlativo, 
                 motivo: motivo,
                 items: itemsForThisNC.map(item => ({
                     ...item,
