@@ -312,7 +312,8 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         
         const parser = new XMLParser({
             ignoreAttributes: false,
-            removeNSPrefix: true, // Esto es clave para simplificar las etiquetas
+            attributeNamePrefix: "",
+            removeNSPrefix: true,
             parseTagValue: true,
             trimValues: true,
         });
