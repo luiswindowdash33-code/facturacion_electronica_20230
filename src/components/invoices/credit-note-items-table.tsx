@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Input } from "@/components/ui/input";
@@ -48,40 +47,43 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                 </TableRow>
             </TableHeader>
             <TableBody>
-                {items.map((item) => (
-                    <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60 data-[state=selected]:bg-red-100")}>
-                        <TableCell className="py-1">
-                            <Input
-                                type="number"
-                                value={item.cantidad}
-                                onChange={(e) => handleQuantityChange(item.id, e.target.value)}
-                                className={cn("h-8 w-full min-w-[70px] text-center", item.isCreditNoteItem && "font-semibold text-red-600")}
-                                readOnly={item.isCreditNoteItem}
-                            />
-                        </TableCell>
-                        <TableCell className="py-1">{item.codigo_producto}</TableCell>
-                        <TableCell className="py-1">
-                            {item.descripcion_producto}
-                            {item.isCreditNoteItem && <span className="text-xs text-red-700 block">(Devolución en N.C. {item.creditNoteOrigin})</span>}
-                        </TableCell>
-                        <TableCell className="py-1 text-right">
-                            {/* El precio unitario que se muestra es el valor de venta CON IGV */}
-                             <Input
-                                type="text"
-                                readOnly
-                                value={(Number(item.valor_unitario) * 1.18).toFixed(2)}
-                                className="h-8 w-full min-w-[80px] text-right bg-muted/50"
-                            />
-                        </TableCell>
-                        {/* El total que se muestra es el valor de venta CON IGV */}
-                        <TableCell className={cn("py-1 text-right font-semibold", item.isCreditNoteItem && "text-red-600")}>S/ {(Number(item.total_linea) * 1.18).toFixed(2)}</TableCell>
-                        <TableCell className="py-1 text-center">
-                            <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)} className="h-8 w-8" disabled={item.isCreditNoteItem}>
-                                <Trash2 className="h-4 w-4" />
-                            </Button>
-                        </TableCell>
-                    </TableRow>
-                ))}
+                {items.map((item) => {
+                    const unitPriceWithTax = item.valor_unitario * 1.18;
+                    const totalLineWithTax = item.total_linea * 1.18;
+                    
+                    return (
+                        <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60 data-[state=selected]:bg-red-100")}>
+                            <TableCell className="py-1">
+                                <Input
+                                    type="number"
+                                    value={item.cantidad}
+                                    onChange={(e) => handleQuantityChange(item.id, e.target.value)}
+                                    className={cn("h-8 w-full min-w-[70px] text-center", item.isCreditNoteItem && "font-semibold text-red-600")}
+                                    readOnly={item.isCreditNoteItem}
+                                />
+                            </TableCell>
+                            <TableCell className="py-1">{item.codigo_producto}</TableCell>
+                            <TableCell className="py-1">
+                                {item.descripcion_producto}
+                                {item.isCreditNoteItem && <span className="text-xs text-red-700 block">(Devolución en N.C. {item.creditNoteOrigin})</span>}
+                            </TableCell>
+                            <TableCell className="py-1 text-right">
+                                <Input
+                                    type="text"
+                                    readOnly
+                                    value={unitPriceWithTax.toFixed(2)}
+                                    className="h-8 w-full min-w-[80px] text-right bg-muted/50"
+                                />
+                            </TableCell>
+                            <TableCell className={cn("py-1 text-right font-semibold", item.isCreditNoteItem && "text-red-600")}>S/ {totalLineWithTax.toFixed(2)}</TableCell>
+                            <TableCell className="py-1 text-center">
+                                <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)} className="h-8 w-8" disabled={item.isCreditNoteItem}>
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                            </TableCell>
+                        </TableRow>
+                    )
+                })}
             </TableBody>
         </Table>
     );
