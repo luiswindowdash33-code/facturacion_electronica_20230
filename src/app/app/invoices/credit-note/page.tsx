@@ -14,7 +14,7 @@ import { cn, numberToWords } from "@/lib/utils";
 import { useState, useEffect, useCallback } from "react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { getInvoiceDetails, getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, registerCreditNotePayment } from "@/app/app/invoices/actions";
+import { getInvoiceDetails, getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, registerCreditNotePayment, getAffectedDocumentInfo } from "@/app/app/invoices/actions";
 import { useToast } from "@/hooks/use-toast";
 import { CreditNoteItemsTable, type CreditNoteItem } from "@/components/invoices/credit-note-items-table";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -28,6 +28,11 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
+
+type ExistingCreditNoteInfo = {
+    serie_correlativo: string;
+    motivo: string;
+};
 
 const creditNoteMotives: { [key: string]: string } = {
     '01': 'Anulación de la operación',
@@ -73,6 +78,9 @@ export default function CreditNotePage() {
 
     const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
     const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
+
+    const [existingCreditNotes, setExistingCreditNotes] = useState<ExistingCreditNoteInfo[]>([]);
+    const [isInfoModalOpen, setIsInfoModalOpen] = useState(false);
     
     const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (item.total_linea || 0), 0) || 0;
     const igv = subTotal * 0.18;
@@ -171,27 +179,27 @@ export default function CreditNotePage() {
 
         setIsSearching(true);
         setAffectedInvoice(null);
+        setExistingCreditNotes([]);
         const serieCorrelativo = `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`;
 
         try {
+            // 1. Check for existing credit notes
+            const infoResult = await getAffectedDocumentInfo(serieCorrelativo);
+            if (infoResult.error) {
+                 toast({ variant: 'destructive', title: 'Error al verificar NC', description: infoResult.error });
+            }
+            if (infoResult.data && infoResult.data.length > 0) {
+                setExistingCreditNotes(infoResult.data);
+                setIsInfoModalOpen(true);
+            }
+
+            // 2. Fetch invoice details regardless
             const result = await getInvoiceDetails(serieCorrelativo);
             if (result.error) {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
                 return;
             }
             if (result.data) {
-                const { data: payments, error: paymentError } = await supabaseClient
-                    .from('DETALLE_PAGOS')
-                    .select('metodo_pago')
-                    .eq('serie_correlativo_factura', result.data.header.serie_correlativo);
-                
-                if (paymentError) console.error("Error fetching payments for invoice");
-
-                if (payments?.some(p => p.metodo_pago === 'Anulacion')) {
-                     toast({ variant: 'destructive', title: 'Comprobante Anulado', description: 'Este comprobante ya fue anulado y no se puede generar otra Nota de Crédito sobre él.' });
-                    return;
-                }
-
                 const parsedItems = result.data.items.map(item => ({
                     ...item,
                     cantidad: Number(item.cantidad),
@@ -208,11 +216,27 @@ export default function CreditNotePage() {
         }
     };
     
+    const handleItemChange = (id: string, field: keyof CreditNoteItem, value: any) => {
+        if (!affectedInvoice) return;
+    
+        const newItems = affectedInvoice.items.map(item => {
+            if (item.codigo_producto === id) {
+                const newItem = { ...item, [field]: value };
+                if (field === 'cantidad') {
+                    newItem.total_linea = newItem.valor_unitario * value;
+                }
+                return newItem;
+            }
+            return item;
+        });
+    
+        setAffectedInvoice({ ...affectedInvoice, items: newItems });
+    };
+
     const handleItemDelete = (id: string) => {
         if (affectedInvoice) {
             const newItems = affectedInvoice.items.filter(item => item.codigo_producto !== id);
-            const newSubtotal = newItems.reduce((acc, item) => acc + (item.total_linea || 0), 0);
-            setAffectedInvoice(prev => prev ? ({ ...prev, items: newItems, header: { ...prev.header, subtotal: newSubtotal, igv: newSubtotal * 0.18, total: newSubtotal * 1.18 } }) : null);
+            setAffectedInvoice(prev => prev ? ({ ...prev, items: newItems }) : null);
         }
     };
 
@@ -226,6 +250,8 @@ export default function CreditNotePage() {
         setProcessingStatus('idle');
         setConfirmationData(null);
         setIsTicketModalOpen(false);
+        setExistingCreditNotes([]);
+        setIsInfoModalOpen(false);
         
         if (userData?.role === 'Administrador') {
             setSelectedBranchId('');
@@ -593,7 +619,7 @@ export default function CreditNotePage() {
                         <CardHeader><CardTitle>Ítems a Devolver/Anular</CardTitle></CardHeader>
                         <CardContent>
                         {affectedInvoice?.items && affectedInvoice.items.length > 0 ? (
-                            <CreditNoteItemsTable items={affectedInvoice.items} onItemChange={() => {}} onItemDelete={handleItemDelete} />
+                            <CreditNoteItemsTable items={affectedInvoice.items} onItemChange={handleItemChange} onItemDelete={handleItemDelete} />
                         ) : (
                             <div className="flex flex-col items-center justify-center text-center h-48 border-2 border-dashed rounded-lg">
                                 <Archive className="h-10 w-10 text-muted-foreground mb-4" />
@@ -658,6 +684,31 @@ export default function CreditNotePage() {
                     </div>
                 </div>
             </form>
+
+            <Dialog open={isInfoModalOpen} onOpenChange={setIsInfoModalOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Documento con Notas de Crédito</DialogTitle>
+                        <DialogDescription>
+                            Este documento ya tiene una o más notas de crédito asociadas. Por favor, revise los detalles.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="py-4">
+                        <ul className="space-y-2">
+                            {existingCreditNotes.map(nc => (
+                                <li key={nc.serie_correlativo} className="flex items-center justify-between p-2 border rounded-md">
+                                    <span className="font-mono">{nc.serie_correlativo}</span>
+                                    <Badge variant="secondary">{nc.motivo}</Badge>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                    <DialogFooter>
+                        <Button onClick={() => setIsInfoModalOpen(false)}>Entendido</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
             {confirmationData && (
                 <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); setIsConfirmationModalOpen(isOpen); }}>
                     <DialogContent className="sm:max-w-md" onInteractOutside={(e) => { if (processingStatus === 'processing') e.preventDefault(); }}>

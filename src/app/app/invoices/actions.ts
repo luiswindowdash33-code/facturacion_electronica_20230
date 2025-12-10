@@ -4,6 +4,7 @@
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
 import { revalidatePath } from 'next/cache';
 import { startOfDay, endOfDay } from 'date-fns';
+import { XMLParser } from 'fast-xml-parser';
 
 export async function getCorrelative(tipoDocCod: string, currentSeriePrefix: string, activeBranchId: string) {
     const supabase = createSupabaseServerClient();
@@ -290,4 +291,48 @@ export async function registerCreditNotePayment(serieCorrelativo: string, monto:
       console.error("Error registering credit note payment:", error);
       return { error: `No se pudo registrar el reembolso: ${error.message}`};
   }
+}
+
+export async function getAffectedDocumentInfo(serieCorrelativo: string) {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { data: creditNotes, error } = await supabase
+            .from('FACTURACION_SUNAT')
+            .select('serie_correlativo, xml_request_base64')
+            .eq('doc_afectado', serieCorrelativo);
+
+        if (error) {
+            throw new Error(`Error al buscar notas de crédito: ${error.message}`);
+        }
+
+        if (!creditNotes || creditNotes.length === 0) {
+            return { data: null }; // No hay notas de crédito, todo bien.
+        }
+
+        const parser = new XMLParser({ ignoreAttributes: false });
+        const creditNotesInfo = [];
+
+        for (const nc of creditNotes) {
+            if (nc.xml_request_base64) {
+                const xmlString = Buffer.from(nc.xml_request_base64, 'base64').toString('utf8');
+                const jsonObj = parser.parse(xmlString);
+                
+                const getNestedValue = (obj: any, path: string) => path.split('.').reduce((o, k) => (o && o[k]) ? o[k] : undefined, obj);
+
+                const motiveCode = getNestedValue(jsonObj, 'CreditNote.cac:DiscrepancyResponse.cbc:ResponseCode');
+                const motiveDescription = getNestedValue(jsonObj, 'CreditNote.cac:DiscrepancyResponse.cbc:Description');
+                
+                creditNotesInfo.push({
+                    serie_correlativo: nc.serie_correlativo,
+                    motivo: motiveDescription || `Código ${motiveCode}` || 'No especificado',
+                });
+            }
+        }
+        
+        return { data: creditNotesInfo };
+
+    } catch (error: any) {
+        console.error("Error en getAffectedDocumentInfo:", error);
+        return { error: `No se pudo procesar la información del documento: ${error.message}` };
+    }
 }
