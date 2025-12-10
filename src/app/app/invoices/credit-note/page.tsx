@@ -194,11 +194,11 @@ export default function CreditNotePage() {
             }
             
             let combinedItems: CreditNoteItem[] = [];
-            let itemCounter = 0; // Para generar IDs únicos
+            
             if (invoiceResult.data) {
                 const parsedItems = invoiceResult.data.items.map(item => ({
                     ...item,
-                    id: `item-${itemCounter++}`,
+                    id: `inv-${item.codigo_producto}-${Math.random()}`,
                     cantidad: Number(item.cantidad),
                     valor_unitario: Number(item.valor_unitario),
                     total_linea: Number(item.cantidad) * Number(item.valor_unitario),
@@ -222,9 +222,8 @@ export default function CreditNotePage() {
                      if (nc.items && nc.items.length > 0) {
                          const ncItems = nc.items.map(item => ({
                              ...item,
-                             id: `nc-item-${itemCounter++}`,
+                             id: `nc-${item.codigo_producto}-${nc.serie_correlativo}-${Math.random()}`,
                              cantidad: -Math.abs(Number(item.cantidad)),
-                             valor_unitario: Number(item.valor_unitario),
                              total_linea: -Math.abs(Number(item.total_linea)),
                              isCreditNoteItem: true, 
                              creditNoteOrigin: nc.serie_correlativo,

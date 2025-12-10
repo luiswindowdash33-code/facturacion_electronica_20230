@@ -297,61 +297,61 @@ export async function registerCreditNotePayment(serieCorrelativo: string, monto:
 export async function getAffectedDocumentInfo(serieCorrelativo: string) {
     const supabase = createSupabaseServerClient();
     try {
-        const { data, error } = await supabase
+        // 1. Buscar las notas de crédito relacionadas a la factura original.
+        const { data: creditNotes, error: cnError } = await supabase
             .from('FACTURACION_SUNAT')
-            .select('serie_correlativo, xml_request_base64')
+            .select('serie_correlativo, xml_request_base64') // xml para el motivo
             .eq('doc_afectado', serieCorrelativo);
 
-        if (error) {
-            throw new Error(`Error al buscar notas de crédito: ${error.message}`);
+        if (cnError) {
+            throw new Error(`Error al buscar notas de crédito: ${cnError.message}`);
         }
 
-        if (!data || data.length === 0) {
-            return { data: null };
+        if (!creditNotes || creditNotes.length === 0) {
+            return { data: null }; // No hay notas de crédito, no hay nada más que hacer.
         }
         
-        const parser = new XMLParser({
-            ignoreAttributes: false,
-            attributeNamePrefix: "@_",
-            textNodeName: "#text",
-            removeNSPrefix: true, // Esto elimina los prefijos como cbc: y cac:
-        });
+        // 2. Extraer los `serie_correlativo` de todas las NC encontradas.
+        const creditNoteSerials = creditNotes.map(nc => nc.serie_correlativo);
+
+        // 3. Buscar todos los items de esas notas de crédito en DETALLE_PRODUCTOS.
+        const { data: creditNoteItems, error: itemsError } = await supabase
+            .from('DETALLE_PRODUCTOS')
+            .select('serie_correlativo_factura, codigo_producto, descripcion_producto, cantidad, valor_unitario, total_linea')
+            .in('serie_correlativo_factura', creditNoteSerials);
+
+        if (itemsError) {
+             throw new Error(`Error al buscar ítems de las notas de crédito: ${itemsError.message}`);
+        }
         
-        const creditNotesInfo = data.map(nc => {
+        const parser = new XMLParser({ ignoreAttributes: false, removeNSPrefix: true });
+
+        // 4. Procesar y combinar la información.
+        const creditNotesInfo = creditNotes.map(nc => {
             let motivo = 'No especificado';
-            let items: any[] = [];
-            
             if (nc.xml_request_base64) {
                 try {
-                    const xmlString = nc.xml_request_base64; // Es texto plano
-                    const parsedXml = parser.parse(xmlString);
-                    
+                    const parsedXml = parser.parse(nc.xml_request_base64);
                     const creditNoteNode = parsedXml.CreditNote;
                     motivo = creditNoteNode?.DiscrepancyResponse?.Description || 'No especificado';
-                    
-                    let lines = creditNoteNode?.CreditNoteLine;
-                    if (lines && !Array.isArray(lines)) {
-                        lines = [lines]; // Asegurarse de que sea un array
-                    }
-
-                    if (lines) {
-                        items = lines.map((line: any) => ({
-                            codigo_producto: line.Item?.SellersItemIdentification?.ID || '',
-                            descripcion_producto: line.Item?.Description || '',
-                            cantidad: parseFloat(line.CreditedQuantity?.["#text"] || 0),
-                            valor_unitario: parseFloat(line.Price?.PriceAmount?.["#text"] || 0),
-                            total_linea: parseFloat(line.LineExtensionAmount?.["#text"] || 0)
-                        }));
-                    }
                 } catch (e: any) {
-                    console.error("Error parsing XML for credit note details:", e);
-                    motivo = `Error al leer XML: ${e.message}`;
+                    console.error("Error parsing XML for credit note motive:", e);
+                    motivo = 'Error al leer motivo del XML.';
                 }
             }
+            
+            // Filtrar los items que pertenecen a esta nota de crédito específica.
+            const itemsForThisNC = creditNoteItems?.filter(item => item.serie_correlativo_factura === nc.serie_correlativo) || [];
+            
             return { 
                 serie_correlativo: nc.serie_correlativo, 
                 motivo: motivo,
-                items: items 
+                items: itemsForThisNC.map(item => ({
+                    ...item,
+                    cantidad: Number(item.cantidad),
+                    valor_unitario: Number(item.valor_unitario),
+                    total_linea: Number(item.total_linea)
+                }))
             };
         });
         
