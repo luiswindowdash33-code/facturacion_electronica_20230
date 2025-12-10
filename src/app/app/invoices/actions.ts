@@ -311,10 +311,9 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         }
         
         const parser = new XMLParser({
-            ignoreAttributes: true, // Importante: ignorar atributos para una estructura más simple
-            removeNSPrefix: true,   // Clave: Esto eliminará los prefijos como 'cbc:' y 'cac:'
-            parseTagValue: true,    // Parsea valores de etiquetas a tipos primitivos si es posible
-            trimValues: true,
+            ignoreAttributes: false,
+            attributeNamePrefix: "@_",
+            removeNSPrefix: true,
         });
         
         const creditNotesInfo = [];
@@ -350,3 +349,5 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         return { error: `No se pudo procesar la información del documento: ${error.message}` };
     }
 }
+
+    
