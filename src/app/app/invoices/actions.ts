@@ -34,6 +34,7 @@ export async function getCorrelative(tipoDocCod: string, currentSeriePrefix: str
 export async function getInvoiceDetails(serieCorrelativo: string) {
   const supabase = createSupabaseServerClient();
   try {
+    // 1. Obtener la cabecera de la factura
     const { data: invoiceData, error: invoiceError } = await supabase
       .from('FACTURACION_SUNAT')
       .select('cliente_nombre, Ruc, total, subtotal, igv, forma_pago, serie_correlativo')
@@ -48,7 +49,7 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
       throw invoiceError;
     }
 
-    // Paso 2 (Nuevo): Buscar el cliente en la tabla `clients` para obtener su ubigeo
+    // 2. Buscar el ubigeo del cliente
     let clientData = null;
     if (invoiceData.Ruc && invoiceData.Ruc !== '-') {
         const { data: client, error: clientError } = await supabase
@@ -64,12 +65,12 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
         }
     }
     
-    // Unir los datos del cliente con los de la factura
     const enrichedHeader = {
         ...invoiceData,
         cliente_ubigeo: clientData?.ubigeo || null,
     };
-
+    
+    // 3. Obtener los ítems de la factura
     const { data: itemsData, error: itemsError } = await supabase
       .from('DETALLE_PRODUCTOS')
       .select('codigo_producto, descripcion_producto, cantidad, valor_unitario, total_linea')
@@ -308,7 +309,7 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         }
 
         if (!creditNotesHeaders || creditNotesHeaders.length === 0) {
-            return { data: null }; // No hay notas de crédito, no hay nada más que hacer.
+            return { data: [] }; // No hay notas de crédito, devolver array vacío.
         }
         
         const parser = new XMLParser({ ignoreAttributes: false, removeNSPrefix: true });
@@ -337,7 +338,6 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
 
             if (itemsError) {
                 console.warn(`No se pudieron cargar los ítems para la N.C. ${ncHeader.serie_correlativo}: ${itemsError.message}`);
-                // Continuar con la siguiente nota de crédito si esta falla.
                 continue;
             }
 
