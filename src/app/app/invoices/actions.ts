@@ -306,14 +306,12 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         }
 
         if (!creditNotes || creditNotes.length === 0) {
-            return { data: null }; // No hay notas de crédito, todo bien.
+            return { data: null };
         }
-
+        
+        // Configuración corregida del parser para ignorar los prefijos de las etiquetas
         const parser = new XMLParser({
             ignoreAttributes: false,
-            attributeNamePrefix: "@_",
-            textNodeName: "#text",
-            parseAttributeValue: true,
             removeNSPrefix: true,
         });
         
@@ -321,17 +319,25 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
 
         for (const nc of creditNotes) {
             if (nc.xml_request_base64) {
-                const xmlString = Buffer.from(nc.xml_request_base64, 'base64').toString('utf8');
-                const jsonObj = parser.parse(xmlString);
-                
-                const discrepancyResponse = jsonObj.CreditNote?.DiscrepancyResponse;
-                const motiveCode = discrepancyResponse?.ResponseCode;
-                const motiveDescription = discrepancyResponse?.Description;
-                
-                creditNotesInfo.push({
-                    serie_correlativo: nc.serie_correlativo,
-                    motivo: motiveDescription || `Código ${motiveCode}` || 'No especificado',
-                });
+                try {
+                    const xmlString = Buffer.from(nc.xml_request_base64, 'base64').toString('utf8');
+                    const jsonObj = parser.parse(xmlString);
+                    
+                    const discrepancyResponse = jsonObj.CreditNote?.DiscrepancyResponse;
+                    const motiveCode = discrepancyResponse?.ResponseCode;
+                    const motiveDescription = discrepancyResponse?.Description;
+                    
+                    creditNotesInfo.push({
+                        serie_correlativo: nc.serie_correlativo,
+                        motivo: motiveDescription || `Código ${motiveCode}` || 'No especificado',
+                    });
+                } catch (e: any) {
+                    console.error(`Error parseando XML para ${nc.serie_correlativo}:`, e.message);
+                     creditNotesInfo.push({
+                        serie_correlativo: nc.serie_correlativo,
+                        motivo: 'Error al leer XML',
+                    });
+                }
             }
         }
         
