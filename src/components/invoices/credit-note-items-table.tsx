@@ -42,8 +42,8 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                     <TableHead className="w-[12%]">CANTIDAD</TableHead>
                     <TableHead className="w-[15%]">CÓDIGO</TableHead>
                     <TableHead>DESCRIPCIÓN</TableHead>
-                    <TableHead className="w-[15%] text-right">P.UNIT</TableHead>
-                    <TableHead className="w-[12%] text-right">TOTAL</TableHead>
+                    <TableHead className="w-[15%] text-right">P.UNIT (Inc. IGV)</TableHead>
+                    <TableHead className="w-[12%] text-right">TOTAL (Inc. IGV)</TableHead>
                     <TableHead className="w-[10%] text-center">ACCIONES</TableHead>
                 </TableRow>
             </TableHeader>
@@ -65,15 +65,16 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                             {item.isCreditNoteItem && <span className="text-xs text-red-700 block">(Devolución en N.C. {item.creditNoteOrigin})</span>}
                         </TableCell>
                         <TableCell className="py-1 text-right">
+                            {/* El precio unitario que se muestra es el valor de venta CON IGV */}
                              <Input
                                 type="text"
                                 readOnly
-                                value={typeof item.valor_unitario === 'number' ? item.valor_unitario.toFixed(2) : item.valor_unitario}
+                                value={(Number(item.valor_unitario) * 1.18).toFixed(2)}
                                 className="h-8 w-full min-w-[80px] text-right bg-muted/50"
                             />
                         </TableCell>
                         {/* El total que se muestra es el valor de venta CON IGV */}
-                        <TableCell className={cn("py-1 text-right", item.isCreditNoteItem && "text-red-600 font-semibold")}>S/ {(Number(item.total_linea) * 1.18).toFixed(2)}</TableCell>
+                        <TableCell className={cn("py-1 text-right font-semibold", item.isCreditNoteItem && "text-red-600")}>S/ {(Number(item.total_linea) * 1.18).toFixed(2)}</TableCell>
                         <TableCell className="py-1 text-center">
                             <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)} className="h-8 w-8" disabled={item.isCreditNoteItem}>
                                 <Trash2 className="h-4 w-4" />
