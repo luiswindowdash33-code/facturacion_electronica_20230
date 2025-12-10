@@ -312,7 +312,8 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         
         const parser = new XMLParser({
             ignoreAttributes: false,
-            removeNSPrefix: true,
+            attributeNamePrefix: "@_",
+            removeNSPrefix: true, // <-- La clave del problema anterior
         });
         
         const creditNotesInfo = [];
