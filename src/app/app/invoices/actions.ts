@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
@@ -309,7 +310,6 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
             return { data: null };
         }
         
-        // Configuración corregida del parser para ignorar los prefijos de las etiquetas
         const parser = new XMLParser({
             ignoreAttributes: false,
             removeNSPrefix: true,
