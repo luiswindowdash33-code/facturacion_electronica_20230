@@ -220,15 +220,17 @@ export default function CreditNotePage() {
                  
                  ncResult.data.forEach(nc => {
                      if (nc.items && nc.items.length > 0) {
-                         const ncItems = nc.items.map(item => ({
-                             ...item,
-                             id: `nc-${item.codigo_producto}-${nc.serie_correlativo}-${Math.random()}`,
-                             cantidad: -Math.abs(Number(item.cantidad)),
-                             total_linea: -Math.abs(Number(item.total_linea)),
-                             isCreditNoteItem: true, 
-                             creditNoteOrigin: nc.serie_correlativo,
-                         }));
-                         combinedItems.push(...ncItems);
+                        nc.items.forEach((item: any) => {
+                             combinedItems.push({
+                                 ...item,
+                                 id: `nc-${item.codigo_producto}-${nc.serie_correlativo}-${Math.random()}`,
+                                 cantidad: -Math.abs(Number(item.cantidad)),
+                                 valor_unitario: Number(item.valor_unitario),
+                                 total_linea: -Math.abs(Number(item.total_linea)),
+                                 isCreditNoteItem: true, 
+                                 creditNoteOrigin: nc.serie_correlativo,
+                             });
+                         });
                      }
                  });
             }
@@ -735,7 +737,7 @@ export default function CreditNotePage() {
                                     <AccordionContent>
                                         <div className="px-4 py-2 bg-slate-50">
                                             <h4 className="font-semibold mb-2">Ítems Devueltos:</h4>
-                                            {nc.items.length > 0 ? (
+                                            {nc.items && nc.items.length > 0 ? (
                                                 <ul className="list-disc pl-5 text-sm space-y-1">
                                                     {nc.items.map((item, i) => (
                                                         <li key={i}>{item.cantidad} x {item.descripcion_producto}</li>

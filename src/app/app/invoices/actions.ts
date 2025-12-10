@@ -331,7 +331,8 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
             let motivo = 'No especificado';
             if (ncHeader.xml_request_base64) {
                 try {
-                    const parsedXml = parser.parse(ncHeader.xml_request_base64);
+                    const xmlDecoded = Buffer.from(ncHeader.xml_request_base64, 'base64').toString('utf-8');
+                    const parsedXml = parser.parse(xmlDecoded);
                     const creditNoteNode = parsedXml.CreditNote;
                     motivo = creditNoteNode?.DiscrepancyResponse?.Description || 'No especificado';
                 } catch (e: any) {
@@ -346,12 +347,7 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
             return { 
                 serie_correlativo: ncHeader.serie_correlativo, 
                 motivo: motivo,
-                items: itemsForThisNC.map(item => ({
-                    ...item,
-                    cantidad: Number(item.cantidad),
-                    valor_unitario: Number(item.valor_unitario),
-                    total_linea: Number(item.total_linea)
-                }))
+                items: itemsForThisNC
             };
         });
         
