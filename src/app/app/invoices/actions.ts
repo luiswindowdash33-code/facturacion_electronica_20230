@@ -136,21 +136,21 @@ export async function findClientByDoc(numDoc: string) {
 
         const { data, error } = await supabase
             .from('clients')
-            .select('name, num_doc')
+            .select('id, code, name, num_doc, address, ubigeo')
             .eq('num_doc', numDoc)
             .single();
 
         if (error) {
             if (error.code === 'PGRST116') { // No rows found
-                return { data: null, error: 'Cliente no encontrado en la base de datos.' };
+                 return { data: null, error: 'Cliente no encontrado en la base de datos local.', source: 'not_found' };
             }
             console.error('Supabase error finding client:', error);
             throw new Error(error.message);
         }
 
-        return { data, error: null };
+        return { data, error: null, source: 'local' };
     } catch (error: any) {
-        return { data: null, error: `Error del servidor: ${error.message}` };
+        return { data: null, error: `Error del servidor: ${error.message}`, source: 'error' };
     }
 }
 
@@ -311,9 +311,10 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         }
         
         const parser = new XMLParser({
-            ignoreAttributes: false,
-            attributeNamePrefix: "@_",
-            removeNSPrefix: true, // <-- La clave del problema anterior
+            ignoreAttributes: true, // Importante: ignorar atributos para una estructura más simple
+            removeNSPrefix: true,   // Clave: Esto eliminará los prefijos como 'cbc:' y 'cac:'
+            parseTagValue: true,    // Parsea valores de etiquetas a tipos primitivos si es posible
+            trimValues: true,
         });
         
         const creditNotesInfo = [];
