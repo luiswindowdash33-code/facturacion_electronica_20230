@@ -297,7 +297,7 @@ export async function registerCreditNotePayment(serieCorrelativo: string, monto:
 export async function getAffectedDocumentInfo(serieCorrelativo: string) {
     const supabase = createSupabaseServerClient();
     try {
-        const { data: creditNotes, error } = await supabase
+        const { data, error } = await supabase
             .from('FACTURACION_SUNAT')
             .select('serie_correlativo, xml_request_base64')
             .eq('doc_afectado', serieCorrelativo);
@@ -306,43 +306,15 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
             throw new Error(`Error al buscar notas de crédito: ${error.message}`);
         }
 
-        if (!creditNotes || creditNotes.length === 0) {
+        if (!data || data.length === 0) {
             return { data: null };
         }
         
-        const parser = new XMLParser({
-            ignoreAttributes: false,
-            attributeNamePrefix: "",
-            removeNSPrefix: true,
-            parseTagValue: true,
-            trimValues: true,
-        });
-        
-        const creditNotesInfo = [];
-
-        for (const nc of creditNotes) {
-            if (nc.xml_request_base64) {
-                try {
-                    const xmlString = Buffer.from(nc.xml_request_base64, 'base64').toString('utf8');
-                    const jsonObj = parser.parse(xmlString);
-                    
-                    const discrepancyResponse = jsonObj.CreditNote?.DiscrepancyResponse;
-                    const motiveDescription = discrepancyResponse?.Description?.toString();
-                    const motiveCode = discrepancyResponse?.ResponseCode?.toString();
-                    
-                    creditNotesInfo.push({
-                        serie_correlativo: nc.serie_correlativo,
-                        motivo: motiveDescription || `Código ${motiveCode}` || 'No especificado',
-                    });
-                } catch (e: any) {
-                    console.error(`Error parseando XML para ${nc.serie_correlativo}:`, e.message);
-                     creditNotesInfo.push({
-                        serie_correlativo: nc.serie_correlativo,
-                        motivo: 'Error al leer XML',
-                    });
-                }
-            }
-        }
+        // Simplemente devolver los datos crudos. El cliente se encargará de parsear.
+        const creditNotesInfo = data.map(nc => ({
+            serie_correlativo: nc.serie_correlativo,
+            xml_base64: nc.xml_request_base64,
+        }));
         
         return { data: creditNotesInfo };
 

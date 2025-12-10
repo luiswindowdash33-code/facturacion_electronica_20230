@@ -183,17 +183,34 @@ export default function CreditNotePage() {
         const serieCorrelativo = `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`;
 
         try {
-            // 1. Check for existing credit notes
             const infoResult = await getAffectedDocumentInfo(serieCorrelativo);
             if (infoResult.error) {
-                 toast({ variant: 'destructive', title: 'Error al verificar NC', description: infoResult.error });
-            }
-            if (infoResult.data && infoResult.data.length > 0) {
-                setExistingCreditNotes(infoResult.data);
-                setIsInfoModalOpen(true);
+                toast({ variant: 'destructive', title: 'Error al verificar NC', description: infoResult.error });
             }
 
-            // 2. Fetch invoice details regardless
+            if (infoResult.data && infoResult.data.length > 0) {
+                const parsedNotes = infoResult.data.map(nc => {
+                    let motivo = 'No especificado';
+                    if (nc.xml_base64) {
+                        try {
+                            const xmlString = atob(nc.xml_base64);
+                            const parser = new DOMParser();
+                            const xmlDoc = parser.parseFromString(xmlString, "application/xml");
+                            const descriptionNode = xmlDoc.querySelector("DiscrepancyResponse Description");
+                            if (descriptionNode && descriptionNode.textContent) {
+                                motivo = descriptionNode.textContent;
+                            }
+                        } catch (e) {
+                            console.error("Error parsing XML for motive", e);
+                        }
+                    }
+                    return { serie_correlativo: nc.serie_correlativo, motivo: motivo };
+                });
+
+                setExistingCreditNotes(parsedNotes);
+                setIsInfoModalOpen(true);
+            }
+            
             const result = await getInvoiceDetails(serieCorrelativo);
             if (result.error) {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
