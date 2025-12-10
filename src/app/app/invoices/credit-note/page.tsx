@@ -25,6 +25,8 @@ import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import type { Branch } from "@/app/app/empresas/sucursales/page";
 import { getSunatConfig } from "@/app/app/empresas/configuracion-sunat/actions";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -32,6 +34,7 @@ const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 type ExistingCreditNoteInfo = {
     serie_correlativo: string;
     motivo: string;
+    items: any[];
 };
 
 const creditNoteMotives: { [key: string]: string } = {
@@ -183,50 +186,59 @@ export default function CreditNotePage() {
         const serieCorrelativo = `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`;
 
         try {
-            const infoResult = await getAffectedDocumentInfo(serieCorrelativo);
-            if (infoResult.error) {
-                toast({ variant: 'destructive', title: 'Error al verificar NC', description: infoResult.error });
-            }
-
-            if (infoResult.data && infoResult.data.length > 0) {
-                const parsedNotes = infoResult.data.map(nc => {
-                    let motivo = 'No especificado';
-                    // El campo `xml_base64` ahora contiene el string de XML plano.
-                    if (nc.xml_base64) {
-                        try {
-                            const xmlString = nc.xml_base64; // No se decodifica
-                            const parser = new DOMParser();
-                            const xmlDoc = parser.parseFromString(xmlString, "application/xml");
-                            const descriptionNode = xmlDoc.querySelector("DiscrepancyResponse Description");
-                            if (descriptionNode && descriptionNode.textContent) {
-                                motivo = descriptionNode.textContent;
-                            }
-                        } catch (e) {
-                            console.error("Error parsing XML for motive", e);
-                        }
-                    }
-                    return { serie_correlativo: nc.serie_correlativo, motivo: motivo };
-                });
-
-                setExistingCreditNotes(parsedNotes);
-                setIsInfoModalOpen(true);
-            }
-            
-            const result = await getInvoiceDetails(serieCorrelativo);
-            if (result.error) {
-                toast({ variant: 'destructive', title: 'Error', description: result.error });
+            // 1. Obtener detalles de la factura original
+            const invoiceResult = await getInvoiceDetails(serieCorrelativo);
+            if (invoiceResult.error) {
+                toast({ variant: 'destructive', title: 'Error', description: invoiceResult.error });
+                setIsSearching(false);
                 return;
             }
-            if (result.data) {
-                const parsedItems = result.data.items.map(item => ({
+            
+            let combinedItems: CreditNoteItem[] = [];
+            if (invoiceResult.data) {
+                const parsedItems = invoiceResult.data.items.map(item => ({
                     ...item,
                     cantidad: Number(item.cantidad),
                     valor_unitario: Number(item.valor_unitario),
-                    total_linea: Number(item.cantidad) * Number(item.valor_unitario)
+                    total_linea: Number(item.cantidad) * Number(item.valor_unitario),
+                    isCreditNoteItem: false,
+                    creditNoteOrigin: '',
                 }));
-                setAffectedInvoice({ header: result.data.header, items: parsedItems });
-                toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos del comprobante.' });
+                combinedItems.push(...parsedItems);
+                setAffectedInvoice({ header: invoiceResult.data.header, items: [] }); // Inicializa con cabecera
             }
+            
+            // 2. Buscar si tiene notas de crédito
+            const ncResult = await getAffectedDocumentInfo(serieCorrelativo);
+            if (ncResult.error) {
+                toast({ variant: 'destructive', title: 'Advertencia', description: `No se pudieron verificar las NC: ${ncResult.error}` });
+            }
+
+            if (ncResult.data && ncResult.data.length > 0) {
+                 setExistingCreditNotes(ncResult.data);
+                 setIsInfoModalOpen(true);
+                 
+                 // 3. Añadir items de las notas de crédito a la tabla
+                 ncResult.data.forEach(nc => {
+                     if (nc.items && nc.items.length > 0) {
+                         const ncItems = nc.items.map(item => ({
+                             ...item,
+                             cantidad: -Math.abs(Number(item.cantidad)), // Cantidad en negativo
+                             valor_unitario: Number(item.valor_unitario),
+                             total_linea: -Math.abs(Number(item.total_linea)), // Total en negativo
+                             isCreditNoteItem: true, // Marcar como item de NC
+                             creditNoteOrigin: nc.serie_correlativo,
+                         }));
+                         combinedItems.push(...ncItems);
+                     }
+                 });
+            }
+            
+            if(invoiceResult.data){
+                 setAffectedInvoice({ header: invoiceResult.data.header, items: combinedItems });
+                 toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos de la factura y sus notas de crédito asociadas (si existen).' });
+            }
+
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error Inesperado', description: error.message });
         } finally {
@@ -345,7 +357,7 @@ export default function CreditNotePage() {
           mtoIGV: igv,
           totalImpuestos: igv,
           mtoImpVenta: total,
-          details: affectedInvoice.items.map(item => ({
+          details: affectedInvoice.items.filter(item => !item.isCreditNoteItem).map(item => ({
             codProducto: item.codigo_producto,
             descripcion: item.descripcion_producto,
             cantidad: item.cantidad,
@@ -704,22 +716,40 @@ export default function CreditNotePage() {
             </form>
 
             <Dialog open={isInfoModalOpen} onOpenChange={setIsInfoModalOpen}>
-                <DialogContent>
+                <DialogContent className="max-w-2xl">
                     <DialogHeader>
-                        <DialogTitle>Documento con Notas de Crédito</DialogTitle>
+                        <DialogTitle>Documento con Notas de Crédito Asociadas</DialogTitle>
                         <DialogDescription>
-                            Este documento ya tiene una o más notas de crédito asociadas. Por favor, revise los detalles.
+                            Este documento ya tiene una o más notas de crédito. A continuación se muestran los detalles.
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="py-4">
-                        <ul className="space-y-2">
-                            {existingCreditNotes.map(nc => (
-                                <li key={nc.serie_correlativo} className="flex items-center justify-between p-2 border rounded-md">
-                                    <span className="font-mono">{nc.serie_correlativo}</span>
-                                    <Badge variant="secondary">{nc.motivo}</Badge>
-                                </li>
+                    <div className="py-4 max-h-[60vh] overflow-y-auto">
+                        <Accordion type="single" collapsible className="w-full">
+                            {existingCreditNotes.map((nc, index) => (
+                                <AccordionItem value={`item-${index}`} key={nc.serie_correlativo}>
+                                    <AccordionTrigger>
+                                        <div className="flex justify-between items-center w-full pr-4">
+                                            <span className="font-mono">{nc.serie_correlativo}</span>
+                                            <Badge variant="secondary">{nc.motivo}</Badge>
+                                        </div>
+                                    </AccordionTrigger>
+                                    <AccordionContent>
+                                        <div className="px-4 py-2 bg-slate-50">
+                                            <h4 className="font-semibold mb-2">Ítems Devueltos:</h4>
+                                            {nc.items.length > 0 ? (
+                                                <ul className="list-disc pl-5 text-sm space-y-1">
+                                                    {nc.items.map((item, i) => (
+                                                        <li key={i}>{item.cantidad} x {item.descripcion_producto}</li>
+                                                    ))}
+                                                </ul>
+                                            ) : (
+                                                <p className="text-sm text-muted-foreground">No se encontraron ítems detallados en esta nota de crédito.</p>
+                                            )}
+                                        </div>
+                                    </AccordionContent>
+                                </AccordionItem>
                             ))}
-                        </ul>
+                        </Accordion>
                     </div>
                     <DialogFooter>
                         <Button onClick={() => setIsInfoModalOpen(false)}>Entendido</Button>

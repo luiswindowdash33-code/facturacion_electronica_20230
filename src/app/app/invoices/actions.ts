@@ -310,11 +310,50 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
             return { data: null };
         }
         
-        // Simplemente devolver los datos crudos. El cliente se encargará de parsear.
-        const creditNotesInfo = data.map(nc => ({
-            serie_correlativo: nc.serie_correlativo,
-            xml_base64: nc.xml_request_base64,
-        }));
+        const parser = new XMLParser({
+            ignoreAttributes: false,
+            attributeNamePrefix: "@_",
+            textNodeName: "#text",
+            removeNSPrefix: true, // Esto elimina los prefijos como cbc: y cac:
+        });
+        
+        const creditNotesInfo = data.map(nc => {
+            let motivo = 'No especificado';
+            let items: any[] = [];
+            
+            if (nc.xml_request_base64) {
+                try {
+                    const xmlString = nc.xml_request_base64; // Es texto plano
+                    const parsedXml = parser.parse(xmlString);
+                    
+                    const creditNoteNode = parsedXml.CreditNote;
+                    motivo = creditNoteNode?.DiscrepancyResponse?.Description || 'No especificado';
+                    
+                    let lines = creditNoteNode?.CreditNoteLine;
+                    if (lines && !Array.isArray(lines)) {
+                        lines = [lines]; // Asegurarse de que sea un array
+                    }
+
+                    if (lines) {
+                        items = lines.map((line: any) => ({
+                            codigo_producto: line.Item?.SellersItemIdentification?.ID || '',
+                            descripcion_producto: line.Item?.Description || '',
+                            cantidad: parseFloat(line.CreditedQuantity?.["#text"] || 0),
+                            valor_unitario: parseFloat(line.Price?.PriceAmount?.["#text"] || 0),
+                            total_linea: parseFloat(line.LineExtensionAmount?.["#text"] || 0)
+                        }));
+                    }
+                } catch (e: any) {
+                    console.error("Error parsing XML for credit note details:", e);
+                    motivo = `Error al leer XML: ${e.message}`;
+                }
+            }
+            return { 
+                serie_correlativo: nc.serie_correlativo, 
+                motivo: motivo,
+                items: items 
+            };
+        });
         
         return { data: creditNotesInfo };
 
