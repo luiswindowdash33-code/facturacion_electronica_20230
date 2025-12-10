@@ -311,9 +311,10 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         }
         
         const parser = new XMLParser({
-            ignoreAttributes: false,
-            attributeNamePrefix: "@_",
-            removeNSPrefix: true,
+            ignoreAttributes: true, // Ignorar atributos para simplificar
+            removeNSPrefix: true,    // ¡Esta es la clave! Elimina prefijos como cbc:
+            parseTagValue: true,    // Convierte valores de texto a tipos primitivos si es posible
+            trimValues: true,
         });
         
         const creditNotesInfo = [];
@@ -325,8 +326,10 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
                     const jsonObj = parser.parse(xmlString);
                     
                     const discrepancyResponse = jsonObj.CreditNote?.DiscrepancyResponse;
-                    const motiveCode = discrepancyResponse?.ResponseCode;
-                    const motiveDescription = discrepancyResponse?.Description;
+                    
+                    // Aseguramos que accedemos a Description como string
+                    const motiveDescription = discrepancyResponse?.Description?.toString();
+                    const motiveCode = discrepancyResponse?.ResponseCode?.toString();
                     
                     creditNotesInfo.push({
                         serie_correlativo: nc.serie_correlativo,
@@ -349,5 +352,3 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         return { error: `No se pudo procesar la información del documento: ${error.message}` };
     }
 }
-
-    
