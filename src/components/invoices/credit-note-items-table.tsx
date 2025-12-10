@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Input } from "@/components/ui/input";
@@ -21,6 +20,16 @@ interface CreditNoteItemsTableProps {
 }
 
 export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: CreditNoteItemsTableProps) {
+    
+    const handleQuantityChange = (id: string, value: string) => {
+        const newQuantity = parseInt(value, 10);
+        if (!isNaN(newQuantity) && newQuantity >= 0) {
+            onItemChange(id, 'cantidad', newQuantity);
+        } else if (value === '') {
+            onItemChange(id, 'cantidad', 0);
+        }
+    };
+
     return (
         <Table className="table-auto w-full">
             <TableHeader>
@@ -39,9 +48,9 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                         <TableCell className="py-1">
                             <Input
                                 type="number"
-                                readOnly
                                 value={item.cantidad}
-                                className="h-8 w-full min-w-[70px] bg-muted/50 text-center"
+                                onChange={(e) => handleQuantityChange(item.codigo_producto, e.target.value)}
+                                className="h-8 w-full min-w-[70px] text-center"
                             />
                         </TableCell>
                         <TableCell className="py-1">{item.codigo_producto}</TableCell>
