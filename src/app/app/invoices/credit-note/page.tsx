@@ -82,8 +82,6 @@ export default function CreditNotePage() {
     const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
     const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
 
-    const [existingCreditNotes, setExistingCreditNotes] = useState<ExistingCreditNoteInfo[]>([]);
-    const [isInfoModalOpen, setIsInfoModalOpen] = useState(false);
     
     const total = affectedInvoice?.items
       .reduce((acc, item) => acc + (item.total_linea || 0), 0) || 0;
@@ -184,7 +182,6 @@ export default function CreditNotePage() {
 
         setIsSearching(true);
         setAffectedInvoice(null);
-        setExistingCreditNotes([]);
         const serieCorrelativo = `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`;
 
         try {
@@ -228,8 +225,6 @@ export default function CreditNotePage() {
             });
             
             if (ncResult.data && ncResult.data.length > 0) {
-                 setExistingCreditNotes(ncResult.data);
-                 setIsInfoModalOpen(true);
                  
                  ncResult.data.forEach(nc => {
                      if (nc.items && nc.items.length > 0) {
@@ -297,8 +292,6 @@ export default function CreditNotePage() {
         setProcessingStatus('idle');
         setConfirmationData(null);
         setIsTicketModalOpen(false);
-        setExistingCreditNotes([]);
-        setIsInfoModalOpen(false);
         
         if (userData?.role === 'Administrador') {
             setSelectedBranchId('');
@@ -732,47 +725,7 @@ export default function CreditNotePage() {
                 </div>
             </form>
 
-            <Dialog open={isInfoModalOpen} onOpenChange={setIsInfoModalOpen}>
-                <DialogContent className="max-w-2xl">
-                    <DialogHeader>
-                        <DialogTitle>Documento con Notas de Crédito Asociadas</DialogTitle>
-                        <DialogDescription>
-                            Este documento ya tiene una o más notas de crédito. A continuación se muestran los detalles.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="py-4 max-h-[60vh] overflow-y-auto">
-                        <Accordion type="single" collapsible className="w-full">
-                            {existingCreditNotes.map((nc, index) => (
-                                <AccordionItem value={`item-${index}`} key={nc.serie_correlativo}>
-                                    <AccordionTrigger>
-                                        <div className="flex justify-between items-center w-full pr-4">
-                                            <span className="font-mono">{nc.serie_correlativo}</span>
-                                            <Badge variant="secondary">{nc.motivo}</Badge>
-                                        </div>
-                                    </AccordionTrigger>
-                                    <AccordionContent>
-                                        <div className="px-4 py-2 bg-slate-50">
-                                            <h4 className="font-semibold mb-2">Ítems Devueltos:</h4>
-                                            {nc.items && nc.items.length > 0 ? (
-                                                <ul className="list-disc pl-5 text-sm space-y-1">
-                                                    {nc.items.map((item, i) => (
-                                                        <li key={i}>{item.cantidad} x {item.descripcion_producto}</li>
-                                                    ))}
-                                                </ul>
-                                            ) : (
-                                                <p className="text-sm text-muted-foreground">No se encontraron ítems detallados en esta nota de crédito.</p>
-                                            )}
-                                        </div>
-                                    </AccordionContent>
-                                </AccordionItem>
-                            ))}
-                        </Accordion>
-                    </div>
-                    <DialogFooter>
-                        <Button onClick={() => setIsInfoModalOpen(false)}>Entendido</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            
 
             {confirmationData && (
                 <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); setIsConfirmationModalOpen(isOpen); }}>
