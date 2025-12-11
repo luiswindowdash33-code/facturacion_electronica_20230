@@ -41,15 +41,15 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                     <TableHead className="w-[12%]">CANTIDAD</TableHead>
                     <TableHead className="w-[15%]">CÓDIGO</TableHead>
                     <TableHead>DESCRIPCIÓN</TableHead>
-                    <TableHead className="w-[15%] text-right">P.UNIT (Inc. IGV)</TableHead>
-                    <TableHead className="w-[12%] text-right">TOTAL (Inc. IGV)</TableHead>
+                    <TableHead className="w-[15%] text-right">P.UNIT</TableHead>
+                    <TableHead className="w-[12%] text-right">TOTAL</TableHead>
                     <TableHead className="w-[10%] text-center">ACCIONES</TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
                 {items.map((item) => {
-                    const unitPriceWithTax = item.valor_unitario * 1.18;
-                    const totalLineWithTax = item.total_linea * 1.18;
+                    const unitPrice = item.valor_unitario;
+                    const totalLine = item.total_linea;
                     
                     return (
                         <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60 data-[state=selected]:bg-red-100")}>
@@ -71,11 +71,11 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                                 <Input
                                     type="text"
                                     readOnly
-                                    value={unitPriceWithTax.toFixed(2)}
+                                    value={unitPrice.toFixed(2)}
                                     className="h-8 w-full min-w-[80px] text-right bg-muted/50"
                                 />
                             </TableCell>
-                            <TableCell className={cn("py-1 text-right font-semibold", item.isCreditNoteItem && "text-red-600")}>S/ {totalLineWithTax.toFixed(2)}</TableCell>
+                            <TableCell className={cn("py-1 text-right font-semibold", item.isCreditNoteItem && "text-red-600")}>S/ {totalLine.toFixed(2)}</TableCell>
                             <TableCell className="py-1 text-center">
                                 <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)} className="h-8 w-8" disabled={item.isCreditNoteItem}>
                                     <Trash2 className="h-4 w-4" />
