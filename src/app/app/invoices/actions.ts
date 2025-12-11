@@ -318,20 +318,19 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
             let motivo = 'No especificado';
             if (ncHeader.xml_request_base64) {
                 try {
-                    const xmlDecoded = Buffer.from(ncHeader.xml_request_base64, 'base64').toString('utf-8');
-                    const parsedXml = parser.parse(xmlDecoded);
+                    // El XML se guarda como texto, no es necesario decodificar desde base64
+                    const parsedXml = parser.parse(ncHeader.xml_request_base64);
                     const creditNoteNode = parsedXml.CreditNote;
                     const discrepancyResponse = creditNoteNode?.DiscrepancyResponse;
                     
                     if (discrepancyResponse && discrepancyResponse.Description) {
-                         // Si Description es un array, tomar el primer elemento, sino, tomar el valor directo.
                         motivo = Array.isArray(discrepancyResponse.Description) 
                             ? discrepancyResponse.Description[0] 
                             : discrepancyResponse.Description;
                     }
 
                 } catch (e: any) {
-                    console.error("Error parsing XML for credit note motive:", e);
+                    console.error(`Error parsing XML for NC ${ncHeader.serie_correlativo}:`, e);
                     motivo = 'Error al leer motivo del XML.';
                 }
             }
