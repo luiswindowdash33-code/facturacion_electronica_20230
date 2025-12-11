@@ -86,8 +86,9 @@ export default function CreditNotePage() {
     const [isInfoModalOpen, setIsInfoModalOpen] = useState(false);
     
     const total = affectedInvoice?.items
-      .filter(item => !item.isCreditNoteItem)
-      .reduce((acc, item) => acc + (item.valor_unitario * 1.18 * item.cantidad), 0) || 0;
+      .filter(item => !item.isCreditNoteItem) // Only consider items from the original invoice for the new NC
+      .reduce((acc, item) => acc + (item.cantidad * item.valor_unitario * 1.18), 0) || 0;
+      
     const subTotal = total / 1.18;
     const igv = total - subTotal;
     const totalInWords = numberToWords(total);
