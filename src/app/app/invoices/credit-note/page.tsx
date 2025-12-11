@@ -197,25 +197,33 @@ export default function CreditNotePage() {
                 return;
             }
 
-            let combinedItems: CreditNoteItem[] = [];
-            
-            if (invoiceResult.data?.items) {
-                const parsedItems = invoiceResult.data.items.map(item => ({
+            const invoiceItems = invoiceResult.data?.items || [];
+            const creditNoteItems = ncResult.data?.flatMap(nc => nc.items) || [];
+
+            const returnedQuantities: { [key: string]: number } = {};
+            for (const item of creditNoteItems) {
+                const code = item.codigo_producto;
+                returnedQuantities[code] = (returnedQuantities[code] || 0) + Math.abs(item.cantidad);
+            }
+
+            const combinedItems: CreditNoteItem[] = invoiceItems.map(item => {
+                const code = item.codigo_producto;
+                const originalQty = Number(item.cantidad);
+                const returnedQty = returnedQuantities[code] || 0;
+                const availableQuantity = originalQty - returnedQty;
+
+                return {
                     ...item,
-                    id: `inv-${item.codigo_producto}-${Math.random()}`,
-                    cantidad: Number(item.cantidad),
+                    id: `inv-${code}-${Math.random()}`,
+                    cantidad: originalQty,
                     valor_unitario: Number(item.valor_unitario),
                     total_linea: Number(item.total_linea),
                     isCreditNoteItem: false,
                     creditNoteOrigin: '',
-                }));
-                combinedItems.push(...parsedItems);
-            }
+                    availableQuantity: availableQuantity, // Add available quantity
+                };
+            });
             
-            if (ncResult.error) {
-                toast({ variant: 'destructive', title: 'Advertencia', description: `No se pudieron verificar las NC: ${ncResult.error}` });
-            }
-
             if (ncResult.data && ncResult.data.length > 0) {
                  setExistingCreditNotes(ncResult.data);
                  setIsInfoModalOpen(true);
@@ -254,11 +262,14 @@ export default function CreditNotePage() {
     
         const newItems = affectedInvoice.items.map(item => {
             if (item.id === id) {
-                const newItem = { ...item, [field]: value };
-                if (field === 'cantidad') {
-                    newItem.total_linea = newItem.valor_unitario * value;
+                const updatedItem = { ...item, [field]: value };
+                if (field === 'cantidad' && !item.isCreditNoteItem) {
+                    const numericValue = Number(value);
+                    if (!isNaN(numericValue)) {
+                        updatedItem.total_linea = updatedItem.valor_unitario * numericValue;
+                    }
                 }
-                return newItem;
+                return updatedItem;
             }
             return item;
         });

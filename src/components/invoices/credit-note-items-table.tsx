@@ -5,6 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "../ui/button";
 import { Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Badge } from "../ui/badge";
 
 export interface CreditNoteItem {
     id: string; // <-- Campo único
@@ -15,6 +16,7 @@ export interface CreditNoteItem {
     total_linea: number; // Este es el total SIN IGV
     isCreditNoteItem: boolean;
     creditNoteOrigin: string;
+    availableQuantity?: number;
 }
 
 interface CreditNoteItemsTableProps {
@@ -25,10 +27,18 @@ interface CreditNoteItemsTableProps {
 
 export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: CreditNoteItemsTableProps) {
     
-    const handleQuantityChange = (id: string, value: string) => {
-        // Permitir que el campo esté vacío o sea un número.
-        // La conversión a número se hace en el `onSave` o cuando sea necesario para cálculos.
-        onItemChange(id, 'cantidad', value);
+    const handleQuantityChange = (item: CreditNoteItem, value: string) => {
+        const numericValue = Number(value);
+        if (isNaN(numericValue)) {
+            onItemChange(item.id, 'cantidad', 0);
+            return;
+        }
+
+        if (item.availableQuantity !== undefined && numericValue > item.availableQuantity) {
+             onItemChange(item.id, 'cantidad', item.availableQuantity);
+        } else {
+            onItemChange(item.id, 'cantidad', numericValue);
+        }
     };
 
     return (
@@ -47,6 +57,7 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                 {items.map((item) => {
                     const unitPrice = item.valor_unitario;
                     const totalLine = item.total_linea;
+                    const isFullyReturned = !item.isCreditNoteItem && item.availableQuantity === 0;
                     
                     return (
                         <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60 data-[state=selected]:bg-red-100")}>
@@ -54,15 +65,16 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                                 <Input
                                     type="number"
                                     value={item.cantidad}
-                                    onChange={(e) => handleQuantityChange(item.id, e.target.value)}
+                                    onChange={(e) => handleQuantityChange(item, e.target.value)}
                                     className={cn("h-8 w-full min-w-[70px] text-center", item.isCreditNoteItem && "font-semibold text-red-600")}
-                                    readOnly={item.isCreditNoteItem}
+                                    readOnly={item.isCreditNoteItem || isFullyReturned}
                                 />
                             </TableCell>
                             <TableCell className="py-1">{item.codigo_producto}</TableCell>
                             <TableCell className="py-1">
                                 {item.descripcion_producto}
                                 {item.isCreditNoteItem && <span className="text-xs text-red-700 block">(Devolución en N.C. {item.creditNoteOrigin})</span>}
+                                {isFullyReturned && <Badge variant="destructive" className="ml-2">DEVUELTO</Badge>}
                             </TableCell>
                             <TableCell className="py-1 text-right">
                                 <Input
@@ -74,7 +86,7 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                             </TableCell>
                             <TableCell className={cn("py-1 text-right font-semibold", item.isCreditNoteItem && "text-red-600")}>S/ {totalLine.toFixed(2)}</TableCell>
                             <TableCell className="py-1 text-center">
-                                <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)} className="h-8 w-8" disabled={item.isCreditNoteItem}>
+                                <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)} className="h-8 w-8" disabled={item.isCreditNoteItem || isFullyReturned}>
                                     <Trash2 className="h-4 w-4" />
                                 </Button>
                             </TableCell>
