@@ -102,7 +102,7 @@ export default function CreditNotePage() {
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) {
              toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.'});
-             setIsLoadingCorrelativo(false);
+             setIsLoadingCorrelative(false);
              return;
         }
 
@@ -239,7 +239,7 @@ export default function CreditNotePage() {
                                  id: `nc-${item.codigo_producto}-${nc.serie_correlativo}-${Math.random()}`,
                                  cantidad: -Math.abs(Number(item.cantidad)),
                                  valor_unitario: Number(item.valor_unitario),
-                                 total_linea: -Math.abs(Number(item.total_linea)),
+                                 total_linea: Number(item.total_linea),
                                  isCreditNoteItem: true, 
                                  creditNoteOrigin: nc.serie_correlativo,
                              });
@@ -725,7 +725,7 @@ export default function CreditNotePage() {
                         </CardContent>
                     </Card>
                     <div className="space-y-2">
-                        <Button type="submit" className="w-full" size="lg" disabled={!affectedInvoice || isLoading || processingStatus !== 'idle'}>
+                        <Button type="submit" className="w-full" size="lg" disabled={!affectedInvoice || isLoading || processingStatus !== 'idle' || total === 0}>
                              {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Enviando...</> : 'Emitir Nota de Crédito'}
                         </Button>
                     </div>
