@@ -100,7 +100,7 @@ export default function CreditNotePage() {
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) {
              toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.'});
-             setIsLoadingCorrelativo(false);
+             setIsLoadingCorrelative(false);
              return;
         }
 
