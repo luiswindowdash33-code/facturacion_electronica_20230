@@ -85,9 +85,9 @@ export default function CreditNotePage() {
     const [existingCreditNotes, setExistingCreditNotes] = useState<ExistingCreditNoteInfo[]>([]);
     const [isInfoModalOpen, setIsInfoModalOpen] = useState(false);
     
-    const subTotal = affectedInvoice?.items.reduce((acc, item) => acc + (item.total_linea || 0), 0) || 0;
-    const igv = subTotal * 0.18;
-    const total = subTotal + igv;
+    const total = affectedInvoice?.items.filter(item => !item.isCreditNoteItem).reduce((acc, item) => acc + (item.total_linea || 0), 0) || 0;
+    const subTotal = total / 1.18;
+    const igv = total - subTotal;
     const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
 
@@ -100,7 +100,7 @@ export default function CreditNotePage() {
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) {
              toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.'});
-             setIsLoadingCorrelative(false);
+             setIsLoadingCorrelativo(false);
              return;
         }
 
@@ -266,7 +266,10 @@ export default function CreditNotePage() {
                 if (field === 'cantidad' && !item.isCreditNoteItem) {
                     const numericValue = Number(value);
                     if (!isNaN(numericValue)) {
-                        updatedItem.total_linea = updatedItem.valor_unitario * numericValue;
+                        // Assuming valor_unitario is per-unit price WITHOUT tax.
+                        // total_linea should also be WITHOUT tax.
+                        const priceWithTax = item.valor_unitario * 1.18;
+                        updatedItem.total_linea = priceWithTax * numericValue;
                     }
                 }
                 return updatedItem;
@@ -377,12 +380,12 @@ export default function CreditNotePage() {
             cantidad: item.cantidad,
             unidad: "NIU",
             mtoValorUnitario: item.valor_unitario,
-            mtoValorVenta: item.total_linea,
-            mtoBaseIgv: item.total_linea,
+            mtoValorVenta: item.valor_unitario * item.cantidad,
+            mtoBaseIgv: item.valor_unitario * item.cantidad,
             porcentajeIgv: 18,
-            igv: item.total_linea * 0.18,
+            igv: item.valor_unitario * item.cantidad * 0.18,
             tipAfeIgv: 10,
-            totalImpuestos: item.total_linea * 0.18,
+            totalImpuestos: item.valor_unitario * item.cantidad * 0.18,
             mtoPrecioUnitario: item.valor_unitario * 1.18,
           })),
           legends: [ { code: "1000", value: totalInWords } ],
