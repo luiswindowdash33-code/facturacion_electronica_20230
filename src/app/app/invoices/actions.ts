@@ -298,7 +298,6 @@ export async function registerCreditNotePayment(serieCorrelativo: string, monto:
 export async function getAffectedDocumentInfo(serieCorrelativo: string) {
     const supabase = createSupabaseServerClient();
     try {
-        // 1. Buscar las notas de crédito relacionadas a la factura original.
         const { data: creditNotesHeaders, error: cnError } = await supabase
             .from('FACTURACION_SUNAT')
             .select('serie_correlativo, xml_request_base64')
@@ -309,13 +308,12 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         }
 
         if (!creditNotesHeaders || creditNotesHeaders.length === 0) {
-            return { data: [] }; // No hay notas de crédito, devolver array vacío.
+            return { data: [] };
         }
         
         const parser = new XMLParser({ ignoreAttributes: false, removeNSPrefix: true });
         const creditNotesInfo = [];
 
-        // 2. Procesar cada nota de crédito por separado.
         for (const ncHeader of creditNotesHeaders) {
             let motivo = 'No especificado';
             if (ncHeader.xml_request_base64) {
@@ -323,14 +321,21 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
                     const xmlDecoded = Buffer.from(ncHeader.xml_request_base64, 'base64').toString('utf-8');
                     const parsedXml = parser.parse(xmlDecoded);
                     const creditNoteNode = parsedXml.CreditNote;
-                    motivo = creditNoteNode?.DiscrepancyResponse?.Description || 'No especificado';
+                    const discrepancyResponse = creditNoteNode?.DiscrepancyResponse;
+                    
+                    if (discrepancyResponse && discrepancyResponse.Description) {
+                         // Si Description es un array, tomar el primer elemento, sino, tomar el valor directo.
+                        motivo = Array.isArray(discrepancyResponse.Description) 
+                            ? discrepancyResponse.Description[0] 
+                            : discrepancyResponse.Description;
+                    }
+
                 } catch (e: any) {
                     console.error("Error parsing XML for credit note motive:", e);
                     motivo = 'Error al leer motivo del XML.';
                 }
             }
 
-            // 3. Buscar los items de esta nota de crédito específica en DETALLE_PRODUCTOS.
             const { data: itemsForThisNC, error: itemsError } = await supabase
                 .from('DETALLE_PRODUCTOS')
                 .select('serie_correlativo_factura, codigo_producto, descripcion_producto, cantidad, valor_unitario, total_linea')
