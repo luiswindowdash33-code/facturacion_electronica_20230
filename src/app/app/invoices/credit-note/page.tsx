@@ -86,7 +86,7 @@ export default function CreditNotePage() {
     const [isInfoModalOpen, setIsInfoModalOpen] = useState(false);
     
     const total = affectedInvoice?.items
-      .filter(item => !item.isCreditNoteItem && item.cantidad > 0)
+      .filter(item => !item.isCreditNoteItem)
       .reduce((acc, item) => acc + (item.valor_unitario * 1.18 * item.cantidad), 0) || 0;
     const subTotal = total / 1.18;
     const igv = total - subTotal;
@@ -217,7 +217,7 @@ export default function CreditNotePage() {
                 return {
                     ...item,
                     id: `inv-${code}-${Math.random()}`,
-                    cantidad: 0,
+                    cantidad: originalQty,
                     valor_unitario: Number(item.valor_unitario),
                     total_linea: Number(item.total_linea),
                     isCreditNoteItem: false,
@@ -266,10 +266,10 @@ export default function CreditNotePage() {
         const newItems = affectedInvoice.items.map(item => {
             if (item.id === id) {
                 const updatedItem = { ...item, [field]: value };
-                if (field === 'cantidad') {
+                 if (field === 'cantidad') {
                     const numericValue = Number(value);
                     if (!isNaN(numericValue)) {
-                        updatedItem.total_linea = item.valor_unitario * 1.18 * numericValue;
+                        updatedItem.total_linea = item.valor_unitario * numericValue;
                     }
                 }
                 return updatedItem;

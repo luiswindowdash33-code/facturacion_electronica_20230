@@ -17,6 +17,7 @@ export interface CreditNoteItem {
     isCreditNoteItem: boolean;
     creditNoteOrigin: string;
     availableQuantity?: number;
+    originalQuantity?: number;
 }
 
 interface CreditNoteItemsTableProps {
@@ -55,7 +56,7 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
             </TableHeader>
             <TableBody>
                 {items.map((item) => {
-                    const unitPrice = item.valor_unitario;
+                    const unitPrice = item.valor_unitario * 1.18;
                     const totalLine = item.total_linea;
                     const isFullyReturned = !item.isCreditNoteItem && item.availableQuantity === 0;
                     
