@@ -26,12 +26,9 @@ interface CreditNoteItemsTableProps {
 export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: CreditNoteItemsTableProps) {
     
     const handleQuantityChange = (id: string, value: string) => {
-        const newQuantity = parseInt(value, 10);
-        if (!isNaN(newQuantity) && newQuantity >= 0) {
-            onItemChange(id, 'cantidad', newQuantity);
-        } else if (value === '') {
-            onItemChange(id, 'cantidad', 0);
-        }
+        // Permitir que el campo esté vacío o sea un número.
+        // La conversión a número se hace en el `onSave` o cuando sea necesario para cálculos.
+        onItemChange(id, 'cantidad', value);
     };
 
     return (
