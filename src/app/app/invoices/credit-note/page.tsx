@@ -86,8 +86,7 @@ export default function CreditNotePage() {
     const [isInfoModalOpen, setIsInfoModalOpen] = useState(false);
     
     const total = affectedInvoice?.items
-      .filter(item => !item.isCreditNoteItem) // Only consider items from the original invoice for the new NC
-      .reduce((acc, item) => acc + (item.cantidad * item.valor_unitario * 1.18), 0) || 0;
+      .reduce((acc, item) => acc + (item.total_linea || 0), 0) || 0;
       
     const subTotal = total / 1.18;
     const igv = total - subTotal;
@@ -103,7 +102,7 @@ export default function CreditNotePage() {
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) {
              toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.'});
-             setIsLoadingCorrelative(false);
+             setIsLoadingCorrelativo(false);
              return;
         }
 
