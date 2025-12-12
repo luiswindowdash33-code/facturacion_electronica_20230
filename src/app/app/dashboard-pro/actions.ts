@@ -46,7 +46,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const { data: productDetails, error: detailsError } = await supabase
         .from('DETALLE_PRODUCTOS')
         .select('serie_correlativo_factura, codigo_producto, descripcion_producto, total_linea, cantidad')
-        .in('serie_correlativo_factura', salesInvoiceSerials);
+        .in('serie_correlativo_factura', [...salesInvoiceSerials, ...creditNotes.map(nc => nc.serie_correlativo)]);
     if (detailsError) throw new Error(`Error al obtener detalles de productos: ${detailsError.message}`);
     
     const totalProducts = productDetails ? new Set(productDetails.map(d => d.codigo_producto)).size : 0;
@@ -66,70 +66,83 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         .eq('movement_type', 'venta');
     if (movementsError) throw new Error(`Error al obtener movimientos de venta: ${movementsError.message}`);
     
-    const invoiceDateMap = new Map(allInvoices.map(inv => [inv.serie_correlativo, inv.fecha_emision]));
-    const salesByDay: { [key: string]: { sales: number, profit: number, salesWithIgv: number } } = {};
-    const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number, dailyProfit: { [date: string]: number } } } = {};
-    
+    const salesByDay: { [key: string]: { sales: number; profit: number; salesWithIgv: number } } = {};
     const salesByCategory: { [key: string]: { total: number; products: { name: string; quantity: number; revenue: number }[] } } = {};
     const salesByCategoryByMonth: { [month: string]: { [category: string]: number } } = {};
+    
+    // 1. Process all sales and credit notes to get correct daily totals first.
+    for (const invoice of allInvoices) {
+        const day = format(new Date(invoice.fecha_emision), 'yyyy-MM-dd');
+        if (!salesByDay[day]) {
+            salesByDay[day] = { sales: 0, profit: 0, salesWithIgv: 0 };
+        }
+
+        const isCreditNote = invoice.tipo_comprobante === '07';
+        const sign = isCreditNote ? -1 : 1;
+        
+        salesByDay[day].sales += (invoice.subtotal || 0) * sign;
+        salesByDay[day].salesWithIgv += (invoice.total || 0) * sign;
+    }
+    
+    const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number, dailyProfit: { [date: string]: number } } } = {};
 
 
     if (productDetails) {
         for (const detail of productDetails) {
-            const invoiceSerial = detail.serie_correlativo_factura;
+            const invoice = allInvoices.find(inv => inv.serie_correlativo === detail.serie_correlativo_factura);
+            if (!invoice) continue;
+
+            const day = format(new Date(invoice.fecha_emision), 'yyyy-MM-dd');
+            const monthName = format(new Date(invoice.fecha_emision), 'MMM', { locale: es });
             const lineRevenue = detail.total_linea || 0;
             const quantitySold = Math.abs(detail.cantidad || 0);
-            
-            const date = invoiceDateMap.get(invoiceSerial);
-            if (!date) continue;
 
-            const day = format(new Date(date), 'yyyy-MM-dd');
-            const monthName = format(new Date(date), 'MMM', { locale: es });
-            
-            const invoice = salesInvoices.find(inv => inv.serie_correlativo === invoiceSerial);
-            const saleAmount = invoice?.subtotal || 0;
-            const saleAmountWithIgv = invoice?.total || 0;
+            const isCreditNote = invoice.tipo_comprobante === '07';
+            const sign = isCreditNote ? -1 : 1;
 
-            if (!salesByDay[day]) salesByDay[day] = { sales: saleAmount, profit: 0, salesWithIgv: saleAmountWithIgv };
-            else {
-                if(!salesByDay[day].sales) salesByDay[day].sales = saleAmount;
-                if(!salesByDay[day].salesWithIgv) salesByDay[day].salesWithIgv = saleAmountWithIgv;
-            }
-            
-            let costOfGoodsSold = 0;
             const productCategory = relatedProductsMap.get(detail.codigo_producto)?.category || 'Sin Categoría';
             
             if (!salesByCategory[productCategory]) {
                 salesByCategory[productCategory] = { total: 0, products: [] };
             }
-            salesByCategory[productCategory].total += lineRevenue;
+            salesByCategory[productCategory].total += lineRevenue * sign;
 
-             if (!salesByCategoryByMonth[monthName]) salesByCategoryByMonth[monthName] = {};
+            if (!salesByCategoryByMonth[monthName]) salesByCategoryByMonth[monthName] = {};
             if (!salesByCategoryByMonth[monthName][productCategory]) salesByCategoryByMonth[monthName][productCategory] = 0;
-            salesByCategoryByMonth[monthName][productCategory] += lineRevenue;
+            salesByCategoryByMonth[monthName][productCategory] += lineRevenue * sign;
 
+            if (!isCreditNote) {
+                const existingProductIndex = salesByCategory[productCategory].products.findIndex(p => p.name === detail.descripcion_producto);
+                if (existingProductIndex > -1) {
+                    salesByCategory[productCategory].products[existingProductIndex].quantity += quantitySold;
+                    salesByCategory[productCategory].products[existingProductIndex].revenue += lineRevenue;
+                } else {
+                    salesByCategory[productCategory].products.push({ name: detail.descripcion_producto || 'N/A', quantity: quantitySold, revenue: lineRevenue });
+                }
+            }
+            
+            let costOfGoods = 0;
+            if (isCreditNote) {
+                const { data: ncMovements, error: ncError } = await supabase
+                    .from('inventory_movements')
+                    .select('costo_unitario_al_momento')
+                    .eq('related_invoice', invoice.serie_correlativo)
+                    .eq('product_id', relatedProductsMap.get(detail.codigo_producto)?.id)
+                    .eq('movement_type', 'devolucion').single();
 
-            const existingProductIndex = salesByCategory[productCategory].products.findIndex(p => p.name === detail.descripcion_producto);
-            if (existingProductIndex > -1) {
-                salesByCategory[productCategory].products[existingProductIndex].quantity += quantitySold;
-                salesByCategory[productCategory].products[existingProductIndex].revenue += lineRevenue;
+                if (!ncError && ncMovements) {
+                    costOfGoods = (ncMovements.costo_unitario_al_momento || 0) * quantitySold;
+                }
             } else {
-                salesByCategory[productCategory].products.push({
-                    name: detail.descripcion_producto || 'N/A',
-                    quantity: quantitySold,
-                    revenue: lineRevenue,
-                });
+                 const relatedMovement = saleMovements.find(m => m.related_invoice === invoice.serie_correlativo && m.products?.code === detail.codigo_producto);
+                 if (relatedMovement && relatedMovement.costo_unitario_al_momento != null) {
+                    costOfGoods = (relatedMovement.costo_unitario_al_momento || 0) * quantitySold;
+                 }
             }
-
-            const relatedMovement = saleMovements.find(m => m.related_invoice === invoiceSerial && m.products?.code === detail.codigo_producto);
-
-            let profit = lineRevenue; 
-            if (relatedMovement && relatedMovement.costo_unitario_al_momento != null) {
-                costOfGoodsSold = (relatedMovement.costo_unitario_al_momento || 0) * quantitySold;
-                profit = lineRevenue - costOfGoodsSold;
-                salesByDay[day].profit += profit;
-            }
-
+            
+            const profit = lineRevenue - costOfGoods;
+            salesByDay[day].profit += profit * sign;
+            
             const analysisKey = detail.codigo_producto || `desc-${detail.descripcion_producto}`;
             if (!productAnalysis[analysisKey]) {
                  productAnalysis[analysisKey] = { 
@@ -141,63 +154,18 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
                     dailyProfit: {}
                 };
             }
-            productAnalysis[analysisKey].totalRevenue += lineRevenue;
-            productAnalysis[analysisKey].totalCost += costOfGoodsSold;
-            productAnalysis[analysisKey].totalSold += quantitySold;
-            
-            if (!productAnalysis[analysisKey].dailyProfit[day]) {
-                productAnalysis[analysisKey].dailyProfit[day] = 0;
+            if(!isCreditNote){
+                 productAnalysis[analysisKey].totalSold += quantitySold;
+                 productAnalysis[analysisKey].totalRevenue += lineRevenue;
+                 productAnalysis[analysisKey].totalCost += costOfGoods;
+            } else {
+                 productAnalysis[analysisKey].totalSold -= quantitySold;
+                 productAnalysis[analysisKey].totalRevenue -= lineRevenue;
+                 productAnalysis[analysisKey].totalCost -= costOfGoods;
             }
-            productAnalysis[analysisKey].dailyProfit[day] += profit;
         }
     }
     
-    for (const nc of creditNotes || []) {
-        const day = format(new Date(nc.fecha_emision), 'yyyy-MM-dd');
-        const monthName = format(new Date(nc.fecha_emision), 'MMM', { locale: es });
-        if (!salesByDay[day]) salesByDay[day] = { sales: 0, profit: 0, salesWithIgv: 0 };
-        
-        const { data: ncMovements, error: ncMovementsError } = await supabase
-            .from('inventory_movements')
-            .select('costo_unitario_al_momento, quantity, products(category, code, description)')
-            .eq('related_invoice', nc.serie_correlativo)
-            .eq('movement_type', 'devolucion');
-
-        let costOfReturn = 0;
-        if (!ncMovementsError && ncMovements) {
-             for (const mov of ncMovements) {
-                const returnCost = (mov.costo_unitario_al_momento || 0) * mov.quantity;
-                costOfReturn += returnCost;
-                
-                const affectedLineRevenue = nc.subtotal / ncMovements.length;
-                const returnedProfit = affectedLineRevenue - returnCost;
-
-                if (mov.products) {
-                    const analysisKey = mov.products.code || `desc-${mov.products.description}`;
-                    if (productAnalysis[analysisKey]) {
-                         if (!productAnalysis[analysisKey].dailyProfit[day]) {
-                            productAnalysis[analysisKey].dailyProfit[day] = 0;
-                        }
-                        productAnalysis[analysisKey].dailyProfit[day] -= returnedProfit;
-                    }
-                }
-
-                const category = mov.products?.category || 'Sin Categoría';
-                if (salesByCategory[category]) {
-                    salesByCategory[category].total -= affectedLineRevenue;
-                }
-                
-                if (salesByCategoryByMonth[monthName] && salesByCategoryByMonth[monthName][category]) {
-                    salesByCategoryByMonth[monthName][category] -= affectedLineRevenue;
-                }
-            }
-        }
-        
-        salesByDay[day].sales -= nc.subtotal; 
-        salesByDay[day].salesWithIgv -= nc.total;
-        salesByDay[day].profit -= (nc.subtotal - costOfReturn);
-    }
-
     const processedProducts = Object.values(productAnalysis).map(data => ({
         ...data,
         grossProfit: data.totalRevenue - data.totalCost,
