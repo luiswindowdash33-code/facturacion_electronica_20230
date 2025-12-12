@@ -100,7 +100,7 @@ export default function CreditNotePage() {
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) {
              toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.'});
-             setIsLoadingCorrelative(false);
+             setIsLoadingCorrelativo(false);
              return;
         }
 
@@ -367,7 +367,7 @@ export default function CreditNotePage() {
           mtoIGV: igv,
           totalImpuestos: igv,
           mtoImpVenta: total,
-          details: affectedInvoice.items.filter(item => !item.isCreditNoteItem).map(item => ({
+          details: affectedInvoice.items.filter(item => !item.isCreditNoteItem && item.cantidad > 0).map(item => ({
             codProducto: item.codigo_producto,
             descripcion: item.descripcion_producto,
             cantidad: item.cantidad,
