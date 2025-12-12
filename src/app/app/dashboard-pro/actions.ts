@@ -35,22 +35,40 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const salesInvoices = allInvoices.filter(inv => inv.tipo_comprobante === '01' || inv.tipo_comprobante === '03');
     const creditNotes = allInvoices.filter(inv => inv.tipo_comprobante === '07');
     const salesInvoiceSerials = salesInvoices.map(inv => inv.serie_correlativo);
-
     const totalClients = new Set(salesInvoices.map(inv => inv.Ruc)).size;
 
-
-    if (salesInvoiceSerials.length === 0 && creditNotes.length === 0) {
-         return { products: [], kpis: { totalSales: 0, totalSalesWithIgv: 0, grossProfit: 0, profitMargin: 0, totalProducts: 0, totalClients: 0 }, salesByDay: {}, salesByCategory: [], salesByCategoryByMonth: [] };
-    }
+    const allInvoiceSerials = allInvoices.map(inv => inv.serie_correlativo);
 
     const { data: productDetails, error: detailsError } = await supabase
         .from('DETALLE_PRODUCTOS')
         .select('serie_correlativo_factura, codigo_producto, descripcion_producto, total_linea, cantidad')
-        .in('serie_correlativo_factura', [...salesInvoiceSerials, ...creditNotes.map(nc => nc.serie_correlativo)]);
+        .in('serie_correlativo_factura', allInvoiceSerials);
     if (detailsError) throw new Error(`Error al obtener detalles de productos: ${detailsError.message}`);
     
     const totalProducts = productDetails ? new Set(productDetails.map(d => d.codigo_producto)).size : 0;
+    
+    // --- START: Cálculos simplificados ---
+    let totalSales = 0;
+    let totalSalesWithIgv = 0;
+    const salesByDay: { [key: string]: { sales: number; profit: number; salesWithIgv: number } } = {};
 
+    for (const invoice of allInvoices) {
+        const sign = invoice.tipo_comprobante === '07' ? -1 : 1;
+        const subtotal = invoice.subtotal || 0;
+        const total = invoice.total || 0;
+
+        totalSales += subtotal * sign;
+        totalSalesWithIgv += total * sign;
+
+        const day = format(new Date(invoice.fecha_emision), 'yyyy-MM-dd');
+        if (!salesByDay[day]) {
+            salesByDay[day] = { sales: 0, profit: 0, salesWithIgv: 0 };
+        }
+        salesByDay[day].sales += subtotal * sign;
+        salesByDay[day].salesWithIgv += total * sign;
+    }
+    // --- END: Cálculos simplificados ---
+    
     const productCodes = productDetails?.map(d => d.codigo_producto) || [];
     const { data: relatedProducts, error: relatedProductsError } = await supabase
         .from('products')
@@ -66,26 +84,10 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         .eq('movement_type', 'venta');
     if (movementsError) throw new Error(`Error al obtener movimientos de venta: ${movementsError.message}`);
     
-    const salesByDay: { [key: string]: { sales: number; profit: number; salesWithIgv: number } } = {};
     const salesByCategory: { [key: string]: { total: number; products: { name: string; quantity: number; revenue: number }[] } } = {};
     const salesByCategoryByMonth: { [month: string]: { [category: string]: number } } = {};
     
-    // 1. Process all sales and credit notes to get correct daily totals first.
-    for (const invoice of allInvoices) {
-        const day = format(new Date(invoice.fecha_emision), 'yyyy-MM-dd');
-        if (!salesByDay[day]) {
-            salesByDay[day] = { sales: 0, profit: 0, salesWithIgv: 0 };
-        }
-
-        const isCreditNote = invoice.tipo_comprobante === '07';
-        const sign = isCreditNote ? -1 : 1;
-        
-        salesByDay[day].sales += (invoice.subtotal || 0) * sign;
-        salesByDay[day].salesWithIgv += (invoice.total || 0) * sign;
-    }
-    
     const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number, dailyProfit: { [date: string]: number } } } = {};
-
 
     if (productDetails) {
         for (const detail of productDetails) {
@@ -141,7 +143,9 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             }
             
             const profit = lineRevenue - costOfGoods;
-            salesByDay[day].profit += profit * sign;
+            if (salesByDay[day]) { // Make sure day exists
+                salesByDay[day].profit += profit * sign;
+            }
             
             const analysisKey = detail.codigo_producto || `desc-${detail.descripcion_producto}`;
             if (!productAnalysis[analysisKey]) {
@@ -171,8 +175,6 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         grossProfit: data.totalRevenue - data.totalCost,
     }));
     
-    const totalSales = Object.values(salesByDay).reduce((sum, day) => sum + day.sales, 0);
-    const totalSalesWithIgv = Object.values(salesByDay).reduce((sum, day) => sum + day.salesWithIgv, 0);
     const grossProfit = Object.values(salesByDay).reduce((sum, day) => sum + day.profit, 0);
     const profitMargin = totalSales > 0 ? (grossProfit / totalSales) * 100 : 0;
     
