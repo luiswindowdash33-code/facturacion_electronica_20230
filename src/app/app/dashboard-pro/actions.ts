@@ -84,8 +84,12 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
             const day = format(new Date(date), 'yyyy-MM-dd');
             const monthName = format(new Date(date), 'MMM', { locale: es });
-            if (!salesByDay[day]) salesByDay[day] = { sales: 0, profit: 0 };
-            salesByDay[day].sales += lineRevenue;
+            
+            // Aquí usamos el subtotal del comprobante al que pertenece el ítem
+            const invoice = salesInvoices.find(inv => inv.serie_correlativo === invoiceSerial);
+            const saleAmount = invoice?.subtotal || 0;
+            if (!salesByDay[day]) salesByDay[day] = { sales: saleAmount, profit: 0 };
+            else if(!salesByDay[day].sales) salesByDay[day].sales = saleAmount;
             
             let costOfGoodsSold = 0;
             const productCategory = relatedProductsMap.get(detail.codigo_producto)?.category || 'Sin Categoría';
