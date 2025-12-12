@@ -32,29 +32,37 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     if (!allInvoices || allInvoices.length === 0) {
         return { products: [], kpis: { totalSales: 0, totalSalesWithIgv: 0, grossProfit: 0, profitMargin: 0, totalProducts: 0, totalClients: 0, totalTransactions: 0 }, salesByDay: {}, salesByCategory: [], salesByCategoryByMonth: [] };
     }
-
-    const salesInvoices = allInvoices.filter(inv => inv.tipo_comprobante === '01' || inv.tipo_comprobante === '03');
-    const creditNotes = allInvoices.filter(inv => inv.tipo_comprobante === '07');
-    const salesInvoiceSerials = salesInvoices.map(inv => inv.serie_correlativo);
-    const totalClients = new Set(salesInvoices.map(inv => inv.Ruc)).size;
-
+    
     const allInvoiceSerials = allInvoices.map(inv => inv.serie_correlativo);
-
-    const { data: productDetails, error: detailsError } = await supabase
-        .from('DETALLE_PRODUCTOS')
-        .select('serie_correlativo_factura, codigo_producto, descripcion_producto, total_linea, cantidad')
+    
+    const { data: payments, error: paymentsError } = await supabase
+        .from('DETALLE_PAGOS')
+        .select('serie_correlativo_factura, metodo_pago')
         .in('serie_correlativo_factura', allInvoiceSerials);
-    if (detailsError) throw new Error(`Error al obtener detalles de productos: ${detailsError.message}`);
-    
-    const totalProducts = productDetails ? new Set(productDetails.map(d => d.codigo_producto)).size : 0;
-    
-    // --- START: Cálculos simplificados ---
+
+    const annulledInvoiceSerials = new Set<string>();
+    if (payments && !paymentsError) {
+        const annulmentPayments = payments.filter(p => p.metodo_pago === 'Anulacion');
+        const annulmentCreditNoteSerials = new Set(annulmentPayments.map(p => p.serie_correlativo_factura));
+        
+        allInvoices.forEach(inv => {
+            if (inv.doc_afectado && annulmentCreditNoteSerials.has(inv.serie_correlativo)) {
+                annulledInvoiceSerials.add(inv.doc_afectado);
+            }
+        });
+    }
+
+    const validSalesInvoices = allInvoices.filter(inv =>
+        (inv.tipo_comprobante === '01' || inv.tipo_comprobante === '03') && !annulledInvoiceSerials.has(inv.serie_correlativo)
+    );
+    const totalClients = new Set(validSalesInvoices.map(inv => inv.Ruc)).size;
+    const totalTransactions = validSalesInvoices.length;
+
     let totalSales = 0;
     let totalSalesWithIgv = 0;
     const salesByDay: { [key: string]: { sales: number; profit: number; salesWithIgv: number } } = {};
 
     for (const invoice of allInvoices) {
-        // Suma directa, ya que las notas de crédito tienen valores negativos.
         const subtotal = invoice.subtotal || 0;
         const total = invoice.total || 0;
 
@@ -68,7 +76,14 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         salesByDay[day].sales += subtotal;
         salesByDay[day].salesWithIgv += total;
     }
-    // --- END: Cálculos simplificados ---
+    
+    const { data: productDetails, error: detailsError } = await supabase
+        .from('DETALLE_PRODUCTOS')
+        .select('serie_correlativo_factura, codigo_producto, descripcion_producto, total_linea, cantidad')
+        .in('serie_correlativo_factura', allInvoiceSerials);
+    if (detailsError) throw new Error(`Error al obtener detalles de productos: ${detailsError.message}`);
+    
+    const totalProducts = productDetails ? new Set(productDetails.map(d => d.codigo_producto)).size : 0;
     
     const productCodes = productDetails?.map(d => d.codigo_producto) || [];
     const { data: relatedProducts, error: relatedProductsError } = await supabase
@@ -77,6 +92,8 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         .in('code', productCodes);
 
     const relatedProductsMap = new Map(relatedProducts?.map(p => [p.code, p]));
+    
+    const salesInvoiceSerials = validSalesInvoices.map(inv => inv.serie_correlativo);
 
     const { data: saleMovements, error: movementsError } = await supabase
         .from('inventory_movements')
@@ -144,7 +161,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             }
             
             const profit = lineRevenue - costOfGoods;
-            if (salesByDay[day]) { // Make sure day exists
+            if (salesByDay[day]) {
                 salesByDay[day].profit += profit * sign;
             }
             
@@ -187,7 +204,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
     return {
         products: processedProducts,
-        kpis: { totalSales, totalSalesWithIgv, grossProfit, profitMargin, totalProducts, totalClients, totalTransactions: salesInvoices.length },
+        kpis: { totalSales, totalSalesWithIgv, grossProfit, profitMargin, totalProducts, totalClients, totalTransactions },
         salesByDay,
         salesByCategory: processedCategories,
         salesByCategoryByMonth,
