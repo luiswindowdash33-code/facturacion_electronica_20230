@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
@@ -21,7 +22,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             const prefix = branch.serie_prefijo;
             invoicesQuery = invoicesQuery.or(`serie_correlativo.ilike.F${prefix}%,serie_correlativo.ilike.B${prefix}%,serie_correlativo.ilike.FF${prefix}%,serie_correlativo.ilike.BB${prefix}%`);
         } else {
-             return { products: [], kpis: { totalSales: 0, totalSalesWithIgv: 0, grossProfit: 0, profitMargin: 0, totalProducts: 0, totalClients: 0 }, salesByDay: {}, salesByCategory: [], salesByCategoryByMonth: [] };
+             return { products: [], kpis: { totalSales: 0, totalSalesWithIgv: 0, grossProfit: 0, profitMargin: 0, totalProducts: 0, totalClients: 0, totalTransactions: 0 }, salesByDay: {}, salesByCategory: [], salesByCategoryByMonth: [] };
         }
     }
     
@@ -29,7 +30,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     if (invoicesError) throw new Error(`Error al obtener comprobantes: ${invoicesError.message}`);
 
     if (!allInvoices || allInvoices.length === 0) {
-        return { products: [], kpis: { totalSales: 0, totalSalesWithIgv: 0, grossProfit: 0, profitMargin: 0, totalProducts: 0, totalClients: 0 }, salesByDay: {}, salesByCategory: [], salesByCategoryByMonth: [] };
+        return { products: [], kpis: { totalSales: 0, totalSalesWithIgv: 0, grossProfit: 0, profitMargin: 0, totalProducts: 0, totalClients: 0, totalTransactions: 0 }, salesByDay: {}, salesByCategory: [], salesByCategoryByMonth: [] };
     }
 
     const salesInvoices = allInvoices.filter(inv => inv.tipo_comprobante === '01' || inv.tipo_comprobante === '03');
@@ -53,19 +54,19 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const salesByDay: { [key: string]: { sales: number; profit: number; salesWithIgv: number } } = {};
 
     for (const invoice of allInvoices) {
-        const sign = invoice.tipo_comprobante === '07' ? -1 : 1;
+        // Suma directa, ya que las notas de crédito tienen valores negativos.
         const subtotal = invoice.subtotal || 0;
         const total = invoice.total || 0;
 
-        totalSales += subtotal * sign;
-        totalSalesWithIgv += total * sign;
+        totalSales += subtotal;
+        totalSalesWithIgv += total;
 
         const day = format(new Date(invoice.fecha_emision), 'yyyy-MM-dd');
         if (!salesByDay[day]) {
             salesByDay[day] = { sales: 0, profit: 0, salesWithIgv: 0 };
         }
-        salesByDay[day].sales += subtotal * sign;
-        salesByDay[day].salesWithIgv += total * sign;
+        salesByDay[day].sales += subtotal;
+        salesByDay[day].salesWithIgv += total;
     }
     // --- END: Cálculos simplificados ---
     
@@ -186,7 +187,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
     return {
         products: processedProducts,
-        kpis: { totalSales, totalSalesWithIgv, grossProfit, profitMargin, totalProducts, totalClients },
+        kpis: { totalSales, totalSalesWithIgv, grossProfit, profitMargin, totalProducts, totalClients, totalTransactions: salesInvoices.length },
         salesByDay,
         salesByCategory: processedCategories,
         salesByCategoryByMonth,
@@ -222,13 +223,13 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
             totalSales: currentPeriodData.kpis.totalSales,
             totalSalesWithIgv: currentPeriodData.kpis.totalSalesWithIgv,
             grossProfit: currentPeriodData.kpis.grossProfit,
-            profitMargin: currentPeriodData.kpis.profitMargin,
+            totalTransactions: currentPeriodData.kpis.totalTransactions,
             totalProducts: currentPeriodData.kpis.totalProducts,
             totalClients: currentPeriodData.kpis.totalClients,
             totalSales_comparison: calculateComparison(currentPeriodData.kpis.totalSales, previousPeriodData.kpis.totalSales),
             totalSalesWithIgv_comparison: calculateComparison(currentPeriodData.kpis.totalSalesWithIgv, previousPeriodData.kpis.totalSalesWithIgv),
             grossProfit_comparison: calculateComparison(currentPeriodData.kpis.grossProfit, previousPeriodData.kpis.grossProfit),
-            profitMargin_comparison: currentPeriodData.kpis.profitMargin - previousPeriodData.kpis.profitMargin,
+            totalTransactions_comparison: calculateComparison(currentPeriodData.kpis.totalTransactions, previousPeriodData.kpis.totalTransactions),
         };
         
         let trendChartData;

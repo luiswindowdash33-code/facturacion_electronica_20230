@@ -739,7 +739,7 @@ export default function DashboardProPage() {
                         <KpiCard title="Ventas Netas (sin IGV)" value={data.kpis.totalSales} icon={DollarSign} formatFn={formatCurrency} comparisonValue={data.kpis.totalSales_comparison} iconColor="text-violet-600" />
                         <KpiCard title="Ganancia Bruta" value={data.kpis.grossProfit} icon={TrendingUp} formatFn={formatCurrency} comparisonValue={data.kpis.grossProfit_comparison} iconColor="text-green-600" />
                         <KpiCard title="Ventas Totales (con IGV)" value={data.kpis.totalSalesWithIgv} icon={DollarSign} formatFn={formatCurrency} comparisonValue={data.kpis.totalSalesWithIgv_comparison} iconColor="text-blue-600" />
-                        <KpiCard title="Valor de Inventario" value={data.kpis.inventoryValue} icon={Warehouse} formatFn={formatCurrency} iconColor="text-amber-600" />
+                        <KpiCard title="Ventas Realizadas" value={data.kpis.totalTransactions} icon={ShoppingCart} formatFn={(v) => v.toString()} comparisonValue={data.kpis.totalTransactions_comparison} iconColor="text-orange-500" />
                     </div>
                     
                     <SalesTrendChart 
