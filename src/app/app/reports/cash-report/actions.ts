@@ -69,6 +69,18 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
       throw new Error(`Error al obtener detalles de pago: ${paymentsError.message}`);
     }
 
+    const annulledInvoiceSerials = new Set<string>();
+    if (payments) {
+        const annulmentPayments = payments.filter(p => p.metodo_pago === 'Anulacion');
+        const annulmentCreditNoteSerials = new Set(annulmentPayments.map(p => p.serie_correlativo_factura));
+        
+        invoices.forEach(inv => {
+            if (inv.doc_afectado && annulmentCreditNoteSerials.has(inv.serie_correlativo)) {
+                annulledInvoiceSerials.add(inv.doc_afectado);
+            }
+        });
+    }
+
     const summary: { [key: string]: number } = {
         IngresosEfectivo: 0,
         SalidasEfectivoNC: 0,
@@ -81,6 +93,11 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
 
     if (payments) {
         for (const payment of payments) {
+            // Ignorar completamente los pagos de facturas que han sido anuladas.
+            if (annulledInvoiceSerials.has(payment.serie_correlativo_factura)) {
+                continue;
+            }
+
             if (payment.metodo_pago && typeof payment.monto === 'number') {
                 const isCreditNotePayment = payment.monto < 0;
                 
@@ -90,7 +107,7 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
                 } else if (payment.metodo_pago.toLowerCase() === 'saldoafavor') {
                     summary.SaldoAFavor += payment.monto;
                 } else if (payment.metodo_pago.toLowerCase() === 'anulacion') {
-                    summary.Anulacion += payment.monto;
+                    summary.Anulacion += payment.monto; // Se registra pero no se muestra, para consistencia.
                 } else if (summary.hasOwnProperty(payment.metodo_pago)) {
                     summary[payment.metodo_pago] += payment.monto;
                 }
