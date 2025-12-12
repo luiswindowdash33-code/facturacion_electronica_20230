@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -735,9 +736,9 @@ export default function DashboardProPage() {
             {data && (
                 <div className="space-y-6">
                     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                        <KpiCard title="Ventas Totales (sin IGV)" value={data.kpis.totalSales} icon={DollarSign} formatFn={formatCurrency} comparisonValue={data.kpis.totalSales_comparison} iconColor="text-violet-600" />
+                        <KpiCard title="Ventas Netas (sin IGV)" value={data.kpis.totalSales} icon={DollarSign} formatFn={formatCurrency} comparisonValue={data.kpis.totalSales_comparison} iconColor="text-violet-600" />
                         <KpiCard title="Ganancia Bruta" value={data.kpis.grossProfit} icon={TrendingUp} formatFn={formatCurrency} comparisonValue={data.kpis.grossProfit_comparison} iconColor="text-green-600" />
-                        <KpiCard title="Margen de Ganancia" value={data.kpis.profitMargin} icon={Percent} formatFn={formatPercentage} comparisonValue={data.kpis.profitMargin_comparison} comparisonLabel="pts. vs período anterior" iconColor="text-blue-600" />
+                        <KpiCard title="Ventas Totales (con IGV)" value={data.kpis.totalSalesWithIgv} icon={DollarSign} formatFn={formatCurrency} comparisonValue={data.kpis.totalSalesWithIgv_comparison} iconColor="text-blue-600" />
                         <KpiCard title="Valor de Inventario" value={data.kpis.inventoryValue} icon={Warehouse} formatFn={formatCurrency} iconColor="text-amber-600" />
                     </div>
                     
@@ -849,7 +850,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
-
-    
-
