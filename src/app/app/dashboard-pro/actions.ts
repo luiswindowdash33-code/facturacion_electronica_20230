@@ -120,20 +120,10 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     // 2. Calcular costos y ganancia
     if (saleMovements) {
         for (const movement of saleMovements) {
-            // **CORRECCIÓN**: Dividir el costo con IGV entre 1.18 para obtener el costo real (sin IGV)
             const costWithIgv = movement.costo_unitario_al_momento || 0;
-            const costWithoutIgv = costWithIgv / 1.18;
+            const costWithoutIgv = costWithIgv / 1.18; // **CORRECCIÓN CLAVE**
             const costOfGoods = costWithoutIgv * Math.abs(movement.quantity || 0);
             totalCostOfGoodsSold += costOfGoods;
-
-            const invoice = validSalesInvoices.find(inv => inv.serie_correlativo === movement.related_invoice);
-            if (invoice) {
-                const day = format(new Date(invoice.fecha_emision), 'yyyy-MM-dd');
-                if (salesByDay[day]) {
-                    // Restamos el costo de la venta para obtener la ganancia
-                    // OJO: profit aquí es acumulativo del día
-                }
-            }
         }
     }
     
@@ -154,7 +144,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
                  if (itemDetail && salesByDay[day]) {
                      const lineRevenue = itemDetail.total_linea || 0; // total_linea ya viene sin IGV (subtotal)
                      const costWithIgv = movement.costo_unitario_al_momento || 0;
-                     const costWithoutIgv = costWithIgv / 1.18;
+                     const costWithoutIgv = costWithIgv / 1.18; // **CORRECCIÓN CLAVE**
                      const lineCost = costWithoutIgv * Math.abs(movement.quantity || 0);
                      salesByDay[day].profit += (lineRevenue - lineCost);
                  }
@@ -212,14 +202,14 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
                 if (!ncError && ncMovements) {
                     const costWithIgv = ncMovements.costo_unitario_al_momento || 0;
-                    const costWithoutIgv = costWithIgv / 1.18;
+                    const costWithoutIgv = costWithIgv / 1.18; // **CORRECCIÓN CLAVE**
                     costOfGoods = costWithoutIgv * quantitySold;
                 }
             } else {
                  const relatedMovement = saleMovements.find(m => m.related_invoice === invoice.serie_correlativo && m.products?.code === detail.codigo_producto);
                  if (relatedMovement && relatedMovement.costo_unitario_al_momento != null) {
                     const costWithIgv = relatedMovement.costo_unitario_al_momento || 0;
-                    const costWithoutIgv = costWithIgv / 1.18;
+                    const costWithoutIgv = costWithIgv / 1.18; // **CORRECCIÓN CLAVE**
                     costOfGoods = costWithoutIgv * quantitySold;
                  }
             }
