@@ -120,7 +120,10 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     // 2. Calcular costos y ganancia
     if (saleMovements) {
         for (const movement of saleMovements) {
-            const costOfGoods = (movement.costo_unitario_al_momento || 0) * Math.abs(movement.quantity || 0);
+            // **CORRECCIÓN**: Dividir el costo con IGV entre 1.18 para obtener el costo real (sin IGV)
+            const costWithIgv = movement.costo_unitario_al_momento || 0;
+            const costWithoutIgv = costWithIgv / 1.18;
+            const costOfGoods = costWithoutIgv * Math.abs(movement.quantity || 0);
             totalCostOfGoodsSold += costOfGoods;
 
             const invoice = validSalesInvoices.find(inv => inv.serie_correlativo === movement.related_invoice);
@@ -128,7 +131,6 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
                 const day = format(new Date(invoice.fecha_emision), 'yyyy-MM-dd');
                 if (salesByDay[day]) {
                     // Restamos el costo de la venta para obtener la ganancia
-                    // El `sales` ya está sumado, ahora calculamos profit
                     // OJO: profit aquí es acumulativo del día
                 }
             }
@@ -150,8 +152,10 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
                  const itemDetail = productDetails?.find(d => d.serie_correlativo_factura === invoice.serie_correlativo && d.codigo_producto === movement.products?.code);
                  
                  if (itemDetail && salesByDay[day]) {
-                     const lineRevenue = itemDetail.total_linea || 0;
-                     const lineCost = (movement.costo_unitario_al_momento || 0) * Math.abs(movement.quantity || 0);
+                     const lineRevenue = itemDetail.total_linea || 0; // total_linea ya viene sin IGV (subtotal)
+                     const costWithIgv = movement.costo_unitario_al_momento || 0;
+                     const costWithoutIgv = costWithIgv / 1.18;
+                     const lineCost = costWithoutIgv * Math.abs(movement.quantity || 0);
                      salesByDay[day].profit += (lineRevenue - lineCost);
                  }
             }
@@ -199,7 +203,6 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             
             let costOfGoods = 0;
             if (isCreditNote) {
-                // Para N.C. por devolución, necesitamos encontrar el costo de esa devolución
                 const { data: ncMovements, error: ncError } = await supabase
                     .from('inventory_movements')
                     .select('costo_unitario_al_momento')
@@ -208,12 +211,16 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
                     .eq('movement_type', 'devolucion').single();
 
                 if (!ncError && ncMovements) {
-                    costOfGoods = (ncMovements.costo_unitario_al_momento || 0) * quantitySold;
+                    const costWithIgv = ncMovements.costo_unitario_al_momento || 0;
+                    const costWithoutIgv = costWithIgv / 1.18;
+                    costOfGoods = costWithoutIgv * quantitySold;
                 }
             } else {
                  const relatedMovement = saleMovements.find(m => m.related_invoice === invoice.serie_correlativo && m.products?.code === detail.codigo_producto);
                  if (relatedMovement && relatedMovement.costo_unitario_al_momento != null) {
-                    costOfGoods = (relatedMovement.costo_unitario_al_momento || 0) * quantitySold;
+                    const costWithIgv = relatedMovement.costo_unitario_al_momento || 0;
+                    const costWithoutIgv = costWithIgv / 1.18;
+                    costOfGoods = costWithoutIgv * quantitySold;
                  }
             }
             
