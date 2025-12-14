@@ -38,6 +38,7 @@ interface Movement {
         description: string;
         tienda_id: number | null;
     } | null;
+    is_anulacion?: boolean; // Propiedad opcional para marcar anulaciones
 }
 
 const movementTypeConfig = {
@@ -136,18 +137,20 @@ export default function InventoryMovementsPage() {
     const getMovementConfig = (movement: Movement) => {
         const reason = movement.related_invoice?.toLowerCase() || '';
 
-        // Lógica específica primero
+        // Lógica de anulación (la más específica primero)
+        if (movement.is_anulacion) {
+            return movementTypeConfig.anulacion;
+        }
+
+        // Lógica específica para razones textuales
         if (reason.includes('ajuste por carga masiva')) {
             return movementTypeConfig.carga_masiva_compra;
         }
         if (reason.includes('stock inicial (producto nuevo)')) {
             return movementTypeConfig.stock_inicial_nuevo;
         }
-        if (movement.movement_type === 'devolucion' && reason.includes('anulación')) {
-            return movementTypeConfig.anulacion;
-        }
         
-        // Lógica por defecto si no coincide ninguna específica
+        // Lógica por defecto según el tipo de movimiento
         return movementTypeConfig[movement.movement_type] || movementTypeConfig.ajuste;
     }
 
