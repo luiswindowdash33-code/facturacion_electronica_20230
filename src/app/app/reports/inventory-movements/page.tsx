@@ -136,20 +136,18 @@ export default function InventoryMovementsPage() {
     const getMovementConfig = (movement: Movement) => {
         const reason = movement.related_invoice?.toLowerCase() || '';
 
+        // Lógica específica primero
+        if (reason.includes('ajuste por carga masiva')) {
+            return movementTypeConfig.carga_masiva_compra;
+        }
+        if (reason.includes('stock inicial (producto nuevo)')) {
+            return movementTypeConfig.stock_inicial_nuevo;
+        }
         if (movement.movement_type === 'devolucion' && reason.includes('anulación')) {
             return movementTypeConfig.anulacion;
         }
         
-        if (movement.movement_type === 'ajuste') {
-            if (reason.includes('stock inicial (producto nuevo)')) {
-                return movementTypeConfig.stock_inicial_nuevo;
-            }
-            if (reason.includes('ajuste por carga masiva')) {
-                return movementTypeConfig.carga_masiva_compra;
-            }
-        }
-        
-        // Lógica por defecto para los tipos que no necesitan condiciones especiales
+        // Lógica por defecto si no coincide ninguna específica
         return movementTypeConfig[movement.movement_type] || movementTypeConfig.ajuste;
     }
 
@@ -339,5 +337,3 @@ export default function InventoryMovementsPage() {
         </div>
     );
 }
-
-    
