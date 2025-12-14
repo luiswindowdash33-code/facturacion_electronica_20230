@@ -3,11 +3,12 @@
 
 import * as React from 'react';
 import { useState, useEffect, useMemo } from 'react';
+import * as XLSX from 'xlsx';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Loader2, AlertTriangle, History, ArrowDown, ShoppingCart, SlidersHorizontal, RefreshCw, Upload, Package, CalendarIcon, Search, Store, FileMinus } from "lucide-react";
+import { Loader2, AlertTriangle, History, ArrowDown, ShoppingCart, SlidersHorizontal, RefreshCw, Upload, Package, CalendarIcon, Search, Store, FileMinus, FileDown } from "lucide-react";
 import { format, endOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -135,30 +136,60 @@ export default function InventoryMovementsPage() {
     };
 
     const getMovementConfig = (movement: Movement) => {
-        const reason = movement.related_invoice?.toUpperCase() || '';
-        
         if (movement.is_anulacion) {
             return movementTypeConfig.anulacion;
         }
-        if (reason.startsWith('FF') || reason.startsWith('BB')) {
+        if (movement.movement_type === 'devolucion') {
             return movementTypeConfig.devolucion;
         }
+
+        const reason = movement.related_invoice?.toLowerCase() || '';
+        
         if (movement.movement_type === 'venta') {
             return movementTypeConfig.venta;
         }
-        if (reason.toLowerCase().includes('stock inicial')) {
+        if (reason.includes('stock inicial')) {
             return movementTypeConfig.stock_inicial;
         }
-        if (reason.toLowerCase().includes('carga masiva')) {
+        if (reason.includes('carga masiva')) {
             return movementTypeConfig.carga_masiva;
         }
         if (movement.movement_type === 'ajuste') {
              return movementTypeConfig.ajuste;
         }
         
-        // Por defecto para otras entradas positivas.
         return movementTypeConfig.compra;
     }
+
+    const handleExportExcel = () => {
+        if (allMovements.length === 0) return;
+    
+        const dataToExport = allMovements.map(movement => {
+            const config = getMovementConfig(movement);
+            return {
+                "Fecha y Hora": formatDate(movement.created_at),
+                "Producto": movement.products?.description || 'N/A',
+                "Código": movement.products?.code || 'N/A',
+                "Tipo de Movimiento": config.label,
+                "Documento/Razón": movement.related_invoice,
+                "Cantidad": movement.quantity,
+                "Costo Unitario": movement.costo_unitario_al_momento || 0,
+                "Stock Final": movement.stock_after_movement,
+            };
+        });
+    
+        const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Movimientos de Inventario");
+        
+        // Ajustar anchos de columna
+        worksheet['!cols'] = [
+            { wch: 20 }, { wch: 40 }, { wch: 15 }, { wch: 20 }, 
+            { wch: 25 }, { wch: 10 }, { wch: 15 }, { wch: 12 }
+        ];
+
+        XLSX.writeFile(workbook, `Reporte_Kardex_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+    };
 
     return (
         <div className="flex flex-col gap-6 p-4 md:p-8">
@@ -243,10 +274,16 @@ export default function InventoryMovementsPage() {
                                 </Select>
                             </div>
                         )}
-                        <Button className="w-full md:w-auto" onClick={handleFilter}>
-                          <Search className="mr-2 h-4 w-4" />
-                          Filtrar
-                        </Button>
+                        <div className="flex w-full md:w-auto gap-2">
+                            <Button className="flex-1" onClick={handleFilter}>
+                                <Search className="mr-2 h-4 w-4" />
+                                Filtrar
+                            </Button>
+                            <Button variant="secondary" className="flex-1" onClick={handleExportExcel} disabled={allMovements.length === 0}>
+                                <FileDown className="mr-2 h-4 w-4" />
+                                Excel
+                            </Button>
+                        </div>
                     </div>
                 </CardContent>
             </Card>
