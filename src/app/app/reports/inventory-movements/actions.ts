@@ -45,31 +45,25 @@ export async function getInventoryMovements(filters: { dateRange?: { from?: Date
         }
 
         // 1. Identificar las Notas de Crédito (movimientos de devolución)
-        const devolucionMovements = movements.filter(m => m.movement_type === 'devolucion' && m.related_invoice);
+        const creditNoteMovements = movements.filter(m => m.related_invoice && (m.related_invoice.startsWith('FF') || m.related_invoice.startsWith('BB')));
         
-        if (devolucionMovements.length > 0) {
+        if (creditNoteMovements.length > 0) {
             // 2. Obtener los números de serie de esas Notas de Crédito
-            const ncSeries = devolucionMovements.map(m => m.related_invoice).filter((value): value is string => value !== null);
+            const ncSeries = creditNoteMovements.map(m => m.related_invoice).filter((value): value is string => value !== null);
             
-            // 3. Consultar la tabla FACTURACION_SUNAT para buscar el motivo en el "XML de texto"
-            const { data: ncData, error: ncError } = await supabase
-                .from('FACTURACION_SUNAT')
-                .select('serie_correlativo, xml_request_base64')
-                .in('serie_correlativo', ncSeries);
+            // 3. Consultar la tabla DETALLE_PAGOS para buscar los pagos de tipo 'Anulacion'
+            const { data: paymentData, error: paymentError } = await supabase
+                .from('DETALLE_PAGOS')
+                .select('serie_correlativo_factura, metodo_pago')
+                .in('serie_correlativo_factura', ncSeries)
+                .eq('metodo_pago', 'Anulacion');
 
-            if (!ncError && ncData) {
-                const anulationMotives = new Set<string>();
-                
-                for (const nc of ncData) {
-                    // 4. Buscar la frase "Anulación de la operación" dentro del texto
-                    if (nc.xml_request_base64 && nc.xml_request_base64.includes('Anulación de la operación')) {
-                        anulationMotives.add(nc.serie_correlativo);
-                    }
-                }
+            if (!paymentError && paymentData) {
+                const anulationSerials = new Set(paymentData.map(p => p.serie_correlativo_factura));
 
-                // 5. Añadir una propiedad a los movimientos que son anulaciones
+                // 4. Añadir una propiedad a los movimientos que son anulaciones
                 movements = movements.map(mov => {
-                    if (mov.movement_type === 'devolucion' && mov.related_invoice && anulationMotives.has(mov.related_invoice)) {
+                    if (mov.related_invoice && anulationSerials.has(mov.related_invoice)) {
                         return { ...mov, is_anulacion: true }; // Aquí se añade la marca
                     }
                     return mov;

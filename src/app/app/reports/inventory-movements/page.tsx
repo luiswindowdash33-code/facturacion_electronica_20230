@@ -29,8 +29,8 @@ interface Movement {
     created_at: string;
     quantity: number;
     stock_after_movement: number;
-    movement_type: 'venta' | 'compra' | 'ajuste' | 'devolucion';
-    related_invoice: string;
+    movement_type: 'venta' | 'compra' | 'ajuste';
+    related_invoice: string | null;
     costo_unitario_al_momento: number | null;
     products: {
         id: number;
@@ -41,13 +41,14 @@ interface Movement {
     is_anulacion?: boolean; // Propiedad opcional para marcar anulaciones
 }
 
-const movementTypeConfig = {
+const movementTypeConfig: { [key: string]: { label: string, icon: React.ElementType, badge: string } } = {
     venta: { label: "Venta", icon: ShoppingCart, badge: "bg-red-600 text-white" },
     compra: { label: "Compra", icon: ArrowDown, badge: "bg-blue-600 text-white" },
     ajuste: { label: "Ajuste Manual", icon: SlidersHorizontal, badge: "bg-gray-500 text-white" },
-    anulacion_devolucion: { label: "Anulación/Devolución", icon: RefreshCw, badge: "bg-yellow-500 text-black" },
-    stock_inicial_nuevo: { label: "Stock Inicial", icon: Package, badge: "bg-teal-600 text-white" },
-    carga_masiva_compra: { label: "Carga Masiva Compra", icon: Upload, badge: "bg-green-600 text-white" },
+    anulacion: { label: "Anulación", icon: RefreshCw, badge: "bg-indigo-600 text-white" },
+    devolucion: { label: "Devolución", icon: FileMinus, badge: "bg-yellow-500 text-black" },
+    stock_inicial: { label: "Stock Inicial", icon: Package, badge: "bg-teal-600 text-white" },
+    carga_masiva: { label: "Carga Masiva", icon: Upload, badge: "bg-green-600 text-white" },
 };
 
 
@@ -135,23 +136,26 @@ export default function InventoryMovementsPage() {
 
     const getMovementConfig = (movement: Movement) => {
         const reason = movement.related_invoice?.toUpperCase() || '';
-        const quantity = movement.quantity;
         
-        if (quantity < 0) {
+        if (movement.is_anulacion) {
+            return movementTypeConfig.anulacion;
+        }
+        if (reason.startsWith('FF') || reason.startsWith('BB')) {
+            return movementTypeConfig.devolucion;
+        }
+        if (movement.movement_type === 'venta') {
             return movementTypeConfig.venta;
         }
-
-        // Si la cantidad es positiva, es una entrada.
-        if (reason.startsWith('FF') || reason.startsWith('BB')) {
-            return movementTypeConfig.anulacion_devolucion;
-        }
         if (reason.toLowerCase().includes('stock inicial')) {
-            return movementTypeConfig.stock_inicial_nuevo;
+            return movementTypeConfig.stock_inicial;
         }
         if (reason.toLowerCase().includes('carga masiva')) {
-            return movementTypeConfig.carga_masiva_compra;
+            return movementTypeConfig.carga_masiva;
         }
-
+        if (movement.movement_type === 'ajuste') {
+             return movementTypeConfig.ajuste;
+        }
+        
         // Por defecto para otras entradas positivas.
         return movementTypeConfig.compra;
     }
@@ -342,3 +346,4 @@ export default function InventoryMovementsPage() {
         </div>
     );
 }
+
