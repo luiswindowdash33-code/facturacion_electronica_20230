@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Loader2, AlertTriangle, History, ArrowDown, ShoppingCart, SlidersHorizontal, RefreshCw, Upload, Package, CalendarIcon, Search, Store } from "lucide-react";
+import { Loader2, AlertTriangle, History, ArrowDown, ShoppingCart, SlidersHorizontal, RefreshCw, Upload, Package, CalendarIcon, Search, Store, FileMinus } from "lucide-react";
 import { format, endOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -43,10 +43,11 @@ interface Movement {
 const movementTypeConfig = {
     venta: { label: "Venta", icon: ShoppingCart, badge: "bg-red-600 text-white" },
     compra: { label: "Compra", icon: ArrowDown, badge: "bg-blue-600 text-white" },
-    ajuste: { label: "Ajuste", icon: SlidersHorizontal, badge: "bg-gray-500 text-white" },
+    ajuste: { label: "Ajuste Manual", icon: SlidersHorizontal, badge: "bg-gray-500 text-white" },
     devolucion: { label: "Devolución", icon: RefreshCw, badge: "bg-yellow-500 text-black" },
-    stock_inicial_nuevo: { label: "Stock Inicial", icon: Package, badge: "bg-orange-500 text-white" },
-    stock_inicial_masivo: { label: "Carga Inicial", icon: Upload, badge: "bg-green-600 text-white" },
+    anulacion: { label: "Anulación", icon: FileMinus, badge: "bg-orange-600 text-white" },
+    stock_inicial_nuevo: { label: "Stock Inicial", icon: Package, badge: "bg-teal-600 text-white" },
+    carga_masiva_compra: { label: "Carga Masiva Compra", icon: Upload, badge: "bg-green-600 text-white" },
 };
 
 
@@ -133,14 +134,22 @@ export default function InventoryMovementsPage() {
     };
 
     const getMovementConfig = (movement: Movement) => {
+        const reason = movement.related_invoice?.toLowerCase() || '';
+
+        if (movement.movement_type === 'devolucion' && reason.includes('anulación')) {
+            return movementTypeConfig.anulacion;
+        }
+        
         if (movement.movement_type === 'ajuste') {
-            if (movement.related_invoice.includes('Stock Inicial (Producto Nuevo)')) {
+            if (reason.includes('stock inicial (producto nuevo)')) {
                 return movementTypeConfig.stock_inicial_nuevo;
             }
-            if (movement.related_invoice.includes('Carga masiva inicial')) {
-                return movementTypeConfig.stock_inicial_masivo;
+            if (reason.includes('ajuste por carga masiva')) {
+                return movementTypeConfig.carga_masiva_compra;
             }
         }
+        
+        // Lógica por defecto para los tipos que no necesitan condiciones especiales
         return movementTypeConfig[movement.movement_type] || movementTypeConfig.ajuste;
     }
 
@@ -330,3 +339,5 @@ export default function InventoryMovementsPage() {
         </div>
     );
 }
+
+    
