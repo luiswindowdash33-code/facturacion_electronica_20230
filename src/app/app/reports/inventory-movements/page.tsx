@@ -45,8 +45,7 @@ const movementTypeConfig = {
     venta: { label: "Venta", icon: ShoppingCart, badge: "bg-red-600 text-white" },
     compra: { label: "Compra", icon: ArrowDown, badge: "bg-blue-600 text-white" },
     ajuste: { label: "Ajuste Manual", icon: SlidersHorizontal, badge: "bg-gray-500 text-white" },
-    devolucion: { label: "Devolución", icon: RefreshCw, badge: "bg-yellow-500 text-black" },
-    anulacion: { label: "Anulación", icon: FileMinus, badge: "bg-orange-600 text-white" },
+    anulacion_devolucion: { label: "Anulación/Devolución", icon: RefreshCw, badge: "bg-yellow-500 text-black" },
     stock_inicial_nuevo: { label: "Stock Inicial", icon: Package, badge: "bg-teal-600 text-white" },
     carga_masiva_compra: { label: "Carga Masiva Compra", icon: Upload, badge: "bg-green-600 text-white" },
 };
@@ -135,23 +134,26 @@ export default function InventoryMovementsPage() {
     };
 
     const getMovementConfig = (movement: Movement) => {
-        const reason = movement.related_invoice?.toLowerCase() || '';
-
-        // Lógica de anulación (la más específica primero)
-        if (movement.is_anulacion) {
-            return movementTypeConfig.anulacion;
+        const reason = movement.related_invoice?.toUpperCase() || '';
+        const quantity = movement.quantity;
+        
+        if (quantity < 0) {
+            return movementTypeConfig.venta;
         }
 
-        // Lógica específica para razones textuales
-        if (reason.includes('ajuste por carga masiva')) {
-            return movementTypeConfig.carga_masiva_compra;
+        // Si la cantidad es positiva, es una entrada.
+        if (reason.startsWith('FF') || reason.startsWith('BB')) {
+            return movementTypeConfig.anulacion_devolucion;
         }
-        if (reason.includes('stock inicial (producto nuevo)')) {
+        if (reason.toLowerCase().includes('stock inicial')) {
             return movementTypeConfig.stock_inicial_nuevo;
         }
-        
-        // Lógica por defecto según el tipo de movimiento
-        return movementTypeConfig[movement.movement_type] || movementTypeConfig.ajuste;
+        if (reason.toLowerCase().includes('carga masiva')) {
+            return movementTypeConfig.carga_masiva_compra;
+        }
+
+        // Por defecto para otras entradas positivas.
+        return movementTypeConfig.compra;
     }
 
     return (
