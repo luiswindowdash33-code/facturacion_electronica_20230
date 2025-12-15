@@ -413,6 +413,36 @@ const CategoryTooltip = ({ active, payload }: any) => {
   return null;
 };
 
+const BarChartTooltip = ({ active, payload, label }: any) => {
+    if (active && payload && payload.length) {
+        const total = payload.reduce((sum, item) => sum + item.value, 0);
+
+        return (
+            <div className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-64 z-50 text-white">
+                <div className="p-2 px-3 text-center font-bold capitalize border-b border-slate-700">{label}</div>
+                <div className="p-3 space-y-1.5">
+                    {payload.slice().reverse().map((item: any, index: number) => (
+                        <div key={index} className="flex justify-between items-center text-xs">
+                            <div className="flex items-center gap-2">
+                                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.fill }}></span>
+                                <span>{item.name}</span>
+                            </div>
+                            <span className="font-semibold">{formatCurrency(item.value)}</span>
+                        </div>
+                    ))}
+                    <div className="w-full border-t border-slate-700 my-1.5"></div>
+                    <div className="flex justify-between font-bold text-sm">
+                        <span>Total del Mes:</span>
+                        <span>{formatCurrency(total)}</span>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+    return null;
+};
+
+
 type SortKey = "rotationRate" | "grossMargin" | "unitsSold" | "inventoryDays" | "default" | "slowest";
 
 function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: boolean }) {
@@ -825,12 +855,12 @@ export default function DashboardProPage() {
                                             <div className="mt-4">
                                                 {data.charts.byCategoryByMonth?.data && data.charts.byCategoryByMonth.data.length > 0 ? (
                                                 <ResponsiveContainer width="100%" height={300}>
-                                                    <BarChart data={data.charts.byCategoryByMonth.data} margin={{ top: 5, right: 0, left: 0, bottom: 5 }}>
+                                                    <BarChart data={data.charts.byCategoryByMonth.data} margin={{ top: 5, right: 0, left: 0, bottom: 5 }} barGap={4}>
                                                         <CartesianGrid strokeDasharray="3 3" />
                                                         <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={monthlyTickInterval}/>
                                                         <YAxis hide={true} />
                                                         <Tooltip
-                                                            formatter={(value:any, name:any) => [formatCurrency(value), name]}
+                                                            content={<BarChartTooltip />}
                                                             cursor={{fill: 'rgba(100, 116, 139, 0.1)'}}
                                                         />
                                                         {data.charts.byCategoryByMonth.categories.map((cat: string, index: number) => (
@@ -861,6 +891,7 @@ export default function DashboardProPage() {
 
 
   
+
 
 
 
