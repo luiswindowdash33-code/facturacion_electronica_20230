@@ -7,7 +7,8 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse, Store, ShoppingCart, Target, AlertCircle, ThumbsUp, CheckCircle, ChevronDown, Rocket, Turtle, Banknote, Users } from "lucide-react";
 import { format, subDays, startOfYear, endOfYear, getYear, parseISO } from "date-fns";
 import { es } from 'date-fns/locale';
@@ -51,78 +52,6 @@ const formatNumberCompact = (value: number): string => {
 
     return formatter.format(value);
 };
-
-const ProfitTooltip = ({ active, payload, coordinate }: any) => {
-    if (active && payload && payload.length && coordinate) {
-        const data = payload[0].payload;
-        const { x, y } = coordinate;
-
-        return (
-            <div 
-                className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-80 z-50"
-                style={{
-                    position: 'absolute',
-                    left: '50%',
-                    top: y,
-                    transform: 'translateX(-50%) translateY(-100%)',
-                    pointerEvents: 'none',
-                }}
-            >
-                <div className="bg-blue-600 p-2 px-3 text-white font-bold">{data.name}</div>
-                <div className="p-3 flex justify-between items-center text-center border-b border-slate-700 text-xs">
-                    <div className="flex-1 text-left px-2">
-                        <span className="font-semibold text-slate-400 uppercase">Ganancia Total:</span>
-                        <p className="font-bold text-lg text-lime-400">{formatCurrency(data.Ganancia)}</p>
-                    </div>
-                    <div className="w-px h-8 bg-slate-700"></div>
-                    <div className="flex-1 text-left px-2">
-                        <span className="font-semibold text-slate-400 uppercase">Cant. Vendidas:</span>
-                        <p className="font-bold text-lg text-lime-400">{formatUnits(data.totalSold)}</p>
-                    </div>
-                </div>
-                <div className="p-3 h-64">
-                    <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={data.monthlyProfitData} margin={{ top: 20, right: 10, left: 0, bottom: 5 }}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.2)" vertical={false} />
-                            <XAxis
-                                dataKey="month"
-                                tick={{ fontSize: 10, fill: '#FFFFFF' }}
-                                axisLine={false}
-                                tickLine={false}
-                                tickFormatter={(value) => value.charAt(0).toUpperCase() + value.slice(1)}
-                            />
-                            <YAxis hide />
-                            <Tooltip
-                                cursor={{ fill: 'rgba(100, 116, 139, 0.3)' }}
-                                contentStyle={{
-                                    fontSize: '10px',
-                                    padding: '4px 8px',
-                                    borderRadius: '6px',
-                                    border: '1px solid hsl(var(--border))',
-                                    background: 'hsl(var(--background))'
-                                }}
-                                labelStyle={{ fontWeight: 'bold' }}
-                                formatter={(value: number) => [formatCurrency(value), 'Ganancia']}
-                            />
-                            <Bar dataKey="Ganancia" fill="#86efac" radius={[2, 2, 0, 0]}>
-                                <LabelList
-                                    dataKey="Ganancia"
-                                    position="top"
-                                    offset={4}
-                                    className="fill-white font-semibold"
-                                    fontSize={14}
-                                    formatter={(value: number) => value > 0 ? formatCurrency(value) : ''}
-                                />
-                            </Bar>
-                        </BarChart>
-                    </ResponsiveContainer>
-                </div>
-            </div>
-        );
-    }
-    return null;
-};
-
 
 const dateRanges: { [key: string]: { label: string, range: () => { from: Date, to: Date } } } = {
     'last_7_days': { label: 'Últimos 7 días', range: () => ({ from: subDays(new Date(), 6), to: new Date() }) },
@@ -664,6 +593,13 @@ export default function DashboardProPage() {
     const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
     const isMobile = useIsMobile();
     
+    // State for popover
+    const [popoverData, setPopoverData] = useState<any>(null);
+    const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+    const [popoverPosition, setPopoverPosition] = useState({ top: 0, left: 0 });
+    const popoverRef = React.useRef<HTMLDivElement>(null);
+
+
     const handleGenerateReport = useCallback(async (newPeriod: string, branchId: string) => {
         setPeriod(newPeriod);
         const rangeGenerator = dateRanges[newPeriod];
@@ -729,6 +665,53 @@ export default function DashboardProPage() {
         ? Math.max(0, Math.floor(dataLength / 4) -1)
         : (dataLength > 10 ? Math.floor(dataLength / 10) : 0);
     }, [data, isMobile]);
+
+    const handleBarClick = (event: any) => {
+        if (!event || !event.activePayload || !event.activePayload[0]) {
+            setIsPopoverOpen(false);
+            return;
+        }
+
+        const payload = event.activePayload[0].payload;
+        const dataKey = event.activePayload[0].dataKey;
+        const categoryValue = payload[dataKey];
+
+        const allProducts = data?.charts.rotationAnalysis.products || [];
+        
+        const categoryDetails = data.charts.byCategory.find((c: any) => c.name === dataKey);
+        
+        const popoverContent = {
+            month: payload.name,
+            categories: data.charts.byCategoryByMonth.categories.map((catName: string) => {
+                const categoryData = data.charts.byCategory.find((c: any) => c.name === catName);
+                const productsForCategory = categoryData ? categoryData.products : [];
+                return {
+                    name: catName,
+                    value: payload[catName] || 0,
+                    products: productsForCategory,
+                };
+            }).filter((c:any) => c.value > 0),
+        };
+        
+        setPopoverData(popoverContent);
+        setPopoverPosition({ top: event.chartY, left: event.chartX });
+        setIsPopoverOpen(true);
+    };
+
+    useEffect(() => {
+      function handleClickOutside(event: MouseEvent) {
+        if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
+          setIsPopoverOpen(false);
+        }
+      }
+      if (isPopoverOpen) {
+        document.addEventListener("mousedown", handleClickOutside);
+      }
+      return () => {
+        document.removeEventListener("mousedown", handleClickOutside);
+      };
+    }, [isPopoverOpen]);
+
 
     return (
         <div className="flex flex-col gap-6 p-4 md:p-8">
@@ -855,7 +838,7 @@ export default function DashboardProPage() {
                                             <div className="mt-4">
                                                 {data.charts.byCategoryByMonth?.data && data.charts.byCategoryByMonth.data.length > 0 ? (
                                                 <ResponsiveContainer width="100%" height={300}>
-                                                    <BarChart data={data.charts.byCategoryByMonth.data} margin={{ top: 5, right: 0, left: 0, bottom: 5 }} barGap={4}>
+                                                    <BarChart data={data.charts.byCategoryByMonth.data} margin={{ top: 5, right: 0, left: 0, bottom: 5 }} barGap={4} onClick={handleBarClick}>
                                                         <CartesianGrid strokeDasharray="3 3" />
                                                         <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={monthlyTickInterval}/>
                                                         <YAxis hide={true} />
@@ -883,18 +866,55 @@ export default function DashboardProPage() {
                              <RotationAnalysis analysis={data.charts.rotationAnalysis} isLoading={isLoading} />
                         </Card>
                     </div>
+
+                    {isPopoverOpen && popoverData && (
+                        <div
+                            ref={popoverRef}
+                            className="absolute z-50 w-80 rounded-lg border bg-popover text-popover-foreground shadow-lg"
+                            style={{ top: popoverPosition.top, left: popoverPosition.left + 20 }}
+                        >
+                            <div className="p-4">
+                                <h4 className="font-bold capitalize text-lg mb-2">Ventas de {popoverData.month}</h4>
+                                <Accordion type="single" collapsible className="w-full">
+                                    {popoverData.categories.map((cat: any, index: number) => (
+                                        <AccordionItem key={cat.name} value={`item-${index}`}>
+                                            <AccordionTrigger>
+                                                <div className="flex justify-between w-full pr-4">
+                                                    <span>{cat.name}</span>
+                                                    <span className="font-semibold">{formatCurrency(cat.value)}</span>
+                                                </div>
+                                            </AccordionTrigger>
+                                            <AccordionContent>
+                                                <Table className="text-xs">
+                                                    <TableHeader>
+                                                        <TableRow>
+                                                            <TableHead>Producto</TableHead>
+                                                            <TableHead className="text-right">Venta</TableHead>
+                                                        </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {cat.products.length > 0 ? cat.products.map((p: any) => (
+                                                            <TableRow key={p.name}>
+                                                                <TableCell className="py-1">{truncateText(p.name, 25)}</TableCell>
+                                                                <TableCell className="text-right py-1">{formatCurrency(p.revenue)}</TableCell>
+                                                            </TableRow>
+                                                        )) : (
+                                                            <TableRow>
+                                                                <TableCell colSpan={2} className="text-center py-4">No hay productos este mes.</TableCell>
+                                                            </TableRow>
+                                                        )}
+                                                    </TableBody>
+                                                </Table>
+                                            </AccordionContent>
+                                        </AccordionItem>
+                                    ))}
+                                </Accordion>
+                            </div>
+                        </div>
+                    )}
+
                 </div>
             )}
         </div>
     );
 }
-
-
-  
-
-
-
-
-
-
-
