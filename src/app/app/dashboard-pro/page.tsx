@@ -821,7 +821,7 @@ export default function DashboardProPage() {
                                                     <BarChart data={data.charts.byCategoryByMonth.data}>
                                                         <CartesianGrid strokeDasharray="3 3" />
                                                         <XAxis dataKey="name" />
-                                                        <YAxis hide={isMobile} tickFormatter={(value) => `S/${Number(value) / 1000}k`} />
+                                                        <YAxis hide={isMobile} tickFormatter={(value) => `${Number(value) / 1000}k`} />
                                                         <Tooltip
                                                             formatter={(value:any, name:any) => [formatCurrency(value), name]}
                                                             cursor={{fill: 'rgba(100, 116, 139, 0.1)'}}
