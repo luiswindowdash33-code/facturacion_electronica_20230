@@ -692,6 +692,13 @@ export default function DashboardProPage() {
       return data.charts.byCategory.reduce((acc: number, cat: { value: number }) => acc + cat.value, 0);
     }, [data]);
     
+    const monthlyTickInterval = useMemo(() => {
+      if (!data?.charts?.byCategoryByMonth?.data) return 0;
+      const dataLength = data.charts.byCategoryByMonth.data.length;
+      return isMobile 
+        ? Math.max(0, Math.floor(dataLength / 4) -1)
+        : (dataLength > 10 ? Math.floor(dataLength / 10) : 0);
+    }, [data, isMobile]);
 
     return (
         <div className="flex flex-col gap-6 p-4 md:p-8">
@@ -820,7 +827,7 @@ export default function DashboardProPage() {
                                                     <ResponsiveContainer width="100%" height={300}>
                                                     <BarChart data={data.charts.byCategoryByMonth.data} barCategoryGap="20%">
                                                         <CartesianGrid strokeDasharray="3 3" />
-                                                        <XAxis dataKey="name" tick={{ fontSize: 12 }}/>
+                                                        <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={monthlyTickInterval}/>
                                                         <YAxis hide={true} />
                                                         <Tooltip
                                                             formatter={(value:any, name:any) => [formatCurrency(value), name]}
@@ -852,6 +859,7 @@ export default function DashboardProPage() {
 
 
   
+
 
 
 
