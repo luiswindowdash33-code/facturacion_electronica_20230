@@ -819,10 +819,10 @@ export default function DashboardProPage() {
                                                 </CardHeader>
                                                 <CardContent>
                                                     <ResponsiveContainer width="100%" height={300}>
-                                                    <BarChart data={data.charts.byCategoryByMonth.data} margin={{ top: 5, right: 0, left: -20, bottom: 5 }}>
+                                                    <BarChart data={data.charts.byCategoryByMonth.data} margin={{ top: 5, right: 10, left: -25, bottom: 5 }}>
                                                         <CartesianGrid strokeDasharray="3 3" />
                                                         <XAxis dataKey="name" />
-                                                        <YAxis hide={isMobile} tickFormatter={(value) => `${Number(value) / 1000}k`} tick={{ fontSize: 10 }}/>
+                                                        <YAxis hide={isMobile} tickFormatter={(value) => `${Number(value) / 1000}k`} tick={{ fontSize: 9 }}/>
                                                         <Tooltip
                                                             formatter={(value:any, name:any) => [formatCurrency(value), name]}
                                                             cursor={{fill: 'rgba(100, 116, 139, 0.1)'}}
@@ -854,4 +854,5 @@ export default function DashboardProPage() {
 
 
   
+
 
