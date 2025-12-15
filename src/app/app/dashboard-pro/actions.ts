@@ -123,9 +123,8 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     
     let movementsQuery = supabase
         .from('inventory_movements')
-        .select('related_invoice, costo_unitario_al_momento, quantity, product_id, products(id, code, description, category)')
+        .select('related_invoice, costo_unitario_al_momento, quantity, product_id, products(id, code, description, category), movement_type')
         .or('movement_type.eq.venta,movement_type.eq.devolucion');
-
 
     if (tienda_id) {
         movementsQuery = movementsQuery.eq('tienda_id', tienda_id);
@@ -135,10 +134,6 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     if (movementsError) throw new Error(`Error al obtener movimientos de venta/devolución: ${movementsError.message}`);
     
     let totalCostOfGoodsSold = 0;
-
-    Object.keys(salesByDay).forEach(day => {
-        salesByDay[day].profit = 0; 
-    });
 
     if (allMovements) {
         for (const movement of allMovements) {
@@ -152,17 +147,16 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             if (!invoice) continue;
 
             const day = format(new Date(invoice.fecha_emision), 'yyyy-MM-dd');
+            if (!salesByDay[day]) {
+                 salesByDay[day] = { sales: 0, profit: 0, salesWithIgv: 0 };
+            }
             
             if (movement.movement_type === 'venta') {
                 totalCostOfGoodsSold += lineCost;
-                if (salesByDay[day]) {
-                    salesByDay[day].profit -= lineCost;
-                }
+                salesByDay[day].profit -= lineCost;
             } else if (movement.movement_type === 'devolucion') {
                 totalCostOfGoodsSold -= lineCost;
-                if (salesByDay[day]) {
-                    salesByDay[day].profit += lineCost;
-                }
+                 salesByDay[day].profit += lineCost;
             }
         }
     }
