@@ -812,16 +812,15 @@ export default function DashboardProPage() {
                                         </div>
                                          {data.charts.byCategoryByMonth?.data && data.charts.byCategoryByMonth.data.length > 0 && (
                                             <div className="w-full mt-6">
-                                                <Card>
-                                                <CardHeader>
+                                                <div>
                                                     <CardTitle>Ventas por Categoría (Mensual)</CardTitle>
                                                     <CardDescription>Desglose mensual de ventas por categoría.</CardDescription>
-                                                </CardHeader>
-                                                <CardContent>
+                                                </div>
+                                                <div className="mt-4">
                                                     <ResponsiveContainer width="100%" height={300}>
-                                                    <BarChart data={data.charts.byCategoryByMonth.data} margin={{ top: 5, right: 0, left: 0, bottom: 5 }}>
+                                                    <BarChart data={data.charts.byCategoryByMonth.data} barCategoryGap="20%">
                                                         <CartesianGrid strokeDasharray="3 3" />
-                                                        <XAxis dataKey="name" />
+                                                        <XAxis dataKey="name" tick={{ fontSize: 12 }}/>
                                                         <YAxis hide={true} />
                                                         <Tooltip
                                                             formatter={(value:any, name:any) => [formatCurrency(value), name]}
@@ -832,8 +831,7 @@ export default function DashboardProPage() {
                                                         ))}
                                                     </BarChart>
                                                     </ResponsiveContainer>
-                                                </CardContent>
-                                                </Card>
+                                                </div>
                                             </div>
                                             )}
                                     </div>
@@ -854,6 +852,7 @@ export default function DashboardProPage() {
 
 
   
+
 
 
 
