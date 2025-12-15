@@ -64,7 +64,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     let totalSales = 0;
     let totalSalesWithIgv = 0;
     let totalCostOfGoodsSold = 0;
-    let totalUnitsSold = 0;
+    
 
     const salesByDay: { [key: string]: { sales: number; profit: number; salesWithIgv: number } } = {};
 
@@ -101,15 +101,21 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     
     const totalProducts = productDetails ? new Set(productDetails.map(d => d.codigo_producto)).size : 0;
     
-    if (productDetails) {
-        const salesInvoiceSerials = new Set(validSalesInvoices.map(inv => inv.serie_correlativo));
-        totalUnitsSold = productDetails.reduce((sum, item) => {
-            if (salesInvoiceSerials.has(item.serie_correlativo_factura)) {
-                return sum + (item.cantidad || 0);
-            }
-            return sum;
-        }, 0);
-    }
+    const salesInvoiceSerials = new Set(validSalesInvoices.map(inv => inv.serie_correlativo));
+
+    const totalUnitsSold = productDetails ? productDetails.reduce((sum, item) => {
+        // Sumar unidades de ventas válidas
+        if (salesInvoiceSerials.has(item.serie_correlativo_factura)) {
+            return sum + (item.cantidad || 0);
+        }
+        // Restar unidades de notas de crédito que NO son de anulación
+        const relatedNC = creditNotes.find(nc => nc.serie_correlativo === item.serie_correlativo_factura);
+        if (relatedNC && !annulledInvoiceSerials.has(relatedNC.doc_afectado!)) {
+            return sum - (item.cantidad || 0);
+        }
+        return sum;
+    }, 0) : 0;
+
     
     const productCodes = productDetails?.map(d => d.codigo_producto) || [];
     const { data: relatedProducts, error: relatedProductsError } = await supabase
@@ -119,18 +125,24 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
     const relatedProductsMap = new Map(relatedProducts?.map(p => [p.code, p]));
     
-    const salesInvoiceSerials = validSalesInvoices.map(inv => inv.serie_correlativo);
-
-    const { data: saleMovements, error: movementsError } = await supabase
+    
+    let saleMovementsQuery = supabase
         .from('inventory_movements')
         .select('related_invoice, costo_unitario_al_momento, quantity, product_id, products(id, code, description, category)')
-        .in('related_invoice', salesInvoiceSerials)
         .eq('movement_type', 'venta');
+
+    if (tienda_id) {
+        saleMovementsQuery = saleMovementsQuery.eq('tienda_id', tienda_id);
+    }
+        
+    const { data: saleMovements, error: movementsError } = await saleMovementsQuery;
     if (movementsError) throw new Error(`Error al obtener movimientos de venta: ${movementsError.message}`);
     
     // 2. Calcular costos y ganancia
     if (saleMovements) {
         for (const movement of saleMovements) {
+             if (annulledInvoiceSerials.has(movement.related_invoice!)) continue;
+
             const costWithIgv = movement.costo_unitario_al_momento || 0;
             const costWithoutIgv = costWithIgv / 1.18; // **CORRECCIÓN CLAVE**
             const costOfGoods = costWithoutIgv * Math.abs(movement.quantity || 0);
@@ -217,7 +229,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
                     costOfGoods = costWithoutIgv * quantitySold;
                 }
             } else {
-                 const relatedMovement = saleMovements.find(m => m.related_invoice === invoice.serie_correlativo && m.products?.code === detail.codigo_producto);
+                 const relatedMovement = saleMovements?.find(m => m.related_invoice === invoice.serie_correlativo && m.products?.code === detail.codigo_producto);
                  if (relatedMovement && relatedMovement.costo_unitario_al_momento != null) {
                     const costWithIgv = relatedMovement.costo_unitario_al_momento || 0;
                     const costWithoutIgv = costWithIgv / 1.18; // **CORRECCIÓN CLAVE**
