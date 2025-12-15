@@ -371,33 +371,33 @@ const CategoryTooltip = ({ active, payload }: any) => {
     
     return (
       <div 
-        className="overflow-hidden rounded-lg border bg-background shadow-lg max-w-sm z-50"
+        className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-80 z-50 text-white"
         style={{
           transform: 'translateX(20px) translateY(-220px)',
           pointerEvents: 'none',
         }}
       >
-        <div className="p-2 text-center font-bold text-xs border-b">
+        <div className="p-2 text-center font-bold text-base border-b border-slate-700" style={{ backgroundColor: payload[0].color || '#334155' }}>
           {data.name}
         </div>
-        <div className="p-2 space-y-2">
-            <div className="flex justify-between font-bold text-base">
-                <span>Venta Total:</span>
+        <div className="p-3 space-y-2">
+            <div className="flex justify-between font-bold text-lg">
+                <span className="text-slate-400">Venta Total:</span>
                 <span>{formatCurrency(totalCategoryValue)}</span>
             </div>
             
             <ScrollArea className="h-40">
               <Table className="text-xs">
                 <TableHeader>
-                    <TableRow>
-                        <TableHead className="h-auto p-1">Producto</TableHead>
-                        <TableHead className="h-auto p-1 text-center">Cant.</TableHead>
-                        <TableHead className="h-auto p-1 text-right">Venta</TableHead>
+                    <TableRow className="border-slate-700 hover:bg-slate-800">
+                        <TableHead className="h-auto p-1 text-white">Producto</TableHead>
+                        <TableHead className="h-auto p-1 text-center text-white">Cant.</TableHead>
+                        <TableHead className="h-auto p-1 text-right text-white">Venta</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                   {data.products.map((product: any, index: number) => (
-                    <TableRow key={index}>
+                    <TableRow key={index} className="border-slate-800 hover:bg-slate-800">
                         <TableCell className="p-1">{truncateText(product.name, 25)}</TableCell>
                         <TableCell className="p-1 text-center">{product.quantity}</TableCell>
                         <TableCell className="p-1 text-right font-medium">{formatCurrency(product.revenue)}</TableCell>
@@ -817,15 +817,15 @@ export default function DashboardProPage() {
                                                 </CardContent>
                                             </Card>
                                         </div>
-                                         {data.charts.byCategoryByMonth?.data && data.charts.byCategoryByMonth.data.length > 0 && (
-                                            <div className="w-full mt-6">
-                                                <div>
-                                                    <CardTitle>Ventas por Categoría (Mensual)</CardTitle>
-                                                    <CardDescription>Desglose mensual de ventas por categoría.</CardDescription>
-                                                </div>
-                                                <div className="mt-4">
-                                                    <ResponsiveContainer width="100%" height={300}>
-                                                    <BarChart data={data.charts.byCategoryByMonth.data} barCategoryGap="20%">
+                                         <div className="w-full mt-6">
+                                            <div>
+                                                <CardTitle>Ventas por Categoría (Mensual)</CardTitle>
+                                                <CardDescription>Desglose mensual de ventas por categoría.</CardDescription>
+                                            </div>
+                                            <div className="mt-4">
+                                                {data.charts.byCategoryByMonth?.data && data.charts.byCategoryByMonth.data.length > 0 ? (
+                                                <ResponsiveContainer width="100%" height={300}>
+                                                    <BarChart data={data.charts.byCategoryByMonth.data} margin={{ top: 5, right: 0, left: 0, bottom: 5 }}>
                                                         <CartesianGrid strokeDasharray="3 3" />
                                                         <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={monthlyTickInterval}/>
                                                         <YAxis hide={true} />
@@ -837,10 +837,12 @@ export default function DashboardProPage() {
                                                             <Bar key={cat} dataKey={cat} stackId="a" fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} />
                                                         ))}
                                                     </BarChart>
-                                                    </ResponsiveContainer>
-                                                </div>
+                                                </ResponsiveContainer>
+                                                ) : (
+                                                    <div className="h-[300px] flex items-center justify-center text-center text-muted-foreground">No hay datos mensuales por categoría</div>
+                                                )}
                                             </div>
-                                            )}
+                                        </div>
                                     </div>
                                 ) : (
                                     <div className="h-[350px] flex items-center justify-center text-center text-muted-foreground">No hay datos de categorías</div>
@@ -859,6 +861,7 @@ export default function DashboardProPage() {
 
 
   
+
 
 
 
