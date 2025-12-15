@@ -735,9 +735,10 @@ export default function DashboardProPage() {
             )}
             {data && (
                 <div className="space-y-6">
-                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
                         <KpiCard title="Ventas Netas (sin IGV)" value={data.kpis.totalSales} icon={DollarSign} formatFn={formatCurrency} comparisonValue={data.kpis.totalSales_comparison} iconColor="text-violet-600" />
                         <KpiCard title="Ganancia Bruta" value={data.kpis.grossProfit} icon={TrendingUp} formatFn={formatCurrency} comparisonValue={data.kpis.grossProfit_comparison} iconColor="text-green-600" />
+                        <KpiCard title="Costo Bruto de Ventas" value={data.kpis.totalCostOfGoodsSold} icon={Coins} formatFn={formatCurrency} iconColor="text-red-500" />
                         <KpiCard title="Ventas Totales (con IGV)" value={data.kpis.totalSalesWithIgv} icon={DollarSign} formatFn={formatCurrency} comparisonValue={data.kpis.totalSalesWithIgv_comparison} iconColor="text-blue-600" />
                         <KpiCard title="Productos Vendidos" value={data.kpis.totalUnitsSold} icon={ShoppingCart} formatFn={formatUnits} comparisonValue={data.kpis.totalUnitsSold_comparison} iconColor="text-orange-500" />
                     </div>

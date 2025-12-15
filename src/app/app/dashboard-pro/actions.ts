@@ -22,7 +22,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             const prefix = branch.serie_prefijo;
             invoicesQuery = invoicesQuery.or(`serie_correlativo.ilike.F${prefix}%,serie_correlativo.ilike.B${prefix}%,serie_correlativo.ilike.FF${prefix}%,serie_correlativo.ilike.BB${prefix}%`);
         } else {
-             return { products: [], kpis: { totalSales: 0, totalSalesWithIgv: 0, grossProfit: 0, profitMargin: 0, totalProducts: 0, totalClients: 0, totalTransactions: 0, totalUnitsSold: 0 }, salesByDay: {}, salesByCategory: [], salesByCategoryByMonth: [] };
+             return { products: [], kpis: { totalSales: 0, totalSalesWithIgv: 0, grossProfit: 0, profitMargin: 0, totalProducts: 0, totalClients: 0, totalTransactions: 0, totalUnitsSold: 0, totalCostOfGoodsSold: 0 }, salesByDay: {}, salesByCategory: [], salesByCategoryByMonth: [] };
         }
     }
     
@@ -30,7 +30,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     if (invoicesError) throw new Error(`Error al obtener comprobantes: ${invoicesError.message}`);
 
     if (!allInvoices || allInvoices.length === 0) {
-        return { products: [], kpis: { totalSales: 0, totalSalesWithIgv: 0, grossProfit: 0, profitMargin: 0, totalProducts: 0, totalClients: 0, totalTransactions: 0, totalUnitsSold: 0 }, salesByDay: {}, salesByCategory: [], salesByCategoryByMonth: [] };
+        return { products: [], kpis: { totalSales: 0, totalSalesWithIgv: 0, grossProfit: 0, profitMargin: 0, totalProducts: 0, totalClients: 0, totalTransactions: 0, totalUnitsSold: 0, totalCostOfGoodsSold: 0 }, salesByDay: {}, salesByCategory: [], salesByCategoryByMonth: [] };
     }
     
     const allInvoiceSerials = allInvoices.map(inv => inv.serie_correlativo);
@@ -246,7 +246,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
     return {
         products: processedProducts,
-        kpis: { totalSales, totalSalesWithIgv, grossProfit, profitMargin, totalProducts, totalClients, totalTransactions, totalUnitsSold },
+        kpis: { totalSales, totalSalesWithIgv, grossProfit, profitMargin, totalProducts, totalClients, totalTransactions, totalUnitsSold, totalCostOfGoodsSold },
         salesByDay,
         salesByCategory: processedCategories,
         salesByCategoryByMonth,
@@ -286,6 +286,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
             totalProducts: currentPeriodData.kpis.totalProducts,
             totalClients: currentPeriodData.kpis.totalClients,
             totalUnitsSold: currentPeriodData.kpis.totalUnitsSold,
+            totalCostOfGoodsSold: currentPeriodData.kpis.totalCostOfGoodsSold,
             totalSales_comparison: calculateComparison(currentPeriodData.kpis.totalSales, previousPeriodData.kpis.totalSales),
             totalSalesWithIgv_comparison: calculateComparison(currentPeriodData.kpis.totalSalesWithIgv, previousPeriodData.kpis.totalSalesWithIgv),
             grossProfit_comparison: calculateComparison(currentPeriodData.kpis.grossProfit, previousPeriodData.kpis.grossProfit),
