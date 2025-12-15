@@ -46,8 +46,11 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         const annulmentCreditNoteSerials = new Set(annulmentPayments.map(p => p.serie_correlativo_factura));
         
         allInvoices.forEach(inv => {
+            // Una NC es de anulación si su pago es "Anulacion".
+            // El doc afectado por esa NC también se considera anulado.
             if (inv.doc_afectado && annulmentCreditNoteSerials.has(inv.serie_correlativo)) {
                 annulledInvoiceSerials.add(inv.doc_afectado);
+                annulledInvoiceSerials.add(inv.serie_correlativo); // También añadimos la NC
             }
         });
     }
@@ -77,7 +80,8 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     }
 
     for (const nc of creditNotes) {
-        if (!annulledInvoiceSerials.has(nc.doc_afectado!)) {
+        // Solo procesamos NCs que NO son de anulación.
+        if (!annulledInvoiceSerials.has(nc.serie_correlativo)) {
             const day = format(new Date(nc.fecha_emision), 'yyyy-MM-dd');
             if (salesByDay[day]) {
                 salesByDay[day].sales += nc.subtotal || 0; 
@@ -101,11 +105,13 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const salesInvoiceSerials = new Set(validSalesInvoices.map(inv => inv.serie_correlativo));
 
     const totalUnitsSold = productDetails ? productDetails.reduce((sum, item) => {
+        if (annulledInvoiceSerials.has(item.serie_correlativo_factura)) return sum;
+
         if (salesInvoiceSerials.has(item.serie_correlativo_factura)) {
             return sum + (item.cantidad || 0);
         }
         const relatedNC = creditNotes.find(nc => nc.serie_correlativo === item.serie_correlativo_factura);
-        if (relatedNC && !annulledInvoiceSerials.has(relatedNC.doc_afectado!)) {
+        if (relatedNC && !annulledInvoiceSerials.has(relatedNC.serie_correlativo)) {
             return sum - (item.cantidad || 0);
         }
         return sum;
@@ -123,7 +129,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     
     let movementsQuery = supabase
         .from('inventory_movements')
-        .select('related_invoice, costo_unitario_al_momento, quantity, product_id, products(id, code, description, category), movement_type')
+        .select('related_invoice, costo_unitario_al_momento, quantity, product_id, products(id, code, description, category), movement_type, created_at')
         .or('movement_type.eq.venta,movement_type.eq.devolucion');
 
     if (tienda_id) {
@@ -137,16 +143,13 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
     if (allMovements) {
         for (const movement of allMovements) {
-            if (movement.related_invoice && annulledInvoiceSerials.has(movement.related_invoice)) continue;
+            if (!movement.related_invoice || annulledInvoiceSerials.has(movement.related_invoice)) continue;
             
             const costWithIgv = movement.costo_unitario_al_momento || 0;
             const costWithoutIgv = costWithIgv / 1.18;
             const lineCost = costWithoutIgv * Math.abs(movement.quantity || 0);
             
-            const invoice = allInvoices.find(inv => inv.serie_correlativo === movement.related_invoice);
-            if (!invoice) continue;
-
-            const day = format(new Date(invoice.fecha_emision), 'yyyy-MM-dd');
+            const day = format(new Date(movement.created_at), 'yyyy-MM-dd');
             if (!salesByDay[day]) {
                  salesByDay[day] = { sales: 0, profit: 0, salesWithIgv: 0 };
             }
