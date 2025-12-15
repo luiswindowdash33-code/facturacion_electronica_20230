@@ -319,7 +319,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                           </defs>
                           <Area
                             dataKey="Ventas"
-                            type="natural"
+                            type="monotone"
                             fill="url(#fillVentas)"
                             fillOpacity={0.4}
                             stroke="var(--color-Ventas)"
@@ -331,7 +331,7 @@ function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { da
                           />
                           <Area
                             dataKey="Ganancia"
-                            type="natural"
+                            type="monotone"
                             fill="url(#fillGanancia)"
                             fillOpacity={0.4}
                             stroke="var(--color-Ganancia)"
@@ -850,3 +850,6 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+
+  
