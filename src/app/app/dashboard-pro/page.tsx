@@ -666,19 +666,13 @@ export default function DashboardProPage() {
         : (dataLength > 10 ? Math.floor(dataLength / 10) : 0);
     }, [data, isMobile]);
 
-    const handleBarClick = (event: any) => {
+    const handleBarClick = (event: any, mouseEvent: React.MouseEvent<SVGElement>) => {
         if (!event || !event.activePayload || !event.activePayload[0]) {
             setIsPopoverOpen(false);
             return;
         }
 
         const payload = event.activePayload[0].payload;
-        const dataKey = event.activePayload[0].dataKey;
-        const categoryValue = payload[dataKey];
-
-        const allProducts = data?.charts.rotationAnalysis.products || [];
-        
-        const categoryDetails = data.charts.byCategory.find((c: any) => c.name === dataKey);
         
         const popoverContent = {
             month: payload.name,
@@ -694,7 +688,7 @@ export default function DashboardProPage() {
         };
         
         setPopoverData(popoverContent);
-        setPopoverPosition({ top: event.chartY, left: event.chartX });
+        setPopoverPosition({ top: mouseEvent.clientY, left: mouseEvent.clientX });
         setIsPopoverOpen(true);
     };
 
@@ -871,7 +865,7 @@ export default function DashboardProPage() {
                         <div
                             ref={popoverRef}
                             className="absolute z-50 w-80 rounded-lg border bg-popover text-popover-foreground shadow-lg"
-                            style={{ top: popoverPosition.top, left: popoverPosition.left + 20 }}
+                            style={{ top: `${popoverPosition.top}px`, left: `${popoverPosition.left + 20}px` }}
                         >
                             <div className="p-4">
                                 <h4 className="font-bold capitalize text-lg mb-2">Ventas de {popoverData.month}</h4>
@@ -918,3 +912,4 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
