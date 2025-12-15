@@ -35,7 +35,6 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     
     const allInvoiceSerials = allInvoices.map(inv => inv.serie_correlativo);
     
-    // Identificar facturas anuladas
     const { data: payments, error: paymentsError } = await supabase
         .from('DETALLE_PAGOS')
         .select('serie_correlativo_factura, metodo_pago')
@@ -63,12 +62,9 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
     let totalSales = 0;
     let totalSalesWithIgv = 0;
-    let totalCostOfGoodsSold = 0;
     
-
     const salesByDay: { [key: string]: { sales: number; profit: number; salesWithIgv: number } } = {};
 
-    // 1. Calcular totales de ventas y agrupar por día
     for (const invoice of validSalesInvoices) {
         const day = format(new Date(invoice.fecha_emision), 'yyyy-MM-dd');
         if (!salesByDay[day]) {
@@ -79,19 +75,20 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         totalSales += invoice.subtotal || 0;
         totalSalesWithIgv += invoice.total || 0;
     }
-     // Restar notas de crédito que NO son de anulación
+
     for (const nc of creditNotes) {
         if (!annulledInvoiceSerials.has(nc.doc_afectado!)) {
             const day = format(new Date(nc.fecha_emision), 'yyyy-MM-dd');
             if (salesByDay[day]) {
-                salesByDay[day].sales += nc.subtotal || 0; // subtotal es negativo
-                salesByDay[day].salesWithIgv += nc.total || 0; // total es negativo
+                salesByDay[day].sales += nc.subtotal || 0; 
+                salesByDay[day].salesWithIgv += nc.total || 0; 
+            } else {
+                 salesByDay[day] = { sales: nc.subtotal || 0, profit: 0, salesWithIgv: nc.total || 0 };
             }
             totalSales += nc.subtotal || 0;
             totalSalesWithIgv += nc.total || 0;
         }
     }
-
 
     const { data: productDetails, error: detailsError } = await supabase
         .from('DETALLE_PRODUCTOS')
@@ -104,11 +101,9 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const salesInvoiceSerials = new Set(validSalesInvoices.map(inv => inv.serie_correlativo));
 
     const totalUnitsSold = productDetails ? productDetails.reduce((sum, item) => {
-        // Sumar unidades de ventas válidas
         if (salesInvoiceSerials.has(item.serie_correlativo_factura)) {
             return sum + (item.cantidad || 0);
         }
-        // Restar unidades de notas de crédito que NO son de anulación
         const relatedNC = creditNotes.find(nc => nc.serie_correlativo === item.serie_correlativo_factura);
         if (relatedNC && !annulledInvoiceSerials.has(relatedNC.doc_afectado!)) {
             return sum - (item.cantidad || 0);
@@ -126,56 +121,58 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const relatedProductsMap = new Map(relatedProducts?.map(p => [p.code, p]));
     
     
-    let saleMovementsQuery = supabase
+    let movementsQuery = supabase
         .from('inventory_movements')
         .select('related_invoice, costo_unitario_al_momento, quantity, product_id, products(id, code, description, category)')
-        .eq('movement_type', 'venta');
+        .or('movement_type.eq.venta,movement_type.eq.devolucion');
+
 
     if (tienda_id) {
-        saleMovementsQuery = saleMovementsQuery.eq('tienda_id', tienda_id);
+        movementsQuery = movementsQuery.eq('tienda_id', tienda_id);
     }
         
-    const { data: saleMovements, error: movementsError } = await saleMovementsQuery;
-    if (movementsError) throw new Error(`Error al obtener movimientos de venta: ${movementsError.message}`);
+    const { data: allMovements, error: movementsError } = await movementsQuery;
+    if (movementsError) throw new Error(`Error al obtener movimientos de venta/devolución: ${movementsError.message}`);
     
-    // 2. Calcular costos y ganancia
-    if (saleMovements) {
-        for (const movement of saleMovements) {
-             if (annulledInvoiceSerials.has(movement.related_invoice!)) continue;
+    let totalCostOfGoodsSold = 0;
 
-            const costWithIgv = movement.costo_unitario_al_momento || 0;
-            const costWithoutIgv = costWithIgv / 1.18; // **CORRECCIÓN CLAVE**
-            const costOfGoods = costWithoutIgv * Math.abs(movement.quantity || 0);
-            totalCostOfGoodsSold += costOfGoods;
-        }
-    }
-    
-    const grossProfit = totalSales - totalCostOfGoodsSold;
-    
-    // Recalcular profit diario correctamente
     Object.keys(salesByDay).forEach(day => {
-        salesByDay[day].profit = 0; // Reset
+        salesByDay[day].profit = 0; 
     });
-    
-    if (saleMovements) {
-        for (const movement of saleMovements) {
-            const invoice = validSalesInvoices.find(inv => inv.serie_correlativo === movement.related_invoice);
-            if (invoice) {
-                 const day = format(new Date(invoice.fecha_emision), 'yyyy-MM-dd');
-                 const itemDetail = productDetails?.find(d => d.serie_correlativo_factura === invoice.serie_correlativo && d.codigo_producto === movement.products?.code);
-                 
-                 if (itemDetail && salesByDay[day]) {
-                     const lineRevenue = itemDetail.total_linea || 0; // total_linea ya viene sin IGV (subtotal)
-                     const costWithIgv = movement.costo_unitario_al_momento || 0;
-                     const costWithoutIgv = costWithIgv / 1.18; // **CORRECCIÓN CLAVE**
-                     const lineCost = costWithoutIgv * Math.abs(movement.quantity || 0);
-                     salesByDay[day].profit += (lineRevenue - lineCost);
-                 }
+
+    if (allMovements) {
+        for (const movement of allMovements) {
+            if (movement.related_invoice && annulledInvoiceSerials.has(movement.related_invoice)) continue;
+            
+            const costWithIgv = movement.costo_unitario_al_momento || 0;
+            const costWithoutIgv = costWithIgv / 1.18;
+            const lineCost = costWithoutIgv * Math.abs(movement.quantity || 0);
+            
+            const invoice = allInvoices.find(inv => inv.serie_correlativo === movement.related_invoice);
+            if (!invoice) continue;
+
+            const day = format(new Date(invoice.fecha_emision), 'yyyy-MM-dd');
+            
+            if (movement.movement_type === 'venta') {
+                totalCostOfGoodsSold += lineCost;
+                if (salesByDay[day]) {
+                    salesByDay[day].profit -= lineCost;
+                }
+            } else if (movement.movement_type === 'devolucion') {
+                totalCostOfGoodsSold -= lineCost;
+                if (salesByDay[day]) {
+                    salesByDay[day].profit += lineCost;
+                }
             }
         }
     }
+    
+    Object.keys(salesByDay).forEach(day => {
+        salesByDay[day].profit += salesByDay[day].sales;
+    });
 
-
+    const grossProfit = totalSales - totalCostOfGoodsSold;
+    
     const salesByCategory: { [key: string]: { total: number; products: { name: string; quantity: number; revenue: number }[] } } = {};
     const salesByCategoryByMonth: { [month: string]: { [category: string]: number } } = {};
     
@@ -215,26 +212,11 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             }
             
             let costOfGoods = 0;
-            if (isCreditNote) {
-                const { data: ncMovements, error: ncError } = await supabase
-                    .from('inventory_movements')
-                    .select('costo_unitario_al_momento')
-                    .eq('related_invoice', invoice.serie_correlativo)
-                    .eq('product_id', relatedProductsMap.get(detail.codigo_producto)?.id)
-                    .eq('movement_type', 'devolucion').single();
-
-                if (!ncError && ncMovements) {
-                    const costWithIgv = ncMovements.costo_unitario_al_momento || 0;
-                    const costWithoutIgv = costWithIgv / 1.18; // **CORRECCIÓN CLAVE**
-                    costOfGoods = costWithoutIgv * quantitySold;
-                }
-            } else {
-                 const relatedMovement = saleMovements?.find(m => m.related_invoice === invoice.serie_correlativo && m.products?.code === detail.codigo_producto);
-                 if (relatedMovement && relatedMovement.costo_unitario_al_momento != null) {
-                    const costWithIgv = relatedMovement.costo_unitario_al_momento || 0;
-                    const costWithoutIgv = costWithIgv / 1.18; // **CORRECCIÓN CLAVE**
-                    costOfGoods = costWithoutIgv * quantitySold;
-                 }
+            const relatedMovement = allMovements?.find(m => m.related_invoice === invoice.serie_correlativo && m.products?.code === detail.codigo_producto);
+            if (relatedMovement && relatedMovement.costo_unitario_al_momento != null) {
+                const costWithIgv = relatedMovement.costo_unitario_al_momento || 0;
+                const costWithoutIgv = costWithIgv / 1.18;
+                costOfGoods = costWithoutIgv * quantitySold;
             }
             
             const analysisKey = detail.codigo_producto || `desc-${detail.descripcion_producto}`;
