@@ -846,7 +846,7 @@ export default function DashboardProPage() {
                                                         <CartesianGrid strokeDasharray="3 3" />
                                                         <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={monthlyTickInterval}/>
                                                         <YAxis hide={true} />
-                                                        <Tooltip content={<></>} cursor={{ fill: 'transparent' }} />
+                                                        <Tooltip active={false} cursor={false}/>
                                                         {data.charts.byCategoryByMonth.categories.map((cat: string, index: number) => (
                                                             <Bar key={cat} dataKey={cat} stackId="a" fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} onClick={(payload, event) => handleBarClick(event, { payload })} />
                                                         ))}
@@ -922,3 +922,4 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
