@@ -590,7 +590,6 @@ export default function DashboardProPage() {
     // State for popover
     const [popoverData, setPopoverData] = useState<any>(null);
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
-    const [popoverPosition, setPopoverPosition] = useState({ top: 0, left: 0 });
     const dashboardRef = React.useRef<HTMLDivElement>(null);
 
 
@@ -660,18 +659,19 @@ export default function DashboardProPage() {
         : (dataLength > 10 ? Math.floor(dataLength / 10) : 0);
     }, [data, isMobile]);
 
-    const handleBarClick = (event: any, props: any) => {
-      if (!props || !props.payload || !dashboardRef.current) {
+    const handleBarClick = (barData: any) => {
+      if (!barData || !barData.activePayload || barData.activePayload.length === 0) {
         setIsPopoverOpen(false);
         return;
       }
-    
-      const chartRect = dashboardRef.current.querySelector('.recharts-wrapper')?.getBoundingClientRect();
-      if (!chartRect || !event) return;
 
-      const activeLabel = props.payload.name;
-      
+      const activeLabel = barData.activeLabel;
       const monthData = data.charts.byCategoryByMonth.data.find((d: any) => d.name === activeLabel);
+
+      if (!monthData) {
+        setIsPopoverOpen(false);
+        return;
+      }
 
       const popoverContent = {
         month: activeLabel,
@@ -690,26 +690,12 @@ export default function DashboardProPage() {
       };
       
       setPopoverData(popoverContent);
-      
-      const chartWidth = chartRect.width;
-      const xPosition = event.clientX - chartRect.left;
-
-      const popoverWidth = 320; 
-      let left = event.clientX;
-
-      if (xPosition > chartWidth / 2) {
-        left -= popoverWidth + 10;
-      } else {
-        left += 10;
-      }
-      
-      setPopoverPosition({ top: event.clientY - 20, left });
       setIsPopoverOpen(true);
     };
 
     useEffect(() => {
       function handleClickOutside(event: MouseEvent) {
-        if (isPopoverOpen) {
+        if (isPopoverOpen && dashboardRef.current && !dashboardRef.current.contains(event.target as Node)) {
           setIsPopoverOpen(false);
         }
       }
@@ -842,13 +828,13 @@ export default function DashboardProPage() {
                                             <div className="mt-4">
                                                 {data.charts.byCategoryByMonth?.data && data.charts.byCategoryByMonth.data.length > 0 ? (
                                                 <ResponsiveContainer width="100%" height={300}>
-                                                    <BarChart data={data.charts.byCategoryByMonth.data} margin={{ top: 5, right: 0, left: 0, bottom: 5 }} barGap={4}>
+                                                    <BarChart data={data.charts.byCategoryByMonth.data} margin={{ top: 5, right: 0, left: 0, bottom: 5 }} barGap={4} onClick={handleBarClick}>
                                                         <CartesianGrid strokeDasharray="3 3" />
                                                         <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={monthlyTickInterval}/>
                                                         <YAxis hide={true} />
-                                                        <Tooltip active={false} cursor={false}/>
+                                                        <Tooltip active={false} />
                                                         {data.charts.byCategoryByMonth.categories.map((cat: string, index: number) => (
-                                                            <Bar key={cat} dataKey={cat} stackId="a" fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} onClick={(payload, event) => handleBarClick(event, { payload })} />
+                                                            <Bar key={cat} dataKey={cat} stackId="a" fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} />
                                                         ))}
                                                     </BarChart>
                                                 </ResponsiveContainer>
@@ -871,8 +857,8 @@ export default function DashboardProPage() {
                     {isPopoverOpen && popoverData && (
                         <div
                             className="fixed z-50 w-80 rounded-lg border bg-popover text-popover-foreground shadow-lg animate-in fade-in-0 zoom-in-95"
-                            style={{ top: `${popoverPosition.top}px`, left: `${popoverPosition.left}px` }}
-                            onClick={(e) => e.stopPropagation()} // Evita que el clic dentro del popover lo cierre
+                            style={{ top: `50%`, left: `50%`, transform: 'translate(-50%, -50%)' }}
+                            onClick={(e) => e.stopPropagation()}
                         >
                             <div className="p-4">
                                 <h4 className="font-bold capitalize text-lg mb-2">Ventas de {popoverData.month}</h4>
@@ -923,3 +909,4 @@ export default function DashboardProPage() {
     );
 }
 
+    
