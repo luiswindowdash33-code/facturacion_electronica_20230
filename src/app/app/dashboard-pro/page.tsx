@@ -299,13 +299,7 @@ const CategoryTooltip = ({ active, payload }: any) => {
     const totalCategoryValue = payload[0].value;
     
     return (
-      <div 
-        className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-80 z-50 text-white"
-        style={{
-          transform: 'translateX(20px) translateY(-220px)',
-          pointerEvents: 'none',
-        }}
-      >
+      <div className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-80 z-50 text-white">
         <div className="p-2 text-center font-bold text-base border-b border-slate-700" style={{ backgroundColor: payload[0].color || '#334155' }}>
           {data.name}
         </div>
@@ -666,19 +660,17 @@ export default function DashboardProPage() {
         : (dataLength > 10 ? Math.floor(dataLength / 10) : 0);
     }, [data, isMobile]);
 
-    const handleBarClick = (event: any) => {
-      if (!event || !event.activePayload || !event.activePayload[0] || !dashboardRef.current) {
+    const handleBarClick = (event: any, props: any) => {
+      if (!props || !props.payload || !dashboardRef.current) {
         setIsPopoverOpen(false);
         return;
       }
     
       const chartRect = dashboardRef.current.querySelector('.recharts-wrapper')?.getBoundingClientRect();
-      if (!chartRect) return;
+      if (!chartRect || !event) return;
 
-      const payload = event.activePayload[0].payload;
-      const activeLabel = event.activeLabel;
+      const activeLabel = props.payload.name;
       
-      // Encontrar la venta total para este mes específico
       const monthData = data.charts.byCategoryByMonth.data.find((d: any) => d.name === activeLabel);
 
       const popoverContent = {
@@ -700,25 +692,18 @@ export default function DashboardProPage() {
       setPopoverData(popoverContent);
       
       const chartWidth = chartRect.width;
-      const xPosition = event.activeCoordinate.x;
+      const xPosition = event.clientX - chartRect.left;
 
-      const popoverWidth = 320; // Ancho del popover en px
-      let left = chartRect.left + xPosition;
+      const popoverWidth = 320; 
+      let left = event.clientX;
 
-      // Posicionamiento inteligente
       if (xPosition > chartWidth / 2) {
-        // Clic en la mitad derecha -> popover a la izquierda
         left -= popoverWidth + 10;
       } else {
-        // Clic en la mitad izquierda -> popover a la derecha
         left += 10;
       }
-
-      setPopoverPosition({ 
-        top: chartRect.top + event.activeCoordinate.y - 150, 
-        left: left,
-      });
-
+      
+      setPopoverPosition({ top: event.clientY - 20, left });
       setIsPopoverOpen(true);
     };
 
@@ -803,10 +788,7 @@ export default function DashboardProPage() {
                                     <div className="flex flex-col items-center w-full">
                                         <ResponsiveContainer width="100%" height={300}>
                                             <PieChart>
-                                                <Tooltip
-                                                    position={{ y: 0 }}
-                                                    content={<CategoryTooltip />}
-                                                />
+                                                <Tooltip content={<CategoryTooltip />} />
                                                 <Pie
                                                     data={data.charts.byCategory}
                                                     dataKey="value"
@@ -860,13 +842,13 @@ export default function DashboardProPage() {
                                             <div className="mt-4">
                                                 {data.charts.byCategoryByMonth?.data && data.charts.byCategoryByMonth.data.length > 0 ? (
                                                 <ResponsiveContainer width="100%" height={300}>
-                                                    <BarChart data={data.charts.byCategoryByMonth.data} margin={{ top: 5, right: 0, left: 0, bottom: 5 }} barGap={4} onClick={handleBarClick}>
+                                                    <BarChart data={data.charts.byCategoryByMonth.data} margin={{ top: 5, right: 0, left: 0, bottom: 5 }} barGap={4}>
                                                         <CartesianGrid strokeDasharray="3 3" />
                                                         <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={monthlyTickInterval}/>
                                                         <YAxis hide={true} />
-                                                        <Tooltip cursor={false} content={<React.Fragment />} />
+                                                        <Tooltip content={<></>} cursor={{ fill: 'transparent' }} />
                                                         {data.charts.byCategoryByMonth.categories.map((cat: string, index: number) => (
-                                                            <Bar key={cat} dataKey={cat} stackId="a" fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} />
+                                                            <Bar key={cat} dataKey={cat} stackId="a" fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} onClick={(payload, event) => handleBarClick(event, { payload })} />
                                                         ))}
                                                     </BarChart>
                                                 </ResponsiveContainer>
@@ -940,4 +922,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
