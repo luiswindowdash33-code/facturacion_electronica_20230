@@ -589,8 +589,9 @@ export default function DashboardProPage() {
     
     // State for popover
     const [popoverData, setPopoverData] = useState<any>(null);
-    const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+    const [popoverPosition, setPopoverPosition] = useState<{ x: number, y: number } | null>(null);
     const popoverRef = React.useRef<HTMLDivElement>(null);
+    const chartContainerRef = React.useRef<HTMLDivElement>(null);
 
 
     const handleGenerateReport = useCallback(async (newPeriod: string, branchId: string) => {
@@ -659,48 +660,69 @@ export default function DashboardProPage() {
         : (dataLength > 10 ? Math.floor(dataLength / 10) : 0);
     }, [data, isMobile]);
 
-    const handleBarClick = (barData: any) => {
-      if (!barData || !barData.activeLabel) {
-        setIsPopoverOpen(false);
-        return;
-      }
-      
-      const activeLabel = barData.activeLabel;
-      const monthData = data.charts.byCategoryByMonth.data.find((d: any) => d.name === activeLabel);
+    const handleBarClick = (barData: any, event: React.MouseEvent<SVGElement>) => {
+        if (!barData || !barData.activeLabel) {
+            setPopoverPosition(null);
+            return;
+        }
 
-      if (!monthData) {
-        setIsPopoverOpen(false);
-        return;
-      }
+        const chartContainer = chartContainerRef.current;
+        if (!chartContainer) return;
 
-      const popoverContent = {
-        month: activeLabel,
-        categories: data.charts.byCategoryByMonth.categories
-          .map((catName: string, index: number) => ({
-            name: catName,
-            value: monthData[catName] || 0,
-            color: CATEGORY_COLORS[index % CATEGORY_COLORS.length],
-            products: (data.charts.byCategory.find((c:any) => c.name === catName)?.products || [])
-          }))
-          .filter((c: any) => c.value > 0)
-          .sort((a:any, b:any) => b.value - a.value),
-      };
-      
-      setPopoverData(popoverContent);
-      setIsPopoverOpen(true);
+        const containerRect = chartContainer.getBoundingClientRect();
+        const activeLabel = barData.activeLabel;
+        const monthData = data.charts.byCategoryByMonth.data.find((d: any) => d.name === activeLabel);
+
+        if (!monthData) {
+            setPopoverPosition(null);
+            return;
+        }
+
+        const popoverContent = {
+            month: activeLabel,
+            categories: data.charts.byCategoryByMonth.categories
+                .map((catName: string, index: number) => ({
+                    name: catName,
+                    value: monthData[catName] || 0,
+                    color: CATEGORY_COLORS[index % CATEGORY_COLORS.length],
+                    products: (data.charts.byCategory.find((c:any) => c.name === catName)?.products || [])
+                }))
+                .filter((c: any) => c.value > 0)
+                .sort((a:any, b:any) => b.value - a.value),
+        };
+        
+        setPopoverData(popoverContent);
+
+        // Position Logic
+        const popoverWidth = 288; // approx 18rem
+        const midPoint = containerRect.left + containerRect.width / 2;
+        let x = event.clientX;
+
+        if (event.clientX < midPoint) {
+            // Click is on the left half, show popover to the right
+            x = event.clientX + 15;
+        } else {
+            // Click is on the right half, show popover to the left
+            x = event.clientX - popoverWidth - 15;
+        }
+        
+        // Ensure popover doesn't go off-screen
+        x = Math.max(containerRect.left, Math.min(x, containerRect.right - popoverWidth));
+        
+        setPopoverPosition({ x: x, y: event.clientY });
     };
 
     useEffect(() => {
       function handleClickOutside(event: MouseEvent) {
-        if (isPopoverOpen && popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
-          setIsPopoverOpen(false);
+        if (popoverPosition && popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
+          setPopoverPosition(null);
         }
       }
       document.addEventListener("mousedown", handleClickOutside);
       return () => {
         document.removeEventListener("mousedown", handleClickOutside);
       };
-    }, [isPopoverOpen]);
+    }, [popoverPosition]);
 
 
     return (
@@ -817,7 +839,7 @@ export default function DashboardProPage() {
                                                 </CardContent>
                                             </Card>
                                         </div>
-                                         <div className="w-full mt-6">
+                                         <div className="w-full mt-6" ref={chartContainerRef}>
                                             <div>
                                                 <CardTitle>Ventas por Categoría (Mensual)</CardTitle>
                                                 <CardDescription>Desglose mensual de ventas por categoría.</CardDescription>
@@ -839,14 +861,13 @@ export default function DashboardProPage() {
                                                     <div className="h-[300px] flex items-center justify-center text-center text-muted-foreground">No hay datos mensuales por categoría</div>
                                                 )}
                                                 
-                                                {isPopoverOpen && popoverData && (
+                                                {popoverPosition && popoverData && (
                                                     <div
                                                         ref={popoverRef}
-                                                        className="absolute z-50 w-[90vw] max-w-sm rounded-lg border bg-popover text-popover-foreground shadow-lg animate-in fade-in-0 zoom-in-95"
+                                                        className="fixed z-50 w-[90vw] max-w-[280px] rounded-lg border bg-popover text-popover-foreground shadow-lg animate-in fade-in-0 zoom-in-95"
                                                         style={{
-                                                            top: '50%',
-                                                            left: '50%',
-                                                            transform: 'translate(-50%, -50%)',
+                                                            top: `${popoverPosition.y}px`,
+                                                            left: `${popoverPosition.x}px`,
                                                         }}
                                                         onClick={(e) => e.stopPropagation()}
                                                     >
@@ -855,7 +876,7 @@ export default function DashboardProPage() {
                                                                 variant="ghost"
                                                                 size="icon"
                                                                 className="absolute top-2 right-2 h-6 w-6"
-                                                                onClick={() => setIsPopoverOpen(false)}
+                                                                onClick={() => setPopoverPosition(null)}
                                                             >
                                                                 <X className="h-4 w-4" />
                                                             </Button>
@@ -918,5 +939,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
-    
