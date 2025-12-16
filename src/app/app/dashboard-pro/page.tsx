@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse, Store, ShoppingCart, Target, AlertCircle, ThumbsUp, CheckCircle, ChevronDown, Rocket, Turtle, Banknote, Users } from "lucide-react";
+import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse, Store, ShoppingCart, Target, AlertCircle, ThumbsUp, CheckCircle, ChevronDown, Rocket, Turtle, Banknote, Users, X } from "lucide-react";
 import { format, subDays, startOfYear, endOfYear, getYear, parseISO } from "date-fns";
 import { es } from 'date-fns/locale';
 import { Area, AreaChart, Bar, BarChart, Line, LineChart, Tooltip, XAxis, YAxis, ResponsiveContainer, CartesianGrid, Legend, LabelList, Pie, PieChart, Cell } from 'recharts';
@@ -590,7 +590,7 @@ export default function DashboardProPage() {
     // State for popover
     const [popoverData, setPopoverData] = useState<any>(null);
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
-    const dashboardRef = React.useRef<HTMLDivElement>(null);
+    const popoverRef = React.useRef<HTMLDivElement>(null);
 
 
     const handleGenerateReport = useCallback(async (newPeriod: string, branchId: string) => {
@@ -660,11 +660,11 @@ export default function DashboardProPage() {
     }, [data, isMobile]);
 
     const handleBarClick = (barData: any) => {
-      if (!barData || !barData.activePayload || barData.activePayload.length === 0) {
+      if (!barData || !barData.activeLabel) {
         setIsPopoverOpen(false);
         return;
       }
-
+      
       const activeLabel = barData.activeLabel;
       const monthData = data.charts.byCategoryByMonth.data.find((d: any) => d.name === activeLabel);
 
@@ -676,17 +676,14 @@ export default function DashboardProPage() {
       const popoverContent = {
         month: activeLabel,
         categories: data.charts.byCategoryByMonth.categories
-          .map((catName: string, index: number) => {
-            const categoryData = data.charts.byCategory.find((c: any) => c.name === catName);
-            const productsForCategory = categoryData ? categoryData.products : [];
-            return {
-              name: catName,
-              value: monthData ? monthData[catName] : 0,
-              products: productsForCategory,
-              color: CATEGORY_COLORS[index % CATEGORY_COLORS.length],
-            };
-          })
-          .filter((c: any) => c.value > 0),
+          .map((catName: string, index: number) => ({
+            name: catName,
+            value: monthData[catName] || 0,
+            color: CATEGORY_COLORS[index % CATEGORY_COLORS.length],
+            products: (data.charts.byCategory.find((c:any) => c.name === catName)?.products || [])
+          }))
+          .filter((c: any) => c.value > 0)
+          .sort((a:any, b:any) => b.value - a.value),
       };
       
       setPopoverData(popoverContent);
@@ -695,7 +692,7 @@ export default function DashboardProPage() {
 
     useEffect(() => {
       function handleClickOutside(event: MouseEvent) {
-        if (isPopoverOpen && dashboardRef.current && !dashboardRef.current.contains(event.target as Node)) {
+        if (isPopoverOpen && popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
           setIsPopoverOpen(false);
         }
       }
@@ -707,7 +704,7 @@ export default function DashboardProPage() {
 
 
     return (
-        <div ref={dashboardRef} className="relative flex flex-col gap-6 p-4 md:p-8">
+        <div className="relative flex flex-col gap-6 p-4 md:p-8">
             <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-3xl font-bold tracking-tight">Dashboard de Negocio</h1>
@@ -825,7 +822,7 @@ export default function DashboardProPage() {
                                                 <CardTitle>Ventas por Categoría (Mensual)</CardTitle>
                                                 <CardDescription>Desglose mensual de ventas por categoría.</CardDescription>
                                             </div>
-                                            <div className="mt-4">
+                                            <div className="mt-4 relative">
                                                 {data.charts.byCategoryByMonth?.data && data.charts.byCategoryByMonth.data.length > 0 ? (
                                                 <ResponsiveContainer width="100%" height={300}>
                                                     <BarChart data={data.charts.byCategoryByMonth.data} margin={{ top: 5, right: 0, left: 0, bottom: 5 }} barGap={4} onClick={handleBarClick}>
@@ -841,6 +838,68 @@ export default function DashboardProPage() {
                                                 ) : (
                                                     <div className="h-[300px] flex items-center justify-center text-center text-muted-foreground">No hay datos mensuales por categoría</div>
                                                 )}
+                                                
+                                                {isPopoverOpen && popoverData && (
+                                                    <div
+                                                        ref={popoverRef}
+                                                        className="absolute z-50 w-[90vw] max-w-sm rounded-lg border bg-popover text-popover-foreground shadow-lg animate-in fade-in-0 zoom-in-95"
+                                                        style={{
+                                                            top: '50%',
+                                                            left: '50%',
+                                                            transform: 'translate(-50%, -50%)',
+                                                        }}
+                                                        onClick={(e) => e.stopPropagation()}
+                                                    >
+                                                        <div className="p-4 relative">
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                className="absolute top-2 right-2 h-6 w-6"
+                                                                onClick={() => setIsPopoverOpen(false)}
+                                                            >
+                                                                <X className="h-4 w-4" />
+                                                            </Button>
+                                                            <h4 className="font-bold capitalize text-lg mb-2">Ventas de {popoverData.month}</h4>
+                                                            <Accordion type="single" collapsible className="w-full">
+                                                                {popoverData.categories.map((cat: any, index: number) => (
+                                                                    <AccordionItem key={cat.name} value={`item-${index}`}>
+                                                                        <AccordionTrigger>
+                                                                            <div className="flex justify-between items-center w-full pr-4">
+                                                                                <div className="flex items-center gap-2">
+                                                                                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: cat.color }}></span>
+                                                                                <span>{cat.name}</span>
+                                                                                </div>
+                                                                                <span className="font-semibold">{formatCurrency(cat.value)}</span>
+                                                                            </div>
+                                                                        </AccordionTrigger>
+                                                                        <AccordionContent>
+                                                                            <Table className="text-xs">
+                                                                                <TableHeader>
+                                                                                    <TableRow>
+                                                                                        <TableHead>Producto</TableHead>
+                                                                                        <TableHead className="text-right">Venta</TableHead>
+                                                                                    </TableRow>
+                                                                                </TableHeader>
+                                                                                <TableBody>
+                                                                                    {cat.products.length > 0 ? cat.products.map((p: any) => (
+                                                                                        <TableRow key={p.name}>
+                                                                                            <TableCell className="py-1">{truncateText(p.name, 25)}</TableCell>
+                                                                                            <TableCell className="text-right py-1">{formatCurrency(p.revenue)}</TableCell>
+                                                                                        </TableRow>
+                                                                                    )) : (
+                                                                                        <TableRow>
+                                                                                            <TableCell colSpan={2} className="text-center py-4">No hay productos este mes.</TableCell>
+                                                                                        </TableRow>
+                                                                                    )}
+                                                                                </TableBody>
+                                                                            </Table>
+                                                                        </AccordionContent>
+                                                                    </AccordionItem>
+                                                                ))}
+                                                            </Accordion>
+                                                        </div>
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     </div>
@@ -853,55 +912,6 @@ export default function DashboardProPage() {
                              <RotationAnalysis analysis={data.charts.rotationAnalysis} isLoading={isLoading} />
                         </Card>
                     </div>
-
-                    {isPopoverOpen && popoverData && (
-                        <div
-                            className="fixed z-50 w-80 rounded-lg border bg-popover text-popover-foreground shadow-lg animate-in fade-in-0 zoom-in-95"
-                            style={{ top: `50%`, left: `50%`, transform: 'translate(-50%, -50%)' }}
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <div className="p-4">
-                                <h4 className="font-bold capitalize text-lg mb-2">Ventas de {popoverData.month}</h4>
-                                <Accordion type="single" collapsible className="w-full">
-                                    {popoverData.categories.map((cat: any, index: number) => (
-                                        <AccordionItem key={cat.name} value={`item-${index}`}>
-                                            <AccordionTrigger>
-                                                <div className="flex justify-between items-center w-full pr-4">
-                                                    <div className="flex items-center gap-2">
-                                                      <span className="w-3 h-3 rounded-full" style={{ backgroundColor: cat.color }}></span>
-                                                      <span>{cat.name}</span>
-                                                    </div>
-                                                    <span className="font-semibold">{formatCurrency(cat.value)}</span>
-                                                </div>
-                                            </AccordionTrigger>
-                                            <AccordionContent>
-                                                <Table className="text-xs">
-                                                    <TableHeader>
-                                                        <TableRow>
-                                                            <TableHead>Producto</TableHead>
-                                                            <TableHead className="text-right">Venta</TableHead>
-                                                        </TableRow>
-                                                    </TableHeader>
-                                                    <TableBody>
-                                                        {cat.products.length > 0 ? cat.products.map((p: any) => (
-                                                            <TableRow key={p.name}>
-                                                                <TableCell className="py-1">{truncateText(p.name, 25)}</TableCell>
-                                                                <TableCell className="text-right py-1">{formatCurrency(p.revenue)}</TableCell>
-                                                            </TableRow>
-                                                        )) : (
-                                                            <TableRow>
-                                                                <TableCell colSpan={2} className="text-center py-4">No hay productos este mes.</TableCell>
-                                                            </TableRow>
-                                                        )}
-                                                    </TableBody>
-                                                </Table>
-                                            </AccordionContent>
-                                        </AccordionItem>
-                                    ))}
-                                </Accordion>
-                            </div>
-                        </div>
-                    )}
 
                 </div>
             )}
