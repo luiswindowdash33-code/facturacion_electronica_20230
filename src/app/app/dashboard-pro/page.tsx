@@ -597,7 +597,6 @@ export default function DashboardProPage() {
     const [popoverData, setPopoverData] = useState<any>(null);
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
     const [popoverPosition, setPopoverPosition] = useState({ top: 0, left: 0 });
-    const popoverRef = React.useRef<HTMLDivElement>(null);
     const dashboardRef = React.useRef<HTMLDivElement>(null);
 
 
@@ -667,47 +666,69 @@ export default function DashboardProPage() {
         : (dataLength > 10 ? Math.floor(dataLength / 10) : 0);
     }, [data, isMobile]);
 
-    const handleBarClick = (event: any, mouseEvent: React.MouseEvent<SVGElement>) => {
-        if (!event || !event.activePayload || !event.activePayload[0] || !dashboardRef.current) {
-            setIsPopoverOpen(false);
-            return;
-        }
+    const handleBarClick = (event: any) => {
+      if (!event || !event.activePayload || !event.activePayload[0] || !dashboardRef.current) {
+        setIsPopoverOpen(false);
+        return;
+      }
+    
+      const chartRect = dashboardRef.current.querySelector('.recharts-wrapper')?.getBoundingClientRect();
+      if (!chartRect) return;
 
-        const payload = event.activePayload[0].payload;
-        
-        const popoverContent = {
-            month: payload.name,
-            categories: data.charts.byCategoryByMonth.categories.map((catName: string) => {
-                const categoryData = data.charts.byCategory.find((c: any) => c.name === catName);
-                const productsForCategory = categoryData ? categoryData.products : [];
-                return {
-                    name: catName,
-                    value: payload[catName] || 0,
-                    products: productsForCategory,
-                };
-            }).filter((c:any) => c.value > 0),
-        };
-        
-        setPopoverData(popoverContent);
-        
-        const dashboardRect = dashboardRef.current.getBoundingClientRect();
-        setPopoverPosition({ 
-            top: mouseEvent.clientY - dashboardRect.top, 
-            left: mouseEvent.clientX - dashboardRect.left 
-        });
+      const payload = event.activePayload[0].payload;
+      const activeLabel = event.activeLabel;
+      
+      // Encontrar la venta total para este mes específico
+      const monthData = data.charts.byCategoryByMonth.data.find((d: any) => d.name === activeLabel);
 
-        setIsPopoverOpen(true);
+      const popoverContent = {
+        month: activeLabel,
+        categories: data.charts.byCategoryByMonth.categories
+          .map((catName: string, index: number) => {
+            const categoryData = data.charts.byCategory.find((c: any) => c.name === catName);
+            const productsForCategory = categoryData ? categoryData.products : [];
+            return {
+              name: catName,
+              value: monthData ? monthData[catName] : 0,
+              products: productsForCategory,
+              color: CATEGORY_COLORS[index % CATEGORY_COLORS.length],
+            };
+          })
+          .filter((c: any) => c.value > 0),
+      };
+      
+      setPopoverData(popoverContent);
+      
+      const chartWidth = chartRect.width;
+      const xPosition = event.activeCoordinate.x;
+
+      const popoverWidth = 320; // Ancho del popover en px
+      let left = chartRect.left + xPosition;
+
+      // Posicionamiento inteligente
+      if (xPosition > chartWidth / 2) {
+        // Clic en la mitad derecha -> popover a la izquierda
+        left -= popoverWidth + 10;
+      } else {
+        // Clic en la mitad izquierda -> popover a la derecha
+        left += 10;
+      }
+
+      setPopoverPosition({ 
+        top: chartRect.top + event.activeCoordinate.y - 150, 
+        left: left,
+      });
+
+      setIsPopoverOpen(true);
     };
 
     useEffect(() => {
       function handleClickOutside(event: MouseEvent) {
-        if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
+        if (isPopoverOpen) {
           setIsPopoverOpen(false);
         }
       }
-      if (isPopoverOpen) {
-        document.addEventListener("mousedown", handleClickOutside);
-      }
+      document.addEventListener("mousedown", handleClickOutside);
       return () => {
         document.removeEventListener("mousedown", handleClickOutside);
       };
@@ -843,10 +864,7 @@ export default function DashboardProPage() {
                                                         <CartesianGrid strokeDasharray="3 3" />
                                                         <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={monthlyTickInterval}/>
                                                         <YAxis hide={true} />
-                                                        <Tooltip
-                                                            content={<BarChartTooltip />}
-                                                            cursor={{fill: 'rgba(100, 116, 139, 0.1)'}}
-                                                        />
+                                                        <Tooltip cursor={false} content={<React.Fragment />} />
                                                         {data.charts.byCategoryByMonth.categories.map((cat: string, index: number) => (
                                                             <Bar key={cat} dataKey={cat} stackId="a" fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} />
                                                         ))}
@@ -870,9 +888,9 @@ export default function DashboardProPage() {
 
                     {isPopoverOpen && popoverData && (
                         <div
-                            ref={popoverRef}
-                            className="absolute z-50 w-80 rounded-lg border bg-popover text-popover-foreground shadow-lg"
-                            style={{ top: `${popoverPosition.top}px`, left: `${popoverPosition.left + 20}px`, transform: 'translateY(-50%)' }}
+                            className="fixed z-50 w-80 rounded-lg border bg-popover text-popover-foreground shadow-lg animate-in fade-in-0 zoom-in-95"
+                            style={{ top: `${popoverPosition.top}px`, left: `${popoverPosition.left}px` }}
+                            onClick={(e) => e.stopPropagation()} // Evita que el clic dentro del popover lo cierre
                         >
                             <div className="p-4">
                                 <h4 className="font-bold capitalize text-lg mb-2">Ventas de {popoverData.month}</h4>
@@ -880,8 +898,11 @@ export default function DashboardProPage() {
                                     {popoverData.categories.map((cat: any, index: number) => (
                                         <AccordionItem key={cat.name} value={`item-${index}`}>
                                             <AccordionTrigger>
-                                                <div className="flex justify-between w-full pr-4">
-                                                    <span>{cat.name}</span>
+                                                <div className="flex justify-between items-center w-full pr-4">
+                                                    <div className="flex items-center gap-2">
+                                                      <span className="w-3 h-3 rounded-full" style={{ backgroundColor: cat.color }}></span>
+                                                      <span>{cat.name}</span>
+                                                    </div>
                                                     <span className="font-semibold">{formatCurrency(cat.value)}</span>
                                                 </div>
                                             </AccordionTrigger>
