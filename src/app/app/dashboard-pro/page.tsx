@@ -598,6 +598,7 @@ export default function DashboardProPage() {
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
     const [popoverPosition, setPopoverPosition] = useState({ top: 0, left: 0 });
     const popoverRef = React.useRef<HTMLDivElement>(null);
+    const dashboardRef = React.useRef<HTMLDivElement>(null);
 
 
     const handleGenerateReport = useCallback(async (newPeriod: string, branchId: string) => {
@@ -667,7 +668,7 @@ export default function DashboardProPage() {
     }, [data, isMobile]);
 
     const handleBarClick = (event: any, mouseEvent: React.MouseEvent<SVGElement>) => {
-        if (!event || !event.activePayload || !event.activePayload[0]) {
+        if (!event || !event.activePayload || !event.activePayload[0] || !dashboardRef.current) {
             setIsPopoverOpen(false);
             return;
         }
@@ -688,7 +689,13 @@ export default function DashboardProPage() {
         };
         
         setPopoverData(popoverContent);
-        setPopoverPosition({ top: mouseEvent.clientY, left: mouseEvent.clientX });
+        
+        const dashboardRect = dashboardRef.current.getBoundingClientRect();
+        setPopoverPosition({ 
+            top: mouseEvent.clientY - dashboardRect.top, 
+            left: mouseEvent.clientX - dashboardRect.left 
+        });
+
         setIsPopoverOpen(true);
     };
 
@@ -708,7 +715,7 @@ export default function DashboardProPage() {
 
 
     return (
-        <div className="flex flex-col gap-6 p-4 md:p-8">
+        <div ref={dashboardRef} className="relative flex flex-col gap-6 p-4 md:p-8">
             <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-3xl font-bold tracking-tight">Dashboard de Negocio</h1>
@@ -865,7 +872,7 @@ export default function DashboardProPage() {
                         <div
                             ref={popoverRef}
                             className="absolute z-50 w-80 rounded-lg border bg-popover text-popover-foreground shadow-lg"
-                            style={{ top: `${popoverPosition.top}px`, left: `${popoverPosition.left + 20}px` }}
+                            style={{ top: `${popoverPosition.top}px`, left: `${popoverPosition.left + 20}px`, transform: 'translateY(-50%)' }}
                         >
                             <div className="p-4">
                                 <h4 className="font-bold capitalize text-lg mb-2">Ventas de {popoverData.month}</h4>
