@@ -83,26 +83,22 @@ function KpiCard({
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-3xl font-bold">{formatFn(value)}</p>
-            {hasComparison && (
-              <div className="flex items-center text-xs mt-1">
-                <span className={`flex items-center gap-1 font-semibold ${isNeutral ? "text-muted-foreground" : isPositive ? "text-green-600" : "text-red-600"}`}>
-                  {isNeutral ? <Minus className="h-3 w-3" /> : <TrendIcon className="h-3 w-3" />}
-                  {comparisonValue.toFixed(1)}%
-                </span>
-                <span className="ml-2 text-muted-foreground truncate">{comparisonLabel}</span>
-              </div>
-            )}
-          </div>
-          <div className="p-3 bg-primary/10 rounded-full">
-            <Icon className="h-8 w-8 text-primary" />
-          </div>
+      <CardContent className="p-4 flex items-center justify-between">
+        <div>
+          <p className="text-sm font-medium text-muted-foreground">{title}</p>
+          <p className="text-3xl font-bold">{formatFn(value)}</p>
+          {hasComparison && (
+            <div className="flex items-center text-xs mt-1">
+              <span className={`flex items-center gap-1 font-semibold ${isNeutral ? "text-muted-foreground" : isPositive ? "text-green-600" : "text-red-600"}`}>
+                {isNeutral ? <Minus className="h-3 w-3" /> : <TrendIcon className="h-3 w-3" />}
+                {comparisonValue.toFixed(1)}%
+              </span>
+              <span className="ml-2 text-muted-foreground truncate">{comparisonLabel}</span>
+            </div>
+          )}
+        </div>
+        <div className="p-3 bg-primary/10 rounded-full">
+          <Icon className="h-8 w-8 text-primary" />
         </div>
       </CardContent>
     </Card>
@@ -454,7 +450,7 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
         <div className="space-y-6">
             <div>
               <div className="flex items-center justify-between">
-                <CardTitle>🔥 Top Productos por Rotación</CardTitle>
+                <CardTitle>🔥 Productos por Rotación</CardTitle>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="outline" size="sm">
@@ -820,26 +816,28 @@ export default function DashboardProPage() {
                                         </ChartContainer>
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6 w-full">
                                             <Card>
-                                                <CardContent className="p-4 flex items-center justify-between">
-                                                    <div>
-                                                        <p className="text-sm font-medium text-muted-foreground">Pago más Usado</p>
-                                                        <p className="text-3xl font-bold">{data.kpis.topPaymentMethod}</p>
-                                                        <p className="text-xs text-muted-foreground">En el período</p>
-                                                    </div>
-                                                    <div className="p-3 bg-blue-100 rounded-full">
-                                                        <Wallet className="h-9 w-9 text-blue-600" />
+                                                <CardContent className="p-0">
+                                                    <div className="flex items-center justify-between p-4">
+                                                        <div>
+                                                            <p className="text-sm font-medium text-muted-foreground">Pago más Usado</p>
+                                                            <p className="text-3xl font-bold">{data.kpis.topPaymentMethod}</p>
+                                                        </div>
+                                                        <div className="p-3 bg-blue-100 rounded-full">
+                                                            <Wallet className="h-9 w-9 text-blue-600" />
+                                                        </div>
                                                     </div>
                                                 </CardContent>
                                             </Card>
                                             <Card>
-                                                <CardContent className="p-4 flex items-center justify-between">
-                                                    <div>
-                                                        <p className="text-sm font-medium text-muted-foreground">Productos en Stock</p>
-                                                        <p className="text-3xl font-bold">{data.kpis.productsInStock}</p>
-                                                        <p className="text-xs text-muted-foreground">Items con stock &gt; 0</p>
-                                                    </div>
-                                                    <div className="p-3 bg-orange-100 rounded-full">
-                                                        <Package className="h-9 w-9 text-orange-500" />
+                                                <CardContent className="p-0">
+                                                    <div className="flex items-center justify-between p-4">
+                                                        <div>
+                                                            <p className="text-sm font-medium text-muted-foreground">Productos en Stock</p>
+                                                            <p className="text-3xl font-bold">{data.kpis.productsInStock}</p>
+                                                        </div>
+                                                        <div className="p-3 bg-orange-100 rounded-full">
+                                                            <Package className="h-9 w-9 text-orange-500" />
+                                                        </div>
                                                     </div>
                                                 </CardContent>
                                             </Card>
