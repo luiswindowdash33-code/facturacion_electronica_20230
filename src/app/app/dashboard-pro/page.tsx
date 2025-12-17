@@ -902,18 +902,18 @@ export default function DashboardProPage() {
                                                                             </div>
                                                                         </AccordionTrigger>
                                                                         <AccordionContent className="pb-2 pl-1 pr-1">
-                                                                            <Table className="text-[10px]">
+                                                                            <Table className="text-xs">
                                                                                 <TableHeader>
                                                                                     <TableRow>
-                                                                                        <TableHead className="h-auto py-1">Producto</TableHead>
-                                                                                        <TableHead className="h-auto py-1 text-right">Venta</TableHead>
+                                                                                        <TableHead className="h-auto py-1 font-semibold text-foreground">Producto</TableHead>
+                                                                                        <TableHead className="h-auto py-1 text-right font-semibold text-foreground">Venta</TableHead>
                                                                                     </TableRow>
                                                                                 </TableHeader>
                                                                                 <TableBody>
                                                                                     {cat.products.length > 0 ? cat.products.map((p: any) => (
                                                                                         <TableRow key={p.name}>
-                                                                                            <TableCell className="py-1">{truncateText(p.name, 20)}</TableCell>
-                                                                                            <TableCell className="text-right py-1">{formatCurrency(p.revenue)}</TableCell>
+                                                                                            <TableCell className="py-1 text-foreground">{truncateText(p.name, 20)}</TableCell>
+                                                                                            <TableCell className="text-right py-1 font-semibold text-foreground">{formatCurrency(p.revenue)}</TableCell>
                                                                                         </TableRow>
                                                                                     )) : (
                                                                                         <TableRow>
@@ -947,3 +947,4 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
