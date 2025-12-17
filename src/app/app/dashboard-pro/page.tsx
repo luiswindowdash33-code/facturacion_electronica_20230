@@ -694,22 +694,24 @@ export default function DashboardProPage() {
         setPopoverData(popoverContent);
 
         // Position Logic
-        const popoverWidth = 288; // approx 18rem
+        const popoverWidth = 280; // approx width in px
+        const popoverHeight = 300; // approx height
+        const gap = 15;
         const midPoint = containerRect.left + containerRect.width / 2;
         let x = event.clientX;
 
         if (event.clientX < midPoint) {
-            // Click is on the left half, show popover to the right
-            x = event.clientX + 15;
+            x = event.clientX + gap;
         } else {
-            // Click is on the right half, show popover to the left
-            x = event.clientX - popoverWidth - 15;
+            x = event.clientX - popoverWidth - gap;
         }
         
-        // Ensure popover doesn't go off-screen
         x = Math.max(containerRect.left, Math.min(x, containerRect.right - popoverWidth));
         
-        setPopoverPosition({ x: x, y: event.clientY });
+        let y = event.clientY;
+        y = Math.max(containerRect.top, Math.min(y, containerRect.bottom - popoverHeight));
+
+        setPopoverPosition({ x: x, y: y });
     };
 
     useEffect(() => {
@@ -791,7 +793,7 @@ export default function DashboardProPage() {
                              <CardContent className="flex flex-col items-center justify-center gap-4">
                                 {data.charts.byCategory.length > 0 ? (
                                     <div className="flex flex-col items-center w-full">
-                                        <ResponsiveContainer width="100%" height={300}>
+                                        <ChartContainer config={{}} className="w-full h-[300px]">
                                             <PieChart>
                                                 <Tooltip content={<CategoryTooltip />} />
                                                 <Pie
@@ -809,6 +811,13 @@ export default function DashboardProPage() {
                                                     {data.charts.byCategory.map((entry: any, index: number) => (
                                                         <Cell key={`cell-${index}`} fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} className="stroke-background outline-none ring-0 focus:outline-none" />
                                                     ))}
+                                                     <LabelList
+                                                        dataKey="name"
+                                                        position="outside"
+                                                        offset={15}
+                                                        className="fill-foreground text-xs"
+                                                        formatter={(value: string) => value}
+                                                    />
                                                 </Pie>
                                                 <foreignObject x="50%" y="50%" width="100" height="100" style={{transform: 'translate(-50px, -50px)'}}>
                                                      <div className="w-full h-full flex flex-col items-center justify-center">
@@ -816,7 +825,7 @@ export default function DashboardProPage() {
                                                      </div>
                                                 </foreignObject>
                                             </PieChart>
-                                        </ResponsiveContainer>
+                                        </ChartContainer>
                                         <div className="grid grid-cols-2 gap-6 mt-6 p-4 w-full">
                                             <Card>
                                                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -846,7 +855,7 @@ export default function DashboardProPage() {
                                             </div>
                                             <div className="mt-4 relative">
                                                 {data.charts.byCategoryByMonth?.data && data.charts.byCategoryByMonth.data.length > 0 ? (
-                                                <ResponsiveContainer width="100%" height={300}>
+                                                <ChartContainer config={{}} className="w-full h-[300px]">
                                                     <BarChart data={data.charts.byCategoryByMonth.data} margin={{ top: 5, right: 0, left: 0, bottom: 5 }} barGap={4} onClick={handleBarClick}>
                                                         <CartesianGrid strokeDasharray="3 3" />
                                                         <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={monthlyTickInterval}/>
@@ -856,7 +865,7 @@ export default function DashboardProPage() {
                                                             <Bar key={cat} dataKey={cat} stackId="a" fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} />
                                                         ))}
                                                     </BarChart>
-                                                </ResponsiveContainer>
+                                                </ChartContainer>
                                                 ) : (
                                                     <div className="h-[300px] flex items-center justify-center text-center text-muted-foreground">No hay datos mensuales por categoría</div>
                                                 )}
@@ -871,40 +880,40 @@ export default function DashboardProPage() {
                                                         }}
                                                         onClick={(e) => e.stopPropagation()}
                                                     >
-                                                        <div className="p-4 relative">
+                                                        <div className="p-3 relative">
                                                             <Button
                                                                 variant="ghost"
                                                                 size="icon"
-                                                                className="absolute top-2 right-2 h-6 w-6"
+                                                                className="absolute top-1 right-1 h-6 w-6"
                                                                 onClick={() => setPopoverPosition(null)}
                                                             >
                                                                 <X className="h-4 w-4" />
                                                             </Button>
-                                                            <h4 className="font-bold capitalize text-lg mb-2">Ventas de {popoverData.month}</h4>
+                                                            <h4 className="font-semibold capitalize text-base mb-2">Ventas de {popoverData.month}</h4>
                                                             <Accordion type="single" collapsible className="w-full">
                                                                 {popoverData.categories.map((cat: any, index: number) => (
-                                                                    <AccordionItem key={cat.name} value={`item-${index}`}>
-                                                                        <AccordionTrigger>
-                                                                            <div className="flex justify-between items-center w-full pr-4">
+                                                                    <AccordionItem key={cat.name} value={`item-${index}`} className="border-b-0">
+                                                                        <AccordionTrigger className="py-2 text-xs">
+                                                                            <div className="flex justify-between items-center w-full pr-2">
                                                                                 <div className="flex items-center gap-2">
-                                                                                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: cat.color }}></span>
-                                                                                <span>{cat.name}</span>
+                                                                                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color }}></span>
+                                                                                <span className="font-normal">{cat.name}</span>
                                                                                 </div>
-                                                                                <span className="font-semibold">{formatCurrency(cat.value)}</span>
+                                                                                <span className="font-semibold text-sm">{formatCurrency(cat.value)}</span>
                                                                             </div>
                                                                         </AccordionTrigger>
-                                                                        <AccordionContent>
-                                                                            <Table className="text-xs">
+                                                                        <AccordionContent className="pb-2">
+                                                                            <Table className="text-[10px]">
                                                                                 <TableHeader>
                                                                                     <TableRow>
-                                                                                        <TableHead>Producto</TableHead>
-                                                                                        <TableHead className="text-right">Venta</TableHead>
+                                                                                        <TableHead className="h-auto py-1">Producto</TableHead>
+                                                                                        <TableHead className="h-auto py-1 text-right">Venta</TableHead>
                                                                                     </TableRow>
                                                                                 </TableHeader>
                                                                                 <TableBody>
                                                                                     {cat.products.length > 0 ? cat.products.map((p: any) => (
                                                                                         <TableRow key={p.name}>
-                                                                                            <TableCell className="py-1">{truncateText(p.name, 25)}</TableCell>
+                                                                                            <TableCell className="py-1">{truncateText(p.name, 20)}</TableCell>
                                                                                             <TableCell className="text-right py-1">{formatCurrency(p.revenue)}</TableCell>
                                                                                         </TableRow>
                                                                                     )) : (
