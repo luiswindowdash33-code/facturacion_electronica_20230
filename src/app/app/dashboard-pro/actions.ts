@@ -440,11 +440,11 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         
         const rotationSummary = {
           highestRotationProduct: [...rotationProducts].sort((a,b) => b.rotationRate - a.rotationRate)[0]?.name || '-',
-          highestRotationValue: [...rotationProducts].sort((a,b) => b.rotationRate - a.rotationRate)[0]?.rotationRate.toFixed(1) || '0',
+          highestRotationValue: [...rotationProducts].sort((a,b) => b.rotationRate - a.rotationRate)[0]?.rotationRate.toFixed(2) || '0',
           mostProfitableProduct: [...rotationProducts].sort((a,b) => b.grossMargin - a.grossMargin)[0]?.name || '-',
           mostProfitableValue: [...rotationProducts].sort((a,b) => b.grossMargin - a.grossMargin)[0]?.grossMargin || 0,
           slowestRotationProduct: [...rotationProducts].sort((a,b) => a.rotationRate - b.rotationRate)[0]?.name || '-',
-          slowestRotationValue: [...rotationProducts].sort((a,b) => a.rotationRate - b.rotationRate)[0]?.rotationRate.toFixed(1) || '0',
+          slowestRotationValue: [...rotationProducts].sort((a,b) => a.rotationRate - b.rotationRate)[0]?.rotationRate.toFixed(2) || '0',
           excessStockProduct: [...rotationProducts].filter(p=>isFinite(p.inventoryDays)).sort((a,b) => (b.inventoryDays as number) - (a.inventoryDays as number))[0]?.name || '-',
           excessStockDays: [...rotationProducts].filter(p=>isFinite(p.inventoryDays)).sort((a,b) => (b.inventoryDays as number) - (a.inventoryDays as number))[0]?.inventoryDays || '0',
         };
