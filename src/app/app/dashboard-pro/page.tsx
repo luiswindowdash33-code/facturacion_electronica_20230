@@ -693,9 +693,8 @@ export default function DashboardProPage() {
         
         setPopoverData(popoverContent);
 
-        // Position Logic
-        const popoverWidth = 280; // approx width in px
-        const popoverHeight = 300; // approx height
+        const popoverWidth = 320; 
+        const popoverHeight = 300;
         const gap = 15;
         const midPoint = containerRect.left + containerRect.width / 2;
         let x = event.clientX;
@@ -860,7 +859,7 @@ export default function DashboardProPage() {
                                                         <CartesianGrid strokeDasharray="3 3" />
                                                         <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={monthlyTickInterval}/>
                                                         <YAxis hide={true} />
-                                                        <Tooltip active={false} />
+                                                        <Tooltip active={false} cursor={{fill: 'hsl(var(--accent) / 0.2)'}} />
                                                         {data.charts.byCategoryByMonth.categories.map((cat: string, index: number) => (
                                                             <Bar key={cat} dataKey={cat} stackId="a" fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} />
                                                         ))}
@@ -873,36 +872,36 @@ export default function DashboardProPage() {
                                                 {popoverPosition && popoverData && (
                                                     <div
                                                         ref={popoverRef}
-                                                        className="fixed z-50 w-[90vw] max-w-[280px] rounded-lg border bg-popover text-popover-foreground shadow-lg animate-in fade-in-0 zoom-in-95"
+                                                        className="fixed z-50 w-[90vw] max-w-xs rounded-lg border bg-background/95 p-2 text-popover-foreground shadow-md backdrop-blur-sm animate-in fade-in-0 zoom-in-95"
                                                         style={{
                                                             top: `${popoverPosition.y}px`,
                                                             left: `${popoverPosition.x}px`,
                                                         }}
                                                         onClick={(e) => e.stopPropagation()}
                                                     >
-                                                        <div className="p-3 relative">
+                                                        <div className="relative">
                                                             <Button
                                                                 variant="ghost"
                                                                 size="icon"
-                                                                className="absolute top-1 right-1 h-6 w-6"
+                                                                className="absolute top-0 right-0 h-7 w-7"
                                                                 onClick={() => setPopoverPosition(null)}
                                                             >
                                                                 <X className="h-4 w-4" />
                                                             </Button>
-                                                            <h4 className="font-semibold capitalize text-base mb-2">Ventas de {popoverData.month}</h4>
+                                                            <h4 className="font-semibold capitalize text-sm mb-2 pl-1 pt-1">Ventas de {popoverData.month}</h4>
                                                             <Accordion type="single" collapsible className="w-full">
                                                                 {popoverData.categories.map((cat: any, index: number) => (
                                                                     <AccordionItem key={cat.name} value={`item-${index}`} className="border-b-0">
-                                                                        <AccordionTrigger className="py-2 text-xs">
+                                                                        <AccordionTrigger className="py-1.5 text-xs hover:no-underline">
                                                                             <div className="flex justify-between items-center w-full pr-2">
                                                                                 <div className="flex items-center gap-2">
                                                                                 <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color }}></span>
                                                                                 <span className="font-normal">{cat.name}</span>
                                                                                 </div>
-                                                                                <span className="font-semibold text-sm">{formatCurrency(cat.value)}</span>
+                                                                                <span className="font-semibold text-xs">{formatCurrency(cat.value)}</span>
                                                                             </div>
                                                                         </AccordionTrigger>
-                                                                        <AccordionContent className="pb-2">
+                                                                        <AccordionContent className="pb-2 pl-1 pr-1">
                                                                             <Table className="text-[10px]">
                                                                                 <TableHeader>
                                                                                     <TableRow>
