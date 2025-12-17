@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -293,24 +292,28 @@ const DonutChartLabel = ({ total }: { total: number }) => {
 };
 
 
-const TopProductsTooltip = ({ active, payload, data }: any) => {
+const TopProductsTooltip = ({ active, payload }: { active?: boolean; payload?: any[] }) => {
     if (active && payload && payload.length) {
-        const hoveredItem = data.find((entry: any) => entry.name === payload[0].name);
-        if (!hoveredItem) return null;
+        // En este tooltip, no nos importa el item individual sobre el que se pasa el mouse (payload[0]).
+        // En su lugar, queremos mostrar un resumen de todos los items que componen el gráfico.
+        // La data completa (top 4 + Otros) la pasaremos directamente al componente del gráfico.
+        const allProducts = payload[0].payload.allProducts || [];
 
         return (
-            <div className="overflow-hidden rounded-lg border bg-background/95 p-3 text-sm shadow-md backdrop-blur-sm">
+            <div className="overflow-hidden rounded-lg border bg-background/95 p-4 text-sm shadow-md backdrop-blur-sm w-80">
+                <p className="font-bold mb-3">Top Productos (Ingresos)</p>
                 <div className="space-y-2">
-                    <div className="flex justify-between items-center gap-4">
-                        <div className="flex items-center gap-2">
-                            <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: payload[0].payload.fill }}></div>
-                            <span className="font-bold">{hoveredItem.name}</span>
+                    {allProducts.map((product: any, index: number) => (
+                        <div key={index} className="grid grid-cols-[10px_1fr_auto_auto] items-center gap-x-3">
+                             <div 
+                                className="w-2.5 h-2.5 rounded-full" 
+                                style={{ backgroundColor: product.fill || CATEGORY_COLORS[index % CATEGORY_COLORS.length] }}
+                            ></div>
+                            <span className="truncate font-medium">{product.name}</span>
+                            <span className="font-semibold text-right">{formatCurrency(product.value)}</span>
+                            <span className="text-muted-foreground text-right">{formatUnits(product.quantity)}</span>
                         </div>
-                        <div className="text-right">
-                            <p className="font-bold">{formatCurrency(hoveredItem.value)}</p>
-                            <p className="text-xs text-muted-foreground">{formatUnits(hoveredItem.quantity)}</p>
-                        </div>
-                    </div>
+                    ))}
                 </div>
             </div>
         );
@@ -538,7 +541,7 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
                 <div className="space-y-3 mt-4">
                     {recommendations.length > 0 ? recommendations.map((rec: any, index: number) => (
                         <Alert key={index} className="flex items-start gap-3">
-                           {recommendationIcons[rec.type as keyof typeof recommendationIcons]}
+                           {recommendationIcons[rec.type as keyof recommendationIcons]}
                            <div>
                             <AlertTitle className="font-bold">{rec.title}</AlertTitle>
                             <AlertDescription>{rec.description}</AlertDescription>
@@ -777,9 +780,12 @@ export default function DashboardProPage() {
                                     <div className="flex flex-col items-center w-full">
                                         <ChartContainer config={{}} className="w-full h-[300px]">
                                             <PieChart>
-                                                <Tooltip content={<TopProductsTooltip data={data.charts.topProducts} />} />
+                                                <Tooltip 
+                                                  cursor={{ fill: 'hsl(var(--accent) / 0.2)'}}
+                                                  content={<TopProductsTooltip />} 
+                                                />
                                                 <Pie
-                                                    data={data.charts.topProducts}
+                                                    data={data.charts.topProducts.map((p: any) => ({ ...p, allProducts: data.charts.topProducts }))}
                                                     dataKey="value"
                                                     nameKey="name"
                                                     cx="50%"
@@ -930,3 +936,4 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
