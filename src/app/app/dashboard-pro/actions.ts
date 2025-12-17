@@ -241,10 +241,15 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
     const topProducts = (() => {
         const sortedProducts = processedProducts.filter(p => p.totalRevenue > 0).sort((a, b) => b.totalRevenue - a.totalRevenue);
-        const top4 = sortedProducts.slice(0, 4).map(p => ({ name: p.description, value: p.totalRevenue }));
+        const top4 = sortedProducts.slice(0, 4).map(p => ({
+            name: p.description,
+            value: p.totalRevenue,
+            quantity: p.totalSold,
+        }));
         const othersValue = sortedProducts.slice(4).reduce((sum, p) => sum + p.totalRevenue, 0);
+        const othersQuantity = sortedProducts.slice(4).reduce((sum, p) => sum + p.totalSold, 0);
         if (othersValue > 0) {
-            top4.push({ name: 'Otros', value: othersValue });
+            top4.push({ name: 'Otros', value: othersValue, quantity: othersQuantity });
         }
         return top4;
     })();

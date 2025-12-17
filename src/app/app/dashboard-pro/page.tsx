@@ -295,11 +295,25 @@ const DonutChartLabel = ({ total }: { total: number }) => {
 
 const TopProductsTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
-        const data = payload[0].payload;
+        const total = payload.reduce((sum: number, entry: any) => sum + entry.value, 0);
+
         return (
-            <div className="overflow-hidden rounded-lg border bg-background/95 p-2 text-sm shadow-md backdrop-blur-sm">
-                <div className="font-bold" style={{ color: payload[0].fill }}>{data.name}</div>
-                <div className="text-muted-foreground">{formatCurrency(data.value)}</div>
+            <div className="overflow-hidden rounded-lg border bg-background/95 p-3 text-sm shadow-md backdrop-blur-sm">
+                <p className="font-bold mb-2">Top Productos</p>
+                <div className="space-y-2">
+                    {payload.map((entry: any, index: number) => (
+                        <div key={`item-${index}`} className="flex justify-between items-center gap-4">
+                            <div className="flex items-center gap-2">
+                                <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: entry.payload.fill }}></div>
+                                <span className="text-muted-foreground">{truncateText(entry.name, 20)}</span>
+                            </div>
+                            <div className="text-right">
+                                <p className="font-bold">{formatCurrency(entry.value)}</p>
+                                <p className="text-xs text-muted-foreground">{formatUnits(entry.payload.payload.quantity)}</p>
+                            </div>
+                        </div>
+                    ))}
+                </div>
             </div>
         );
     }
