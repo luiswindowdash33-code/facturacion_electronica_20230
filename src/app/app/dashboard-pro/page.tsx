@@ -293,48 +293,19 @@ const DonutChartLabel = ({ total }: { total: number }) => {
 };
 
 
-const CategoryTooltip = ({ active, payload }: any) => {
-  if (active && payload && payload.length) {
-    const data = payload[0].payload;
-    const totalCategoryValue = payload[0].value;
-    
-    return (
-      <div className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-sm shadow-lg w-80 z-50 text-white">
-        <div className="p-2 text-center font-bold text-base border-b border-slate-700" style={{ backgroundColor: payload[0].color || '#334155' }}>
-          {data.name}
-        </div>
-        <div className="p-3 space-y-2">
-            <div className="flex justify-between font-bold text-lg">
-                <span className="text-slate-400">Venta Total:</span>
-                <span>{formatCurrency(totalCategoryValue)}</span>
+const TopProductsTooltip = ({ active, payload }: any) => {
+    if (active && payload && payload.length) {
+        const data = payload[0].payload;
+        return (
+            <div className="overflow-hidden rounded-lg border bg-background/95 p-2 text-sm shadow-md backdrop-blur-sm">
+                <div className="font-bold" style={{ color: payload[0].fill }}>{data.name}</div>
+                <div className="text-muted-foreground">{formatCurrency(data.value)}</div>
             </div>
-            
-            <ScrollArea className="h-40">
-              <Table className="text-xs">
-                <TableHeader>
-                    <TableRow className="border-slate-700 hover:bg-slate-800">
-                        <TableHead className="h-auto p-1 text-white">Producto</TableHead>
-                        <TableHead className="h-auto p-1 text-center text-white">Cant.</TableHead>
-                        <TableHead className="h-auto p-1 text-right text-white">Venta</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.products.map((product: any, index: number) => (
-                    <TableRow key={index} className="border-slate-800 hover:bg-slate-800">
-                        <TableCell className="p-1">{truncateText(product.name, 25)}</TableCell>
-                        <TableCell className="p-1 text-center">{product.quantity}</TableCell>
-                        <TableCell className="p-1 text-right font-medium">{formatCurrency(product.revenue)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </ScrollArea>
-        </div>
-      </div>
-    );
-  }
-  return null;
+        );
+    }
+    return null;
 };
+
 
 const BarChartTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
@@ -647,9 +618,9 @@ export default function DashboardProPage() {
         setSelectedBranchId(branchId);
     };
     
-    const totalCategorySales = useMemo(() => {
-      if (!data?.charts?.byCategory) return 0;
-      return data.charts.byCategory.reduce((acc: number, cat: { value: number }) => acc + cat.value, 0);
+    const totalTopProductSales = useMemo(() => {
+      if (!data?.charts?.topProducts) return 0;
+      return data.charts.topProducts.reduce((acc: number, cat: { value: number }) => acc + cat.value, 0);
     }, [data]);
     
     const monthlyTickInterval = useMemo(() => {
@@ -786,17 +757,17 @@ export default function DashboardProPage() {
                      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                          <Card className="lg:col-span-1">
                             <CardHeader>
-                                <CardTitle>Ventas por Categoría</CardTitle>
-                                <CardDescription>Composición de las ventas totales.</CardDescription>
+                                <CardTitle>Top 4 Productos Vendidos</CardTitle>
+                                <CardDescription>Productos con mayores ingresos en el período.</CardDescription>
                             </CardHeader>
                              <CardContent className="flex flex-col items-center justify-center gap-4">
-                                {data.charts.byCategory.length > 0 ? (
+                                {data.charts.topProducts.length > 0 ? (
                                     <div className="flex flex-col items-center w-full">
                                         <ChartContainer config={{}} className="w-full h-[300px]">
                                             <PieChart>
-                                                <Tooltip content={<CategoryTooltip />} />
+                                                <Tooltip content={<TopProductsTooltip />} />
                                                 <Pie
-                                                    data={data.charts.byCategory}
+                                                    data={data.charts.topProducts}
                                                     dataKey="value"
                                                     nameKey="name"
                                                     cx="50%"
@@ -807,7 +778,7 @@ export default function DashboardProPage() {
                                                     startAngle={90}
                                                     endAngle={-270}
                                                 >
-                                                    {data.charts.byCategory.map((entry: any, index: number) => (
+                                                    {data.charts.topProducts.map((entry: any, index: number) => (
                                                         <Cell key={`cell-${index}`} fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} className="stroke-background outline-none ring-0 focus:outline-none" />
                                                     ))}
                                                      <LabelList
@@ -815,12 +786,12 @@ export default function DashboardProPage() {
                                                         position="outside"
                                                         offset={15}
                                                         className="fill-foreground text-xs"
-                                                        formatter={(value: string) => value}
+                                                        formatter={(value: string) => truncateText(value, 15)}
                                                     />
                                                 </Pie>
                                                 <foreignObject x="50%" y="50%" width="100" height="100" style={{transform: 'translate(-50px, -50px)'}}>
                                                      <div className="w-full h-full flex flex-col items-center justify-center">
-                                                          <DonutChartLabel total={totalCategorySales} />
+                                                          <DonutChartLabel total={totalTopProductSales} />
                                                      </div>
                                                 </foreignObject>
                                             </PieChart>

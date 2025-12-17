@@ -22,7 +22,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             const prefix = branch.serie_prefijo;
             invoicesQuery = invoicesQuery.or(`serie_correlativo.ilike.F${prefix}%,serie_correlativo.ilike.B${prefix}%,serie_correlativo.ilike.FF${prefix}%,serie_correlativo.ilike.BB${prefix}%`);
         } else {
-             return { products: [], kpis: { totalSales: 0, totalSalesWithIgv: 0, grossProfit: 0, profitMargin: 0, totalProducts: 0, totalClients: 0, totalTransactions: 0, totalUnitsSold: 0, totalCostOfGoodsSold: 0 }, salesByDay: {}, salesByCategory: [], salesByCategoryByMonth: [] };
+             return { products: [], kpis: { totalSales: 0, totalSalesWithIgv: 0, grossProfit: 0, profitMargin: 0, totalProducts: 0, totalClients: 0, totalTransactions: 0, totalUnitsSold: 0, totalCostOfGoodsSold: 0 }, salesByDay: {}, salesByCategory: [], salesByCategoryByMonth: [], topProducts: [] };
         }
     }
     
@@ -30,7 +30,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     if (invoicesError) throw new Error(`Error al obtener comprobantes: ${invoicesError.message}`);
 
     if (!allInvoices || allInvoices.length === 0) {
-        return { products: [], kpis: { totalSales: 0, totalSalesWithIgv: 0, grossProfit: 0, profitMargin: 0, totalProducts: 0, totalClients: 0, totalTransactions: 0, totalUnitsSold: 0, totalCostOfGoodsSold: 0 }, salesByDay: {}, salesByCategory: [], salesByCategoryByMonth: [] };
+        return { products: [], kpis: { totalSales: 0, totalSalesWithIgv: 0, grossProfit: 0, profitMargin: 0, totalProducts: 0, totalClients: 0, totalTransactions: 0, totalUnitsSold: 0, totalCostOfGoodsSold: 0 }, salesByDay: {}, salesByCategory: [], salesByCategoryByMonth: [], topProducts: [] };
     }
     
     const allInvoiceSerials = allInvoices.map(inv => inv.serie_correlativo);
@@ -238,6 +238,16 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         ...data,
         grossProfit: data.totalRevenue - data.totalCost,
     }));
+
+    const topProducts = (() => {
+        const sortedProducts = processedProducts.filter(p => p.totalRevenue > 0).sort((a, b) => b.totalRevenue - a.totalRevenue);
+        const top4 = sortedProducts.slice(0, 4).map(p => ({ name: p.description, value: p.totalRevenue }));
+        const othersValue = sortedProducts.slice(4).reduce((sum, p) => sum + p.totalRevenue, 0);
+        if (othersValue > 0) {
+            top4.push({ name: 'Otros', value: othersValue });
+        }
+        return top4;
+    })();
     
     const profitMargin = totalSales > 0 ? (grossProfit / totalSales) * 100 : 0;
     
@@ -253,6 +263,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         salesByDay,
         salesByCategory: processedCategories,
         salesByCategoryByMonth,
+        topProducts,
     };
 }
 
@@ -435,6 +446,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
             charts: {
                 trend: trendChartData,
                 byCategory: currentPeriodData.salesByCategory,
+                topProducts: currentPeriodData.topProducts,
                 byCategoryByMonth: stackedBarChartData,
                 rotationAnalysis: {
                     products: rotationProducts,
