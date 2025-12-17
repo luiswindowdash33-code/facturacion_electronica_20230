@@ -293,23 +293,21 @@ const DonutChartLabel = ({ total }: { total: number }) => {
 };
 
 
-const TopProductsTooltip = ({ active, payload }: any) => {
+const TopProductsTooltip = ({ active, payload, data }: any) => {
     if (active && payload && payload.length) {
-        const total = payload.reduce((sum: number, entry: any) => sum + entry.value, 0);
-
         return (
             <div className="overflow-hidden rounded-lg border bg-background/95 p-3 text-sm shadow-md backdrop-blur-sm">
                 <p className="font-bold mb-2">Top Productos</p>
                 <div className="space-y-2">
-                    {payload.map((entry: any, index: number) => (
+                    {data.map((entry: any, index: number) => (
                         <div key={`item-${index}`} className="flex justify-between items-center gap-4">
                             <div className="flex items-center gap-2">
-                                <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: entry.payload.fill }}></div>
+                                <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }}></div>
                                 <span className="text-muted-foreground">{truncateText(entry.name, 20)}</span>
                             </div>
                             <div className="text-right">
                                 <p className="font-bold">{formatCurrency(entry.value)}</p>
-                                <p className="text-xs text-muted-foreground">{formatUnits(entry.payload.payload.quantity)}</p>
+                                <p className="text-xs text-muted-foreground">{formatUnits(entry.quantity)}</p>
                             </div>
                         </div>
                     ))}
@@ -779,7 +777,7 @@ export default function DashboardProPage() {
                                     <div className="flex flex-col items-center w-full">
                                         <ChartContainer config={{}} className="w-full h-[300px]">
                                             <PieChart>
-                                                <Tooltip content={<TopProductsTooltip />} />
+                                                <Tooltip content={<TopProductsTooltip data={data.charts.topProducts} />} />
                                                 <Pie
                                                     data={data.charts.topProducts}
                                                     dataKey="value"
