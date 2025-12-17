@@ -68,7 +68,6 @@ function KpiCard({
   formatFn = (v: number) => v.toString(),
   comparisonValue,
   comparisonLabel = "vs período anterior",
-  iconColor = "text-muted-foreground",
 }: {
   title: string;
   value: number;
@@ -76,7 +75,6 @@ function KpiCard({
   formatFn?: (v: number) => string;
   comparisonValue?: number;
   comparisonLabel?: string;
-  iconColor?: string;
 }) {
   const hasComparison = typeof comparisonValue === "number" && !isNaN(comparisonValue);
   const isPositive = hasComparison && comparisonValue >= 0;
@@ -85,21 +83,27 @@ function KpiCard({
 
   return (
     <Card>
-      <CardContent className="p-4 flex items-center justify-between">
-        <div>
-          <p className="text-sm font-medium text-muted-foreground">{title}</p>
-          <p className="text-2xl font-bold">{formatFn(value)}</p>
-          {hasComparison && (
-            <div className="flex items-center text-xs mt-1">
-              <span className={`flex items-center gap-1 font-semibold ${isNeutral ? "text-muted-foreground" : isPositive ? "text-green-600" : "text-red-600"}`}>
-                {isNeutral ? <Minus className="h-3 w-3" /> : <TrendIcon className="h-3 w-3" />}
-                {comparisonValue.toFixed(1)}%
-              </span>
-              <span className="ml-2 text-muted-foreground truncate">{comparisonLabel}</span>
-            </div>
-          )}
+      <CardHeader>
+        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-3xl font-bold">{formatFn(value)}</p>
+            {hasComparison && (
+              <div className="flex items-center text-xs mt-1">
+                <span className={`flex items-center gap-1 font-semibold ${isNeutral ? "text-muted-foreground" : isPositive ? "text-green-600" : "text-red-600"}`}>
+                  {isNeutral ? <Minus className="h-3 w-3" /> : <TrendIcon className="h-3 w-3" />}
+                  {comparisonValue.toFixed(1)}%
+                </span>
+                <span className="ml-2 text-muted-foreground truncate">{comparisonLabel}</span>
+              </div>
+            )}
+          </div>
+          <div className="p-3 bg-primary/10 rounded-full">
+            <Icon className="h-8 w-8 text-primary" />
+          </div>
         </div>
-        <Icon className={cn("h-8 w-8", iconColor)} />
       </CardContent>
     </Card>
   );
@@ -756,10 +760,10 @@ export default function DashboardProPage() {
             {data && (
                 <div className="space-y-6">
                     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                        <KpiCard title="Ventas Netas (sin IGV)" value={data.kpis.totalSales} icon={DollarSign} formatFn={formatCurrency} comparisonValue={data.kpis.totalSales_comparison} iconColor="text-violet-600" />
-                        <KpiCard title="Ganancia Bruta" value={data.kpis.grossProfit} icon={TrendingUp} formatFn={formatCurrency} comparisonValue={data.kpis.grossProfit_comparison} iconColor="text-green-600" />
-                        <KpiCard title="Ventas Totales (con IGV)" value={data.kpis.totalSalesWithIgv} icon={DollarSign} formatFn={formatCurrency} comparisonValue={data.kpis.totalSalesWithIgv_comparison} iconColor="text-blue-600" />
-                        <KpiCard title="Cantidad de productos vendidos" value={data.kpis.totalUnitsSold} icon={ShoppingCart} formatFn={formatUnits} comparisonValue={data.kpis.totalUnitsSold_comparison} iconColor="text-orange-500" />
+                        <KpiCard title="Ventas Netas (sin IGV)" value={data.kpis.totalSales} icon={DollarSign} formatFn={formatCurrency} comparisonValue={data.kpis.totalSales_comparison} />
+                        <KpiCard title="Ganancia Bruta" value={data.kpis.grossProfit} icon={TrendingUp} formatFn={formatCurrency} comparisonValue={data.kpis.grossProfit_comparison} />
+                        <KpiCard title="Ventas Totales (con IGV)" value={data.kpis.totalSalesWithIgv} icon={DollarSign} formatFn={formatCurrency} comparisonValue={data.kpis.totalSalesWithIgv_comparison} />
+                        <KpiCard title="Cantidad de productos vendidos" value={data.kpis.totalUnitsSold} icon={ShoppingCart} formatFn={formatUnits} comparisonValue={data.kpis.totalUnitsSold_comparison} />
                     </div>
                     
                     <SalesTrendChart 
@@ -819,20 +823,24 @@ export default function DashboardProPage() {
                                                 <CardContent className="p-4 flex items-center justify-between">
                                                     <div>
                                                         <p className="text-sm font-medium text-muted-foreground">Pago más Usado</p>
-                                                        <p className="text-2xl font-bold">{data.kpis.topPaymentMethod}</p>
+                                                        <p className="text-3xl font-bold">{data.kpis.topPaymentMethod}</p>
                                                         <p className="text-xs text-muted-foreground">En el período</p>
                                                     </div>
-                                                    <Wallet className="h-8 w-8 text-blue-600" />
+                                                    <div className="p-3 bg-blue-100 rounded-full">
+                                                        <Wallet className="h-9 w-9 text-blue-600" />
+                                                    </div>
                                                 </CardContent>
                                             </Card>
                                             <Card>
                                                 <CardContent className="p-4 flex items-center justify-between">
                                                     <div>
                                                         <p className="text-sm font-medium text-muted-foreground">Productos en Stock</p>
-                                                        <p className="text-2xl font-bold">{data.kpis.productsInStock}</p>
+                                                        <p className="text-3xl font-bold">{data.kpis.productsInStock}</p>
                                                         <p className="text-xs text-muted-foreground">Items con stock &gt; 0</p>
                                                     </div>
-                                                    <Package className="h-8 w-8 text-orange-500" />
+                                                    <div className="p-3 bg-orange-100 rounded-full">
+                                                        <Package className="h-9 w-9 text-orange-500" />
+                                                    </div>
                                                 </CardContent>
                                             </Card>
                                         </div>
