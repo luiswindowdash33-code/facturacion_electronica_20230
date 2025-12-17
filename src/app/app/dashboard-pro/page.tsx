@@ -393,20 +393,14 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
     const totalPages = Math.ceil(sortedProducts.length / itemsPerPage);
     const paginatedProducts = sortedProducts.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
     
-    const topSeller = useMemo(() => {
+    const topSellerUnits = useMemo(() => {
         if (products.length === 0) return 0;
         return Math.max(...products.map((p: any) => p.unitsSold));
     }, [products]);
     
-    const topRotatorValue = useMemo(() => {
-        if (products.length === 0) return 0;
-        const rates = products.map((p: any) => p.rotationRate).filter((r: number) => isFinite(r) && r > 0);
-        return Math.max(...rates, 0);
-    }, [products]);
-
-    const getProgressColor = (rate: number) => {
-        if (topRotatorValue === 0) return 'bg-slate-400';
-        const percentageOfTop = rate / topRotatorValue;
+    const getProgressColor = (unitsSold: number) => {
+        if (topSellerUnits === 0) return 'bg-slate-400';
+        const percentageOfTop = unitsSold / topSellerUnits;
         if (percentageOfTop > 0.66) return 'bg-green-500';
         if (percentageOfTop > 0.33) return 'bg-yellow-500';
         return 'bg-red-500';
@@ -450,7 +444,7 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
         <div className="space-y-6">
             <div>
               <div className="flex items-center justify-between">
-                <CardTitle>🔥 Productos por Rotación</CardTitle>
+                <CardTitle>Productos por Rotación</CardTitle>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="outline" size="sm">
@@ -484,12 +478,12 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
                       </TableHeader>
                       <TableBody>
                           {paginatedProducts.map((p: any) => {
-                              const progress = topSeller > 0 ? (p.unitsSold / topSeller) * 100 : 0;
+                              const progress = topSellerUnits > 0 ? (p.unitsSold / topSellerUnits) * 100 : 0;
                               return (
                                   <TableRow key={p.id}>
                                       <TableCell className="font-medium py-1">{p.name}</TableCell>
                                       <TableCell className="text-center py-1">{p.unitsSold}</TableCell>
-                                      <TableCell className="py-1"><Progress value={progress} indicatorClassName={getProgressColor(p.rotationRate)} /></TableCell>
+                                      <TableCell className="py-1"><Progress value={progress} indicatorClassName={getProgressColor(p.unitsSold)} /></TableCell>
                                       <TableCell className="text-right py-1">{formatCurrency(p.totalRevenue)}</TableCell>
                                       <TableCell className="text-center font-bold py-1">{isFinite(p.rotationRate) ? `${p.rotationRate.toFixed(1)}x` : 'N/A'}</TableCell>
                                       <TableCell className={cn("text-right font-medium py-1", p.grossMargin >= 0 ? "text-green-600" : "text-red-600")}>{formatCurrency(p.grossMargin)}</TableCell>
@@ -816,7 +810,7 @@ export default function DashboardProPage() {
                                         </ChartContainer>
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6 w-full">
                                             <Card>
-                                                <CardContent className="p-0">
+                                                 <CardContent className="p-0">
                                                     <div className="flex items-center justify-between p-4">
                                                         <div>
                                                             <p className="text-sm font-medium text-muted-foreground">Pago más Usado</p>
@@ -829,7 +823,7 @@ export default function DashboardProPage() {
                                                 </CardContent>
                                             </Card>
                                             <Card>
-                                                <CardContent className="p-0">
+                                                 <CardContent className="p-0">
                                                     <div className="flex items-center justify-between p-4">
                                                         <div>
                                                             <p className="text-sm font-medium text-muted-foreground">Productos en Stock</p>
