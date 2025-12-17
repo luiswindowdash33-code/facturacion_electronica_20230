@@ -693,7 +693,7 @@ export default function DashboardProPage() {
         
         setPopoverData(popoverContent);
 
-        const popoverWidth = 320; 
+        const popoverWidth = 280; 
         const popoverHeight = 300;
         const gap = 15;
         const midPoint = containerRect.left + containerRect.width / 2;
@@ -872,7 +872,7 @@ export default function DashboardProPage() {
                                                 {popoverPosition && popoverData && (
                                                     <div
                                                         ref={popoverRef}
-                                                        className="fixed z-50 w-[90vw] max-w-xs rounded-lg border bg-background/95 p-2 text-popover-foreground shadow-md backdrop-blur-sm animate-in fade-in-0 zoom-in-95"
+                                                        className="fixed z-50 w-[90vw] max-w-[280px] rounded-lg border bg-background/95 p-2 text-popover-foreground shadow-md backdrop-blur-sm animate-in fade-in-0 zoom-in-95"
                                                         style={{
                                                             top: `${popoverPosition.y}px`,
                                                             left: `${popoverPosition.x}px`,
