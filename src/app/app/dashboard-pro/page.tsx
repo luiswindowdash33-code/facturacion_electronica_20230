@@ -62,48 +62,48 @@ const dateRanges: { [key: string]: { label: string, range: () => { from: Date, t
 
 const CATEGORY_COLORS = ["#2563eb", "#f97316", "#16a34a", "#9333ea", "#eab308", "#64748b", "#dc2626", "#0891b2"];
 
-function KpiCard({ 
-    title, 
-    value, 
-    icon: Icon, 
-    formatFn = (v: number) => v.toString(),
-    comparisonValue,
-    comparisonLabel = "vs período anterior",
-    iconColor = "text-muted-foreground"
-}: { 
-    title: string, 
-    value: number, 
-    icon: React.ElementType, 
-    formatFn?: (v: number) => string,
-    comparisonValue?: number,
-    comparisonLabel?: string,
-    iconColor?: string,
+function KpiCard({
+  title,
+  value,
+  icon: Icon,
+  formatFn = (v: number) => v.toString(),
+  comparisonValue,
+  comparisonLabel = "vs período anterior",
+  iconColor = "text-muted-foreground",
+}: {
+  title: string;
+  value: number;
+  icon: React.ElementType;
+  formatFn?: (v: number) => string;
+  comparisonValue?: number;
+  comparisonLabel?: string;
+  iconColor?: string;
 }) {
-    const hasComparison = typeof comparisonValue === 'number' && !isNaN(comparisonValue);
-    const isPositive = hasComparison && comparisonValue >= 0;
-    const isNeutral = hasComparison && Math.abs(comparisonValue) < 0.01;
-    const TrendIcon = isPositive ? TrendingUp : TrendingDown;
+  const hasComparison = typeof comparisonValue === "number" && !isNaN(comparisonValue);
+  const isPositive = hasComparison && comparisonValue >= 0;
+  const isNeutral = hasComparison && Math.abs(comparisonValue) < 0.01;
+  const TrendIcon = isPositive ? TrendingUp : TrendingDown;
 
-    return (
-        <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">{title}</CardTitle>
-                <Icon className={cn("h-6 w-6", iconColor)} />
-            </CardHeader>
-            <CardContent>
-                <div className="text-2xl font-bold">{formatFn(value)}</div>
-                 {hasComparison && (
-                    <div className="flex items-center text-xs mt-2">
-                        <span className={`flex items-center gap-1 font-semibold ${isNeutral ? 'text-muted-foreground' : isPositive ? 'text-green-600' : 'text-red-600'}`}>
-                            {isNeutral ? <Minus className="h-3 w-3" /> : <TrendIcon className="h-3 w-3" />}
-                            {comparisonValue.toFixed(1)}%
-                        </span>
-                        <span className="ml-2 text-muted-foreground truncate">{comparisonLabel}</span>
-                    </div>
-                )}
-            </CardContent>
-        </Card>
-    );
+  return (
+    <Card>
+      <CardContent className="p-4 flex items-center justify-between">
+        <div>
+          <p className="text-sm font-medium text-muted-foreground">{title}</p>
+          <p className="text-2xl font-bold">{formatFn(value)}</p>
+          {hasComparison && (
+            <div className="flex items-center text-xs mt-1">
+              <span className={`flex items-center gap-1 font-semibold ${isNeutral ? "text-muted-foreground" : isPositive ? "text-green-600" : "text-red-600"}`}>
+                {isNeutral ? <Minus className="h-3 w-3" /> : <TrendIcon className="h-3 w-3" />}
+                {comparisonValue.toFixed(1)}%
+              </span>
+              <span className="ml-2 text-muted-foreground truncate">{comparisonLabel}</span>
+            </div>
+          )}
+        </div>
+        <Icon className={cn("h-8 w-8", iconColor)} />
+      </CardContent>
+    </Card>
+  );
 }
 
 function SalesTrendChart({ data, isLoading, dateRange, onTimeRangeChange }: { data: any[], isLoading: boolean, dateRange: string, onTimeRangeChange: (range: string) => void }) {
@@ -295,22 +295,22 @@ const DonutChartLabel = ({ total }: { total: number }) => {
 
 const TopProductsTooltip = ({ active, payload, data }: any) => {
     if (active && payload && payload.length) {
+        const hoveredItem = data.find((entry: any) => entry.name === payload[0].name);
+        if (!hoveredItem) return null;
+
         return (
             <div className="overflow-hidden rounded-lg border bg-background/95 p-3 text-sm shadow-md backdrop-blur-sm">
-                <p className="font-bold mb-2">Top Productos</p>
                 <div className="space-y-2">
-                    {data.map((entry: any, index: number) => (
-                        <div key={`item-${index}`} className="flex justify-between items-center gap-4">
-                            <div className="flex items-center gap-2">
-                                <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }}></div>
-                                <span className="text-muted-foreground">{truncateText(entry.name, 20)}</span>
-                            </div>
-                            <div className="text-right">
-                                <p className="font-bold">{formatCurrency(entry.value)}</p>
-                                <p className="text-xs text-muted-foreground">{formatUnits(entry.quantity)}</p>
-                            </div>
+                    <div className="flex justify-between items-center gap-4">
+                        <div className="flex items-center gap-2">
+                            <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: payload[0].payload.fill }}></div>
+                            <span className="font-bold">{hoveredItem.name}</span>
                         </div>
-                    ))}
+                        <div className="text-right">
+                            <p className="font-bold">{formatCurrency(hoveredItem.value)}</p>
+                            <p className="text-xs text-muted-foreground">{formatUnits(hoveredItem.quantity)}</p>
+                        </div>
+                    </div>
                 </div>
             </div>
         );

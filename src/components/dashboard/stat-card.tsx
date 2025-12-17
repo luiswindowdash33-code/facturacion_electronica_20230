@@ -1,4 +1,4 @@
-
+'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
@@ -15,13 +15,13 @@ interface StatCardProps {
 export function StatCard({ title, icon: Icon, value, note, color }: StatCardProps) {
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <Icon className={cn("h-6 w-6 text-muted-foreground", color)} />
-      </CardHeader>
-      <CardContent className="pb-4">
-        <div className={cn("text-3xl font-bold", color)}>{value}</div>
-        <p className="text-xs text-muted-foreground">{note}</p>
+      <CardContent className="p-4 flex items-center justify-between">
+        <div className="flex flex-col">
+          <p className="text-sm font-medium text-muted-foreground">{title}</p>
+          <p className={cn("text-2xl font-bold", color)}>{value}</p>
+          <p className="text-xs text-muted-foreground">{note}</p>
+        </div>
+        <Icon className={cn("h-8 w-8 text-muted-foreground", color)} />
       </CardContent>
     </Card>
   );
