@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Loader2, AlertTriangle, TrendingUp, TrendingDown, Coins, Percent, DollarSign, Minus, Warehouse, Store, ShoppingCart, Target, AlertCircle, ThumbsUp, CheckCircle, ChevronDown, Rocket, Turtle, Banknote, Users, X, Package, Wallet } from "lucide-react";
-import { format, subDays, startOfYear, endOfYear, getYear, parseISO } from "date-fns";
+import { format, subDays, startOfYear, endOfYear, getYear, parseISO, differenceInDays } from "date-fns";
 import { es } from 'date-fns/locale';
 import { Area, AreaChart, Bar, BarChart, Line, LineChart, Tooltip, XAxis, YAxis, ResponsiveContainer, CartesianGrid, Legend, LabelList, Pie, PieChart, Cell } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
@@ -817,7 +817,7 @@ export default function DashboardProPage() {
                                                 </foreignObject>
                                             </PieChart>
                                         </ChartContainer>
-                                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6 w-full">
+                                       <div className="grid grid-cols-1 sm:grid-cols-1 gap-4 mt-6 w-full">
                                             <Card>
                                                 <CardContent className="p-0">
                                                     <div className="flex items-center justify-between p-4">
@@ -945,5 +945,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
-      
