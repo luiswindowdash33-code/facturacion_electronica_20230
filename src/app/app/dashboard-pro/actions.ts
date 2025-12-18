@@ -117,7 +117,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const productCodes = productDetails?.map(d => d.codigo_producto) || [];
     const { data: relatedProducts, error: relatedProductsError } = await supabase
         .from('products')
-        .select('id, code, category')
+        .select('id, code, category, igv_type')
         .in('code', productCodes);
 
     const relatedProductsMap = new Map(relatedProducts?.map(p => [p.code, p]));
@@ -169,38 +169,44 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     const salesByCategory: { [key: string]: { total: number; products: { name: string; quantity: number; revenue: number }[] } } = {};
     const salesByCategoryByMonth: { [month: string]: { [category: string]: number } } = {};
     
-    const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenue: number, totalCost: number, dailyProfit: { [date: string]: number } } } = {};
+    const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenueWithIgv: number, totalRevenueWithoutIgv: number, totalCost: number, dailyProfit: { [date: string]: number } } } = {};
+
 
     if (productDetails) {
         for (const detail of productDetails) {
             const invoice = allInvoices.find(inv => inv.serie_correlativo === detail.serie_correlativo_factura);
             if (!invoice || annulledInvoiceSerials.has(invoice.serie_correlativo)) continue;
+            
+            const productInfo = relatedProductsMap.get(detail.codigo_producto);
+            const igvType = productInfo?.igv_type || 'Gravado - Operación Onerosa';
+            const isGravado = igvType.startsWith('Gravado');
 
             const monthName = format(new Date(invoice.fecha_emision), 'MMM', { locale: es });
-            const lineRevenue = detail.total_linea || 0;
+            const lineRevenueWithIgv = detail.total_linea || 0;
+            const lineRevenueWithoutIgv = isGravado ? lineRevenueWithIgv / 1.18 : lineRevenueWithIgv;
             const quantitySold = Math.abs(detail.cantidad || 0);
 
             const isCreditNote = invoice.tipo_comprobante === '07';
             const sign = isCreditNote ? -1 : 1;
 
-            const productCategory = relatedProductsMap.get(detail.codigo_producto)?.category || 'Sin Categoría';
+            const productCategory = productInfo?.category || 'Sin Categoría';
             
             if (!salesByCategory[productCategory]) {
                 salesByCategory[productCategory] = { total: 0, products: [] };
             }
-            salesByCategory[productCategory].total += lineRevenue * sign;
+            salesByCategory[productCategory].total += lineRevenueWithoutIgv * sign;
 
             if (!salesByCategoryByMonth[monthName]) salesByCategoryByMonth[monthName] = {};
             if (!salesByCategoryByMonth[monthName][productCategory]) salesByCategoryByMonth[monthName][productCategory] = 0;
-            salesByCategoryByMonth[monthName][productCategory] += lineRevenue * sign;
+            salesByCategoryByMonth[monthName][productCategory] += lineRevenueWithoutIgv * sign;
 
             if (!isCreditNote) {
                 const existingProductIndex = salesByCategory[productCategory].products.findIndex(p => p.name === detail.descripcion_producto);
                 if (existingProductIndex > -1) {
                     salesByCategory[productCategory].products[existingProductIndex].quantity += quantitySold;
-                    salesByCategory[productCategory].products[existingProductIndex].revenue += lineRevenue;
+                    salesByCategory[productCategory].products[existingProductIndex].revenue += lineRevenueWithoutIgv;
                 } else {
-                    salesByCategory[productCategory].products.push({ name: detail.descripcion_producto || 'N/A', quantity: quantitySold, revenue: lineRevenue });
+                    salesByCategory[productCategory].products.push({ name: detail.descripcion_producto || 'N/A', quantity: quantitySold, revenue: lineRevenueWithoutIgv });
                 }
             }
             
@@ -218,31 +224,33 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
                     description: detail.descripcion_producto || 'N/A', 
                     category: productCategory,
                     totalSold: 0, 
-                    totalRevenue: 0, 
+                    totalRevenueWithIgv: 0,
+                    totalRevenueWithoutIgv: 0,
                     totalCost: 0,
                     dailyProfit: {}
                 };
             }
 
             productAnalysis[analysisKey].totalSold += quantitySold * sign;
-            productAnalysis[analysisKey].totalRevenue += lineRevenue * sign;
+            productAnalysis[analysisKey].totalRevenueWithIgv += lineRevenueWithIgv * sign;
+            productAnalysis[analysisKey].totalRevenueWithoutIgv += lineRevenueWithoutIgv * sign;
             productAnalysis[analysisKey].totalCost += costOfGoods * sign;
         }
     }
     
     const processedProducts = Object.values(productAnalysis).map(data => ({
         ...data,
-        grossProfit: data.totalRevenue - data.totalCost,
+        grossProfit: data.totalRevenueWithoutIgv - data.totalCost,
     }));
 
     const topProducts = (() => {
-        const sortedProducts = processedProducts.filter(p => p.totalRevenue > 0).sort((a, b) => b.totalRevenue - a.totalRevenue);
+        const sortedProducts = processedProducts.filter(p => p.totalRevenueWithoutIgv > 0).sort((a, b) => b.totalRevenueWithoutIgv - a.totalRevenueWithoutIgv);
         const top4 = sortedProducts.slice(0, 4).map(p => ({
             name: p.description,
-            value: p.totalRevenue,
+            value: p.totalRevenueWithoutIgv,
             quantity: p.totalSold,
         }));
-        const othersValue = sortedProducts.slice(4).reduce((sum, p) => sum + p.totalRevenue, 0);
+        const othersValue = sortedProducts.slice(4).reduce((sum, p) => sum + p.totalRevenueWithoutIgv, 0);
         const othersQuantity = sortedProducts.slice(4).reduce((sum, p) => sum + p.totalSold, 0);
         if (othersValue > 0) {
             top4.push({ name: 'Otros', value: othersValue, quantity: othersQuantity });
@@ -419,17 +427,17 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
             const inventoryDays = dailyAvgSales > 0 ? (product.stock || 0) / dailyAvgSales : Infinity;
 
             const previousSales = previousPeriodData.products.find(p => p.description === product.description);
-            const trend = calculateComparison(currentSales?.totalRevenue ?? 0, previousSales?.totalRevenue ?? 0);
+            const trend = calculateComparison(currentSales?.totalRevenueWithIgv ?? 0, previousSales?.totalRevenueWithIgv ?? 0);
             
             const grossProfit = currentSales?.grossProfit ?? 0;
-            const totalRevenue = currentSales?.totalRevenue ?? 0;
+            const totalRevenue = currentSales?.totalRevenueWithoutIgv ?? 0;
             const grossMarginPercentage = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
             
             rotationProducts.push({
                 id: product.id,
                 name: product.description,
                 unitsSold: unitsSold,
-                totalRevenue: totalRevenue,
+                totalRevenue: currentSales?.totalRevenueWithIgv ?? 0,
                 rotationRate,
                 grossMargin: grossProfit,
                 grossMarginPercentage: grossMarginPercentage,
@@ -484,3 +492,5 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         throw error;
     }
 }
+
+      

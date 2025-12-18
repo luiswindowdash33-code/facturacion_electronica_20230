@@ -399,11 +399,11 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
     }, [products]);
     
     const getProgressColor = (unitsSold: number) => {
-        if (topSellerUnits === 0) return 'bg-slate-400';
-        const percentageOfTop = unitsSold / topSellerUnits;
-        if (percentageOfTop > 0.66) return 'bg-green-500';
-        if (percentageOfTop > 0.33) return 'bg-yellow-500';
-        return 'bg-red-500';
+      if (topSellerUnits === 0) return 'bg-red-500';
+      const percentageOfTop = unitsSold / topSellerUnits;
+      if (percentageOfTop > 0.66) return 'bg-green-500';
+      if (percentageOfTop > 0.33) return 'bg-yellow-500';
+      return 'bg-red-500';
     }
 
 
@@ -808,9 +808,9 @@ export default function DashboardProPage() {
                                                 </foreignObject>
                                             </PieChart>
                                         </ChartContainer>
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6 w-full">
+                                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6 w-full">
                                             <Card>
-                                                 <CardContent className="p-0">
+                                                <CardContent className="p-0">
                                                     <div className="flex items-center justify-between p-4">
                                                         <div>
                                                             <p className="text-sm font-medium text-muted-foreground">Pago más Usado</p>
@@ -823,7 +823,7 @@ export default function DashboardProPage() {
                                                 </CardContent>
                                             </Card>
                                             <Card>
-                                                 <CardContent className="p-0">
+                                                <CardContent className="p-0">
                                                     <div className="flex items-center justify-between p-4">
                                                         <div>
                                                             <p className="text-sm font-medium text-muted-foreground">Productos en Stock</p>
@@ -936,3 +936,5 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
+      
