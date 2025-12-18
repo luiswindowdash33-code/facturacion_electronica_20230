@@ -64,7 +64,6 @@ const CATEGORY_COLORS = ["#2563eb", "#f97316", "#16a34a", "#9333ea", "#eab308", 
 
 function KpiCard({
   title,
-  value,
   icon: Icon,
   formatFn = (v: number) => v.toString(),
   comparisonValue,
@@ -466,15 +465,15 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
                   <Table>
                       <TableHeader>
                           <TableRow>
-                              <TableHead className="w-[20%]">Producto</TableHead>
-                              <TableHead className="w-[10%] text-center">Vendidas</TableHead>
-                              <TableHead className="w-[15%] text-center">Progreso</TableHead>
-                              <TableHead className="w-[10%] text-right">Total S/</TableHead>
-                              <TableHead className="w-[10%] text-center">Rotación</TableHead>
-                              <TableHead className="w-[10%] text-right">Margen S/</TableHead>
-                              <TableHead className="w-[10%] text-center font-semibold">Margen %</TableHead>
-                              <TableHead className="w-[10%] text-center">Días Stock</TableHead>
-                              <TableHead className="w-[15%] text-center">Tendencia</TableHead>
+                              <TableHead className="w-[18%] px-2 py-2 text-xs">Producto</TableHead>
+                              <TableHead className="w-[5%] text-center px-1 py-2 text-xs">Vend.</TableHead>
+                              <TableHead className="w-[10%] text-center px-1 py-2 text-xs">Progreso</TableHead>
+                              <TableHead className="w-[10%] text-right px-2 py-2 text-xs">Total S/</TableHead>
+                              <TableHead className="w-[8%] text-center px-1 py-2 text-xs">Rotación</TableHead>
+                              <TableHead className="w-[10%] text-right px-2 py-2 text-xs">Margen S/</TableHead>
+                              <TableHead className="w-[10%] text-center font-semibold px-1 py-2 text-xs">Margen %</TableHead>
+                              <TableHead className="w-[10%] text-center px-1 py-2 text-xs">Días Stock</TableHead>
+                              <TableHead className="w-[10%] text-center px-2 py-2 text-xs">Tendencia</TableHead>
                           </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -482,15 +481,15 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
                               const progress = topSellerUnits > 0 ? (p.unitsSold / topSellerUnits) * 100 : 0;
                               return (
                                   <TableRow key={p.id}>
-                                      <TableCell className="font-medium py-1">{p.name}</TableCell>
-                                      <TableCell className="text-center py-1">{p.unitsSold}</TableCell>
-                                      <TableCell className="py-1"><Progress value={progress} indicatorClassName={getProgressColor(p.unitsSold)} /></TableCell>
-                                      <TableCell className="text-right py-1">{formatCurrency(p.totalRevenue)}</TableCell>
-                                      <TableCell className="text-center font-bold py-1">{isFinite(p.rotationRate) ? `${p.rotationRate.toFixed(2)}x` : 'N/A'}</TableCell>
-                                      <TableCell className={cn("text-right font-medium py-1", p.grossMargin >= 0 ? "text-green-600" : "text-red-600")}>{formatCurrency(p.grossMargin)}</TableCell>
-                                      <TableCell className={cn("text-center font-bold py-1", p.grossMarginPercentage >= 0 ? "text-green-600" : "text-red-600")}>{formatPercentage(p.grossMarginPercentage)}</TableCell>
-                                      <TableCell className="text-center py-1">{p.inventoryDays}</TableCell>
-                                      <TableCell>{renderTrend(p.trend)}</TableCell>
+                                      <TableCell className="font-medium py-1.5 px-2 text-xs">{p.name}</TableCell>
+                                      <TableCell className="text-center py-1.5 px-1 text-xs">{p.unitsSold}</TableCell>
+                                      <TableCell className="py-1.5 px-1"><Progress value={progress} indicatorClassName={getProgressColor(p.unitsSold)} /></TableCell>
+                                      <TableCell className="text-right py-1.5 px-2 text-xs">{formatCurrency(p.totalRevenue)}</TableCell>
+                                      <TableCell className="text-center font-bold py-1.5 px-1 text-sm">{isFinite(p.rotationRate) ? `${p.rotationRate.toFixed(2)}x` : 'N/A'}</TableCell>
+                                      <TableCell className={cn("text-right font-medium py-1.5 px-2 text-xs", p.grossMargin >= 0 ? "text-green-600" : "text-red-600")}>{formatCurrency(p.grossMargin)}</TableCell>
+                                      <TableCell className={cn("text-center font-bold py-1.5 px-1 text-sm", p.grossMarginPercentage >= 0 ? "text-green-600" : "text-red-600")}>{formatPercentage(p.grossMarginPercentage)}</TableCell>
+                                      <TableCell className="text-center py-1.5 px-1 text-sm">{p.inventoryDays}</TableCell>
+                                      <TableCell className="px-2 py-1.5 text-xs">{renderTrend(p.trend)}</TableCell>
                                   </TableRow>
                               )
                           })}
@@ -612,6 +611,8 @@ export default function DashboardProPage() {
             setCurrentUser(user);
             if (user.role === 'Colaborador' && user.tienda_id) {
                 setSelectedBranchId(user.tienda_id.toString());
+            } else {
+              setPeriod('last_30_days');
             }
         }
         
@@ -817,7 +818,7 @@ export default function DashboardProPage() {
                                                 </foreignObject>
                                             </PieChart>
                                         </ChartContainer>
-                                        <div className="grid grid-cols-1 gap-4 mt-6 w-full max-w-xs mx-auto">
+                                        <div className="grid grid-cols-1 gap-4 mt-6 mx-auto max-w-xs">
                                             <Card>
                                                 <CardContent className="flex items-center justify-between p-4">
                                                     <div>
@@ -943,3 +944,4 @@ export default function DashboardProPage() {
         </div>
     );
 }
+
