@@ -66,7 +66,7 @@ function KpiCard({
   title,
   value,
   icon: Icon,
-  formatFn = (v: number) => v.toString(),
+  formatFn = (v) => v.toString(),
   comparisonValue,
   comparisonLabel = "vs período anterior",
 }: {
@@ -780,10 +780,10 @@ export default function DashboardProPage() {
                                 <CardTitle>Productos por Ingresos</CardTitle>
                                 <CardDescription>Productos con mayores ingresos en el período.</CardDescription>
                             </CardHeader>
-                             <CardContent className="flex flex-col items-center justify-center gap-4">
+                             <CardContent className="flex flex-col items-center justify-center">
                                 {data.charts.topProducts.length > 0 ? (
                                     <div className="flex flex-col items-center w-full">
-                                        <ChartContainer config={{}} className="w-full h-[300px]">
+                                        <ChartContainer config={{}} className="w-full h-[250px]">
                                             <PieChart>
                                                 <Tooltip 
                                                   cursor={{ fill: 'hsl(var(--accent) / 0.2)'}}
@@ -819,33 +819,33 @@ export default function DashboardProPage() {
                                                 </foreignObject>
                                             </PieChart>
                                         </ChartContainer>
-                                        <div className="grid grid-cols-1 gap-4 mt-6 mx-auto max-w-xs">
+                                        <div className="grid grid-cols-1 gap-2 mt-2 mx-auto w-full max-w-xs">
                                             <Card>
-                                                <CardContent className="flex items-center justify-between p-4">
+                                                <CardContent className="flex items-center justify-between p-3">
                                                     <div>
                                                         <p className="text-sm font-medium text-muted-foreground">Pago más Usado</p>
-                                                        <p className="text-2xl font-bold">{data.kpis.topPaymentMethod}</p>
+                                                        <p className="text-xl font-bold">{data.kpis.topPaymentMethod}</p>
                                                         <p className="text-xs text-muted-foreground">{data.kpis.totalTransactions} transacciones</p>
                                                     </div>
                                                     <div className="p-3 bg-blue-100 rounded-full">
-                                                        <Wallet className="h-8 w-8 text-blue-600" />
+                                                        <Wallet className="h-6 w-6 text-blue-600" />
                                                     </div>
                                                 </CardContent>
                                             </Card>
                                             <Card>
-                                                <CardContent className="flex items-center justify-between p-4">
+                                                <CardContent className="flex items-center justify-between p-3">
                                                     <div>
                                                         <p className="text-sm font-medium text-muted-foreground">Inventario Actual</p>
-                                                        <p className="text-2xl font-bold">{data.kpis.productsInStock} <span className="text-sm font-normal text-muted-foreground">productos</span></p>
+                                                        <p className="text-xl font-bold">{data.kpis.productsInStock} <span className="text-sm font-normal text-muted-foreground">productos</span></p>
                                                         <p className="text-xs text-muted-foreground">Valor total: {formatCurrency(data.kpis.inventoryValue)}</p>
                                                     </div>
                                                     <div className="p-3 bg-orange-100 rounded-full">
-                                                        <Package className="h-8 w-8 text-orange-500" />
+                                                        <Package className="h-6 w-6 text-orange-500" />
                                                     </div>
                                                 </CardContent>
                                             </Card>
                                         </div>
-                                         <div className="w-full mt-12" ref={chartContainerRef}>
+                                         <div className="w-full mt-8" ref={chartContainerRef}>
                                             <div>
                                                 <CardTitle>Ventas por Categoría (Mensual)</CardTitle>
                                                 <CardDescription>Desglose mensual de ventas por categoría.</CardDescription>
