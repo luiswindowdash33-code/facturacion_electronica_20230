@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -301,7 +302,7 @@ const TopProductsTooltip = ({ active, payload }: { active?: boolean; payload?: a
 
         return (
             <div className="overflow-hidden rounded-lg border bg-background/95 p-4 text-sm shadow-md backdrop-blur-sm w-80">
-                <p className="font-bold mb-3">Top Productos (Ingresos)</p>
+                <p className="font-bold mb-3">Productos por Ingresos</p>
                 <div className="space-y-2">
                     {allProducts.map((product: any, index: number) => (
                         <div key={index} className="grid grid-cols-[10px_1fr_auto_auto] items-center gap-x-3">
@@ -399,7 +400,7 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
     }, [products]);
     
     const getProgressColor = (unitsSold: number) => {
-      if (topSellerUnits === 0) return 'bg-red-500';
+      if (topSellerUnits <= 0) return 'bg-red-500';
       const percentageOfTop = unitsSold / topSellerUnits;
       if (percentageOfTop > 0.66) return 'bg-green-500';
       if (percentageOfTop > 0.33) return 'bg-yellow-500';
@@ -766,7 +767,7 @@ export default function DashboardProPage() {
                      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                          <Card className="lg:col-span-1">
                             <CardHeader>
-                                <CardTitle>Top 4 Productos Vendidos</CardTitle>
+                                <CardTitle>Productos por Ingresos</CardTitle>
                                 <CardDescription>Productos con mayores ingresos en el período.</CardDescription>
                             </CardHeader>
                              <CardContent className="flex flex-col items-center justify-center gap-4">

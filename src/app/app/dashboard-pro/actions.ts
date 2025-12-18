@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
@@ -427,17 +428,17 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
             const inventoryDays = dailyAvgSales > 0 ? (product.stock || 0) / dailyAvgSales : Infinity;
 
             const previousSales = previousPeriodData.products.find(p => p.description === product.description);
-            const trend = calculateComparison(currentSales?.totalRevenueWithIgv ?? 0, previousSales?.totalRevenueWithIgv ?? 0);
+            const trend = calculateComparison(currentSales?.totalRevenueWithoutIgv ?? 0, previousSales?.totalRevenueWithoutIgv ?? 0);
             
             const grossProfit = currentSales?.grossProfit ?? 0;
             const totalRevenue = currentSales?.totalRevenueWithoutIgv ?? 0;
-            const grossMarginPercentage = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
+            const grossMarginPercentage = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : (grossProfit < 0 ? -100 : 0);
             
             rotationProducts.push({
                 id: product.id,
                 name: product.description,
                 unitsSold: unitsSold,
-                totalRevenue: currentSales?.totalRevenueWithIgv ?? 0,
+                totalRevenue: currentSales?.totalRevenueWithoutIgv ?? 0,
                 rotationRate,
                 grossMargin: grossProfit,
                 grossMarginPercentage: grossMarginPercentage,
