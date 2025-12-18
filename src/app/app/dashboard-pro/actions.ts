@@ -305,10 +305,10 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
     const supabase = createSupabaseServerClient();
     
     try {
-        const daysDifference = differenceInDays(dateRange.to, dateRange.from) + 1;
+        const daysInPeriod = differenceInDays(dateRange.to, dateRange.from) + 1;
         const previousDateRange = {
-            from: subDays(dateRange.from, daysDifference),
-            to: subDays(dateRange.to, daysDifference),
+            from: subDays(dateRange.from, daysInPeriod),
+            to: subDays(dateRange.to, daysInPeriod),
         };
         
         let productsInStockQuery = supabase.from('products').select('id', { count: 'exact' }).gt('stock', 0);
@@ -403,7 +403,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
 
         const inventoryValue = allProducts.reduce((sum, p) => sum + (p.stock || 0), 0);
 
-        const allMovementsRange = { from: subDays(dateRange.from, daysDifference * 2), to: dateRange.to };
+        const allMovementsRange = { from: subDays(dateRange.from, daysInPeriod * 2), to: dateRange.to };
         let movementsQuery = supabase.from('inventory_movements').select('product_id, created_at, quantity, stock_after_movement, movement_type').gte('created_at', allMovementsRange.from.toISOString()).lte('created_at', allMovementsRange.to.toISOString()).order('created_at', { ascending: true });
         if(tienda_id) { movementsQuery = movementsQuery.eq('tienda_id', tienda_id); }
         const { data: allMovements, error: movementsError } = await movementsQuery;
@@ -424,7 +424,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
             
             const rotationRate = avgStock > 0 ? unitsSold / avgStock : (unitsSold > 0 ? Infinity : 0);
             
-            const dailyAvgSales = unitsSold / daysDifference;
+            const dailyAvgSales = unitsSold / daysInPeriod;
             const inventoryDays = dailyAvgSales > 0 ? (product.stock || 0) / dailyAvgSales : Infinity;
 
             const previousSales = previousPeriodData.products.find(p => p.description === product.description);
@@ -459,19 +459,57 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         };
 
         const recommendations = [];
-        const topRotator = rotationProducts.sort((a,b) => b.rotationRate - a.rotationRate)[0];
-        if (topRotator && isFinite(topRotator.inventoryDays) && topRotator.inventoryDays < 7 && topRotator.rotationRate > 1) {
-            recommendations.push({ type: 'opportunity', title: 'Aumentar Stock', description: `Considera comprar más de "${topRotator.name}". Se está vendiendo muy rápido (${topRotator.rotationRate.toFixed(1)}x) y podrías quedarte sin inventario.` });
+        const sortedByRotation = [...rotationProducts].sort((a,b) => b.rotationRate - a.rotationRate);
+        const sortedByProfit = [...rotationProducts].sort((a,b) => b.grossMargin - a.grossMargin);
+
+        // Oportunidad de Stock (Alerta de Compra)
+        const stockOpportunity = sortedByRotation.find(p => p.rotationRate > 1 && isFinite(p.inventoryDays) && p.inventoryDays < 15);
+        if (stockOpportunity) {
+            recommendations.push({ 
+                type: 'opportunity', 
+                title: 'Oportunidad de Stock', 
+                description: `El producto "${stockOpportunity.name}" tiene una alta rotación (${stockOpportunity.rotationRate.toFixed(1)}x) y te quedan menos de ${stockOpportunity.inventoryDays} días de inventario. Considera reabastecer pronto para no perder ventas.`
+            });
         }
 
-        const slowMover = rotationProducts.sort((a, b) => a.rotationRate - b.rotationRate).find(p => p.rotationRate < 0.5 && isFinite(p.inventoryDays) && p.inventoryDays > 45);
-        if (slowMover) {
-            recommendations.push({ type: 'risk', title: 'Lanzar Promoción', description: `"${slowMover.name}" tiene una rotación muy baja y más de ${slowMover.inventoryDays} días de stock. Lanza una oferta para moverlo.` });
+        // Revisión de Precios (Optimización de Ganancia)
+        const priceReview = sortedByRotation.find(p => p.rotationRate > 1.2 && p.grossMarginPercentage < 15);
+        if (priceReview) {
+            recommendations.push({ 
+                type: 'optimization', 
+                title: 'Optimizar Rentabilidad', 
+                description: `"${priceReview.name}" es muy popular, pero su margen de ganancia es bajo (${priceReview.grossMarginPercentage.toFixed(1)}%). Evalúa ajustar su precio o negociar un mejor costo con tu proveedor.`
+            });
+        }
+
+        // Potenciar al "Héroe Silencioso"
+        const silentHero = sortedByProfit.find(p => p.grossMarginPercentage > 40 && p.rotationRate < 0.5 && p.rotationRate > 0);
+        if (silentHero) {
+            recommendations.push({ 
+                type: 'optimization', 
+                title: 'Potenciar Producto Rentable', 
+                description: `"${silentHero.name}" es muy rentable (margen del ${silentHero.grossMarginPercentage.toFixed(1)}%) pero se vende poco. Prueba a darle más visibilidad en tienda o crear un combo para impulsar sus ventas.`
+            });
         }
         
-        const lowMarginHighVolume = rotationProducts.find(p => p.unitsSold > 0 && p.totalRevenue > 0 && (p.grossMargin / p.totalRevenue) < 0.15 && p.rotationRate > 1);
-        if (lowMarginHighVolume) {
-             recommendations.push({ type: 'optimization', title: 'Revisar Margen', description: `"${lowMarginHighVolume.name}" es popular pero su margen es bajo. Revisa su costo o ajusta el precio de venta.` });
+        // Alerta de "Stock Muerto"
+        const deadStock = rotationProducts.find(p => p.rotationRate === 0 && isFinite(p.inventoryDays) && p.inventoryDays === Infinity && p.unitsSold === 0 && p.grossMargin === 0);
+        if (deadStock) {
+             recommendations.push({ 
+                type: 'risk', 
+                title: 'Alerta de Stock Inmovilizado', 
+                description: `"${deadStock.name}" no ha registrado ventas en este período. Considera una liquidación o promoción agresiva para recuperar la inversión y liberar espacio.` 
+            });
+        } else {
+            // Lógica original si no se encuentra "stock muerto"
+            const slowMover = rotationProducts.sort((a, b) => a.rotationRate - b.rotationRate).find(p => p.rotationRate < 0.5 && isFinite(p.inventoryDays) && p.inventoryDays > 45);
+            if (slowMover) {
+                recommendations.push({ 
+                    type: 'risk', 
+                    title: 'Baja Rotación Detectada', 
+                    description: `"${slowMover.name}" tiene una rotación muy baja y más de ${slowMover.inventoryDays} días de stock. Lanza una oferta para moverlo.` 
+                });
+            }
         }
         
         return { 

@@ -416,9 +416,9 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
     ];
     
     const recommendationIcons = {
-        opportunity: <ThumbsUp className="h-5 w-5 text-green-500" />,
-        risk: <AlertCircle className="h-5 w-5 text-red-500" />,
-        optimization: <Coins className="h-5 w-5 text-blue-500" />,
+        opportunity: { icon: ThumbsUp, color: "text-green-600", bg: "bg-green-50 border-green-200" },
+        risk: { icon: AlertCircle, color: "text-red-600", bg: "bg-red-50 border-red-200" },
+        optimization: { icon: Coins, color: "text-blue-600", bg: "bg-blue-50 border-blue-200" },
     };
 
     const renderTrend = (trend: number) => {
@@ -534,20 +534,28 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
             <div>
               <CardTitle>🚨 Acciones Recomendadas</CardTitle>
                 <div className="space-y-3 mt-4">
-                    {recommendations.length > 0 ? recommendations.map((rec: any, index: number) => (
-                        <Alert key={index} className="flex items-start gap-3">
-                           {recommendationIcons[rec.type as keyof recommendationIcons]}
-                           <div>
-                            <AlertTitle className="font-bold">{rec.title}</AlertTitle>
-                            <AlertDescription>{rec.description}</AlertDescription>
-                           </div>
-                        </Alert>
-                    )) : (
-                        <Alert variant="default" className="flex items-center gap-3 bg-green-50 border-green-200 text-green-800">
-                            <CheckCircle className="h-5 w-5 text-green-600"/>
-                            <div>
+                    {recommendations.length > 0 ? recommendations.map((rec: any, index: number) => {
+                        const config = recommendationIcons[rec.type as keyof typeof recommendationIcons] || { icon: AlertCircle, color: 'text-gray-600', bg: 'bg-gray-50 border-gray-200' };
+                        const Icon = config.icon;
+                        return (
+                            <Alert key={index} className={cn("flex items-start gap-4 p-4", config.bg)}>
+                               <div className={cn("p-2 rounded-full", config.color.replace('text-', 'bg-') + '/20')}>
+                                    <Icon className={cn("h-5 w-5", config.color)} />
+                               </div>
+                               <div className="flex-1">
+                                <AlertTitle className="font-bold">{rec.title}</AlertTitle>
+                                <AlertDescription>{rec.description}</AlertDescription>
+                               </div>
+                            </Alert>
+                        )
+                    }) : (
+                        <Alert variant="default" className="flex items-center gap-4 p-4 bg-green-50 border-green-200 text-green-800">
+                             <div className="p-2 rounded-full bg-green-100">
+                                <CheckCircle className="h-5 w-5 text-green-600"/>
+                            </div>
+                            <div className="flex-1">
                                 <AlertTitle className="font-bold">¡Todo en Orden!</AlertTitle>
-                                <AlertDescription>No se han detectado oportunidades o riesgos críticos en este momento.</AlertDescription>
+                                <AlertDescription>No se han detectado oportunidades o riesgos críticos en este momento en base a los datos actuales.</AlertDescription>
                             </div>
                         </Alert>
                     )}
