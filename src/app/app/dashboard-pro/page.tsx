@@ -817,7 +817,7 @@ export default function DashboardProPage() {
                                                 </foreignObject>
                                             </PieChart>
                                         </ChartContainer>
-                                        <div className="grid grid-cols-1 gap-4 mt-6 w-full max-w-[280px] mx-auto">
+                                        <div className="grid grid-cols-1 gap-4 mt-6 w-full max-w-xs mx-auto">
                                             <Card>
                                                 <CardContent className="flex items-center justify-between p-4">
                                                     <div>
@@ -843,7 +843,7 @@ export default function DashboardProPage() {
                                                 </CardContent>
                                             </Card>
                                         </div>
-                                         <div className="w-full mt-6" ref={chartContainerRef}>
+                                         <div className="w-full mt-12" ref={chartContainerRef}>
                                             <div>
                                                 <CardTitle>Ventas por Categoría (Mensual)</CardTitle>
                                                 <CardDescription>Desglose mensual de ventas por categoría.</CardDescription>
