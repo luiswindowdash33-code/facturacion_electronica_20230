@@ -558,7 +558,7 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
 }
 
 export default function DashboardProPage() {
-    const [period, setPeriod] = useState<string>('monthly');
+    const [period, setPeriod] = useState<string>('last_30_days');
     const [data, setData] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
