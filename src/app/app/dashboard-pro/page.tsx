@@ -817,7 +817,7 @@ export default function DashboardProPage() {
                                                 </foreignObject>
                                             </PieChart>
                                         </ChartContainer>
-                                        <div className="grid grid-cols-1 gap-4 mt-6 w-full max-w-sm mx-auto">
+                                        <div className="grid grid-cols-1 gap-4 mt-6 w-full max-w-xs mx-auto">
                                             <Card>
                                                 <CardContent className="flex items-center justify-between p-4">
                                                     <div>
