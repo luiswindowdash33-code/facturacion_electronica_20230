@@ -817,30 +817,28 @@ export default function DashboardProPage() {
                                                 </foreignObject>
                                             </PieChart>
                                         </ChartContainer>
-                                       <div className="grid grid-cols-1 sm:grid-cols-1 gap-4 mt-6 w-full">
+                                        <div className="grid grid-cols-1 gap-4 mt-6 w-full max-w-sm mx-auto">
                                             <Card>
-                                                <CardContent className="p-0">
-                                                    <div className="flex items-center justify-between p-4">
-                                                        <div>
-                                                            <p className="text-sm font-medium text-muted-foreground">Pago más Usado</p>
-                                                            <p className="text-3xl font-bold">{data.kpis.topPaymentMethod}</p>
-                                                        </div>
-                                                        <div className="p-3 bg-blue-100 rounded-full">
-                                                            <Wallet className="h-9 w-9 text-blue-600" />
-                                                        </div>
+                                                <CardContent className="flex items-center justify-between p-4">
+                                                    <div>
+                                                        <p className="text-sm font-medium text-muted-foreground">Pago más Usado</p>
+                                                        <p className="text-2xl font-bold">{data.kpis.topPaymentMethod}</p>
+                                                        <p className="text-xs text-muted-foreground">{data.kpis.totalTransactions} transacciones</p>
+                                                    </div>
+                                                    <div className="p-3 bg-blue-100 rounded-full">
+                                                        <Wallet className="h-8 w-8 text-blue-600" />
                                                     </div>
                                                 </CardContent>
                                             </Card>
                                             <Card>
-                                                <CardContent className="p-0">
-                                                    <div className="flex items-center justify-between p-4">
-                                                        <div>
-                                                            <p className="text-sm font-medium text-muted-foreground">Productos en Stock</p>
-                                                            <p className="text-3xl font-bold">{data.kpis.productsInStock}</p>
-                                                        </div>
-                                                        <div className="p-3 bg-orange-100 rounded-full">
-                                                            <Package className="h-9 w-9 text-orange-500" />
-                                                        </div>
+                                                <CardContent className="flex items-center justify-between p-4">
+                                                    <div>
+                                                        <p className="text-sm font-medium text-muted-foreground">Inventario Actual</p>
+                                                        <p className="text-2xl font-bold">{data.kpis.productsInStock} <span className="text-sm font-normal text-muted-foreground">productos</span></p>
+                                                        <p className="text-xs text-muted-foreground">Valor total: {formatCurrency(data.kpis.inventoryValue)}</p>
+                                                    </div>
+                                                    <div className="p-3 bg-orange-100 rounded-full">
+                                                        <Package className="h-8 w-8 text-orange-500" />
                                                     </div>
                                                 </CardContent>
                                             </Card>
