@@ -64,6 +64,7 @@ const CATEGORY_COLORS = ["#2563eb", "#f97316", "#16a34a", "#9333ea", "#eab308", 
 
 function KpiCard({
   title,
+  value,
   icon: Icon,
   formatFn = (v: number) => v.toString(),
   comparisonValue,
@@ -944,4 +945,3 @@ export default function DashboardProPage() {
         </div>
     );
 }
-
