@@ -210,7 +210,7 @@ export default function InventoryReportPage() {
                                         const cost = product.costo_unitario || 0;
                                         const totalValue = stock * cost;
                                         return (
-                                            <TableRow key={`${product.code}-${product.tienda_id}`} className={cn(index % 2 !== 0 && 'bg-slate-50')}>
+                                            <TableRow key={`${product.code}-${product.tienda_id}`} className={cn(index % 2 !== 0 && 'bg-slate-50 dark:bg-slate-800/50')}>
                                                 <TableCell>{product.code}</TableCell>
                                                 <TableCell className="font-medium">{product.description}</TableCell>
                                                 <TableCell className="text-center">{stock}</TableCell>
