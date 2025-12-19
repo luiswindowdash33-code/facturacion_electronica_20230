@@ -121,7 +121,7 @@ export default function POSPage() {
             <CardContent className="p-4 h-full flex flex-col">
                 <Input placeholder="Buscar producto por nombre o código..." className="mb-4" />
                 <div className="flex-grow overflow-y-auto">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-6 gap-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                         {paginatedProducts.map(product => (
                              <Card key={product.id} className="overflow-hidden group cursor-pointer hover:border-primary transition-colors flex flex-col">
                                 <div className="relative w-full aspect-[4/3] bg-muted">
@@ -172,5 +172,3 @@ export default function POSPage() {
     </div>
   );
 }
-
-    
