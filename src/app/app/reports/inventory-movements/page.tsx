@@ -20,7 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { Label } from '@/components/ui/label';
 import { supabaseClient } from '@/lib/supabaseClient';
-import type { Branch } from '@/app/app/empresas/page';
+import type { Branch } from '@/app/app/empresas/sucursales/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -353,7 +353,7 @@ export default function InventoryMovementsPage() {
                                         const sign = isOutgoing ? '-' : '+';
                                         
                                         return (
-                                            <TableRow key={movement.id} className={cn(index % 2 !== 0 && 'bg-slate-50')}>
+                                            <TableRow key={movement.id} className={cn(index % 2 !== 0 && 'bg-slate-50 dark:bg-slate-800/50')}>
                                                 <TableCell>{formatDate(movement.created_at)}</TableCell>
                                                 <TableCell>
                                                     <div className="font-medium">{movement.products?.description || 'N/A'}</div>
@@ -383,4 +383,3 @@ export default function InventoryMovementsPage() {
         </div>
     );
 }
-
