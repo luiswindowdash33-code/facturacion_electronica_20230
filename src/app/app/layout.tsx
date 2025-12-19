@@ -63,6 +63,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
 
+  const isPosPage = pathname === '/app/pos';
+
   useEffect(() => {
     // Theme management
     const theme = localStorage.getItem('theme');
@@ -98,6 +100,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   
   if (!currentUser) {
     return null;
+  }
+  
+  if (isPosPage) {
+    return (
+      <div className="min-h-screen w-full bg-muted/40">
+        {hasAccess ? children : <AccessDenied />}
+      </div>
+    );
   }
 
   return (
