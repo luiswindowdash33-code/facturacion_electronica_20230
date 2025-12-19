@@ -9,22 +9,36 @@ import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
+import { useState, useMemo } from 'react';
+import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext } from '@/components/ui/pagination';
+
 
 // Mock data, to be replaced with real data
 const mockCartItems = [
   { id: 1, name: 'Producto de Ejemplo 1', quantity: 2, price: 10.50 },
   { id: 2, name: 'Otro Producto Más Largo para Probar el Texto', quantity: 1, price: 25.00 },
 ];
-const mockProducts = Array(20).fill(0).map((_, i) => ({
+const mockProducts = Array(80).fill(0).map((_, i) => ({
     id: i + 1,
     name: `Producto de Catálogo ${i + 1}`,
     code: `P00${i+1}`,
     stock: Math.floor(Math.random() * 100),
     price: Math.floor(Math.random() * 50) + 10,
-    imageUrl: `https://picsum.photos/seed/${i+1}/200/200`
+    imageUrl: `https://picsum.photos/seed/${i+1}/200/150`
 }));
 
 export default function POSPage() {
+    
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 12;
+
+  const paginatedProducts = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return mockProducts.slice(startIndex, startIndex + itemsPerPage);
+  }, [currentPage]);
+
+  const totalPages = Math.ceil(mockProducts.length / itemsPerPage);
+
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
@@ -102,34 +116,61 @@ export default function POSPage() {
       </div>
 
       {/* Columna Derecha: Catálogo de Productos */}
-      <div className="lg:col-span-3 p-4">
-        <Card className="h-full">
+      <div className="lg:col-span-3 p-4 flex flex-col">
+        <Card className="h-full flex-1">
             <CardContent className="p-4 h-full flex flex-col">
                 <Input placeholder="Buscar producto por nombre o código..." className="mb-4" />
                 <div className="flex-grow overflow-y-auto">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {mockProducts.map(product => (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-6 gap-4">
+                        {paginatedProducts.map(product => (
                              <Card key={product.id} className="overflow-hidden group cursor-pointer hover:border-primary transition-colors flex flex-col">
-                                <div className="relative w-full aspect-square bg-muted">
+                                <div className="relative w-full aspect-[4/3] bg-muted">
                                    <Image src={product.imageUrl} alt={product.name} layout="fill" objectFit="cover" />
                                 </div>
-                                <div className="p-3 flex-grow flex flex-col">
-                                    <p className="font-bold text-sm truncate group-hover:text-primary flex-grow">{product.name}</p>
-                                    <div className="flex items-center justify-between mt-2">
-                                        <Badge variant={product.stock > 10 ? 'default' : 'destructive'} className={cn(product.stock > 10 && "bg-green-600 border-transparent text-white")}>
+                                <div className="p-2 flex-grow flex flex-col">
+                                    <p className="font-bold text-xs truncate group-hover:text-primary flex-grow">{product.name}</p>
+                                    <div className="flex items-center justify-between mt-1">
+                                        <Badge variant={product.stock > 10 ? 'default' : 'destructive'} className={cn("text-xs px-1.5 py-0.5", product.stock > 10 && "bg-green-600 border-transparent text-white")}>
                                             {product.stock}
                                         </Badge>
-                                        <p className="font-extrabold text-lg">S/{product.price.toFixed(2)}</p>
+                                        <p className="font-extrabold text-base">S/{product.price.toFixed(2)}</p>
                                     </div>
                                 </div>
-                                <Button className="w-full rounded-t-none">Agregar</Button>
+                                <Button size="sm" className="w-full rounded-t-none text-xs">Agregar</Button>
                             </Card>
                         ))}
                     </div>
                 </div>
+                 {totalPages > 1 && (
+                    <div className="flex items-center justify-center pt-4 border-t mt-4">
+                        <Pagination>
+                        <PaginationContent>
+                            <PaginationItem>
+                            <PaginationPrevious
+                                href="#"
+                                onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.max(1, p - 1)); }}
+                                className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''}
+                            />
+                            </PaginationItem>
+                            <PaginationItem>
+                                <span className="font-semibold text-sm">Página {currentPage} de {totalPages}</span>
+                            </PaginationItem>
+                            <PaginationItem>
+                            <PaginationNext
+                                href="#"
+                                onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.min(totalPages, p + 1)); }}
+                                className={currentPage === totalPages ? 'pointer-events-none opacity-50' : ''}
+                            />
+                            </PaginationItem>
+                        </PaginationContent>
+                        </Pagination>
+                    </div>
+                )}
             </CardContent>
         </Card>
       </div>
     </div>
   );
 }
+
+    
