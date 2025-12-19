@@ -61,7 +61,7 @@ export default function POSPage() {
                                 <p className="text-xs text-muted-foreground">S/ {item.price.toFixed(2)}</p>
                             </div>
                              <div className="flex items-center gap-2">
-                                <Input type="number" value={item.quantity} className="h-8 w-16 text-center"/>
+                                <Input type="number" defaultValue={item.quantity} className="h-8 w-16 text-center"/>
                                 <p className="font-bold w-20 text-right text-sm">S/ {(item.quantity * item.price).toFixed(2)}</p>
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive">
                                     <XCircle className="h-4 w-4"/>
