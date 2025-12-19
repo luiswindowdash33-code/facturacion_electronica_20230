@@ -17,6 +17,7 @@ import {
   Upload,
   TrendingUp,
   Settings,
+  MonitorSmartphone,
 } from 'lucide-react';
 
 export type SubNavLink = {
@@ -33,8 +34,9 @@ export type NavLink = {
 };
 
 export const NAV_LINKS: NavLink[] = [
-  { href: '/app/dashboard', label: 'Resumen', icon: FileText },
-  { href: '/app/dashboard-pro', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/app/dashboard', label: 'Resumen', icon: LayoutDashboard },
+  { href: '/app/dashboard-pro', label: 'Dashboard Pro', icon: TrendingUp },
+  { href: '/app/pos', label: 'Punto de Venta', icon: MonitorSmartphone },
   { 
     href: '/app/invoices', 
     label: 'Comprobantes', 

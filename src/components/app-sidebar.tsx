@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/sidebar';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { NAV_LINKS } from '@/lib/constants';
-import { Gem, LogOut, Moon, ChevronDown, UserCog, Briefcase, AreaChart, LayoutDashboard, Users, Box, FileText, Switch as SwitchIcon } from 'lucide-react';
+import { Gem, LogOut, Moon, ChevronDown, UserCog, Briefcase, AreaChart, LayoutDashboard, Users, Box, FileText, MonitorSmartphone, TrendingUp } from 'lucide-react';
 import { Switch } from './ui/switch';
 import { Separator } from './ui/separator';
 import { cn } from '@/lib/utils';
@@ -28,7 +28,8 @@ interface AppSidebarProps {
 
 const iconMapping: { [key: string]: React.ElementType } = {
   '/app/dashboard': LayoutDashboard,
-  '/app/dashboard-pro': LayoutDashboard,
+  '/app/dashboard-pro': TrendingUp,
+  '/app/pos': MonitorSmartphone,
   '/app/invoices': FileText,
   '/app/products': Box,
   '/app/reports': AreaChart,
@@ -40,6 +41,7 @@ const iconMapping: { [key: string]: React.ElementType } = {
 const iconColors: { [key: string]: string } = {
   '/app/dashboard': 'text-sky-500',
   '/app/dashboard-pro': 'text-indigo-500',
+  '/app/pos': 'text-green-500',
   '/app/invoices': 'text-blue-500',
   '/app/products': 'text-amber-500',
   '/app/reports': 'text-fuchsia-500',
