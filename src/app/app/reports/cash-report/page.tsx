@@ -488,7 +488,13 @@ export default function CashReportPage() {
                       return (
                         <React.Fragment key={invoice.id}>
                           <TableRow 
-                              className={cn("transition-colors", isOpen && "bg-muted/50", isCollapsible && "cursor-pointer", isCreditNote && !isAnulacion && "bg-red-50 hover:bg-red-100/60 data-[state=selected]:bg-red-100 text-red-900", isAnulacion && "bg-gray-100 hover:bg-gray-200/60")}
+                              className={cn(
+                                "transition-colors", 
+                                isOpen && "bg-muted/50", 
+                                isCollapsible && "cursor-pointer", 
+                                isCreditNote && !isAnulacion && "bg-red-50 hover:bg-red-100/60 data-[state=selected]:bg-red-100 text-red-900 dark:bg-red-900/20 dark:hover:bg-red-900/30 dark:data-[state=selected]:bg-red-900/30 dark:text-red-200", 
+                                isAnulacion && "bg-gray-100 hover:bg-gray-200/60 dark:bg-gray-800 dark:hover:bg-gray-700"
+                              )}
                               onClick={() => isCollapsible && setOpenCollapsible(isOpen ? null : invoice.id)}
                           >
                               <TableCell className="py-2">
@@ -518,10 +524,14 @@ export default function CashReportPage() {
                                     }
                                 </div>
                               </TableCell>
-                              <TableCell className={cn("text-right py-2 font-semibold", isCreditNote && "text-red-600")}>{ isCreditNote && '-'}{formatCurrency(invoice.total)}</TableCell>
+                              <TableCell className={cn("text-right py-2 font-semibold", isCreditNote && "text-red-600 dark:text-red-400")}>{ isCreditNote && '-'}{formatCurrency(invoice.total)}</TableCell>
                           </TableRow>
                           {isCollapsible && isOpen && (
-                              <TableRow className={cn("bg-muted/50", isCreditNote && !isAnulacion && "bg-red-50/50", isAnulacion && "bg-gray-100/80")}>
+                              <TableRow className={cn(
+                                "bg-muted/50 dark:bg-muted/20", 
+                                isCreditNote && !isAnulacion && "bg-red-50/50 dark:bg-red-900/10", 
+                                isAnulacion && "bg-gray-100/80 dark:bg-gray-800/50"
+                              )}>
                                   <TableCell colSpan={6} className="p-0">
                                     <div className="p-4 pl-16 space-y-2">
                                       {isCreditNote ? (
@@ -579,5 +589,7 @@ function StatCard({ title, icon: Icon, value, className }: { title: string; icon
     </Card>
   );
 }
+
+    
 
     
