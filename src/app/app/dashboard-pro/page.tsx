@@ -416,9 +416,9 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
     ];
     
     const recommendationIcons = {
-        opportunity: { icon: ThumbsUp, color: "text-green-600", bg: "bg-green-50 border-green-200" },
-        risk: { icon: AlertCircle, color: "text-red-600", bg: "bg-red-50 border-red-200" },
-        optimization: { icon: Coins, color: "text-blue-600", bg: "bg-blue-50 border-blue-200" },
+        opportunity: { icon: ThumbsUp, color: "text-green-600", bg: "bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800" },
+        risk: { icon: AlertCircle, color: "text-red-600", bg: "bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800" },
+        optimization: { icon: Coins, color: "text-blue-600", bg: "bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800" },
     };
 
     const renderTrend = (trend: number) => {
@@ -543,19 +543,19 @@ function RotationAnalysis({ analysis, isLoading }: { analysis: any, isLoading: b
                                     <Icon className={cn("h-5 w-5", config.color)} />
                                </div>
                                <div className="flex-1">
-                                <AlertTitle className="font-bold">{rec.title}</AlertTitle>
-                                <AlertDescription>{rec.description}</AlertDescription>
+                                <AlertTitle className="font-bold text-foreground">{rec.title}</AlertTitle>
+                                <AlertDescription className="text-muted-foreground">{rec.description}</AlertDescription>
                                </div>
                             </Alert>
                         )
                     }) : (
-                        <Alert variant="default" className="flex items-center gap-4 p-4 bg-green-50 border-green-200 text-green-800">
-                             <div className="p-2 rounded-full bg-green-100">
+                        <Alert variant="default" className="flex items-center gap-4 p-4 bg-green-50 border-green-200 text-green-800 dark:bg-green-900/20 dark:border-green-800">
+                             <div className="p-2 rounded-full bg-green-100 dark:bg-green-900/30">
                                 <CheckCircle className="h-5 w-5 text-green-600"/>
                             </div>
                             <div className="flex-1">
-                                <AlertTitle className="font-bold">¡Todo en Orden!</AlertTitle>
-                                <AlertDescription>No se han detectado oportunidades o riesgos críticos en este momento en base a los datos actuales.</AlertDescription>
+                                <AlertTitle className="font-bold text-foreground">¡Todo en Orden!</AlertTitle>
+                                <AlertDescription className="text-muted-foreground">No se han detectado oportunidades o riesgos críticos en este momento en base a los datos actuales.</AlertDescription>
                             </div>
                         </Alert>
                     )}
@@ -780,7 +780,7 @@ export default function DashboardProPage() {
                                 <CardTitle>Productos por Ingresos</CardTitle>
                                 <CardDescription>Productos con mayores ingresos en el período.</CardDescription>
                             </CardHeader>
-                             <CardContent className="flex flex-col items-center justify-center">
+                             <CardContent className="flex flex-col items-center">
                                 {data.charts.topProducts.length > 0 ? (
                                     <div className="flex flex-col items-center w-full">
                                         <ChartContainer config={{}} className="w-full h-[250px]">
@@ -819,7 +819,7 @@ export default function DashboardProPage() {
                                                 </foreignObject>
                                             </PieChart>
                                         </ChartContainer>
-                                        <div className="grid grid-cols-1 gap-2 mt-4 mx-auto w-full" style={{ maxWidth: '280px' }}>
+                                        <div className="grid grid-cols-1 gap-2 mx-auto w-full max-w-xs">
                                             <Card>
                                                 <CardContent className="flex items-center justify-between p-3">
                                                     <div>
