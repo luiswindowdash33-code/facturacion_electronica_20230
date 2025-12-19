@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import Image from 'next/image';
 
 // Mock data, to be replaced with real data
 const mockCartItems = [
@@ -20,14 +21,15 @@ const mockProducts = Array(20).fill(0).map((_, i) => ({
     code: `P00${i+1}`,
     stock: Math.floor(Math.random() * 100),
     price: Math.floor(Math.random() * 50) + 10,
+    imageUrl: `https://picsum.photos/seed/${i+1}/200/200`
 }));
 
 export default function POSPage() {
 
   return (
-    <div className="flex h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
+    <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
       {/* Columna Izquierda: Carrito y Acciones */}
-      <div className="w-2/5 flex flex-col p-4 gap-4">
+      <div className="lg:col-span-2 flex flex-col p-4 gap-4">
         <header className="flex items-center justify-between bg-background p-3 rounded-lg shadow">
           <Button variant="outline" asChild>
             <Link href="/app/dashboard">
@@ -61,7 +63,7 @@ export default function POSPage() {
                                 <p className="text-xs text-muted-foreground">S/ {item.price.toFixed(2)}</p>
                             </div>
                              <div className="flex items-center gap-2">
-                                <Input type="number" defaultValue={item.quantity} className="h-8 w-16 text-center"/>
+                                <p className="h-8 w-16 text-center flex items-center justify-center font-semibold">{item.quantity}</p>
                                 <p className="font-bold w-20 text-right text-sm">S/ {(item.quantity * item.price).toFixed(2)}</p>
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive">
                                     <XCircle className="h-4 w-4"/>
@@ -100,20 +102,22 @@ export default function POSPage() {
       </div>
 
       {/* Columna Derecha: Catálogo de Productos */}
-      <div className="w-3/5 p-4">
+      <div className="lg:col-span-3 p-4">
         <Card className="h-full">
             <CardContent className="p-4 h-full flex flex-col">
                 <Input placeholder="Buscar producto por nombre o código..." className="mb-4" />
                 <div className="flex-grow overflow-y-auto">
-                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                         {mockProducts.map(product => (
-                             <Card key={product.id} className="overflow-hidden group cursor-pointer hover:border-primary transition-colors">
-                                <div className="p-3">
-                                    <p className="font-bold text-sm truncate group-hover:text-primary">{product.name}</p>
-                                    <p className="text-xs text-muted-foreground">{product.code}</p>
-                                    <div className="flex items-end justify-between mt-2">
-                                        <Badge variant={product.stock > 10 ? 'default' : 'destructive'} className={cn(product.stock > 10 && "bg-green-600")}>
-                                            Stock: {product.stock}
+                             <Card key={product.id} className="overflow-hidden group cursor-pointer hover:border-primary transition-colors flex flex-col">
+                                <div className="relative w-full aspect-square bg-muted">
+                                   <Image src={product.imageUrl} alt={product.name} layout="fill" objectFit="cover" />
+                                </div>
+                                <div className="p-3 flex-grow flex flex-col">
+                                    <p className="font-bold text-sm truncate group-hover:text-primary flex-grow">{product.name}</p>
+                                    <div className="flex items-center justify-between mt-2">
+                                        <Badge variant={product.stock > 10 ? 'default' : 'destructive'} className={cn(product.stock > 10 && "bg-green-600 border-transparent text-white")}>
+                                            {product.stock}
                                         </Badge>
                                         <p className="font-extrabold text-lg">S/{product.price.toFixed(2)}</p>
                                     </div>
