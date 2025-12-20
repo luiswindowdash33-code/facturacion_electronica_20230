@@ -45,6 +45,7 @@ export default function POSPage() {
   const { toast } = useToast();
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 12;
@@ -63,7 +64,6 @@ export default function POSPage() {
   const [correlative, setCorrelative] = useState<number | null>(null);
   const [seriePrefix, setSeriePrefix] = useState('');
   const [isLoadingCorrelative, setIsLoadingCorrelative] = useState(true);
-  const [isLoading, setIsLoading] = useState(false);
   
   const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, lastErrorId: number | null } | null>(null);
   const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('idle');
@@ -350,7 +350,7 @@ export default function POSPage() {
         </header>
 
         <Card className="flex-1 flex flex-col">
-            <CardContent className="p-4 flex-1 flex flex-col">
+            <CardContent className="p-4 flex-1 flex flex-col gap-4">
                 <div className="space-y-3">
                     <div className="grid grid-cols-3 gap-2">
                         <Button variant={docType === 'boleta' ? 'default' : 'outline'} onClick={() => setDocType('boleta')} className="h-9">
@@ -369,7 +369,7 @@ export default function POSPage() {
                     <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-base h-9 bg-muted/80" />
                 </div>
                 
-                 <div className="space-y-2 my-4">
+                 <div className="space-y-2">
                     <div className="flex items-center justify-between gap-4">
                         <Label>Cliente</Label>
                          <div className="flex items-center space-x-2">
@@ -397,7 +397,7 @@ export default function POSPage() {
                     )}
                 </div>
                 
-                <div className="flex-grow overflow-y-auto border-t pt-4">
+                <div className="flex-grow overflow-y-auto border-t pt-4 min-h-0">
                     <div className="space-y-3">
                     {cartItems.map(item => (
                         <div key={item.id} className="flex items-start justify-between gap-3 p-2 rounded-md hover:bg-muted">
