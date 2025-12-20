@@ -15,15 +15,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { ClientForm } from '@/components/clients/client-form';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { InvoiceItem } from '@/components/invoices/invoice-items-table';
 
 
 // Mock data, to be replaced with real data
-const mockCartItems = [
-  { id: 1, name: 'Producto de Ejemplo 1', quantity: 2, price: 10.50 },
-  { id: 2, name: 'Otro Producto Más Largo para Probar el Texto', quantity: 1, price: 25.00 },
-];
 const mockProducts = Array(80).fill(0).map((_, i) => ({
     id: i + 1,
     name: `Producto de Catálogo ${i + 1}`,
@@ -48,6 +44,7 @@ export default function POSPage() {
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [isGenericClient, setIsGenericClient] = useState(false);
   const [payments, setPayments] = useState([{ id: 1, method: 'Efectivo', amount: '' }]);
+  const [cartItems, setCartItems] = useState<InvoiceItem[]>([]);
 
   const paginatedProducts = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
@@ -67,6 +64,38 @@ export default function POSPage() {
   const updatePayment = (id: number, field: 'method' | 'amount', value: string) => {
     setPayments(payments.map(p => p.id === id ? { ...p, [field]: value } : p));
   };
+
+  const { subTotal, igv, total } = useMemo(() => {
+    const currentSubTotal = cartItems.reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
+    const currentIgv = currentSubTotal * 0.18;
+    const currentTotal = currentSubTotal + currentIgv;
+    return { subTotal: currentSubTotal, igv: currentIgv, total: currentTotal };
+  }, [cartItems]);
+
+  const totalPaid = useMemo(() => {
+    return payments.reduce((acc, payment) => {
+        const amount = parseFloat(payment.amount || '0');
+        return acc + (isNaN(amount) ? 0 : amount);
+    }, 0);
+  }, [payments]);
+
+  const paymentStatus = useMemo(() => {
+    if (cartItems.length === 0) return null;
+    const difference = totalPaid - total;
+
+    if (Math.abs(difference) < 0.01 && total > 0) {
+        if (payments.length === 1 && totalPaid > total) {
+            return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'VUELTO', color: 'text-green-600' };
+        }
+        return { isComplete: true, amount: 0, text: `S/ 0.00`, label: 'PAGADO', color: 'text-green-600' };
+    } else if (difference > 0.01) { // Overpaid
+        return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'VUELTO', color: 'text-green-600' };
+    } else { // Underpaid
+        return { isComplete: false, amount: -difference, text: `S/ ${(-difference).toFixed(2)}`, label: 'FALTANTE', color: 'text-red-600' };
+    }
+  }, [total, totalPaid, cartItems, payments]);
+
+  const isSaleProcessable = cartItems.length > 0 && paymentStatus?.isComplete && !isGenericClient;
 
 
   return (
@@ -138,22 +167,22 @@ export default function POSPage() {
                 {/* -- Carrito de Compras -- */}
                 <div className="flex-grow overflow-y-auto border-t pt-4">
                     <div className="space-y-3">
-                    {mockCartItems.map(item => (
+                    {cartItems.map(item => (
                         <div key={item.id} className="flex items-start justify-between gap-3 p-2 rounded-md hover:bg-muted">
                            <div className="flex-grow">
-                                <p className="font-semibold text-sm leading-tight">{item.name}</p>
-                                <p className="text-xs text-muted-foreground">S/ {item.price.toFixed(2)}</p>
+                                <p className="font-semibold text-sm leading-tight">{item.description}</p>
+                                <p className="text-xs text-muted-foreground">S/ {item.unitPrice.toFixed(2)}</p>
                             </div>
                              <div className="flex items-center gap-2">
                                 <p className="h-8 w-16 text-center flex items-center justify-center font-semibold">{item.quantity}</p>
-                                <p className="font-bold w-20 text-right text-sm">S/ {(item.quantity * item.price).toFixed(2)}</p>
+                                <p className="font-bold w-20 text-right text-sm">S/ {(item.quantity * item.unitPrice * 1.18).toFixed(2)}</p>
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive">
                                     <XCircle className="h-4 w-4"/>
                                 </Button>
                             </div>
                         </div>
                     ))}
-                    {mockCartItems.length === 0 && (
+                    {cartItems.length === 0 && (
                         <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-8">
                             <ShoppingCart className="h-12 w-12 mb-4" />
                             <p className="font-semibold">El carrito está vacío</p>
@@ -201,17 +230,25 @@ export default function POSPage() {
                 <div className="border-t mt-4 pt-4 space-y-3">
                     <div className="flex justify-between text-lg">
                         <span>Subtotal</span>
-                        <span>S/ 40.00</span>
+                        <span>S/ {subTotal.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between text-lg">
                         <span>IGV (18%)</span>
-                        <span>S/ 7.20</span>
+                        <span>S/ {igv.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between font-bold text-2xl text-primary">
                         <span>TOTAL</span>
-                        <span>S/ 47.20</span>
+                        <span>S/ {total.toFixed(2)}</span>
                     </div>
-                     <Button className="w-full h-12 text-lg" size="lg">Procesar Venta</Button>
+
+                    {cartItems.length > 0 && paymentStatus && (
+                     <div className={cn("flex justify-between font-bold p-2 rounded-md text-2xl lg:text-3xl", paymentStatus.color)}>
+                        <span className="uppercase">{paymentStatus.label}:</span>
+                        <span className="font-mono">{paymentStatus.text}</span>
+                    </div>
+                  )}
+
+                     <Button className="w-full h-12 text-lg" size="lg" disabled={!isSaleProcessable}>Procesar Venta</Button>
                 </div>
             </CardContent>
         </Card>
