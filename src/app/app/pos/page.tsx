@@ -332,7 +332,7 @@ export default function POSPage() {
           <Card className="flex-1 flex flex-col min-h-0 shadow-lg">
             <CardContent className="p-2 md:p-3 flex-1 flex flex-col gap-2">
               
-              <div className="flex-shrink-0 p-1">
+              <div className="p-1">
                 <header className="flex items-center justify-between gap-2">
                     <Button variant="outline" asChild size="sm">
                         <Link href="/app/dashboard">
@@ -389,7 +389,7 @@ export default function POSPage() {
                 </div>
               </div>
               
-              <ScrollArea className="flex-1 border rounded-md max-h-[30rem]">
+              <ScrollArea className="flex-1 border rounded-md max-h-72">
                  <div className="overflow-x-auto">
                     <Table>
                         <TableHeader>
