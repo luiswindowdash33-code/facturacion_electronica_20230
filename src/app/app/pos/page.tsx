@@ -63,7 +63,8 @@ export default function POSPage() {
   const [serie, setSerie] = useState('');
   const [correlative, setCorrelative] = useState<number | null>(null);
   const [seriePrefix, setSeriePrefix] = useState('');
-  const [isLoadingCorrelative, setIsLoadingCorrelative] = useState(false);
+  const [isLoadingCorrelative, setIsLoadingCorrelative] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   
   const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, lastErrorId: number | null } | null>(null);
   const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('idle');
@@ -149,10 +150,10 @@ export default function POSPage() {
   }, [docType, tipoDocCod, toast, allBranches]);
 
   useEffect(() => {
-    if (selectedBranchId) {
+    if (selectedBranchId && allBranches.length > 0) {
         fetchCorrelative(selectedBranchId);
     }
-  }, [selectedBranchId, docType, fetchCorrelative]);
+  }, [selectedBranchId, docType, fetchCorrelative, allBranches]);
   
   useEffect(() => {
     if (isGenericClient) {
@@ -406,8 +407,12 @@ export default function POSPage() {
                           <SelectContent>{paymentMethods.map(pm => <SelectItem key={pm.id} value={pm.id}>{pm.label}</SelectItem>)}</SelectContent>
                         </Select>
                         <Input type="number" placeholder="Monto" value={payment.amount} onChange={(e) => updatePayment(payment.id, 'amount', e.target.value)} className="w-full"/>
-                        {index === 0 && <Button variant="outline" size="icon" onClick={addPaymentMethod} className="h-10 px-3"><Plus className="h-4 w-4" /></Button>}
-                        {index > 0 && <Button variant="ghost" size="icon" onClick={() => removePaymentMethod(payment.id)}><XCircle className="h-4 w-4 text-destructive" /></Button>}
+                        {payments.length < paymentMethods.length && index === payments.length - 1 && (
+                            <Button type="button" variant="outline" size="icon" onClick={addPaymentMethod} className="h-10 px-3">
+                                <Plus className="h-4 w-4" />
+                            </Button>
+                        )}
+                        {payments.length > 1 && <Button variant="ghost" size="icon" onClick={() => removePaymentMethod(payment.id)}><XCircle className="h-4 w-4 text-destructive" /></Button>}
                       </div>
                     ))}
                 </div>
@@ -444,15 +449,15 @@ export default function POSPage() {
                             <p className="text-sm">Añada productos al catálogo de esta sucursal para poder venderlos.</p>
                         </div>
                     ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
                         {paginatedProducts.map(product => (
                              <Card key={product.id} className="overflow-hidden group cursor-pointer hover:border-primary transition-colors flex flex-col">
-                                <div className="relative w-full aspect-[4/3] bg-muted"><Image src={`https://picsum.photos/seed/${product.id}/200/150`} alt={product.description} layout="fill" objectFit="cover" /></div>
+                                <div className="relative w-full aspect-square bg-muted"><Image src={`https://picsum.photos/seed/${product.id}/200`} alt={product.description} layout="fill" objectFit="cover" /></div>
                                 <div className="p-2 flex-grow flex flex-col">
                                     <p className="font-bold text-xs truncate group-hover:text-primary flex-grow">{product.description}</p>
                                     <div className="flex items-center justify-between mt-1">
                                         <Badge variant={product.stock && product.stock > 10 ? 'default' : 'destructive'} className={cn("text-xs px-1.5 py-0.5", product.stock && product.stock > 10 && "bg-green-600 border-transparent text-white")}>{product.stock}</Badge>
-                                        <p className="font-extrabold text-base">S/{product.price.toFixed(2)}</p>
+                                        <p className="font-extrabold text-sm">S/{product.price.toFixed(2)}</p>
                                     </div>
                                 </div>
                                 <Button size="sm" className="w-full rounded-t-none text-xs" onClick={() => handleProductSelect(product)}>Agregar</Button>
