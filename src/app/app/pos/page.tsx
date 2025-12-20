@@ -328,9 +328,8 @@ export default function POSPage() {
   return (
     <>
     <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
-       <Card as="div" className="lg:col-span-2 flex flex-col p-2 md:p-4 gap-2 h-screen shadow-lg">
-          <CardContent className="p-2 md:p-3 flex-1 flex flex-col gap-2 min-h-0">
-              
+       <div className="lg:col-span-2 flex flex-col p-2 md:p-4 gap-2 h-screen">
+          <Card as="div" className="flex-1 flex flex-col shadow-lg p-2 md:p-3 gap-2 min-h-0">
               <div className="p-1 flex-shrink-0">
                 <header className="flex items-center justify-between gap-2">
                     <Button variant="outline" asChild size="sm">
@@ -388,8 +387,8 @@ export default function POSPage() {
                 </div>
               </div>
               
-              <ScrollArea className="flex-1 border rounded-md max-h-72">
-                 <div className="overflow-x-auto">
+              <ScrollArea className="flex-1 border rounded-md">
+                 <div className="overflow-x-auto max-h-72">
                     <Table>
                         <TableHeader className="sticky top-0 bg-muted z-10">
                             <TableRow>
@@ -460,7 +459,6 @@ export default function POSPage() {
                    {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : 'Procesar Venta'}
                  </Button>
               </div>
-            </CardContent>
           </Card>
       </div>
 
@@ -470,22 +468,23 @@ export default function POSPage() {
                 <Input placeholder="Buscar producto por nombre o código..." className="w-full" />
             </CardHeader>
             <CardContent className="p-2 md:p-4 flex-1 flex flex-col min-h-0">
-                <ScrollArea className="flex-1 -m-2 md:-m-4">
-                   <div className="p-2 md:p-4">
-                   {loadingProducts ? <div className="flex items-center justify-center h-full"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div> : 
-                    !selectedBranchId && userData?.role === 'Administrador' ? (
-                       <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-8">
-                            <Store className="h-12 w-12 mb-4" />
-                            <p className="font-semibold">Seleccione una tienda</p>
-                            <p className="text-sm">Por favor, elija una sucursal en la parte superior para ver su catálogo.</p>
-                        </div>
-                    ) : filteredProducts.length === 0 ? (
-                        <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-8">
-                            <PackageSearch className="h-12 w-12 mb-4" />
-                            <p className="font-semibold">No hay productos en esta tienda</p>
-                            <p className="text-sm">Añada productos al catálogo de esta sucursal para poder venderlos.</p>
-                        </div>
-                    ) : (
+              <ScrollArea className="flex-1 -m-2 md:-m-4">
+                <div className="p-2 md:p-4">
+                  {loadingProducts ? (
+                    <div className="flex items-center justify-center h-full"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>
+                  ) : !selectedBranchId && userData?.role === 'Administrador' ? (
+                    <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-8">
+                      <Store className="h-12 w-12 mb-4" />
+                      <p className="font-semibold">Seleccione una tienda</p>
+                      <p className="text-sm">Por favor, elija una sucursal en la parte superior para ver su catálogo.</p>
+                    </div>
+                  ) : filteredProducts.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-8">
+                      <PackageSearch className="h-12 w-12 mb-4" />
+                      <p className="font-semibold">No hay productos en esta tienda</p>
+                      <p className="text-sm">Añada productos al catálogo de esta sucursal para poder venderlos.</p>
+                    </div>
+                  ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
                         {paginatedProducts.map(product => (
                              <Card key={product.id} className="overflow-hidden group cursor-pointer hover:border-primary transition-colors flex flex-col">
@@ -501,20 +500,20 @@ export default function POSPage() {
                             </Card>
                         ))}
                     </div>
-                   )}
-                   </div>
-                </ScrollArea>
-                 {totalPages > 1 && (
-                    <div className="flex items-center justify-center pt-4 border-t mt-4 flex-shrink-0">
-                        <Pagination>
-                        <PaginationContent>
-                            <PaginationItem><PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.max(1, p - 1)); }} className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''}/></PaginationItem>
-                            <PaginationItem><span className="font-semibold text-sm">Página {currentPage} de {totalPages}</span></PaginationItem>
-                            <PaginationItem><PaginationNext href="#" onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.min(totalPages, p + 1)); }} className={currentPage === totalPages ? 'pointer-events-none opacity-50' : ''}/></PaginationItem>
-                        </PaginationContent>
-                        </Pagination>
-                    </div>
-                )}
+                  )}
+                </div>
+              </ScrollArea>
+              {totalPages > 1 && (
+                <div className="flex items-center justify-center pt-4 border-t mt-4 flex-shrink-0">
+                  <Pagination>
+                    <PaginationContent>
+                      <PaginationItem><PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.max(1, p - 1)); }} className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''}/></PaginationItem>
+                      <PaginationItem><span className="font-semibold text-sm">Página {currentPage} de {totalPages}</span></PaginationItem>
+                      <PaginationItem><PaginationNext href="#" onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.min(totalPages, p + 1)); }} className={currentPage === totalPages ? 'pointer-events-none opacity-50' : ''}/></PaginationItem>
+                    </PaginationContent>
+                  </Pagination>
+                </div>
+              )}
             </CardContent>
         </Card>
       </div>
