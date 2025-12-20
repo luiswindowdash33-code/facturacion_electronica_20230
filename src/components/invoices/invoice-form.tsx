@@ -666,7 +666,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     );
 };
 
-
   return (
     <>
       <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
@@ -852,7 +851,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           </div>
         </div>
       </form>
-
       <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}>
         <DialogContent className="sm:max-w-[650px]">
           <DialogHeader><DialogTitle>Crear/Editar Cliente</DialogTitle></DialogHeader>
@@ -886,4 +884,28 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             <div className="p-4 space-y-4 text-center">
                 <div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>
                 {processingStatus === 'processing' && <p className="text-muted-foreground">Enviando a SUNAT y esperando respuesta. Esto puede tomar unos segundos...</p>}
-                {processing...
+                {processingStatus === 'success' && <p className="text-green-600 font-semibold">¡El comprobante fue aceptado por SUNAT!</p>}
+                {processingStatus === 'timeout' && <p className="text-amber-600 font-semibold">No se recibió respuesta de SUNAT. El comprobante puede ser válido. Revise en consultas.</p>}
+                {processingStatus === 'error' && renderErrorDetails()}
+            </div>
+            <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
+                 {processingStatus === 'success' && (
+                    <>
+                        <Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button>
+                        <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button>
+                    </>
+                 )}
+                 {processingStatus === 'error' && (
+                     <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar Envío</Button>
+                 )}
+                <Button onClick={handleFullReset} variant="outline" className="w-full">Finalizar y Crear Otro</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
+      {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={null} />)}
+    </>
+  );
+}
