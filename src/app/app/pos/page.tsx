@@ -119,7 +119,7 @@ export default function POSPage() {
   }, [toast]);
   
   const fetchCorrelative = useCallback(async (branchId: string) => {
-    if (!branchId) return;
+    if (!branchId || allBranches.length === 0) return;
 
     setIsLoadingCorrelative(true);
     setCorrelative(null); setSerie(''); setSeriePrefix('');
@@ -369,31 +369,29 @@ export default function POSPage() {
                     <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-base h-9 bg-muted/80" />
                 </div>
                 
-                 <div className="space-y-2 flex-shrink-0">
+                <div className="space-y-2 flex-shrink-0">
                     <div className="flex items-center justify-between gap-4">
                         <Label>Cliente</Label>
-                         <div className="flex items-center space-x-2">
+                        {currentClient.name && areClientDetailsComplete && !isGenericClient && (
+                            <p className="text-xs font-semibold text-green-600">Datos del Cliente Cargados</p>
+                        )}
+                        <div className="flex items-center space-x-2">
                             <Switch id="generic-client-switch" checked={isGenericClient} onCheckedChange={setIsGenericClient} />
                             <Label htmlFor="generic-client-switch">Cliente Varios</Label>
                         </div>
                     </div>
-                     {isGenericClient ? (
+                    {isGenericClient ? (
                         <div className="p-3 rounded-md bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200 border border-blue-200 dark:border-blue-800">
                             <p className="font-bold">CLIENTES VARIOS</p>
                             <p className="text-sm">Documento no requerido para boletas menores a S/ 700.</p>
                         </div>
                     ) : (
-                      <div className='flex items-center gap-2'>
+                    <div className='flex items-center gap-2'>
                         <Input placeholder="DNI/RUC" className="w-32" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} />
-                        <div className="flex-grow relative">
-                            {areClientDetailsComplete && !isGenericClient && (
-                                <p className="absolute -top-3 left-1 text-xs font-semibold text-green-600">Datos del Cliente Cargados</p>
-                            )}
-                            <Input placeholder="Nombre o Razón Social" value={currentClient.name || ''} readOnly className="bg-muted/50 w-full" />
-                        </div>
+                        <Input placeholder="Nombre o Razón Social" value={currentClient.name || ''} readOnly className="bg-muted/50 w-full" />
                         <Button variant="outline" size="icon" onClick={handleSearchClient} disabled={isSearchingClient}><Search className="h-4 w-4"/></Button>
                         <Button variant="secondary" size="icon" onClick={handleOpenClientModal}><UserPlus className="h-4 w-4"/></Button>
-                      </div>
+                    </div>
                     )}
                 </div>
                 
@@ -444,11 +442,11 @@ export default function POSPage() {
                     ))}
                 </div>
 
-                <div className="border-t mt-4 pt-4 space-y-2 flex-shrink-0">
+                <div className="border-t pt-4 space-y-2 flex-shrink-0">
                     <div className="flex justify-between text-sm"><span>Subtotal</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
                     <div className="flex justify-between text-sm"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
                     <div className="flex justify-between font-bold text-lg text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
-                    {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-2 rounded-md text-2xl lg:text-3xl", paymentStatus.color)}><span className="uppercase">{paymentStatus.label}:</span><span className="font-mono">{paymentStatus.text}</span></div>}
+                    {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-2 rounded-md text-xl", paymentStatus.color)}><span className="uppercase">{paymentStatus.label}:</span><span className="font-mono">{paymentStatus.text}</span></div>}
                      <Button className="w-full h-12 text-lg" size="lg" disabled={!isSaleProcessable || isLoading} onClick={handleSubmit}>
                        {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : 'Procesar Venta'}
                      </Button>
