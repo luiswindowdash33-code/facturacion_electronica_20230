@@ -1,4 +1,3 @@
-
 'use client';
 
 import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X } from 'lucide-react';
@@ -18,7 +17,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { InvoiceItem } from '@/components/invoices/invoice-items-table';
 import { getProducts } from '@/app/app/products/queries';
-import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/app/invoices/actions';
+import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, createAndSubmitInvoice } from '@/app/app/invoices/actions';
 import { createClient as createClientAction, findClientByDoc, queryRucDni, updateClient } from '@/app/app/clients/actions';
 import { getSunatConfig } from '@/app/app/empresas/configuracion-sunat/actions';
 import { supabaseClient } from '@/lib/supabaseClient';
@@ -334,13 +333,19 @@ export default function POSPage() {
     }
     
     setIsLoading(true);
-    const sunatConfigResult = await getSunatConfig();
+    
+    const [sunatConfigResult, latestIdResult] = await Promise.all([
+      getSunatConfig(),
+      getLatestErrorLogId()
+    ]);
+    
     if (sunatConfigResult.error || !sunatConfigResult.data) {
         toast({ variant: "destructive", title: "Error de Configuración", description: `No se encontró la configuración de SUNAT: ${sunatConfigResult.error}` });
         setIsLoading(false);
         return;
     }
     const sunatConfig = sunatConfigResult.data;
+
     const companyData = allBranches.find(b => b.id.toString() === branchId);
     if (!companyData) {
         toast({ variant: "destructive", title: "Error de Configuración", description: "No se pudieron cargar los datos de la empresa seleccionada." });
@@ -348,7 +353,6 @@ export default function POSPage() {
         return;
     }
 
-    const latestIdResult = await getLatestErrorLogId();
     const lastErrorId = latestIdResult.data ?? 0;
     
     const fullSerie = `${seriePrefix}${serie}`;
@@ -401,11 +405,18 @@ export default function POSPage() {
       }
     };
     
-    setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: null, lastErrorId });
-    setProcessingStatus('processing');
-    setConfirmationData({ documentType: docType === 'factura' ? 'Factura' : 'Boleta', documentNumber });
-    setIsConfirmationModalOpen(true);
+    const result = await createAndSubmitInvoice(invoiceData);
     setIsLoading(false);
+
+    if (result.success && result.data) {
+        setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId });
+        setProcessingStatus('processing');
+        setConfirmationData({ documentType: docType === 'factura' ? 'Factura' : 'Boleta', documentNumber });
+        setIsConfirmationModalOpen(true);
+    } else {
+        console.error("Error al emitir comprobante:", result.error);
+        toast({ variant: "destructive", title: "Error de Conexión", description: `No se pudo conectar con el servicio de facturación: ${result.error}` });
+    }
   };
 
   const isSaleProcessable = cartItems.length > 0 && paymentStatus?.isComplete && areClientDetailsComplete && !!selectedBranchId;
@@ -477,8 +488,8 @@ export default function POSPage() {
                   <Table>
                       <TableHeader className="sticky top-0 bg-muted z-10">
                           <TableRow>
+                              <TableHead className="p-1 w-[70px]">Cant.</TableHead>
                               <TableHead className="p-1">Producto</TableHead>
-                              <TableHead className="p-1 text-center w-[70px]">Cant.</TableHead>
                               <TableHead className="p-1 text-right w-[85px]">Total S/</TableHead>
                               <TableHead className="p-1 text-center w-[40px]">-</TableHead>
                           </TableRow>
@@ -490,10 +501,6 @@ export default function POSPage() {
                       <TableBody>
                           {cartItems.length > 0 ? cartItems.map(item => (
                               <TableRow key={item.id}>
-                                  <TableCell className="p-1">
-                                      <p className="font-semibold text-sm leading-tight">{item.description}</p>
-                                      <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
-                                  </TableCell>
                                   <TableCell className="p-1 w-[70px]">
                                       <Input 
                                         type="number" 
@@ -502,6 +509,10 @@ export default function POSPage() {
                                         onBlur={(e) => handleItemBlur(item.id, item.quantity)}
                                         className="h-8 w-16 text-center" 
                                       />
+                                  </TableCell>
+                                  <TableCell className="p-1">
+                                      <p className="font-semibold text-sm leading-tight">{item.description}</p>
+                                      <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
                                   </TableCell>
                                   <TableCell className="p-1 font-bold text-right w-[85px]">{ (item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
                                   <TableCell className="p-1 text-center w-[40px]">

@@ -26,7 +26,7 @@ import { TicketDialog } from './ticket-dialog';
 import { InvoiceDialog } from './invoice-dialog';
 import type { Product, ProductPackage } from '@/app/app/products/page';
 import type { Branch } from '@/app/app/empresas/sucursales/page';
-import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/app/invoices/actions';
+import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, createAndSubmitInvoice } from '@/app/app/invoices/actions';
 import { createClient as createClientAction, getNextClientCode, updateClient, queryRucDni, findClientByDoc } from '@/app/app/clients/actions';
 import { getSunatConfig } from '@/app/app/empresas/configuracion-sunat/actions';
 import { ProductSelectionModal } from './product-selection-modal';
@@ -474,7 +474,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     setIsLoading(true);
 
-    const sunatConfigResult = await getSunatConfig();
+    const [sunatConfigResult, latestIdResult] = await Promise.all([
+      getSunatConfig(),
+      getLatestErrorLogId()
+    ]);
+    
     if (sunatConfigResult.error || !sunatConfigResult.data) {
         toast({ variant: "destructive", title: "Error de Configuración", description: `No se encontró la configuración de SUNAT: ${sunatConfigResult.error}` });
         setIsLoading(false);
@@ -493,10 +497,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         let amountToRegister = parseFloat(paymentAmounts[method] || '0');
         if (totalPaid > total && method === 'Efectivo') {
             const overpayment = totalPaid - total;
-            amountToRegister -= overpayment; // Register only what's needed for the bill
+            amountToRegister -= overpayment;
         }
         return {
-            monto: Math.max(0, amountToRegister), // Ensure non-negative
+            monto: Math.max(0, amountToRegister),
             metodo_pago: method,
         };
     }).filter(p => p.monto > 0);
@@ -504,7 +508,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     if (selectedPayments.length === 1 && totalPaid > total) {
         finalPayments[0].monto = total;
     }
-
 
     const fullSerie = `${seriePrefix}${serie}`;
     const formattedDate = date ? formatInTimeZone(date, 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX") : formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
@@ -533,7 +536,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
               provincia: companyData.province,
               departamento: companyData.department,
               distrito: companyData.district,
-              ubigeo: companyData.razon_social, // <-- CORREGIDO: Usar el ubigeo de la sucursal guardado en razon_social
+              ubigeo: companyData.razon_social,
           }
       },
       tienda_id: Number(branchId),
@@ -576,33 +579,18 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       }
     };
 
-    try {
-        const latestIdResult = await getLatestErrorLogId();
-        const lastErrorId = latestIdResult.data ?? 0;
+    const result = await createAndSubmitInvoice(invoiceData);
+    setIsLoading(false);
 
-        const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
-        if (!API_URL) {
-            toast({ variant: "destructive", title: "Error de Configuración", description: "La URL del webhook de n8n no está configurada." });
-            setIsLoading(false);
-            return;
-        }
-        const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(invoiceData) });
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Error en la API de n8n: ${response.status} - ${errorText}`);
-        }
-      
-        const responseData = await response.json();
-      
-        setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null, lastErrorId });
+    if (result.success && result.data) {
+        const lastErrorId = latestIdResult.data ?? 0;
+        setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId });
         setProcessingStatus('processing');
         setConfirmationData({ documentType: type === 'factura' ? 'Factura' : 'Boleta', documentNumber: documentNumber });
         setIsConfirmationModalOpen(true);
-    } catch (error: any) {
-       console.error("Error al emitir comprobante:", error);
-       toast({ variant: "destructive", title: "Error de Conexión", description: `No se pudo conectar con el servicio de facturación: ${error.message}` });
-    } finally {
-        setIsLoading(false);
+    } else {
+        console.error("Error al emitir comprobante:", result.error);
+        toast({ variant: "destructive", title: "Error de Conexión", description: `No se pudo conectar con el servicio de facturación: ${result.error}` });
     }
   };
 
@@ -848,7 +836,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                   <div className="flex justify-between font-bold text-lg"><span>Importe Total:</span><span>S/ {total.toFixed(2)}</span></div>
                   
                   {items.length > 0 && paymentStatus && (
-                     <div className={cn("flex justify-between font-bold p-2 rounded-md text-2xl lg:text-3xl", paymentStatus.color)}>
+                     <div className={cn("flex justify-between font-bold p-2 rounded-md text-lg", paymentStatus.color)}>
                         <span className="uppercase">{paymentStatus.label}:</span>
                         <span className="font-mono">{paymentStatus.text}</span>
                     </div>
@@ -898,26 +886,4 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             <div className="p-4 space-y-4 text-center">
                 <div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>
                 {processingStatus === 'processing' && <p className="text-muted-foreground">Enviando a SUNAT y esperando respuesta. Esto puede tomar unos segundos...</p>}
-                {processingStatus === 'success' && <p className="text-green-600 font-semibold">¡El comprobante fue aceptado por SUNAT!</p>}
-                {processingStatus === 'timeout' && <p className="text-amber-600 font-semibold">No se recibió respuesta de SUNAT. El comprobante puede ser válido. Revise en consultas.</p>}
-                {processingStatus === 'error' && renderErrorDetails()}
-            </div>
-            <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
-                 {processingStatus === 'error' ? (
-                    <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar Envío</Button>
-                ) : (
-                    <>
-                        <Button onClick={() => setIsInvoiceModalOpen(true)} disabled={processingStatus !== 'success'} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button>
-                        <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} disabled={processingStatus !== 'success'} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button>
-                    </>
-                )}
-                <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Finalizar y Crear de Nuevo</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
-      {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
-      {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={null} />)}
-    </>
-  );
-}
+                {processing...
