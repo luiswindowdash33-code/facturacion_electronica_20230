@@ -328,76 +328,76 @@ export default function POSPage() {
   return (
     <>
     <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
-       <div className="lg:col-span-2 flex flex-col p-4 gap-4 h-screen">
+       <div className="lg:col-span-2 flex flex-col p-4 gap-2 h-screen">
           <Card className="flex-1 flex flex-col min-h-0 shadow-lg">
-            <CardContent className="p-4 flex-1 flex flex-col gap-4">
+            <CardContent className="p-3 flex-1 flex flex-col gap-2">
               
               <div className="flex-shrink-0">
-                <header className="flex items-center justify-between bg-background p-3 rounded-lg shadow">
-                  <Button variant="outline" asChild>
+                <header className="flex items-center justify-between bg-background p-2 rounded-lg shadow">
+                  <Button variant="outline" asChild size="sm">
                     <Link href="/app/dashboard">
                       <ArrowLeft className="mr-2 h-4 w-4" />
-                      Volver al Panel
+                      Volver
                     </Link>
                   </Button>
                   <div className='flex items-center gap-2'>
                     {userData?.role === 'Administrador' && (
                         <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
-                            <SelectTrigger className="w-[180px] h-9">
-                                <SelectValue placeholder="Seleccionar Tienda..." />
+                            <SelectTrigger className="w-[150px] h-9">
+                                <SelectValue placeholder="Tienda..." />
                             </SelectTrigger>
                             <SelectContent>
                                 {allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}><Store className="mr-2 h-4 w-4 inline-block"/>{branch.name}</SelectItem>)}
                             </SelectContent>
                         </Select>
                     )}
-                    <h1 className="text-xl font-bold hidden xl:block">Punto de Venta</h1>
+                    <h1 className="text-lg font-bold hidden xl:block">Punto de Venta</h1>
                   </div>
                 </header>
               </div>
               
-                <div className="flex-shrink-0 flex items-center gap-2">
-                    <div className="flex items-center gap-1 border border-muted rounded-md p-1">
-                        <Button variant={docType === 'boleta' ? 'default' : 'ghost'} onClick={() => setDocType('boleta')} className="h-8 px-3 text-xs">
-                            <Receipt className="mr-2 h-4 w-4"/> Boleta
-                        </Button>
-                        <Button variant={docType === 'factura' ? 'default' : 'ghost'} onClick={() => setDocType('factura')} className="h-8 px-3 text-xs">
-                            <FileText className="mr-2 h-4 w-4"/> Factura
-                        </Button>
-                        <Button variant={docType === 'nota_credito' ? 'destructive' : 'ghost'} asChild className="h-8 px-3 text-xs">
-                            <Link href="/app/invoices/credit-note">
-                                <FileMinus className="mr-2 h-4 w-4"/> N. Crédito
-                            </Link>
-                        </Button>
-                    </div>
-                    <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-base h-10 bg-muted/80 flex-1" />
-                </div>
+              <div className="flex-shrink-0 flex items-center gap-2">
+                  <div className="flex items-center gap-1 border border-muted rounded-md p-1">
+                      <Button variant={docType === 'boleta' ? 'default' : 'ghost'} onClick={() => setDocType('boleta')} className="h-7 px-2 text-xs">
+                          <Receipt className="mr-1 h-3 w-3"/> Boleta
+                      </Button>
+                      <Button variant={docType === 'factura' ? 'default' : 'ghost'} onClick={() => setDocType('factura')} className="h-7 px-2 text-xs">
+                          <FileText className="mr-1 h-3 w-3"/> Factura
+                      </Button>
+                      <Button variant={docType === 'nota_credito' ? 'destructive' : 'ghost'} asChild className="h-7 px-2 text-xs">
+                          <Link href="/app/invoices/credit-note">
+                              <FileMinus className="mr-1 h-3 w-3"/> N.C.
+                          </Link>
+                      </Button>
+                  </div>
+                  <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-sm h-9 bg-muted/80 flex-1" />
+              </div>
               
-              <div className="flex-shrink-0 space-y-2">
+              <div className="flex-shrink-0 space-y-1">
                 <div className="flex items-center justify-between">
-                    <Label>Cliente</Label>
+                    <Label className="text-xs">Cliente</Label>
                     {areClientDetailsComplete && !isGenericClient && <span className="text-xs font-semibold text-green-600">Datos del Cliente Cargados</span>}
                 </div>
                  <div className="flex items-center gap-2">
-                    <Input id="client-doc" placeholder="DNI/RUC" className="w-32 flex-shrink-0" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient} />
-                    <Input id="client-name" placeholder="Nombre o Razón Social" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-grow" />
-                    <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} disabled={isSearchingClient || isGenericClient}><Search className="h-4 w-4"/></Button>
-                    <Button type="button" variant="secondary" size="icon" onClick={handleOpenClientModal} disabled={isGenericClient}><UserPlus className="h-4 w-4"/></Button>
-                    <div className="flex items-center space-x-2 pl-2">
+                    <Input id="client-doc" placeholder="DNI/RUC" className="w-28 flex-shrink-0 h-9" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient} />
+                    <Input id="client-name" placeholder="Nombre o Razón Social" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-grow h-9" />
+                    <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} disabled={isSearchingClient || isGenericClient} className="h-9 w-9"><Search className="h-4 w-4"/></Button>
+                    <Button type="button" variant="secondary" size="icon" onClick={handleOpenClientModal} disabled={isGenericClient} className="h-9 w-9"><UserPlus className="h-4 w-4"/></Button>
+                    <div className="flex items-center space-x-1 pl-1">
                         <Switch id="generic-client-switch" checked={isGenericClient} onCheckedChange={setIsGenericClient} />
-                        <Label htmlFor="generic-client-switch" className="text-sm">Varios</Label>
+                        <Label htmlFor="generic-client-switch" className="text-xs">Varios</Label>
                     </div>
                 </div>
               </div>
               
-               <ScrollArea className="flex-1 border rounded-md max-h-48 min-h-0">
+               <ScrollArea className="flex-1 border rounded-md max-h-72 min-h-0">
                  <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Producto</TableHead>
-                        <TableHead className="w-20 text-center">Cant.</TableHead>
-                        <TableHead className="w-28 text-right">Total</TableHead>
-                        <TableHead className="w-10 text-center">-</TableHead>
+                        <TableHead className="py-1">Producto</TableHead>
+                        <TableHead className="w-20 text-center py-1">Cant.</TableHead>
+                        <TableHead className="w-24 text-right py-1">Total</TableHead>
+                        <TableHead className="w-10 text-center py-1">-</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -431,19 +431,19 @@ export default function POSPage() {
                 </Table>
               </ScrollArea>
               
-              <div className="border-t mt-auto pt-4 space-y-3 flex-shrink-0">
-                <Label className="font-semibold">Métodos de Pago</Label>
+              <div className="border-t mt-auto pt-2 space-y-2 flex-shrink-0">
+                <Label className="font-semibold text-sm">Métodos de Pago</Label>
                 {payments.map((payment, index) => (
                   <div key={payment.id} className="flex gap-2 items-center">
                     <Select value={payment.method} onValueChange={(value) => updatePayment(payment.id, 'method', value)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                       <SelectContent>{paymentMethods.map(pm => <SelectItem key={pm.id} value={pm.id}>{pm.label}</SelectItem>)}</SelectContent>
                     </Select>
-                    <Input type="number" placeholder="Monto" value={payment.amount} onChange={(e) => updatePayment(payment.id, 'amount', e.target.value)} className="w-full"/>
+                    <Input type="number" placeholder="Monto" value={payment.amount} onChange={(e) => updatePayment(payment.id, 'amount', e.target.value)} className="w-full h-9"/>
                     {payments.length > 1 ? (
-                         <Button variant="ghost" size="icon" onClick={() => removePaymentMethod(payment.id)}><XCircle className="h-4 w-4 text-destructive" /></Button>
+                         <Button variant="ghost" size="icon" onClick={() => removePaymentMethod(payment.id)} className="h-9 w-9"><XCircle className="h-4 w-4 text-destructive" /></Button>
                     ) : (
-                        <Button type="button" variant="outline" size="icon" onClick={addPaymentMethod} className="h-10 px-3 flex-shrink-0">
+                        <Button type="button" variant="outline" size="icon" onClick={addPaymentMethod} className="h-9 w-9 flex-shrink-0">
                             <Plus className="h-4 w-4" />
                         </Button>
                     )}
@@ -451,12 +451,12 @@ export default function POSPage() {
                 ))}
               </div>
 
-              <div className="border-t pt-2 space-y-1 flex-shrink-0">
+              <div className="border-t pt-1 space-y-1 flex-shrink-0">
                 <div className="flex justify-between text-xs text-muted-foreground"><span>Subtotal</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
                 <div className="flex justify-between text-xs text-muted-foreground"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
-                <div className="flex justify-between font-bold text-lg text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
-                {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-2 rounded-md text-xl", paymentStatus.color)}><span className="uppercase">{paymentStatus.label}:</span><span className="font-mono">{paymentStatus.text}</span></div>}
-                 <Button className="w-full h-12 text-lg" size="lg" disabled={!isSaleProcessable || isLoading} onClick={handleSubmit}>
+                <div className="flex justify-between font-bold text-base text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
+                {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-1 rounded-md text-lg", paymentStatus.color)}><span className="uppercase">{paymentStatus.label}:</span><span className="font-mono">{paymentStatus.text}</span></div>}
+                 <Button className="w-full h-12 text-base" size="lg" disabled={!isSaleProcessable || isLoading} onClick={handleSubmit}>
                    {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : 'Procesar Venta'}
                  </Button>
               </div>
@@ -552,3 +552,5 @@ export default function POSPage() {
     </>
   );
 }
+
+    
