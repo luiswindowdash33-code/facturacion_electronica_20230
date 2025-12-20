@@ -349,7 +349,7 @@ export default function POSPage() {
           </div>
         </header>
 
-        <Card className="flex-1 flex flex-col">
+        <Card className="flex-1 flex flex-col min-h-0">
             <CardContent className="p-4 flex-1 flex flex-col gap-4">
                 <div className="space-y-3">
                     <div className="grid grid-cols-3 gap-2">
@@ -541,7 +541,3 @@ export default function POSPage() {
     </>
   );
 }
-
-    
-
-    
