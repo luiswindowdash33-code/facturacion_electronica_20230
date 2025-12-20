@@ -80,7 +80,7 @@ export default function POSPage() {
   
   const areClientDetailsComplete = useMemo(() => {
     if (isGenericClient) return true;
-    return !!currentClient.num_doc && !!currentClient.name;
+    return !!currentClient.name;
   }, [currentClient, isGenericClient]);
 
 
@@ -372,34 +372,31 @@ export default function POSPage() {
                     <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-base h-9 bg-muted/80" />
                 </div>
                 
-                <div className="space-y-2 flex-shrink-0">
-                    <div className="flex items-center justify-between gap-4">
+                 <div className="space-y-2 flex-shrink-0">
+                    <div className="flex items-center justify-between">
                         <Label>Cliente</Label>
-                         {currentClient.name && areClientDetailsComplete && !isGenericClient && (
-                            <p className="text-xs font-semibold text-green-600">Datos del Cliente Cargados</p>
-                        )}
-                        <div className="flex items-center space-x-2">
+                        {areClientDetailsComplete && !isGenericClient && <span className="text-xs font-semibold text-green-600">Datos del Cliente Cargados</span>}
+                    </div>
+                    <div className="flex items-end gap-2">
+                        <div className="space-y-1 w-32 flex-shrink-0">
+                             <Label htmlFor="client-doc" className="sr-only">DNI/RUC</Label>
+                             <Input id="client-doc" placeholder="DNI/RUC" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient} />
+                        </div>
+                        <div className="space-y-1 flex-grow">
+                             <Label htmlFor="client-name" className="sr-only">Nombre</Label>
+                             <Input id="client-name" placeholder="Nombre o Razón Social" value={currentClient.name || ''} readOnly className="bg-muted/50" />
+                        </div>
+                        <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} disabled={isSearchingClient || isGenericClient}><Search className="h-4 w-4"/></Button>
+                        <Button type="button" variant="secondary" size="icon" onClick={handleOpenClientModal} disabled={isGenericClient}><UserPlus className="h-4 w-4"/></Button>
+                        <div className="flex items-center space-x-2 pl-2">
                             <Switch id="generic-client-switch" checked={isGenericClient} onCheckedChange={setIsGenericClient} />
-                            <Label htmlFor="generic-client-switch">Cliente Varios</Label>
+                            <Label htmlFor="generic-client-switch">Varios</Label>
                         </div>
                     </div>
-                    {isGenericClient ? (
-                        <div className="p-3 rounded-md bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200 border border-blue-200 dark:border-blue-800">
-                            <p className="font-bold">CLIENTES VARIOS</p>
-                            <p className="text-sm">Documento no requerido para boletas menores a S/ 700.</p>
-                        </div>
-                    ) : (
-                    <div className='flex items-center gap-2'>
-                        <Input placeholder="DNI/RUC" className="w-32" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} />
-                        <Input placeholder="Nombre o Razón Social" value={currentClient.name || ''} readOnly className="bg-muted/50 w-full" />
-                        <Button variant="outline" size="icon" onClick={handleSearchClient} disabled={isSearchingClient}><Search className="h-4 w-4"/></Button>
-                        <Button variant="secondary" size="icon" onClick={handleOpenClientModal}><UserPlus className="h-4 w-4"/></Button>
-                    </div>
-                    )}
                 </div>
                 
-                <ScrollArea className="flex-1 border-t pt-4">
-                    <div className="space-y-3 pr-4">
+                <ScrollArea className="flex-1 border rounded-md min-h-0">
+                    <div className="p-2 space-y-2">
                     {cartItems.map(item => (
                         <div key={item.id} className="flex items-start justify-between gap-3 p-2 rounded-md hover:bg-muted">
                            <div className="flex-grow">
@@ -416,10 +413,10 @@ export default function POSPage() {
                         </div>
                     ))}
                     {cartItems.length === 0 && (
-                        <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-8">
+                        <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-8 min-h-[150px]">
                             <ShoppingCart className="h-12 w-12 mb-4" />
                             <p className="font-semibold">El carrito está vacío</p>
-                            <p className="text-sm">Añada productos desde el catálogo de la derecha.</p>
+                            <p className="text-sm">Añada productos desde el catálogo.</p>
                         </div>
                     )}
                     </div>
@@ -445,7 +442,7 @@ export default function POSPage() {
                     ))}
                 </div>
 
-                <div className="border-t pt-4 space-y-2 flex-shrink-0">
+                <div className="border-t pt-4 space-y-1 flex-shrink-0">
                     <div className="flex justify-between text-sm"><span>Subtotal</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
                     <div className="flex justify-between text-sm"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
                     <div className="flex justify-between font-bold text-lg text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
