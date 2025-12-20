@@ -3,7 +3,7 @@
 
 import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
@@ -28,6 +28,7 @@ import { useToast } from '@/hooks/use-toast';
 import { formatInTimeZone } from 'date-fns-tz';
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
 import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -327,29 +328,31 @@ export default function POSPage() {
     <>
     <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
       <div className="lg:col-span-2 flex flex-col p-4 gap-4 h-screen">
-        <header className="flex items-center justify-between bg-background p-3 rounded-lg shadow flex-shrink-0">
-          <Button variant="outline" asChild>
-            <Link href="/app/dashboard">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Volver al Panel
-            </Link>
-          </Button>
-          <div className='flex items-center gap-2'>
-            {userData?.role === 'Administrador' && (
-                <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
-                    <SelectTrigger className="w-[180px] h-9">
-                        <SelectValue placeholder="Seleccionar Tienda..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}><Store className="mr-2 h-4 w-4 inline-block"/>{branch.name}</SelectItem>)}
-                    </SelectContent>
-                </Select>
-            )}
-            <h1 className="text-xl font-bold hidden xl:block">Punto de Venta</h1>
-          </div>
-        </header>
+        <div className="flex-shrink-0">
+          <header className="flex items-center justify-between bg-background p-3 rounded-lg shadow">
+            <Button variant="outline" asChild>
+              <Link href="/app/dashboard">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Volver al Panel
+              </Link>
+            </Button>
+            <div className='flex items-center gap-2'>
+              {userData?.role === 'Administrador' && (
+                  <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
+                      <SelectTrigger className="w-[180px] h-9">
+                          <SelectValue placeholder="Seleccionar Tienda..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                          {allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}><Store className="mr-2 h-4 w-4 inline-block"/>{branch.name}</SelectItem>)}
+                      </SelectContent>
+                  </Select>
+              )}
+              <h1 className="text-xl font-bold hidden xl:block">Punto de Venta</h1>
+            </div>
+          </header>
+        </div>
 
-        <Card className="flex-1 flex flex-col min-h-0">
+        <Card className="flex-1 flex flex-col min-h-0 shadow-lg">
             <CardContent className="p-4 flex-1 flex flex-col gap-4">
                 <div className="space-y-3 flex-shrink-0">
                     <div className="grid grid-cols-3 gap-2">
@@ -372,7 +375,7 @@ export default function POSPage() {
                 <div className="space-y-2 flex-shrink-0">
                     <div className="flex items-center justify-between gap-4">
                         <Label>Cliente</Label>
-                        {currentClient.name && areClientDetailsComplete && !isGenericClient && (
+                         {currentClient.name && areClientDetailsComplete && !isGenericClient && (
                             <p className="text-xs font-semibold text-green-600">Datos del Cliente Cargados</p>
                         )}
                         <div className="flex items-center space-x-2">
@@ -395,8 +398,8 @@ export default function POSPage() {
                     )}
                 </div>
                 
-                <div className="flex-grow overflow-y-auto border-t pt-4 min-h-0">
-                    <div className="space-y-3">
+                <ScrollArea className="flex-1 border-t pt-4">
+                    <div className="space-y-3 pr-4">
                     {cartItems.map(item => (
                         <div key={item.id} className="flex items-start justify-between gap-3 p-2 rounded-md hover:bg-muted">
                            <div className="flex-grow">
@@ -420,7 +423,7 @@ export default function POSPage() {
                         </div>
                     )}
                     </div>
-                </div>
+                </ScrollArea>
                 
                 <div className="border-t mt-auto pt-4 space-y-3 flex-shrink-0">
                     <Label className="font-semibold">Métodos de Pago</Label>
@@ -456,10 +459,13 @@ export default function POSPage() {
       </div>
 
       <div className="lg:col-span-3 p-4 flex flex-col h-screen">
-        <Card className="h-full flex-1 flex flex-col">
-            <CardContent className="p-4 h-full flex flex-col">
-                <Input placeholder="Buscar producto por nombre o código..." className="mb-4 flex-shrink-0" />
-                <div className="flex-grow overflow-y-auto min-h-0">
+        <Card className="h-full flex-1 flex flex-col shadow-lg">
+            <CardHeader className="p-4 flex-shrink-0">
+                <Input placeholder="Buscar producto por nombre o código..." className="w-full" />
+            </CardHeader>
+            <CardContent className="p-4 flex-1 flex flex-col min-h-0">
+                <ScrollArea className="flex-1 -m-4">
+                   <div className="p-4">
                    {loadingProducts ? <div className="flex items-center justify-center h-full"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div> : 
                     !selectedBranchId && userData?.role === 'Administrador' ? (
                        <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-8">
@@ -490,7 +496,8 @@ export default function POSPage() {
                         ))}
                     </div>
                    )}
-                </div>
+                   </div>
+                </ScrollArea>
                  {totalPages > 1 && (
                     <div className="flex items-center justify-center pt-4 border-t mt-4 flex-shrink-0">
                         <Pagination>
@@ -539,3 +546,5 @@ export default function POSPage() {
     </>
   );
 }
+
+    
