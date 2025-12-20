@@ -389,7 +389,7 @@ export default function POSPage() {
                 </div>
               </div>
               
-              <ScrollArea className="flex-1 border rounded-md max-h-72">
+              <ScrollArea className="flex-1 border rounded-md max-h-[30rem]">
                  <div className="overflow-x-auto">
                     <Table>
                         <TableHeader>
