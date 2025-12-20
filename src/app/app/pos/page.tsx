@@ -386,32 +386,43 @@ export default function POSPage() {
             </div>
           </div>
           
-           <div className="flex-1 border rounded-md min-h-0 flex flex-col">
-              <Table>
-                <TableHeader className="sticky top-0 bg-muted z-10">
-                    <TableRow>
-                        <TableHead className="p-1 min-w-[150px]">Producto</TableHead>
-                        <TableHead className="p-1 w-20 text-center">Cant.</TableHead>
-                        <TableHead className="p-1 w-24 text-right">Total</TableHead>
-                        <TableHead className="p-1 w-10 text-center">-</TableHead>
-                    </TableRow>
-                </TableHeader>
-              </Table>
-              <div className="flex-1 overflow-x-auto">
-                <div className="flex-1 overflow-y-auto min-h-0">
-                  <Table>
+            <div className="flex-1 border rounded-md min-h-0 flex flex-col">
+              <TableHeader className="sticky top-0 bg-muted z-10">
+                  <Table className="w-full table-fixed">
+                      <colgroup>
+                          <col style={{width: 'auto'}} />
+                          <col style={{width: '5rem'}} />
+                          <col style={{width: '6rem'}} />
+                          <col style={{width: '2.5rem'}} />
+                      </colgroup>
+                      <TableRow>
+                          <TableHead className="p-1">Producto</TableHead>
+                          <TableHead className="p-1 text-center">Cant.</TableHead>
+                          <TableHead className="p-1 text-right">Total</TableHead>
+                          <TableHead className="p-1 text-center">-</TableHead>
+                      </TableRow>
+                  </Table>
+              </TableHeader>
+              <div className="flex-1 overflow-y-auto">
+                  <Table className="w-full table-fixed">
+                      <colgroup>
+                          <col style={{width: 'auto'}} />
+                          <col style={{width: '5rem'}} />
+                          <col style={{width: '6rem'}} />
+                          <col style={{width: '2.5rem'}} />
+                      </colgroup>
                       <TableBody>
                           {cartItems.length > 0 ? cartItems.map(item => (
                               <TableRow key={item.id}>
-                                  <TableCell className="p-1 min-w-[150px]">
+                                  <TableCell className="p-1">
                                       <p className="font-semibold text-sm leading-tight">{item.description}</p>
                                       <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
                                   </TableCell>
-                                  <TableCell className="p-1 w-20">
+                                  <TableCell className="p-1">
                                       <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)} className="h-8 w-16 text-center" />
                                   </TableCell>
-                                  <TableCell className="p-1 w-24 font-bold text-right">S/ {(item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
-                                  <TableCell className="p-1 w-10 text-center">
+                                  <TableCell className="p-1 font-bold text-right">S/ {(item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
+                                  <TableCell className="p-1 text-center">
                                       <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}>
                                           <XCircle className="h-4 w-4"/>
                                       </Button>
@@ -429,9 +440,8 @@ export default function POSPage() {
                           )}
                       </TableBody>
                   </Table>
-                </div>
               </div>
-          </div>
+            </div>
           
           <div className="border-t mt-auto pt-2 space-y-2 flex-shrink-0">
             <Label className="font-semibold text-xs">Métodos de Pago</Label>
@@ -555,3 +565,4 @@ export default function POSPage() {
     
 
     
+
