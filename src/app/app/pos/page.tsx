@@ -28,7 +28,6 @@ import { useToast } from '@/hooks/use-toast';
 import { formatInTimeZone } from 'date-fns-tz';
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
 import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
@@ -386,48 +385,46 @@ export default function POSPage() {
             </div>
           </div>
           
-          <ScrollArea className="flex-1 border rounded-md min-h-0">
-            <div className="relative max-h-72">
-                <Table>
-                    <TableHeader className="sticky top-0 bg-muted z-10">
-                        <TableRow>
-                            <TableHead className="p-1 min-w-[150px]">Producto</TableHead>
-                            <TableHead className="p-1 w-20 text-center">Cant.</TableHead>
-                            <TableHead className="p-1 w-24 text-right">Total</TableHead>
-                            <TableHead className="p-1 w-10 text-center">-</TableHead>
+          <div className="flex-1 border rounded-md min-h-0 overflow-auto">
+            <Table>
+                <TableHeader className="sticky top-0 bg-muted z-10">
+                    <TableRow>
+                        <TableHead className="p-1 min-w-[150px]">Producto</TableHead>
+                        <TableHead className="p-1 w-20 text-center">Cant.</TableHead>
+                        <TableHead className="p-1 w-24 text-right">Total</TableHead>
+                        <TableHead className="p-1 w-10 text-center">-</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {cartItems.length > 0 ? cartItems.map(item => (
+                        <TableRow key={item.id}>
+                            <TableCell className="p-1">
+                                <p className="font-semibold text-sm leading-tight">{item.description}</p>
+                                <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
+                            </TableCell>
+                            <TableCell className="p-1">
+                                <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)} className="h-8 w-16 text-center" />
+                            </TableCell>
+                            <TableCell className="p-1 font-bold text-right">S/ {(item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
+                            <TableCell className="p-1 text-center">
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}>
+                                    <XCircle className="h-4 w-4"/>
+                                </Button>
+                            </TableCell>
                         </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {cartItems.length > 0 ? cartItems.map(item => (
-                            <TableRow key={item.id}>
-                                <TableCell className="p-1">
-                                    <p className="font-semibold text-sm leading-tight">{item.description}</p>
-                                    <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
-                                </TableCell>
-                                <TableCell className="p-1">
-                                    <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)} className="h-8 w-16 text-center" />
-                                </TableCell>
-                                <TableCell className="p-1 font-bold text-right">S/ {(item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
-                                <TableCell className="p-1 text-center">
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}>
-                                        <XCircle className="h-4 w-4"/>
-                                    </Button>
-                                </TableCell>
-                            </TableRow>
-                        )) : (
-                        <TableRow>
-                                <TableCell colSpan={4} className="h-32 text-center text-muted-foreground">
-                                <div className="flex flex-col items-center justify-center gap-2">
-                                        <ShoppingCart className="h-8 w-8" />
-                                        <span>El carrito está vacío</span>
-                                </div>
-                                </TableCell>
-                        </TableRow>
-                        )}
-                    </TableBody>
-                </Table>
-              </div>
-          </ScrollArea>
+                    )) : (
+                    <TableRow>
+                            <TableCell colSpan={4} className="h-32 text-center text-muted-foreground">
+                            <div className="flex flex-col items-center justify-center gap-2">
+                                    <ShoppingCart className="h-8 w-8" />
+                                    <span>El carrito está vacío</span>
+                            </div>
+                            </TableCell>
+                    </TableRow>
+                    )}
+                </TableBody>
+            </Table>
+          </div>
           
           <div className="border-t mt-auto pt-2 space-y-2 flex-shrink-0">
             <Label className="font-semibold text-xs">Métodos de Pago</Label>
@@ -466,8 +463,7 @@ export default function POSPage() {
                 <Input placeholder="Buscar producto por nombre o código..." className="w-full" />
             </CardHeader>
             <CardContent className="p-2 md:p-4 flex-1 flex flex-col min-h-0">
-              <ScrollArea className="flex-1 -m-2 md:-m-4">
-                <div className="p-2 md:p-4">
+              <div className="flex-1 overflow-y-auto">
                   {loadingProducts ? (
                     <div className="flex items-center justify-center h-full"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>
                   ) : !selectedBranchId && userData?.role === 'Administrador' ? (
@@ -499,8 +495,7 @@ export default function POSPage() {
                         ))}
                     </div>
                   )}
-                </div>
-              </ScrollArea>
+              </div>
               {totalPages > 1 && (
                 <div className="flex items-center justify-center pt-4 border-t mt-4 flex-shrink-0">
                   <Pagination>
@@ -549,3 +544,5 @@ export default function POSPage() {
     </>
   );
 }
+
+    
