@@ -387,16 +387,16 @@ export default function POSPage() {
                     ) : (
                       <div className='space-y-2'>
                         <div className="flex items-center gap-2">
-                            <Input placeholder="DNI/RUC del cliente..." className="flex-grow" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient}/>
-                            <Button variant="outline" size="icon" onClick={handleSearchClient} disabled={isGenericClient || isSearchingClient}><Search className="h-4 w-4"/></Button>
-                            <Button variant="secondary" size="icon" onClick={handleOpenClientModal} disabled={isGenericClient}><UserPlus className="h-4 w-4"/></Button>
+                            <Input placeholder="DNI/RUC" className="w-32" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} />
+                            <div className="flex-grow relative">
+                                {areClientDetailsComplete && !isGenericClient && (
+                                    <p className="absolute -top-3 left-1 text-xs font-semibold text-green-600">Datos del Cliente Cargados</p>
+                                )}
+                                <Input placeholder="Nombre o Razón Social" value={currentClient.name || ''} readOnly className="bg-muted/50 w-full" />
+                            </div>
+                            <Button variant="outline" size="icon" onClick={handleSearchClient} disabled={isSearchingClient}><Search className="h-4 w-4"/></Button>
+                            <Button variant="secondary" size="icon" onClick={handleOpenClientModal}><UserPlus className="h-4 w-4"/></Button>
                         </div>
-                         <div className='relative'>
-                            {areClientDetailsComplete && !isGenericClient && (
-                                <p className="text-xs font-semibold text-green-600 mb-1">Datos del Cliente Cargados</p>
-                            )}
-                            <Input placeholder="Nombre o Razón Social" value={currentClient.name || ''} readOnly className="bg-muted/50 w-full" />
-                         </div>
                       </div>
                     )}
                 </div>
@@ -545,3 +545,5 @@ export default function POSPage() {
     </>
   );
 }
+
+    
