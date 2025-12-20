@@ -1,7 +1,7 @@
 
 'use client';
 
-import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon } from 'lucide-react';
+import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -203,12 +203,12 @@ export default function POSPage() {
     const difference = totalPaid - total;
 
     if (Math.abs(difference) < 0.01 && total > 0) {
-        if (payments.length === 1 && totalPaid > total) return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'VUELTO', color: 'text-green-600' };
-        return { isComplete: true, amount: 0, text: `S/ 0.00`, label: 'PAGADO', color: 'text-green-600' };
+        if (payments.length === 1 && totalPaid > total) return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'Vuelto', color: 'text-green-600' };
+        return { isComplete: true, amount: 0, text: `S/ 0.00`, label: 'Pagado', color: 'text-green-600' };
     } else if (difference > 0.01) {
-        return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'VUELTO', color: 'text-green-600' };
+        return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'Vuelto', color: 'text-green-600' };
     } else {
-        return { isComplete: false, amount: -difference, text: `S/ ${(-difference).toFixed(2)}`, label: 'FALTANTE', color: 'text-red-600' };
+        return { isComplete: false, amount: -difference, text: `S/ ${(-difference).toFixed(2)}`, label: 'Faltante', color: 'text-red-600' };
     }
   }, [total, totalPaid, cartItems, payments]);
 
@@ -386,7 +386,7 @@ export default function POSPage() {
           </div>
           
            <div className="flex-1 border rounded-md min-h-0 flex flex-col">
-            <div className="flex-shrink-0 overflow-x-auto">
+            <div className="overflow-x-auto flex-shrink-0">
                 <Table>
                     <TableHeader className="sticky top-0 bg-muted z-10">
                         <TableRow>
@@ -410,7 +410,7 @@ export default function POSPage() {
                                 <TableCell className="p-1 w-[70px]">
                                     <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)} className="h-8 w-16 text-center" />
                                 </TableCell>
-                                <TableCell className="p-1 font-bold text-right w-[85px]">{(item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
+                                <TableCell className="p-1 font-bold text-right w-[85px]">{ (item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
                                 <TableCell className="p-1 text-center w-[40px]">
                                     <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}>
                                         <XCircle className="h-4 w-4"/>
@@ -456,7 +456,7 @@ export default function POSPage() {
             <div className="flex justify-between text-xs text-muted-foreground"><span>Subtotal</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
             <div className="flex justify-between text-xs text-muted-foreground"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
             <div className="flex justify-between font-bold text-base text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
-            {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-1 rounded-md text-lg", paymentStatus.color)}><span className="uppercase">{paymentStatus.label}:</span><span className="font-mono">{paymentStatus.text}</span></div>}
+            {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-1 rounded-md", paymentStatus.color)}><span className="text-2xl lg:text-3xl">{paymentStatus.label}:</span><span className="font-mono text-2xl lg:text-3xl">{paymentStatus.text}</span></div>}
              <Button className="w-full h-12 text-base" size="lg" disabled={!isSaleProcessable || isLoading} onClick={handleSubmit}>
                {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : 'Procesar Venta'}
              </Button>
