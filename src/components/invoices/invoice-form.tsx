@@ -26,7 +26,7 @@ import { TicketDialog } from './ticket-dialog';
 import { InvoiceDialog } from './invoice-dialog';
 import type { Product, ProductPackage } from '@/app/app/products/page';
 import type { Branch } from '@/app/app/empresas/sucursales/page';
-import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, createAndSubmitInvoice } from '@/app/app/invoices/actions';
+import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/app/invoices/actions';
 import { createClient as createClientAction, getNextClientCode, updateClient, queryRucDni, findClientByDoc } from '@/app/app/clients/actions';
 import { getSunatConfig } from '@/app/app/empresas/configuracion-sunat/actions';
 import { ProductSelectionModal } from './product-selection-modal';
@@ -579,18 +579,36 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       }
     };
 
-    const result = await createAndSubmitInvoice(invoiceData);
-    setIsLoading(false);
+    const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
+    if (!API_URL) {
+        toast({ variant: "destructive", title: "Error de Configuración", description: "La URL del webhook de n8n no está configurada." });
+        setIsLoading(false);
+        return;
+    }
+    
+    try {
+        const response = await fetch(API_URL, { 
+            method: 'POST', 
+            headers: { 'Content-Type': 'application/json' }, 
+            body: JSON.stringify(invoiceData) 
+        });
 
-    if (result.success && result.data) {
+        if (!response.ok) {
+            const errorText = await response.text();
+            throw new Error(`Error en la API: ${response.status} - ${errorText}`);
+        }
+        
+        const responseData = await response.json();
         const lastErrorId = latestIdResult.data ?? 0;
-        setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId });
+
+        setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null, lastErrorId });
         setProcessingStatus('processing');
         setConfirmationData({ documentType: type === 'factura' ? 'Factura' : 'Boleta', documentNumber: documentNumber });
         setIsConfirmationModalOpen(true);
-    } else {
-        console.error("Error al emitir comprobante:", result.error);
-        toast({ variant: "destructive", title: "Error de Conexión", description: `No se pudo conectar con el servicio de facturación: ${result.error}` });
+    } catch (error: any) {
+       toast({ variant: "destructive", title: "Error de Conexión", description: `No se pudo conectar con el servicio de facturación: ${error.message}` });
+    } finally {
+        setIsLoading(false);
     }
   };
 

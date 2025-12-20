@@ -359,34 +359,3 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         return { error: `No se pudo procesar la información del documento: ${error.message}` };
     }
 }
-
-
-export async function createAndSubmitInvoice(invoiceData: any) {
-    try {
-        const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
-        if (!API_URL) {
-            throw new Error("La URL del webhook de n8n no está configurada.");
-        }
-        
-        const response = await fetch(API_URL, { 
-            method: 'POST', 
-            headers: { 'Content-Type': 'application/json' }, 
-            body: JSON.stringify(invoiceData) 
-        });
-
-        if (!response.ok) {
-            const errorText = await response.text();
-            console.error("Error response from n8n:", errorText);
-            throw new Error(`Error en la API: ${response.status} - ${errorText}`);
-        }
-        
-        const responseData = await response.json();
-        return { success: true, data: responseData };
-
-    } catch (error: any) {
-       console.error("Error al emitir comprobante:", error);
-       return { success: false, error: `No se pudo conectar con el servicio de facturación: ${error.message}` };
-    }
-}
-
-    
