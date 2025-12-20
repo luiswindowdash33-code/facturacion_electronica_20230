@@ -13,6 +13,8 @@ import { useState, useMemo } from 'react';
 import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext } from '@/components/ui/pagination';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { ClientForm } from '@/components/clients/client-form';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 
 
 // Mock data, to be replaced with real data
@@ -35,6 +37,7 @@ export default function POSPage() {
   const itemsPerPage = 12;
   const [docType, setDocType] = useState<'boleta' | 'factura' | 'nota_credito'>('boleta');
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
+  const [isGenericClient, setIsGenericClient] = useState(false);
 
 
   const paginatedProducts = useMemo(() => {
@@ -87,18 +90,32 @@ export default function POSPage() {
                 </div>
 
                 {/* -- Sección Cliente -- */}
-                <div className="flex items-center gap-2 my-4">
-                    <Input placeholder="Buscar cliente por DNI/RUC..." className="flex-grow"/>
-                    <Button variant="outline" size="icon"><Search className="h-4 w-4"/></Button>
-                    <Button variant="secondary" size="icon" onClick={() => setIsClientModalOpen(true)}><UserPlus className="h-4 w-4"/></Button>
-                </div>
-                 <div className="p-3 rounded-md bg-muted text-muted-foreground text-sm">
-                    <p className="font-bold">CLIENTES VARIOS</p>
-                    <p>87654321</p>
+                 <div className="space-y-3 my-4">
+                    <div className="flex items-center justify-between gap-4">
+                        <Label>Cliente</Label>
+                        {docType === 'boleta' && (
+                            <div className="flex items-center space-x-2">
+                                <Switch id="generic-client-switch" checked={isGenericClient} onCheckedChange={setIsGenericClient} />
+                                <Label htmlFor="generic-client-switch">Cliente Varios</Label>
+                            </div>
+                        )}
+                    </div>
+                    {isGenericClient ? (
+                        <div className="p-3 rounded-md bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200 border border-blue-200 dark:border-blue-800">
+                            <p className="font-bold">CLIENTES VARIOS</p>
+                            <p className="text-sm">Documento no requerido para boletas menores a S/ 700.</p>
+                        </div>
+                    ) : (
+                         <div className="flex items-center gap-2">
+                            <Input placeholder="Buscar cliente por DNI/RUC..." className="flex-grow" disabled={isGenericClient}/>
+                            <Button variant="outline" size="icon" disabled={isGenericClient}><Search className="h-4 w-4"/></Button>
+                            <Button variant="secondary" size="icon" onClick={() => setIsClientModalOpen(true)} disabled={isGenericClient}><UserPlus className="h-4 w-4"/></Button>
+                        </div>
+                    )}
                 </div>
                 
                 {/* -- Carrito de Compras -- */}
-                <div className="flex-grow mt-4 overflow-y-auto border-t pt-4">
+                <div className="flex-grow overflow-y-auto border-t pt-4">
                     <div className="space-y-3">
                     {mockCartItems.map(item => (
                         <div key={item.id} className="flex items-start justify-between gap-3 p-2 rounded-md hover:bg-muted">
