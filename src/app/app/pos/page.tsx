@@ -82,11 +82,21 @@ export default function POSPage() {
   
   const areClientDetailsComplete = useMemo(() => {
     if (isGenericClient) return true;
+    if (docType === 'factura') {
+      return !!currentClient.num_doc && !!currentClient.name && !!currentClient.address && !!currentClient.ubigeo;
+    }
     return !!currentClient.name;
-  }, [currentClient, isGenericClient]);
+  }, [currentClient, isGenericClient, docType]);
 
 
   const tipoDocCod = docType === 'factura' ? '01' : '03';
+  const clientDocType = useMemo(() => {
+    if (isGenericClient) return '0';
+    if (currentClient.num_doc?.length === 11) return '6';
+    if (currentClient.num_doc?.length === 8) return '1';
+    return '1'; // Default DNI
+  }, [isGenericClient, currentClient.num_doc]);
+
 
    useEffect(() => {
     async function loadInitialData() {
@@ -218,11 +228,9 @@ export default function POSPage() {
     if (cartItems.length === 0) return null;
     const difference = totalPaid - total;
 
-    if (Math.abs(difference) < 0.01 && total > 0) {
+    if (totalPaid >= total && total > 0) {
         if (payments.length === 1 && totalPaid > total) return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'Vuelto', color: 'text-green-600' };
         return { isComplete: true, amount: 0, text: `S/ 0.00`, label: 'Pagado', color: 'text-green-600' };
-    } else if (difference > 0.01) {
-        return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'Vuelto', color: 'text-green-600' };
     } else {
         return { isComplete: false, amount: -difference, text: `S/ ${(-difference).toFixed(2)}`, label: 'Faltante', color: 'text-red-600' };
     }
@@ -320,7 +328,7 @@ export default function POSPage() {
    const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const branchId = selectedBranchId;
-    if (!correlative || !serie || !seriePrefix || !branchId || (isGenericClient && total > 700) || (!isGenericClient && !currentClient.name)) {
+    if (!correlative || !serie || !seriePrefix || !branchId || (isGenericClient && total > 700) || (!isGenericClient && !areClientDetailsComplete)) {
         toast({ variant: "destructive", title: "Datos incompletos", description: "Revise los datos del comprobante, tienda, cliente y montos." });
         return;
     }
@@ -345,6 +353,53 @@ export default function POSPage() {
     
     const fullSerie = `${seriePrefix}${serie}`;
     const documentNumber = `${fullSerie}-${String(correlative).padStart(8, '0')}`;
+    
+    const finalPayments = payments.map(p => ({
+      monto: parseFloat(p.amount || '0'),
+      metodo_pago: p.method
+    })).filter(p => p.monto > 0);
+
+    const formattedDate = formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
+
+    const invoiceData = {
+      ublVersion: "2.1", tipoOperacion: "0101", tipoDoc: tipoDocCod, serie: fullSerie, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate, fecVencimiento: formattedDate,
+      formaPago: { moneda: "PEN", tipo: "Contado" }, tipoMoneda: "PEN",
+      client: { 
+        tipoDoc: clientDocType, numDoc: currentClient.num_doc, rznSocial: currentClient.name, 
+        address: { direccion: currentClient.address, ubigeo: currentClient.ubigeo }, email: '' 
+      },
+      company: { 
+          ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name,
+          address: {
+              direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigeo: companyData.razon_social,
+          }
+      },
+      tienda_id: Number(branchId),
+      mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, valorVenta: mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas, subTotal: total, mtoImpVenta: total,
+      details: cartItems.map(item => {
+        const isGravado = item.igv_type.startsWith('Gravado');
+        const mtoValorUnitario = item.unitPrice;
+        const mtoValorVenta = mtoValorUnitario * item.quantity;
+        const lineIgv = isGravado ? mtoValorVenta * 0.18 : 0;
+        const mtoPrecioUnitario = isGravado ? mtoValorUnitario * 1.18 : mtoValorUnitario;
+        let tipAfeIgv;
+        if (isGravado) tipAfeIgv = 10;
+        else if (item.igv_type.startsWith('Exonerado')) tipAfeIgv = 20;
+        else tipAfeIgv = 30;
+        
+        return { 
+            codProducto: item.code, unidad: item.unitCode || 'NIU', descripcion: item.description, cantidad: item.quantity, 
+            mtoValorUnitario, mtoValorVenta, mtoBaseIgv: isGravado ? mtoValorVenta : 0, 
+            porcentajeIgv: isGravado ? 18 : 0, igv: lineIgv, tipAfeIgv, totalImpuestos: lineIgv, mtoPrecioUnitario 
+        };
+      }),
+      legends: [{ code: "1000", value: totalInWords }],
+      payments: finalPayments,
+      config: {
+        certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user,
+        clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment,
+      }
+    };
     
     setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: null, lastErrorId });
     setProcessingStatus('processing');
