@@ -386,51 +386,51 @@ export default function POSPage() {
           </div>
           
            <div className="flex-1 border rounded-md min-h-0 flex flex-col">
-            <div className="overflow-x-auto flex-shrink-0">
-                <Table>
-                    <TableHeader className="sticky top-0 bg-muted z-10">
-                        <TableRow>
-                            <TableHead className="p-1">Producto</TableHead>
-                            <TableHead className="p-1 text-center w-[70px]">Cant.</TableHead>
-                            <TableHead className="p-1 text-right w-[85px]">Total S/</TableHead>
-                            <TableHead className="p-1 text-center w-[40px]">-</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                </Table>
-            </div>
-            <div className="overflow-y-auto flex-1">
-                <Table>
-                    <TableBody>
-                        {cartItems.length > 0 ? cartItems.map(item => (
-                            <TableRow key={item.id}>
-                                <TableCell className="p-1">
-                                    <p className="font-semibold text-sm leading-tight">{item.description}</p>
-                                    <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
-                                </TableCell>
-                                <TableCell className="p-1 w-[70px]">
-                                    <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)} className="h-8 w-16 text-center" />
-                                </TableCell>
-                                <TableCell className="p-1 font-bold text-right w-[85px]">{ (item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
-                                <TableCell className="p-1 text-center w-[40px]">
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}>
-                                        <XCircle className="h-4 w-4"/>
-                                    </Button>
-                                </TableCell>
-                            </TableRow>
-                        )) : (
-                        <TableRow>
-                                <TableCell colSpan={4} className="h-32 text-center text-muted-foreground">
-                                <div className="flex flex-col items-center justify-center gap-2">
-                                        <ShoppingCart className="h-8 w-8" />
-                                        <span>El carrito está vacío</span>
-                                </div>
-                                </TableCell>
-                        </TableRow>
-                        )}
-                    </TableBody>
-                </Table>
-            </div>
-        </div>
+              <div className="overflow-x-auto flex-shrink-0">
+                  <Table>
+                      <TableHeader className="sticky top-0 bg-muted z-10">
+                          <TableRow>
+                              <TableHead className="p-1">Producto</TableHead>
+                              <TableHead className="p-1 text-center w-[70px]">Cant.</TableHead>
+                              <TableHead className="p-1 text-right w-[85px]">Total S/</TableHead>
+                              <TableHead className="p-1 text-center w-[40px]">-</TableHead>
+                          </TableRow>
+                      </TableHeader>
+                  </Table>
+              </div>
+              <div className="overflow-y-auto flex-1">
+                  <Table>
+                      <TableBody>
+                          {cartItems.length > 0 ? cartItems.map(item => (
+                              <TableRow key={item.id}>
+                                  <TableCell className="p-1">
+                                      <p className="font-semibold text-sm leading-tight">{item.description}</p>
+                                      <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
+                                  </TableCell>
+                                  <TableCell className="p-1 w-[70px]">
+                                      <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)} className="h-8 w-16 text-center" />
+                                  </TableCell>
+                                  <TableCell className="p-1 font-bold text-right w-[85px]">{ (item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
+                                  <TableCell className="p-1 text-center w-[40px]">
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}>
+                                          <XCircle className="h-4 w-4"/>
+                                      </Button>
+                                  </TableCell>
+                              </TableRow>
+                          )) : (
+                          <TableRow>
+                                  <TableCell colSpan={4} className="h-32 text-center text-muted-foreground">
+                                  <div className="flex flex-col items-center justify-center gap-2">
+                                          <ShoppingCart className="h-8 w-8" />
+                                          <span>El carrito está vacío</span>
+                                  </div>
+                                  </TableCell>
+                          </TableRow>
+                          )}
+                      </TableBody>
+                  </Table>
+              </div>
+          </div>
           
           <div className="border-t mt-auto pt-2 space-y-2 flex-shrink-0">
             <Label className="font-semibold text-xs">Métodos de Pago</Label>
@@ -455,8 +455,8 @@ export default function POSPage() {
           <div className="border-t pt-1 space-y-1 flex-shrink-0">
             <div className="flex justify-between text-xs text-muted-foreground"><span>Subtotal</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
             <div className="flex justify-between text-xs text-muted-foreground"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
-            <div className="flex justify-between font-bold text-base text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
-            {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-1 rounded-md", paymentStatus.color)}><span className="text-2xl lg:text-3xl">{paymentStatus.label}:</span><span className="font-mono text-2xl lg:text-3xl">{paymentStatus.text}</span></div>}
+            <div className="flex justify-between font-bold text-lg text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
+            {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-1 rounded-md", paymentStatus.color)}><span className="text-lg">{paymentStatus.label}:</span><span className="font-mono text-lg">{paymentStatus.text}</span></div>}
              <Button className="w-full h-12 text-base" size="lg" disabled={!isSaleProcessable || isLoading} onClick={handleSubmit}>
                {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : 'Procesar Venta'}
              </Button>
