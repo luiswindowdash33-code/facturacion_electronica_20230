@@ -1,7 +1,7 @@
 
 'use client';
 
-import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store } from 'lucide-react';
+import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -57,7 +57,6 @@ export default function POSPage() {
   const [clientForModal, setClientForModal] = useState<Partial<Client> | null>(null);
 
   const [currentClient, setCurrentClient] = useState<Partial<Client> & { ubigeo?: string | null }>({ num_doc: '', name: '', address: '', ubigeo: '', });
-  const [clientDocType, setClientDocType] = useState('1'); // DNI por defecto
   const [isSearchingClient, setIsSearchingClient] = useState(false);
 
   const [serie, setSerie] = useState('');
@@ -77,6 +76,12 @@ export default function POSPage() {
   const [userData, setUserData] = useState<any>(null);
   const [allBranches, setAllBranches] = useState<Branch[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
+  
+  const areClientDetailsComplete = useMemo(() => {
+    if (isGenericClient) return true;
+    return !!currentClient.num_doc && !!currentClient.name;
+  }, [currentClient, isGenericClient]);
+
 
   const tipoDocCod = docType === 'factura' ? '01' : '03';
 
@@ -158,10 +163,8 @@ export default function POSPage() {
   useEffect(() => {
     if (isGenericClient) {
       setCurrentClient({ num_doc: '-', name: 'CLIENTES VARIOS', address: '', ubigeo: '' });
-      setClientDocType('0');
     } else {
       setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
-      setClientDocType(docType === 'factura' ? '6' : '1');
     }
   }, [isGenericClient, docType]);
 
@@ -228,15 +231,34 @@ export default function POSPage() {
   const handleItemChange = (id: string, field: 'quantity', value: number) => setCartItems(prev => prev.map(item => item.id === id ? { ...item, [field]: value } : item));
   const handleItemDelete = (id: string) => setCartItems(prev => prev.filter(item => item.id !== id));
   
-  const handleOpenClientModal = async () => {
-    if (currentClient.num_doc && !isGenericClient) {
-        setIsSearchingClient(true);
-        const { data } = await findClientByDoc(currentClient.num_doc);
-        setClientForModal(data || { num_doc: currentClient.num_doc });
+   const handleSearchClient = async () => {
+    if (!currentClient.num_doc || isGenericClient) return;
+    setIsSearchingClient(true);
+    setCurrentClient(prev => ({ ...prev, name: '', address: '', ubigeo: '' }));
+
+    try {
+        const { data: localData, source } = await findClientByDoc(currentClient.num_doc);
+        if (source === 'local' && localData) {
+            setCurrentClient(localData);
+            toast({ title: "Cliente encontrado", description: "Datos cargados desde la base de datos local." });
+        } else {
+            const { data: apiData, error: apiError } = await queryRucDni(currentClient.num_doc);
+            if (apiError) {
+                toast({ variant: 'destructive', title: "Error de búsqueda", description: apiError });
+            } else if (apiData) {
+                setCurrentClient(prev => ({...prev, ...apiData}));
+                toast({ title: "Cliente encontrado", description: "Datos obtenidos de la API externa." });
+            }
+        }
+    } catch (e: any) {
+        toast({ variant: 'destructive', title: "Error", description: e.message });
+    } finally {
         setIsSearchingClient(false);
-    } else {
-        setClientForModal(null);
     }
+  };
+  
+  const handleOpenClientModal = async () => {
+    setClientForModal({ num_doc: currentClient.num_doc });
     setIsClientModalOpen(true);
   };
   
@@ -298,7 +320,7 @@ export default function POSPage() {
     setIsLoading(false);
   };
 
-  const isSaleProcessable = cartItems.length > 0 && paymentStatus?.isComplete && (!isGenericClient ? !!currentClient.name : true) && !!selectedBranchId;
+  const isSaleProcessable = cartItems.length > 0 && paymentStatus?.isComplete && areClientDetailsComplete && !!selectedBranchId;
 
 
   return (
@@ -346,7 +368,7 @@ export default function POSPage() {
 
                     <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-base h-9 bg-muted/80" />
                 </div>
-
+                
                  <div className="space-y-3 my-4">
                     <div className="flex items-center justify-between gap-4">
                         <Label>Cliente</Label>
@@ -357,17 +379,25 @@ export default function POSPage() {
                             </div>
                         )}
                     </div>
-                    {isGenericClient ? (
+                     {isGenericClient ? (
                         <div className="p-3 rounded-md bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200 border border-blue-200 dark:border-blue-800">
                             <p className="font-bold">CLIENTES VARIOS</p>
                             <p className="text-sm">Documento no requerido para boletas menores a S/ 700.</p>
                         </div>
                     ) : (
-                         <div className="flex items-center gap-2">
-                            <Input placeholder="Buscar cliente por DNI/RUC..." className="flex-grow" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient}/>
-                            <Button variant="outline" size="icon" onClick={handleOpenClientModal} disabled={isGenericClient || isSearchingClient}><Search className="h-4 w-4"/></Button>
-                            <Button variant="secondary" size="icon" onClick={() => setIsClientModalOpen(true)} disabled={isGenericClient}><UserPlus className="h-4 w-4"/></Button>
+                      <div className='space-y-2'>
+                        <div className="flex items-center gap-2">
+                            <Input placeholder="DNI/RUC del cliente..." className="flex-grow" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient}/>
+                            <Button variant="outline" size="icon" onClick={handleSearchClient} disabled={isGenericClient || isSearchingClient}><Search className="h-4 w-4"/></Button>
+                            <Button variant="secondary" size="icon" onClick={handleOpenClientModal} disabled={isGenericClient}><UserPlus className="h-4 w-4"/></Button>
                         </div>
+                         <div className='relative'>
+                            {areClientDetailsComplete && !isGenericClient && (
+                                <p className="text-xs font-semibold text-green-600 mb-1">Datos del Cliente Cargados</p>
+                            )}
+                            <Input placeholder="Nombre o Razón Social" value={currentClient.name || ''} readOnly className="bg-muted/50 w-full" />
+                         </div>
+                      </div>
                     )}
                 </div>
                 
@@ -407,12 +437,13 @@ export default function POSPage() {
                           <SelectContent>{paymentMethods.map(pm => <SelectItem key={pm.id} value={pm.id}>{pm.label}</SelectItem>)}</SelectContent>
                         </Select>
                         <Input type="number" placeholder="Monto" value={payment.amount} onChange={(e) => updatePayment(payment.id, 'amount', e.target.value)} className="w-full"/>
-                        {payments.length < paymentMethods.length && index === payments.length - 1 && (
-                            <Button type="button" variant="outline" size="icon" onClick={addPaymentMethod} className="h-10 px-3">
+                        {payments.length > 1 ? (
+                             <Button variant="ghost" size="icon" onClick={() => removePaymentMethod(payment.id)}><XCircle className="h-4 w-4 text-destructive" /></Button>
+                        ) : (
+                             <Button type="button" variant="outline" size="icon" onClick={addPaymentMethod} className="h-10 px-3">
                                 <Plus className="h-4 w-4" />
                             </Button>
                         )}
-                        {payments.length > 1 && <Button variant="ghost" size="icon" onClick={() => removePaymentMethod(payment.id)}><XCircle className="h-4 w-4 text-destructive" /></Button>}
                       </div>
                     ))}
                 </div>
