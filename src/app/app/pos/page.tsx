@@ -328,9 +328,8 @@ export default function POSPage() {
   return (
     <>
     <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
-       <div className="lg:col-span-2 flex flex-col p-2 md:p-4 gap-2 h-screen">
-          <Card className="flex-1 flex flex-col min-h-0 shadow-lg">
-            <CardContent className="p-2 md:p-3 flex-1 flex flex-col gap-2">
+       <Card as="div" className="lg:col-span-2 flex flex-col p-2 md:p-4 gap-2 h-screen shadow-lg">
+          <CardContent className="p-2 md:p-3 flex-1 flex flex-col gap-2 min-h-0">
               
               <div className="p-1 flex-shrink-0">
                 <header className="flex items-center justify-between gap-2">
@@ -389,48 +388,48 @@ export default function POSPage() {
                 </div>
               </div>
               
-              <div className="flex-1 border rounded-md flex flex-col min-h-0">
-                  <div className="overflow-x-auto flex-1">
-                      <Table>
-                          <TableHeader className="sticky top-0 bg-muted z-10">
-                              <TableRow>
-                                  <TableHead className="p-1 min-w-[150px]">Producto</TableHead>
-                                  <TableHead className="p-1 w-20 text-center">Cant.</TableHead>
-                                  <TableHead className="p-1 w-24 text-right">Total</TableHead>
-                                  <TableHead className="p-1 w-10 text-center">-</TableHead>
-                              </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                              {cartItems.length > 0 ? cartItems.map(item => (
-                                  <TableRow key={item.id}>
-                                      <TableCell className="p-1">
-                                          <p className="font-semibold text-sm leading-tight">{item.description}</p>
-                                          <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
-                                      </TableCell>
-                                      <TableCell className="p-1">
-                                          <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)} className="h-8 w-16 text-center" />
-                                      </TableCell>
-                                      <TableCell className="p-1 font-bold text-right">S/ {(item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
-                                      <TableCell className="p-1 text-center">
-                                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}>
-                                              <XCircle className="h-4 w-4"/>
-                                          </Button>
-                                      </TableCell>
-                                  </TableRow>
-                              )) : (
-                              <TableRow>
-                                      <TableCell colSpan={4} className="h-32 text-center text-muted-foreground">
-                                      <div className="flex flex-col items-center justify-center gap-2">
-                                              <ShoppingCart className="h-8 w-8" />
-                                              <span>El carrito está vacío</span>
-                                      </div>
-                                      </TableCell>
-                              </TableRow>
-                              )}
-                          </TableBody>
-                      </Table>
+              <ScrollArea className="flex-1 border rounded-md max-h-72">
+                 <div className="overflow-x-auto">
+                    <Table>
+                        <TableHeader className="sticky top-0 bg-muted z-10">
+                            <TableRow>
+                                <TableHead className="p-1 min-w-[150px]">Producto</TableHead>
+                                <TableHead className="p-1 w-20 text-center">Cant.</TableHead>
+                                <TableHead className="p-1 w-24 text-right">Total</TableHead>
+                                <TableHead className="p-1 w-10 text-center">-</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {cartItems.length > 0 ? cartItems.map(item => (
+                                <TableRow key={item.id}>
+                                    <TableCell className="p-1">
+                                        <p className="font-semibold text-sm leading-tight">{item.description}</p>
+                                        <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
+                                    </TableCell>
+                                    <TableCell className="p-1">
+                                        <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)} className="h-8 w-16 text-center" />
+                                    </TableCell>
+                                    <TableCell className="p-1 font-bold text-right">S/ {(item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
+                                    <TableCell className="p-1 text-center">
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}>
+                                            <XCircle className="h-4 w-4"/>
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            )) : (
+                            <TableRow>
+                                    <TableCell colSpan={4} className="h-32 text-center text-muted-foreground">
+                                    <div className="flex flex-col items-center justify-center gap-2">
+                                            <ShoppingCart className="h-8 w-8" />
+                                            <span>El carrito está vacío</span>
+                                    </div>
+                                    </TableCell>
+                            </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
                   </div>
-              </div>
+              </ScrollArea>
               
               <div className="border-t mt-auto pt-2 space-y-2 flex-shrink-0">
                 <Label className="font-semibold text-xs">Métodos de Pago</Label>
@@ -553,5 +552,3 @@ export default function POSPage() {
     </>
   );
 }
-
-    
