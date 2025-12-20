@@ -328,7 +328,7 @@ export default function POSPage() {
   return (
     <>
     <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
-       <Card as="div" className="lg:col-span-2 flex flex-col p-2 md:p-3 gap-2 h-screen shadow-lg">
+       <div className="lg:col-span-2 flex flex-col p-2 md:p-3 gap-2 h-screen">
           <div className="p-1 flex-shrink-0">
             <header className="flex items-center justify-between gap-2">
                 <Button variant="outline" asChild size="sm">
@@ -387,7 +387,7 @@ export default function POSPage() {
           </div>
           
           <ScrollArea className="flex-1 border rounded-md min-h-0">
-             <div className="overflow-x-auto">
+            <div className="relative max-h-72">
                 <Table>
                     <TableHeader className="sticky top-0 bg-muted z-10">
                         <TableRow>
@@ -458,7 +458,7 @@ export default function POSPage() {
                {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : 'Procesar Venta'}
              </Button>
           </div>
-      </Card>
+      </div>
 
       <div className="lg:col-span-3 p-2 md:p-4 flex flex-col h-screen">
         <Card className="h-full flex-1 flex flex-col shadow-lg">
