@@ -356,22 +356,22 @@ export default function POSPage() {
                 </header>
               </div>
               
-              <div className="flex-shrink-0 space-y-3">
-                <div className="grid grid-cols-3 gap-2">
-                  <Button variant={docType === 'boleta' ? 'default' : 'outline'} onClick={() => setDocType('boleta')} className="h-9">
-                      <Receipt className="mr-2 h-4 w-4"/> Boleta
-                  </Button>
-                  <Button variant={docType === 'factura' ? 'default' : 'outline'} onClick={() => setDocType('factura')} className="h-9">
-                      <FileText className="mr-2 h-4 w-4"/> Factura
-                  </Button>
-                  <Button variant={docType === 'nota_credito' ? 'destructive' : 'outline'} asChild className="h-9">
-                      <Link href="/app/invoices/credit-note">
-                          <FileMinus className="mr-2 h-4 w-4"/> N. Crédito
-                      </Link>
-                  </Button>
+                <div className="flex-shrink-0 flex items-center gap-2">
+                    <div className="flex items-center gap-1 border border-muted rounded-md p-1">
+                        <Button variant={docType === 'boleta' ? 'default' : 'ghost'} onClick={() => setDocType('boleta')} className="h-8 px-3 text-xs">
+                            <Receipt className="mr-2 h-4 w-4"/> Boleta
+                        </Button>
+                        <Button variant={docType === 'factura' ? 'default' : 'ghost'} onClick={() => setDocType('factura')} className="h-8 px-3 text-xs">
+                            <FileText className="mr-2 h-4 w-4"/> Factura
+                        </Button>
+                        <Button variant={docType === 'nota_credito' ? 'destructive' : 'ghost'} asChild className="h-8 px-3 text-xs">
+                            <Link href="/app/invoices/credit-note">
+                                <FileMinus className="mr-2 h-4 w-4"/> N. Crédito
+                            </Link>
+                        </Button>
+                    </div>
+                    <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-base h-10 bg-muted/80 flex-1" />
                 </div>
-                <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-base h-9 bg-muted/80" />
-              </div>
               
               <div className="flex-shrink-0 space-y-2">
                 <div className="flex items-center justify-between">
@@ -390,7 +390,7 @@ export default function POSPage() {
                 </div>
               </div>
               
-              <ScrollArea className="flex-1 border rounded-md max-h-48">
+               <ScrollArea className="flex-1 border rounded-md max-h-48 min-h-0">
                  <Table>
                     <TableHeader>
                       <TableRow>
@@ -452,8 +452,8 @@ export default function POSPage() {
               </div>
 
               <div className="border-t pt-2 space-y-1 flex-shrink-0">
-                <div className="flex justify-between text-sm"><span>Subtotal</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
-                <div className="flex justify-between text-sm"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
+                <div className="flex justify-between text-xs text-muted-foreground"><span>Subtotal</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
+                <div className="flex justify-between text-xs text-muted-foreground"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
                 <div className="flex justify-between font-bold text-lg text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
                 {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-2 rounded-md text-xl", paymentStatus.color)}><span className="uppercase">{paymentStatus.label}:</span><span className="font-mono">{paymentStatus.text}</span></div>}
                  <Button className="w-full h-12 text-lg" size="lg" disabled={!isSaleProcessable || isLoading} onClick={handleSubmit}>
