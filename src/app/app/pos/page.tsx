@@ -22,7 +22,7 @@ import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId
 import { createClient as createClientAction, findClientByDoc, queryRucDni, updateClient } from '@/app/app/clients/actions';
 import { getSunatConfig } from '@/app/app/empresas/configuracion-sunat/actions';
 import { supabaseClient } from '@/lib/supabaseClient';
-import type { Branch, Product, ProductPackage } from '@/app/app/products/page';
+import type { Product, ProductPackage } from '@/app/app/products/page';
 import type { Client } from '@/app/app/clients/page';
 import { useToast } from '@/hooks/use-toast';
 import { formatInTimeZone } from 'date-fns-tz';
@@ -76,7 +76,7 @@ export default function POSPage() {
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
 
   const [userData, setUserData] = useState<any>(null);
-  const [allBranches, setAllBranches] = useState<Branch[]>([]);
+  const [allBranches, setAllBranches] = useState<any[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
   
   const areClientDetailsComplete = useMemo(() => {
@@ -332,8 +332,8 @@ export default function POSPage() {
           <Card className="flex-1 flex flex-col min-h-0 shadow-lg">
             <CardContent className="p-3 flex-1 flex flex-col gap-2">
               
-              <div className="flex-shrink-0">
-                <header className="flex items-center justify-between bg-background p-1 rounded-lg shadow">
+              <div className="flex-shrink-0 p-1">
+                <header className="flex flex-col sm:flex-row items-center justify-between gap-2 bg-background p-1 rounded-lg shadow">
                   <Button variant="outline" asChild size="sm">
                     <Link href="/app/dashboard">
                       <ArrowLeft className="mr-2 h-4 w-4" />
@@ -351,12 +351,11 @@ export default function POSPage() {
                             </SelectContent>
                         </Select>
                     )}
-                    <h1 className="text-lg font-bold hidden xl:block">Punto de Venta</h1>
                   </div>
                 </header>
               </div>
-              
-              <div className="flex-shrink-0 flex items-center gap-2">
+
+              <div className="flex-shrink-0 flex flex-wrap items-center gap-2">
                   <div className="flex items-center gap-1 border border-muted rounded-md p-0.5">
                       <Button variant={docType === 'boleta' ? 'default' : 'ghost'} onClick={() => setDocType('boleta')} className="h-7 px-2 text-xs">
                           <Receipt className="mr-1 h-3 w-3"/> Boleta
@@ -370,7 +369,7 @@ export default function POSPage() {
                           </Link>
                       </Button>
                   </div>
-                  <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-sm h-8 bg-muted/80 flex-1" />
+                  <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-sm h-8 bg-muted/80 flex-1 min-w-[150px]" />
               </div>
               
               <div className="flex-shrink-0 space-y-1">
@@ -378,11 +377,11 @@ export default function POSPage() {
                     <Label className="text-xs">Cliente</Label>
                     {areClientDetailsComplete && !isGenericClient && <span className="text-xs font-semibold text-green-600">Datos del Cliente Cargados</span>}
                 </div>
-                 <div className="flex items-center gap-2">
+                 <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                     <Input id="client-doc" placeholder="DNI/RUC" className="w-28 flex-shrink-0 h-9" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient} />
                     <Input id="client-name" placeholder="Nombre o Razón Social" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-grow h-9" />
-                    <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} disabled={isSearchingClient || isGenericClient} className="h-9 w-9"><Search className="h-4 w-4"/></Button>
-                    <Button type="button" variant="secondary" size="icon" onClick={handleOpenClientModal} disabled={isGenericClient} className="h-9 w-9"><UserPlus className="h-4 w-4"/></Button>
+                    <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} disabled={isSearchingClient || isGenericClient} className="h-9 w-9 flex-shrink-0"><Search className="h-4 w-4"/></Button>
+                    <Button type="button" variant="secondary" size="icon" onClick={handleOpenClientModal} disabled={isGenericClient} className="h-9 w-9 flex-shrink-0"><UserPlus className="h-4 w-4"/></Button>
                     <div className="flex items-center space-x-1 pl-1">
                         <Switch id="generic-client-switch" checked={isGenericClient} onCheckedChange={setIsGenericClient} />
                         <Label htmlFor="generic-client-switch" className="text-xs">Varios</Label>
@@ -391,44 +390,46 @@ export default function POSPage() {
               </div>
               
               <ScrollArea className="flex-1 border rounded-md max-h-72 min-h-0">
-                 <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="py-1">Producto</TableHead>
-                        <TableHead className="w-20 text-center py-1">Cant.</TableHead>
-                        <TableHead className="w-24 text-right py-1">Total</TableHead>
-                        <TableHead className="w-10 text-center py-1">-</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {cartItems.length > 0 ? cartItems.map(item => (
-                            <TableRow key={item.id}>
-                                <TableCell className="py-1">
-                                    <p className="font-semibold text-sm leading-tight">{item.description}</p>
-                                    <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
-                                </TableCell>
-                                <TableCell className="py-1">
-                                    <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)} className="h-8 w-16 text-center" />
-                                </TableCell>
-                                <TableCell className="py-1 font-bold text-right">S/ {(item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
-                                <TableCell className="py-1 text-center">
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}>
-                                        <XCircle className="h-4 w-4"/>
-                                    </Button>
-                                </TableCell>
+                 <div className="overflow-x-auto">
+                    <Table>
+                        <TableHeader>
+                        <TableRow>
+                            <TableHead className="py-1 min-w-[150px]">Producto</TableHead>
+                            <TableHead className="w-20 text-center py-1">Cant.</TableHead>
+                            <TableHead className="w-24 text-right py-1">Total</TableHead>
+                            <TableHead className="w-10 text-center py-1">-</TableHead>
+                        </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {cartItems.length > 0 ? cartItems.map(item => (
+                                <TableRow key={item.id}>
+                                    <TableCell className="py-1">
+                                        <p className="font-semibold text-sm leading-tight">{item.description}</p>
+                                        <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
+                                    </TableCell>
+                                    <TableCell className="py-1">
+                                        <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)} className="h-8 w-16 text-center" />
+                                    </TableCell>
+                                    <TableCell className="py-1 font-bold text-right">S/ {(item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
+                                    <TableCell className="py-1 text-center">
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}>
+                                            <XCircle className="h-4 w-4"/>
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            )) : (
+                            <TableRow>
+                                    <TableCell colSpan={4} className="h-32 text-center text-muted-foreground">
+                                    <div className="flex flex-col items-center justify-center gap-2">
+                                            <ShoppingCart className="h-8 w-8" />
+                                            <span>El carrito está vacío</span>
+                                    </div>
+                                    </TableCell>
                             </TableRow>
-                        )) : (
-                           <TableRow>
-                                <TableCell colSpan={4} className="h-32 text-center text-muted-foreground">
-                                   <div className="flex flex-col items-center justify-center gap-2">
-                                        <ShoppingCart className="h-8 w-8" />
-                                        <span>El carrito está vacío</span>
-                                   </div>
-                                </TableCell>
-                           </TableRow>
-                        )}
-                    </TableBody>
-                </Table>
+                            )}
+                        </TableBody>
+                    </Table>
+                 </div>
               </ScrollArea>
               
               <div className="border-t mt-auto pt-2 space-y-2 flex-shrink-0">
@@ -552,5 +553,3 @@ export default function POSPage() {
     </>
   );
 }
-
-    
