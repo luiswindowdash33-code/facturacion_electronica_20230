@@ -1,7 +1,7 @@
 
 'use client';
 
-import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus } from 'lucide-react';
+import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, PlusCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -9,12 +9,14 @@ import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext } from '@/components/ui/pagination';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { ClientForm } from '@/components/clients/client-form';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 
 // Mock data, to be replaced with real data
@@ -31,6 +33,13 @@ const mockProducts = Array(80).fill(0).map((_, i) => ({
     imageUrl: `https://picsum.photos/seed/${i+1}/200/150`
 }));
 
+const paymentMethods = [
+  { id: 'Efectivo', label: 'Efectivo' },
+  { id: 'Tarjeta', label: 'Tarjeta' },
+  { id: 'Yape', label: 'Yape' },
+  { id: 'Plin', label: 'Plin' },
+];
+
 export default function POSPage() {
     
   const [currentPage, setCurrentPage] = useState(1);
@@ -38,7 +47,7 @@ export default function POSPage() {
   const [docType, setDocType] = useState<'boleta' | 'factura' | 'nota_credito'>('boleta');
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [isGenericClient, setIsGenericClient] = useState(false);
-
+  const [payments, setPayments] = useState([{ id: 1, method: 'Efectivo', amount: '' }]);
 
   const paginatedProducts = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
@@ -46,6 +55,18 @@ export default function POSPage() {
   }, [currentPage]);
 
   const totalPages = Math.ceil(mockProducts.length / itemsPerPage);
+  
+  const addPaymentMethod = () => {
+    setPayments([...payments, { id: Date.now(), method: 'Tarjeta', amount: '' }]);
+  };
+
+  const removePaymentMethod = (id: number) => {
+    setPayments(payments.filter(p => p.id !== id));
+  };
+  
+  const updatePayment = (id: number, field: 'method' | 'amount', value: string) => {
+    setPayments(payments.map(p => p.id === id ? { ...p, [field]: value } : p));
+  };
 
 
   return (
@@ -141,9 +162,43 @@ export default function POSPage() {
                     )}
                     </div>
                 </div>
+                
+                 {/* -- Métodos de Pago -- */}
+                <div className="border-t mt-auto pt-4 space-y-3">
+                    <Label className="font-semibold">Métodos de Pago</Label>
+                    {payments.map((payment, index) => (
+                      <div key={payment.id} className="flex gap-2 items-center">
+                        <Select value={payment.method} onValueChange={(value) => updatePayment(payment.id, 'method', value)}>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {paymentMethods.map(pm => <SelectItem key={pm.id} value={pm.id}>{pm.label}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                        <Input 
+                          type="number" 
+                          placeholder="Monto" 
+                          value={payment.amount}
+                          onChange={(e) => updatePayment(payment.id, 'amount', e.target.value)}
+                          className="w-full"
+                        />
+                        {index > 0 && (
+                          <Button variant="ghost" size="icon" onClick={() => removePaymentMethod(payment.id)}>
+                            <XCircle className="h-4 w-4 text-destructive" />
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                    <Button variant="outline" size="sm" className="w-full" onClick={addPaymentMethod}>
+                      <PlusCircle className="mr-2 h-4 w-4" />
+                      Añadir otro método de pago
+                    </Button>
+                </div>
+
 
                 {/* -- Totales y Pago -- */}
-                <div className="border-t mt-auto pt-4 space-y-3">
+                <div className="border-t mt-4 pt-4 space-y-3">
                     <div className="flex justify-between text-lg">
                         <span>Subtotal</span>
                         <span>S/ 40.00</span>
@@ -156,7 +211,7 @@ export default function POSPage() {
                         <span>TOTAL</span>
                         <span>S/ 47.20</span>
                     </div>
-                     <Button className="w-full h-12 text-lg" size="lg">Procesar Pago</Button>
+                     <Button className="w-full h-12 text-lg" size="lg">Procesar Venta</Button>
                 </div>
             </CardContent>
         </Card>
