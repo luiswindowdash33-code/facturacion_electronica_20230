@@ -328,33 +328,33 @@ export default function POSPage() {
     <>
     <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
       <div className="lg:col-span-2 flex flex-col p-4 gap-4 h-screen">
-        <div className="flex-shrink-0">
-          <header className="flex items-center justify-between bg-background p-3 rounded-lg shadow">
-            <Button variant="outline" asChild>
-              <Link href="/app/dashboard">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Volver al Panel
-              </Link>
-            </Button>
-            <div className='flex items-center gap-2'>
-              {userData?.role === 'Administrador' && (
-                  <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
-                      <SelectTrigger className="w-[180px] h-9">
-                          <SelectValue placeholder="Seleccionar Tienda..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                          {allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}><Store className="mr-2 h-4 w-4 inline-block"/>{branch.name}</SelectItem>)}
-                      </SelectContent>
-                  </Select>
-              )}
-              <h1 className="text-xl font-bold hidden xl:block">Punto de Venta</h1>
-            </div>
-          </header>
-        </div>
-
         <Card className="flex-1 flex flex-col min-h-0 shadow-lg">
             <CardContent className="p-4 flex-1 flex flex-col gap-4">
-                <div className="space-y-3 flex-shrink-0">
+                <div className="flex-shrink-0">
+                    <header className="flex items-center justify-between bg-background p-3 rounded-lg shadow">
+                        <Button variant="outline" asChild>
+                        <Link href="/app/dashboard">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            Volver al Panel
+                        </Link>
+                        </Button>
+                        <div className='flex items-center gap-2'>
+                        {userData?.role === 'Administrador' && (
+                            <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
+                                <SelectTrigger className="w-[180px] h-9">
+                                    <SelectValue placeholder="Seleccionar Tienda..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}><Store className="mr-2 h-4 w-4 inline-block"/>{branch.name}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        )}
+                        <h1 className="text-xl font-bold hidden xl:block">Punto de Venta</h1>
+                        </div>
+                    </header>
+                </div>
+                
+                <div className="flex-shrink-0 space-y-3">
                     <div className="grid grid-cols-3 gap-2">
                         <Button variant={docType === 'boleta' ? 'default' : 'outline'} onClick={() => setDocType('boleta')} className="h-9">
                             <Receipt className="mr-2 h-4 w-4"/> Boleta
@@ -372,25 +372,19 @@ export default function POSPage() {
                     <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-base h-9 bg-muted/80" />
                 </div>
                 
-                 <div className="space-y-2 flex-shrink-0">
+                 <div className="flex-shrink-0 space-y-2">
                     <div className="flex items-center justify-between">
                         <Label>Cliente</Label>
                         {areClientDetailsComplete && !isGenericClient && <span className="text-xs font-semibold text-green-600">Datos del Cliente Cargados</span>}
                     </div>
-                    <div className="flex items-end gap-2">
-                        <div className="space-y-1 w-32 flex-shrink-0">
-                             <Label htmlFor="client-doc" className="sr-only">DNI/RUC</Label>
-                             <Input id="client-doc" placeholder="DNI/RUC" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient} />
-                        </div>
-                        <div className="space-y-1 flex-grow">
-                             <Label htmlFor="client-name" className="sr-only">Nombre</Label>
-                             <Input id="client-name" placeholder="Nombre o Razón Social" value={currentClient.name || ''} readOnly className="bg-muted/50" />
-                        </div>
+                    <div className="flex items-center gap-2">
+                        <Input id="client-doc" placeholder="DNI/RUC" className="w-32 flex-shrink-0" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient} />
+                        <Input id="client-name" placeholder="Nombre o Razón Social" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-grow" />
                         <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} disabled={isSearchingClient || isGenericClient}><Search className="h-4 w-4"/></Button>
                         <Button type="button" variant="secondary" size="icon" onClick={handleOpenClientModal} disabled={isGenericClient}><UserPlus className="h-4 w-4"/></Button>
                         <div className="flex items-center space-x-2 pl-2">
                             <Switch id="generic-client-switch" checked={isGenericClient} onCheckedChange={setIsGenericClient} />
-                            <Label htmlFor="generic-client-switch">Varios</Label>
+                            <Label htmlFor="generic-client-switch" className="text-sm">Varios</Label>
                         </div>
                     </div>
                 </div>
