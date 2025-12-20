@@ -378,7 +378,7 @@ export default function POSPage() {
                     <Label>Cliente</Label>
                     {areClientDetailsComplete && !isGenericClient && <span className="text-xs font-semibold text-green-600">Datos del Cliente Cargados</span>}
                 </div>
-                <div className="flex items-center gap-2">
+                 <div className="flex items-center gap-2">
                     <Input id="client-doc" placeholder="DNI/RUC" className="w-32 flex-shrink-0" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient} />
                     <Input id="client-name" placeholder="Nombre o Razón Social" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-grow" />
                     <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} disabled={isSearchingClient || isGenericClient}><Search className="h-4 w-4"/></Button>
@@ -390,7 +390,7 @@ export default function POSPage() {
                 </div>
               </div>
               
-              <ScrollArea className="flex-1 border rounded-md min-h-0 max-h-72">
+              <ScrollArea className="flex-1 border rounded-md max-h-48">
                  <Table>
                     <TableHeader>
                       <TableRow>
