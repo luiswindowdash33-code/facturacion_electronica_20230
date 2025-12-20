@@ -1,33 +1,36 @@
-
 'use client';
 
-import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, PlusCircle, Plus } from 'lucide-react';
+import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, PlusCircle, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
-import { cn } from '@/lib/utils';
+import { cn, numberToWords } from '@/lib/utils';
 import Image from 'next/image';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext } from '@/components/ui/pagination';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { ClientForm } from '@/components/clients/client-form';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { InvoiceItem } from '@/components/invoices/invoice-items-table';
+import { getProducts } from '@/app/app/products/queries';
+import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/app/invoices/actions';
+import { createClient as createClientAction, findClientByDoc, queryRucDni, updateClient } from '@/app/app/clients/actions';
+import { getSunatConfig } from '@/app/app/empresas/configuracion-sunat/actions';
+import { supabaseClient } from '@/lib/supabaseClient';
+import type { Branch, Product, ProductPackage } from '@/app/app/products/page';
+import type { Client } from '@/app/app/clients/page';
+import { useToast } from '@/hooks/use-toast';
+import { formatInTimeZone } from 'date-fns-tz';
+import { TicketDialog } from '@/components/invoices/ticket-dialog';
+import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 
+type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
+const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
-// Mock data, to be replaced with real data
-const mockProducts = Array(80).fill(0).map((_, i) => ({
-    id: i + 1,
-    name: `Producto de Catálogo ${i + 1}`,
-    code: `P00${i+1}`,
-    stock: Math.floor(Math.random() * 100),
-    price: Math.floor(Math.random() * 50) + 10,
-    imageUrl: `https://picsum.photos/seed/${i+1}/200/150`
-}));
 
 const paymentMethods = [
   { id: 'Efectivo', label: 'Efectivo' },
@@ -38,6 +41,10 @@ const paymentMethods = [
 
 export default function POSPage() {
     
+  const { toast } = useToast();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 12;
   const [docType, setDocType] = useState<'boleta' | 'factura' | 'nota_credito'>('boleta');
@@ -45,63 +52,235 @@ export default function POSPage() {
   const [isGenericClient, setIsGenericClient] = useState(false);
   const [payments, setPayments] = useState([{ id: 1, method: 'Efectivo', amount: '' }]);
   const [cartItems, setCartItems] = useState<InvoiceItem[]>([]);
+  
+  const [clientForModal, setClientForModal] = useState<Partial<Client> | null>(null);
+
+  const [currentClient, setCurrentClient] = useState<Partial<Client> & { ubigeo?: string | null }>({ num_doc: '', name: '', address: '', ubigeo: '', });
+  const [clientDocType, setClientDocType] = useState('1'); // DNI por defecto
+  const [isSearchingClient, setIsSearchingClient] = useState(false);
+
+  const [serie, setSerie] = useState('');
+  const [correlative, setCorrelative] = useState<number | null>(null);
+  const [seriePrefix, setSeriePrefix] = useState('');
+  const [isLoadingCorrelative, setIsLoadingCorrelative] = useState(true);
+  
+  const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, lastErrorId: number | null } | null>(null);
+  const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('idle');
+  const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
+  const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string, errorDetails?: any} | null>(null);
+
+  const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
+  const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
+
+  const [userData, setUserData] = useState<any>(null);
+  const [allBranches, setAllBranches] = useState<Branch[]>([]);
+
+  const tipoDocCod = docType === 'factura' ? '01' : '03';
+
+   useEffect(() => {
+    async function loadInitialData() {
+        const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+        if (storedUser) {
+            try {
+                const user = JSON.parse(storedUser);
+                setUserData(user);
+
+                const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
+                if (error) throw new Error('No se pudieron cargar las tiendas.');
+                const branchesWithUbigeo = (branchesData || []).map(b => ({...b, ubigeo: b.razon_social || null}));
+                setAllBranches(branchesWithUbigeo);
+                
+                const productsResult = await getProducts();
+                if(productsResult.error) throw new Error(productsResult.error);
+                setProducts(productsResult.data || []);
+
+            } catch (e: any) {
+                toast({ variant: 'destructive', title: 'Error de Carga', description: e.message });
+            } finally {
+                setLoadingProducts(false);
+            }
+        } else {
+            toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se encontró sesión activa.' });
+        }
+    };
+    loadInitialData();
+  }, [toast]);
+  
+  const fetchCorrelative = useCallback(async () => {
+    if (!userData || !userData.tienda_id) return;
+
+    setIsLoadingCorrelative(true);
+    setCorrelative(null); setSerie(''); setSeriePrefix('');
+
+    const branch = allBranches.find(b => b.id.toString() === userData.tienda_id.toString());
+    if (!branch?.serie_prefijo) {
+      if(allBranches.length > 0) toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda asignada no tiene un prefijo de serie configurado.' });
+      setIsLoadingCorrelative(false);
+      return;
+    }
+    
+    const baseDocPrefix = docType === 'factura' ? 'F' : 'B';
+    const finalSeriePrefix = `${baseDocPrefix}${branch.serie_prefijo}`;
+
+    try {
+        const result = await getCorrelative(tipoDocCod, finalSeriePrefix, userData.tienda_id.toString());
+        if (result.error) throw new Error(result.error);
+        
+        let currentSerieNum = 1; let nextCorr = 1;
+        if (result.data) {
+            currentSerieNum = result.data.serie;
+            nextCorr = result.data.correlativo_actual + 1;
+        }
+        
+        setSeriePrefix(finalSeriePrefix);
+        setSerie(String(currentSerieNum).padStart(2, '0'));
+        setCorrelative(nextCorr);
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Error de Conexión', description: `No se pudo obtener el correlativo para la serie ${finalSeriePrefix}: ${error.message}` });
+    } finally {
+      setIsLoadingCorrelative(false);
+    }
+  }, [docType, tipoDocCod, toast, allBranches, userData]);
+
+  useEffect(() => {
+    if (userData?.tienda_id && allBranches.length > 0) {
+        fetchCorrelative();
+    }
+  }, [userData, allBranches, docType, fetchCorrelative]);
+  
+  useEffect(() => {
+    if (isGenericClient) {
+      setCurrentClient({ num_doc: '-', name: 'CLIENTES VARIOS', address: '', ubigeo: '' });
+      setClientDocType('0');
+    } else {
+      setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
+      setClientDocType(docType === 'factura' ? '6' : '1');
+    }
+  }, [isGenericClient, docType]);
+
 
   const paginatedProducts = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
-    return mockProducts.slice(startIndex, startIndex + itemsPerPage);
-  }, [currentPage]);
+    return products.slice(startIndex, startIndex + itemsPerPage);
+  }, [currentPage, products]);
 
-  const totalPages = Math.ceil(mockProducts.length / itemsPerPage);
+  const totalPages = Math.ceil(products.length / itemsPerPage);
   
-  const addPaymentMethod = () => {
-    setPayments([...payments, { id: Date.now(), method: 'Tarjeta', amount: '' }]);
-  };
+  const addPaymentMethod = () => setPayments([...payments, { id: Date.now(), method: 'Tarjeta', amount: '' }]);
+  const removePaymentMethod = (id: number) => setPayments(payments.filter(p => p.id !== id));
+  const updatePayment = (id: number, field: 'method' | 'amount', value: string) => setPayments(payments.map(p => p.id === id ? { ...p, [field]: value } : p));
 
-  const removePaymentMethod = (id: number) => {
-    setPayments(payments.filter(p => p.id !== id));
-  };
-  
-  const updatePayment = (id: number, field: 'method' | 'amount', value: string) => {
-    setPayments(payments.map(p => p.id === id ? { ...p, [field]: value } : p));
-  };
-
-  const { subTotal, igv, total } = useMemo(() => {
-    const currentSubTotal = cartItems.reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
-    const currentIgv = currentSubTotal * 0.18;
-    const currentTotal = currentSubTotal + currentIgv;
-    return { subTotal: currentSubTotal, igv: currentIgv, total: currentTotal };
+  const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = useMemo(() => {
+      const gravadas = cartItems.filter(item => item.igv_type.startsWith('Gravado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
+      const exoneradas = cartItems.filter(item => item.igv_type.startsWith('Exonerado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
+      const inafectas = cartItems.filter(item => item.igv_type.startsWith('Inafecto')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
+      const igv = gravadas * 0.18;
+      const currentTotal = gravadas * 1.18 + exoneradas + inafectas;
+      return { mtoOperGravadas: gravadas, mtoOperExoneradas: exoneradas, mtoOperInafectas: inafectas, mtoIGV: igv, total: currentTotal, totalInWords: numberToWords(currentTotal) };
   }, [cartItems]);
 
-  const totalPaid = useMemo(() => {
-    return payments.reduce((acc, payment) => {
-        const amount = parseFloat(payment.amount || '0');
-        return acc + (isNaN(amount) ? 0 : amount);
-    }, 0);
-  }, [payments]);
+  const totalPaid = useMemo(() => payments.reduce((acc, payment) => acc + (parseFloat(payment.amount || '0') || 0), 0), [payments]);
 
   const paymentStatus = useMemo(() => {
     if (cartItems.length === 0) return null;
     const difference = totalPaid - total;
 
     if (Math.abs(difference) < 0.01 && total > 0) {
-        if (payments.length === 1 && totalPaid > total) {
-            return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'VUELTO', color: 'text-green-600' };
-        }
+        if (payments.length === 1 && totalPaid > total) return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'VUELTO', color: 'text-green-600' };
         return { isComplete: true, amount: 0, text: `S/ 0.00`, label: 'PAGADO', color: 'text-green-600' };
-    } else if (difference > 0.01) { // Overpaid
+    } else if (difference > 0.01) {
         return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'VUELTO', color: 'text-green-600' };
-    } else { // Underpaid
+    } else {
         return { isComplete: false, amount: -difference, text: `S/ ${(-difference).toFixed(2)}`, label: 'FALTANTE', color: 'text-red-600' };
     }
   }, [total, totalPaid, cartItems, payments]);
 
-  const isSaleProcessable = cartItems.length > 0 && paymentStatus?.isComplete && !isGenericClient;
+  const handleProductSelect = (product: Product) => {
+    const salePriceWithoutTax = product.igv_type.startsWith('Gravado') ? product.price / 1.18 : product.price;
+
+    const newItem: InvoiceItem = { 
+        id: `${product.id}_${Date.now()}`, code: product.code, description: product.description, quantity: 1,
+        unitPrice: salePriceWithoutTax, igv_type: product.igv_type, isPackage: false, unitCode: product.unit_cod || 'NIU'
+    };
+    
+    const existingItemIndex = cartItems.findIndex(item => item.code === newItem.code && !item.isPackage);
+    if (existingItemIndex > -1) {
+        setCartItems(prev => prev.map((item, index) => index === existingItemIndex ? { ...item, quantity: item.quantity + 1 } : item));
+    } else {
+        setCartItems(prev => [...prev, newItem]);
+    }
+    toast({ title: "Producto Añadido", description: `Se añadió "${newItem.description}".` });
+  };
+  
+  const handleItemChange = (id: string, field: 'quantity', value: number) => setCartItems(prev => prev.map(item => item.id === id ? { ...item, [field]: value } : item));
+  const handleItemDelete = (id: string) => setCartItems(prev => prev.filter(item => item.id !== id));
+  
+  const handleOpenClientModal = async () => {
+    if (currentClient.num_doc && !isGenericClient) {
+        setIsSearchingClient(true);
+        const { data } = await findClientByDoc(currentClient.num_doc);
+        setClientForModal(data || { num_doc: currentClient.num_doc });
+        setIsSearchingClient(false);
+    } else {
+        setClientForModal(null);
+    }
+    setIsClientModalOpen(true);
+  };
+  
+  const handleSaveClient = async (clientData: Partial<Client>) => {
+    if (!clientData.num_doc) { toast({variant: 'destructive', title: 'Error', description: 'El número de documento es requerido.'}); return; }
+    const existing = await findClientByDoc(clientData.num_doc);
+    const result = existing.data?.id ? await updateClient(existing.data.id, clientData) : await createClientAction(clientData);
+
+    if (result.error) { toast({variant: 'destructive', title: 'Error', description: `No se pudo guardar: ${result.error}`}) }
+    else {
+        toast({title: 'Éxito', description: `Cliente guardado.`});
+        setIsClientModalOpen(false);
+        const newClient = await findClientByDoc(clientData.num_doc);
+        if (newClient.data) setCurrentClient(newClient.data);
+    }
+  };
+  
+  const handleFullReset = useCallback(() => {
+    setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
+    setCartItems([]);
+    setPayments([{ id: 1, method: 'Efectivo', amount: '' }]);
+    setLastSubmittedInvoice(null); setProcessingStatus('idle'); setConfirmationData(null); setIsGenericClient(false);
+    if(userData) fetchCorrelative();
+  }, [userData, fetchCorrelative]);
+  
+   const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const branchId = userData?.tienda_id;
+    if (!correlative || !serie || !seriePrefix || !branchId || (isGenericClient && total > 700) || (!isGenericClient && !currentClient.name)) {
+        toast({ variant: "destructive", title: "Datos incompletos", description: "Revise los datos del comprobante, cliente y montos." });
+        return;
+    }
+    
+    // Aquí iría la lógica completa de `handleSubmit` del InvoiceForm, adaptada para POS.
+    // Como es un cambio grande, lo simulamos por ahora.
+    
+    const fullSerie = `${seriePrefix}${serie}`;
+    const documentNumber = `${fullSerie}-${String(correlative).padStart(8, '0')}`;
+    
+    // Lógica de simulación para mostrar modal
+    const latestIdResult = await getLatestErrorLogId();
+    const lastErrorId = latestIdResult.data ?? 0;
+    
+    setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: null, lastErrorId });
+    setProcessingStatus('processing');
+    setConfirmationData({ documentType: docType === 'factura' ? 'Factura' : 'Boleta', documentNumber });
+    setIsConfirmationModalOpen(true);
+    
+    // Aquí iría la llamada al webhook, por ahora lo dejamos así para el flujo visual.
+  };
+
+  const isSaleProcessable = cartItems.length > 0 && paymentStatus?.isComplete && (!isGenericClient ? !!currentClient.name : true);
 
 
   return (
     <>
     <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
-      {/* Columna Izquierda: Carrito y Acciones */}
       <div className="lg:col-span-2 flex flex-col p-4 gap-4">
         <header className="flex items-center justify-between bg-background p-3 rounded-lg shadow">
           <Button variant="outline" asChild>
@@ -115,7 +294,6 @@ export default function POSPage() {
 
         <Card className="flex-1 flex flex-col">
             <CardContent className="p-4 flex-1 flex flex-col">
-                {/* -- Tipo de Documento -- */}
                 <div className="space-y-3">
                     <div className="grid grid-cols-3 gap-2">
                         <Button variant={docType === 'boleta' ? 'default' : 'outline'} onClick={() => setDocType('boleta')} className="h-9">
@@ -135,11 +313,10 @@ export default function POSPage() {
                             <Button variant="secondary" size="icon" className="h-9 w-9"><Search className="h-4 w-4"/></Button>
                         </div>
                     ) : (
-                        <Input value={docType === 'boleta' ? "B001-000123" : "F001-000456"} readOnly className="text-center font-bold text-base h-9 bg-muted/80" />
+                        <Input value={isLoadingCorrelative ? 'Cargando...' : `${seriePrefix}${serie}-${String(correlative || '').padStart(8, '0')}`} readOnly className="text-center font-bold text-base h-9 bg-muted/80" />
                     )}
                 </div>
 
-                {/* -- Sección Cliente -- */}
                  <div className="space-y-3 my-4">
                     <div className="flex items-center justify-between gap-4">
                         <Label>Cliente</Label>
@@ -157,26 +334,25 @@ export default function POSPage() {
                         </div>
                     ) : (
                          <div className="flex items-center gap-2">
-                            <Input placeholder="Buscar cliente por DNI/RUC..." className="flex-grow" disabled={isGenericClient}/>
-                            <Button variant="outline" size="icon" disabled={isGenericClient}><Search className="h-4 w-4"/></Button>
+                            <Input placeholder="Buscar cliente por DNI/RUC..." className="flex-grow" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient}/>
+                            <Button variant="outline" size="icon" onClick={handleOpenClientModal} disabled={isGenericClient || isSearchingClient}><Search className="h-4 w-4"/></Button>
                             <Button variant="secondary" size="icon" onClick={() => setIsClientModalOpen(true)} disabled={isGenericClient}><UserPlus className="h-4 w-4"/></Button>
                         </div>
                     )}
                 </div>
                 
-                {/* -- Carrito de Compras -- */}
                 <div className="flex-grow overflow-y-auto border-t pt-4">
                     <div className="space-y-3">
                     {cartItems.map(item => (
                         <div key={item.id} className="flex items-start justify-between gap-3 p-2 rounded-md hover:bg-muted">
                            <div className="flex-grow">
                                 <p className="font-semibold text-sm leading-tight">{item.description}</p>
-                                <p className="text-xs text-muted-foreground">S/ {item.unitPrice.toFixed(2)}</p>
+                                <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
                             </div>
                              <div className="flex items-center gap-2">
-                                <p className="h-8 w-16 text-center flex items-center justify-center font-semibold">{item.quantity}</p>
+                                <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)} className="h-8 w-16 text-center" />
                                 <p className="font-bold w-20 text-right text-sm">S/ {(item.quantity * item.unitPrice * 1.18).toFixed(2)}</p>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive">
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}>
                                     <XCircle className="h-4 w-4"/>
                                 </Button>
                             </div>
@@ -192,115 +368,62 @@ export default function POSPage() {
                     </div>
                 </div>
                 
-                 {/* -- Métodos de Pago -- */}
                 <div className="border-t mt-auto pt-4 space-y-3">
                     <Label className="font-semibold">Métodos de Pago</Label>
                     {payments.map((payment, index) => (
                       <div key={payment.id} className="flex gap-2 items-center">
                         <Select value={payment.method} onValueChange={(value) => updatePayment(payment.id, 'method', value)}>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {paymentMethods.map(pm => <SelectItem key={pm.id} value={pm.id}>{pm.label}</SelectItem>)}
-                          </SelectContent>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>{paymentMethods.map(pm => <SelectItem key={pm.id} value={pm.id}>{pm.label}</SelectItem>)}</SelectContent>
                         </Select>
-                        <Input 
-                          type="number" 
-                          placeholder="Monto" 
-                          value={payment.amount}
-                          onChange={(e) => updatePayment(payment.id, 'amount', e.target.value)}
-                          className="w-full"
-                        />
-                        <Button variant="outline" size="sm" onClick={addPaymentMethod} className="h-10 px-3">
-                            <Plus className="h-4 w-4" />
-                            <span className="sr-only sm:not-sr-only sm:ml-1">Añadir</span>
-                        </Button>
-                        {index > 0 && (
-                          <Button variant="ghost" size="icon" onClick={() => removePaymentMethod(payment.id)}>
-                            <XCircle className="h-4 w-4 text-destructive" />
-                          </Button>
-                        )}
+                        <Input type="number" placeholder="Monto" value={payment.amount} onChange={(e) => updatePayment(payment.id, 'amount', e.target.value)} className="w-full"/>
+                        <Button variant="outline" size="sm" onClick={addPaymentMethod} className="h-10 px-3"><Plus className="h-4 w-4" /><span className="sr-only sm:not-sr-only sm:ml-1">Añadir</span></Button>
+                        {index > 0 && <Button variant="ghost" size="icon" onClick={() => removePaymentMethod(payment.id)}><XCircle className="h-4 w-4 text-destructive" /></Button>}
                       </div>
                     ))}
                 </div>
 
-
-                {/* -- Totales y Pago -- */}
                 <div className="border-t mt-4 pt-4 space-y-3">
-                    <div className="flex justify-between text-lg">
-                        <span>Subtotal</span>
-                        <span>S/ {subTotal.toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between text-lg">
-                        <span>IGV (18%)</span>
-                        <span>S/ {igv.toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between font-bold text-2xl text-primary">
-                        <span>TOTAL</span>
-                        <span>S/ {total.toFixed(2)}</span>
-                    </div>
-
-                    {cartItems.length > 0 && paymentStatus && (
-                     <div className={cn("flex justify-between font-bold p-2 rounded-md text-2xl lg:text-3xl", paymentStatus.color)}>
-                        <span className="uppercase">{paymentStatus.label}:</span>
-                        <span className="font-mono">{paymentStatus.text}</span>
-                    </div>
-                  )}
-
-                     <Button className="w-full h-12 text-lg" size="lg" disabled={!isSaleProcessable}>Procesar Venta</Button>
+                    <div className="flex justify-between text-lg"><span>Subtotal</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
+                    <div className="flex justify-between text-lg"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
+                    <div className="flex justify-between font-bold text-2xl text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
+                    {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-2 rounded-md text-2xl lg:text-3xl", paymentStatus.color)}><span className="uppercase">{paymentStatus.label}:</span><span className="font-mono">{paymentStatus.text}</span></div>}
+                     <Button className="w-full h-12 text-lg" size="lg" disabled={!isSaleProcessable} onClick={handleSubmit}>Procesar Venta</Button>
                 </div>
             </CardContent>
         </Card>
       </div>
 
-      {/* Columna Derecha: Catálogo de Productos */}
       <div className="lg:col-span-3 p-4 flex flex-col">
         <Card className="h-full flex-1">
             <CardContent className="p-4 h-full flex flex-col">
                 <Input placeholder="Buscar producto por nombre o código..." className="mb-4" />
                 <div className="flex-grow overflow-y-auto">
+                   {loadingProducts ? <div className="flex items-center justify-center h-full"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div> : 
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                         {paginatedProducts.map(product => (
                              <Card key={product.id} className="overflow-hidden group cursor-pointer hover:border-primary transition-colors flex flex-col">
-                                <div className="relative w-full aspect-[4/3] bg-muted">
-                                   <Image src={product.imageUrl} alt={product.name} layout="fill" objectFit="cover" />
-                                </div>
+                                <div className="relative w-full aspect-[4/3] bg-muted"><Image src={`https://picsum.photos/seed/${product.id}/200/150`} alt={product.description} layout="fill" objectFit="cover" /></div>
                                 <div className="p-2 flex-grow flex flex-col">
-                                    <p className="font-bold text-xs truncate group-hover:text-primary flex-grow">{product.name}</p>
+                                    <p className="font-bold text-xs truncate group-hover:text-primary flex-grow">{product.description}</p>
                                     <div className="flex items-center justify-between mt-1">
-                                        <Badge variant={product.stock > 10 ? 'default' : 'destructive'} className={cn("text-xs px-1.5 py-0.5", product.stock > 10 && "bg-green-600 border-transparent text-white")}>
-                                            {product.stock}
-                                        </Badge>
+                                        <Badge variant={product.stock && product.stock > 10 ? 'default' : 'destructive'} className={cn("text-xs px-1.5 py-0.5", product.stock && product.stock > 10 && "bg-green-600 border-transparent text-white")}>{product.stock}</Badge>
                                         <p className="font-extrabold text-base">S/{product.price.toFixed(2)}</p>
                                     </div>
                                 </div>
-                                <Button size="sm" className="w-full rounded-t-none text-xs">Agregar</Button>
+                                <Button size="sm" className="w-full rounded-t-none text-xs" onClick={() => handleProductSelect(product)}>Agregar</Button>
                             </Card>
                         ))}
                     </div>
+                   }
                 </div>
                  {totalPages > 1 && (
                     <div className="flex items-center justify-center pt-4 border-t mt-4">
                         <Pagination>
                         <PaginationContent>
-                            <PaginationItem>
-                            <PaginationPrevious
-                                href="#"
-                                onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.max(1, p - 1)); }}
-                                className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''}
-                            />
-                            </PaginationItem>
-                            <PaginationItem>
-                                <span className="font-semibold text-sm">Página {currentPage} de {totalPages}</span>
-                            </PaginationItem>
-                            <PaginationItem>
-                            <PaginationNext
-                                href="#"
-                                onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.min(totalPages, p + 1)); }}
-                                className={currentPage === totalPages ? 'pointer-events-none opacity-50' : ''}
-                            />
-                            </PaginationItem>
+                            <PaginationItem><PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.max(1, p - 1)); }} className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''}/></PaginationItem>
+                            <PaginationItem><span className="font-semibold text-sm">Página {currentPage} de {totalPages}</span></PaginationItem>
+                            <PaginationItem><PaginationNext href="#" onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.min(totalPages, p + 1)); }} className={currentPage === totalPages ? 'pointer-events-none opacity-50' : ''}/></PaginationItem>
                         </PaginationContent>
                         </Pagination>
                     </div>
@@ -311,21 +434,36 @@ export default function POSPage() {
     </div>
     <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}>
         <DialogContent className="sm:max-w-[650px]">
-          <DialogHeader>
-            <DialogTitle>Añadir Nuevo Cliente</DialogTitle>
-            <DialogDescription>
-                Rellene los datos para registrar un nuevo cliente en el sistema.
-            </DialogDescription>
-          </DialogHeader>
-          <ClientForm 
-            onSave={(data) => {
-              console.log('Guardando cliente:', data);
-              setIsClientModalOpen(false);
-            }} 
-            onCancel={() => setIsClientModalOpen(false)} 
-          />
+          <DialogHeader><DialogTitle>Añadir/Editar Cliente</DialogTitle><DialogDescription>Rellene los datos para registrar un nuevo cliente en el sistema.</DialogDescription></DialogHeader>
+          <ClientForm onSave={handleSaveClient} onCancel={() => setIsClientModalOpen(false)} client={clientForModal} />
         </DialogContent>
       </Dialog>
+      {confirmationData && (
+        <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleFullReset(); setIsConfirmationModalOpen(isOpen);}}>
+          <DialogContent className="sm:max-w-md" onInteractOutside={(e) => { if (processingStatus === 'processing') e.preventDefault(); }}>
+            <DialogHeader className="items-center text-center">
+                <div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : 'bg-red-100' )}>
+                  {processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}
+                  {processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}
+                  {(processingStatus === 'error' || processingStatus === 'timeout') && <AlertTriangle className="h-8 w-8 text-red-500" />}
+                </div>
+                <DialogTitle className="text-xl">{processingStatus === 'processing' ? 'Procesando...' : (processingStatus === 'success' ? 'Éxito' : 'Error')}</DialogTitle>
+            </DialogHeader>
+            <div className="p-4 space-y-4 text-center">
+                <div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>
+            </div>
+            <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
+                <Button onClick={() => setIsInvoiceModalOpen(true)} disabled={processingStatus !== 'success'} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button>
+                <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} disabled={processingStatus !== 'success'} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button>
+                <Button onClick={handleFullReset} variant="outline" className="w-full">Finalizar y Crear Nuevo</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+      {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
+      {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={null} />)}
     </>
   );
 }
+
+    
