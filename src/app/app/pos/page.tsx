@@ -1,7 +1,7 @@
 
 'use client';
 
-import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, PlusCircle } from 'lucide-react';
+import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, PlusCircle, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -183,6 +183,10 @@ export default function POSPage() {
                           onChange={(e) => updatePayment(payment.id, 'amount', e.target.value)}
                           className="w-full"
                         />
+                        <Button variant="outline" size="sm" onClick={addPaymentMethod} className="h-10 px-3">
+                            <Plus className="h-4 w-4" />
+                            <span className="sr-only sm:not-sr-only sm:ml-1">Añadir</span>
+                        </Button>
                         {index > 0 && (
                           <Button variant="ghost" size="icon" onClick={() => removePaymentMethod(payment.id)}>
                             <XCircle className="h-4 w-4 text-destructive" />
@@ -190,10 +194,6 @@ export default function POSPage() {
                         )}
                       </div>
                     ))}
-                    <Button variant="outline" size="sm" className="w-full" onClick={addPaymentMethod}>
-                      <PlusCircle className="mr-2 h-4 w-4" />
-                      Añadir otro método de pago
-                    </Button>
                 </div>
 
 
