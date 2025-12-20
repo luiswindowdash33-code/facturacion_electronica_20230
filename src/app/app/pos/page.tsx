@@ -60,13 +60,13 @@ export default function POSPage() {
                 {/* -- Tipo de Documento -- */}
                 <div className="space-y-3">
                     <div className="grid grid-cols-3 gap-2">
-                        <Button variant={docType === 'boleta' ? 'default' : 'outline'} onClick={() => setDocType('boleta')} className="h-12">
+                        <Button variant={docType === 'boleta' ? 'default' : 'outline'} onClick={() => setDocType('boleta')} className="h-10">
                             <Receipt className="mr-2 h-5 w-5"/> Boleta
                         </Button>
-                         <Button variant={docType === 'factura' ? 'default' : 'outline'} onClick={() => setDocType('factura')} className="h-12">
+                         <Button variant={docType === 'factura' ? 'default' : 'outline'} onClick={() => setDocType('factura')} className="h-10">
                             <FileText className="mr-2 h-5 w-5"/> Factura
                         </Button>
-                        <Button variant={docType === 'nota_credito' ? 'destructive' : 'outline'} onClick={() => setDocType('nota_credito')} className="h-12">
+                        <Button variant={docType === 'nota_credito' ? 'destructive' : 'outline'} onClick={() => setDocType('nota_credito')} className="h-10">
                             <FileMinus className="mr-2 h-5 w-5"/> N. Crédito
                         </Button>
                     </div>
@@ -77,7 +77,7 @@ export default function POSPage() {
                             <Button variant="secondary" size="icon"><Search className="h-4 w-4"/></Button>
                         </div>
                     ) : (
-                        <Input value={docType === 'boleta' ? "B001-000123" : "F001-000456"} readOnly className="text-center font-bold text-lg h-12 bg-muted/80" />
+                        <Input value={docType === 'boleta' ? "B001-000123" : "F001-000456"} readOnly className="text-center font-bold text-lg h-10 bg-muted/80" />
                     )}
                 </div>
 
