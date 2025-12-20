@@ -1,7 +1,7 @@
 
 'use client';
 
-import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, PlusCircle, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch } from 'lucide-react';
+import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -43,7 +43,7 @@ const paymentMethods = [
 export default function POSPage() {
     
   const { toast } = useToast();
-  const [products, setProducts] = useState<Product[]>([]);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -63,7 +63,7 @@ export default function POSPage() {
   const [serie, setSerie] = useState('');
   const [correlative, setCorrelative] = useState<number | null>(null);
   const [seriePrefix, setSeriePrefix] = useState('');
-  const [isLoadingCorrelative, setIsLoadingCorrelative] = useState(true);
+  const [isLoadingCorrelative, setIsLoadingCorrelative] = useState(false);
   
   const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, lastErrorId: number | null } | null>(null);
   const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('idle');
@@ -75,6 +75,7 @@ export default function POSPage() {
 
   const [userData, setUserData] = useState<any>(null);
   const [allBranches, setAllBranches] = useState<Branch[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState<string>('');
 
   const tipoDocCod = docType === 'factura' ? '01' : '03';
 
@@ -90,10 +91,14 @@ export default function POSPage() {
                 if (error) throw new Error('No se pudieron cargar las tiendas.');
                 const branchesWithUbigeo = (branchesData || []).map(b => ({...b, ubigeo: b.razon_social || null}));
                 setAllBranches(branchesWithUbigeo);
+
+                if (user.role === 'Colaborador' && user.tienda_id) {
+                    setSelectedBranchId(user.tienda_id.toString());
+                }
                 
                 const productsResult = await getProducts();
                 if(productsResult.error) throw new Error(productsResult.error);
-                setProducts(productsResult.data || []);
+                setAllProducts(productsResult.data || []);
 
             } catch (e: any) {
                 toast({ variant: 'destructive', title: 'Error de Carga', description: e.message });
@@ -107,15 +112,15 @@ export default function POSPage() {
     loadInitialData();
   }, [toast]);
   
-  const fetchCorrelative = useCallback(async () => {
-    if (!userData || !userData.tienda_id || allBranches.length === 0) return;
+  const fetchCorrelative = useCallback(async (branchId: string) => {
+    if (!branchId) return;
 
     setIsLoadingCorrelative(true);
     setCorrelative(null); setSerie(''); setSeriePrefix('');
 
-    const branch = allBranches.find(b => b.id.toString() === userData.tienda_id.toString());
+    const branch = allBranches.find(b => b.id.toString() === branchId);
     if (!branch?.serie_prefijo) {
-      if(allBranches.length > 0) toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda asignada no tiene un prefijo de serie configurado.' });
+      if(allBranches.length > 0) toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.' });
       setIsLoadingCorrelative(false);
       return;
     }
@@ -124,7 +129,7 @@ export default function POSPage() {
     const finalSeriePrefix = `${baseDocPrefix}${branch.serie_prefijo}`;
 
     try {
-        const result = await getCorrelative(tipoDocCod, finalSeriePrefix, userData.tienda_id.toString());
+        const result = await getCorrelative(tipoDocCod, finalSeriePrefix, branchId);
         if (result.error) throw new Error(result.error);
         
         let currentSerieNum = 1; let nextCorr = 1;
@@ -141,13 +146,13 @@ export default function POSPage() {
     } finally {
       setIsLoadingCorrelative(false);
     }
-  }, [docType, tipoDocCod, toast, allBranches, userData]);
+  }, [docType, tipoDocCod, toast, allBranches]);
 
   useEffect(() => {
-    if (userData?.tienda_id && allBranches.length > 0) {
-        fetchCorrelative();
+    if (selectedBranchId) {
+        fetchCorrelative(selectedBranchId);
     }
-  }, [userData, allBranches, docType, fetchCorrelative]);
+  }, [selectedBranchId, docType, fetchCorrelative]);
   
   useEffect(() => {
     if (isGenericClient) {
@@ -160,12 +165,18 @@ export default function POSPage() {
   }, [isGenericClient, docType]);
 
 
+  const filteredProducts = useMemo(() => {
+    const branchIdNum = selectedBranchId ? Number(selectedBranchId) : null;
+    if (!branchIdNum) return [];
+    return allProducts.filter(p => p.tienda_id === branchIdNum);
+  }, [allProducts, selectedBranchId]);
+
   const paginatedProducts = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
-    return products.slice(startIndex, startIndex + itemsPerPage);
-  }, [currentPage, products]);
+    return filteredProducts.slice(startIndex, startIndex + itemsPerPage);
+  }, [currentPage, filteredProducts]);
 
-  const totalPages = Math.ceil(products.length / itemsPerPage);
+  const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
   
   const addPaymentMethod = () => setPayments([...payments, { id: Date.now(), method: 'Tarjeta', amount: '' }]);
   const removePaymentMethod = (id: number) => setPayments(payments.filter(p => p.id !== id));
@@ -247,18 +258,32 @@ export default function POSPage() {
     setCartItems([]);
     setPayments([{ id: 1, method: 'Efectivo', amount: '' }]);
     setLastSubmittedInvoice(null); setProcessingStatus('idle'); setConfirmationData(null); setIsGenericClient(false);
-    if(userData) fetchCorrelative();
-  }, [userData, fetchCorrelative]);
+    if(userData && selectedBranchId) fetchCorrelative(selectedBranchId);
+  }, [userData, fetchCorrelative, selectedBranchId]);
   
    const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const branchId = userData?.tienda_id;
+    const branchId = selectedBranchId;
     if (!correlative || !serie || !seriePrefix || !branchId || (isGenericClient && total > 700) || (!isGenericClient && !currentClient.name)) {
-        toast({ variant: "destructive", title: "Datos incompletos", description: "Revise los datos del comprobante, cliente y montos." });
+        toast({ variant: "destructive", title: "Datos incompletos", description: "Revise los datos del comprobante, tienda, cliente y montos." });
         return;
     }
     
-    // Lógica de simulación para mostrar modal
+    setIsLoading(true);
+    const sunatConfigResult = await getSunatConfig();
+    if (sunatConfigResult.error || !sunatConfigResult.data) {
+        toast({ variant: "destructive", title: "Error de Configuración", description: `No se encontró la configuración de SUNAT: ${sunatConfigResult.error}` });
+        setIsLoading(false);
+        return;
+    }
+    const sunatConfig = sunatConfigResult.data;
+    const companyData = allBranches.find(b => b.id.toString() === branchId);
+    if (!companyData) {
+        toast({ variant: "destructive", title: "Error de Configuración", description: "No se pudieron cargar los datos de la empresa seleccionada." });
+        setIsLoading(false);
+        return;
+    }
+
     const latestIdResult = await getLatestErrorLogId();
     const lastErrorId = latestIdResult.data ?? 0;
     
@@ -269,11 +294,10 @@ export default function POSPage() {
     setProcessingStatus('processing');
     setConfirmationData({ documentType: docType === 'factura' ? 'Factura' : 'Boleta', documentNumber });
     setIsConfirmationModalOpen(true);
-    
-    // Aquí iría la llamada al webhook, por ahora lo dejamos así para el flujo visual.
+    setIsLoading(false);
   };
 
-  const isSaleProcessable = cartItems.length > 0 && paymentStatus?.isComplete && (!isGenericClient ? !!currentClient.name : true);
+  const isSaleProcessable = cartItems.length > 0 && paymentStatus?.isComplete && (!isGenericClient ? !!currentClient.name : true) && !!selectedBranchId;
 
 
   return (
@@ -287,7 +311,19 @@ export default function POSPage() {
               Volver al Panel
             </Link>
           </Button>
-          <h1 className="text-xl font-bold">Punto de Venta</h1>
+          <div className='flex items-center gap-2'>
+            {userData?.role === 'Administrador' && (
+                <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
+                    <SelectTrigger className="w-[180px] h-9">
+                        <SelectValue placeholder="Seleccionar Tienda..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}><Store className="mr-2 h-4 w-4 inline-block"/>{branch.name}</SelectItem>)}
+                    </SelectContent>
+                </Select>
+            )}
+            <h1 className="text-xl font-bold hidden xl:block">Punto de Venta</h1>
+          </div>
         </header>
 
         <Card className="flex-1 flex flex-col">
@@ -300,19 +336,14 @@ export default function POSPage() {
                          <Button variant={docType === 'factura' ? 'default' : 'outline'} onClick={() => setDocType('factura')} className="h-9">
                             <FileText className="mr-2 h-4 w-4"/> Factura
                         </Button>
-                        <Button variant={docType === 'nota_credito' ? 'destructive' : 'outline'} onClick={() => setDocType('nota_credito')} className="h-9">
-                            <FileMinus className="mr-2 h-4 w-4"/> N. Crédito
+                        <Button variant={docType === 'nota_credito' ? 'destructive' : 'outline'} asChild className="h-9">
+                            <Link href="/app/invoices/credit-note">
+                                <FileMinus className="mr-2 h-4 w-4"/> N. Crédito
+                            </Link>
                         </Button>
                     </div>
 
-                    {docType === 'nota_credito' ? (
-                        <div className="flex gap-2">
-                            <Input placeholder="Buscar doc. a afectar (ej: F001-123)" className="h-9"/>
-                            <Button variant="secondary" size="icon" className="h-9 w-9"><Search className="h-4 w-4"/></Button>
-                        </div>
-                    ) : (
-                        <Input value={isLoadingCorrelative ? 'Cargando...' : `${seriePrefix}${serie}-${String(correlative || '').padStart(8, '0')}`} readOnly className="text-center font-bold text-base h-9 bg-muted/80" />
-                    )}
+                    <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-base h-9 bg-muted/80" />
                 </div>
 
                  <div className="space-y-3 my-4">
@@ -375,7 +406,7 @@ export default function POSPage() {
                           <SelectContent>{paymentMethods.map(pm => <SelectItem key={pm.id} value={pm.id}>{pm.label}</SelectItem>)}</SelectContent>
                         </Select>
                         <Input type="number" placeholder="Monto" value={payment.amount} onChange={(e) => updatePayment(payment.id, 'amount', e.target.value)} className="w-full"/>
-                        <Button variant="outline" size="sm" onClick={addPaymentMethod} className="h-10 px-3"><Plus className="h-4 w-4" /><span className="sr-only sm:not-sr-only sm:ml-1">Añadir</span></Button>
+                        {index === 0 && <Button variant="outline" size="icon" onClick={addPaymentMethod} className="h-10 px-3"><Plus className="h-4 w-4" /></Button>}
                         {index > 0 && <Button variant="ghost" size="icon" onClick={() => removePaymentMethod(payment.id)}><XCircle className="h-4 w-4 text-destructive" /></Button>}
                       </div>
                     ))}
@@ -386,7 +417,9 @@ export default function POSPage() {
                     <div className="flex justify-between text-lg"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
                     <div className="flex justify-between font-bold text-2xl text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
                     {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-2 rounded-md text-2xl lg:text-3xl", paymentStatus.color)}><span className="uppercase">{paymentStatus.label}:</span><span className="font-mono">{paymentStatus.text}</span></div>}
-                     <Button className="w-full h-12 text-lg" size="lg" disabled={!isSaleProcessable} onClick={handleSubmit}>Procesar Venta</Button>
+                     <Button className="w-full h-12 text-lg" size="lg" disabled={!isSaleProcessable || isLoading} onClick={handleSubmit}>
+                       {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : 'Procesar Venta'}
+                     </Button>
                 </div>
             </CardContent>
         </Card>
@@ -398,6 +431,19 @@ export default function POSPage() {
                 <Input placeholder="Buscar producto por nombre o código..." className="mb-4" />
                 <div className="flex-grow overflow-y-auto">
                    {loadingProducts ? <div className="flex items-center justify-center h-full"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div> : 
+                    !selectedBranchId && userData?.role === 'Administrador' ? (
+                       <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-8">
+                            <Store className="h-12 w-12 mb-4" />
+                            <p className="font-semibold">Seleccione una tienda</p>
+                            <p className="text-sm">Por favor, elija una sucursal en la parte superior para ver su catálogo.</p>
+                        </div>
+                    ) : filteredProducts.length === 0 ? (
+                        <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-8">
+                            <PackageSearch className="h-12 w-12 mb-4" />
+                            <p className="font-semibold">No hay productos en esta tienda</p>
+                            <p className="text-sm">Añada productos al catálogo de esta sucursal para poder venderlos.</p>
+                        </div>
+                    ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                         {paginatedProducts.map(product => (
                              <Card key={product.id} className="overflow-hidden group cursor-pointer hover:border-primary transition-colors flex flex-col">
@@ -413,7 +459,7 @@ export default function POSPage() {
                             </Card>
                         ))}
                     </div>
-                   }
+                   )}
                 </div>
                  {totalPages > 1 && (
                     <div className="flex items-center justify-center pt-4 border-t mt-4">
