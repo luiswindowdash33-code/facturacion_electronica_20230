@@ -29,6 +29,8 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
 import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Code, MessageSquareWarning, ShieldCheck, FileWarning } from "lucide-react";
+
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -254,12 +256,10 @@ export default function POSPage() {
   };
   
   const handleItemChange = (id: string, value: string) => {
+    const newQuantity = parseInt(value, 10);
     if (value === '') {
         setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: 0 } : item));
-        return;
-    }
-    const newQuantity = parseInt(value, 10);
-    if (!isNaN(newQuantity) && newQuantity >= 0) {
+    } else if (!isNaN(newQuantity) && newQuantity >= 0) {
         setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: newQuantity } : item));
     }
   };
@@ -325,6 +325,61 @@ export default function POSPage() {
     if(userData && selectedBranchId) fetchCorrelative(selectedBranchId);
   }, [userData, fetchCorrelative, selectedBranchId]);
   
+  useEffect(() => {
+    if (!lastSubmittedInvoice || processingStatus !== 'processing') return;
+
+    const pollInterval = 3000;
+    const maxAttempts = 20;
+    let attempts = 0;
+    
+    let intervalId: NodeJS.Timeout;
+
+    const poll = async () => {
+        if (attempts >= maxAttempts) {
+            clearInterval(intervalId);
+            setProcessingStatus('timeout');
+            return;
+        }
+        attempts++;
+
+        const successResult = await checkForSuccess(lastSubmittedInvoice.serie_correlativo);
+        if (successResult.data?.sunat_success === true) {
+            clearInterval(intervalId);
+            const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+            await updateCorrelative(tipoDocCod, seriePrefix, branchId);
+            setProcessingStatus('success');
+            setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
+            return;
+        }
+
+        if (lastSubmittedInvoice.lastErrorId !== null) {
+            const errorResult = await checkForNewErrorLog(lastSubmittedInvoice.lastErrorId);
+            if (errorResult.data?.error_details) {
+                clearInterval(intervalId);
+                setProcessingStatus('error');
+                
+                let parsedError = errorResult.data.error_details;
+                try {
+                    if (typeof parsedError === 'string') {
+                        parsedError = JSON.parse(parsedError);
+                    }
+                    if (Array.isArray(parsedError)) {
+                        parsedError = parsedError[0];
+                    }
+                } catch(e) {
+                   // If it cannot be parsed, leave it as is
+                }
+
+                setConfirmationData(prev => ({...prev!, errorDetails: parsedError }));
+            }
+        }
+    };
+
+    intervalId = setInterval(poll, pollInterval);
+
+    return () => clearInterval(intervalId);
+  }, [lastSubmittedInvoice, processingStatus, userData, selectedBranchId, tipoDocCod, seriePrefix]);
+  
    const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const branchId = selectedBranchId;
@@ -359,10 +414,21 @@ export default function POSPage() {
     const fullSerie = `${seriePrefix}${serie}`;
     const documentNumber = `${fullSerie}-${String(correlative).padStart(8, '0')}`;
     
-    const finalPayments = payments.map(p => ({
-      monto: parseFloat(p.amount || '0'),
-      metodo_pago: p.method
-    })).filter(p => p.monto > 0);
+    const finalPayments = payments.map(p => {
+      let amountToRegister = parseFloat(p.amount || '0');
+      if (paymentStatus?.label === 'VUELTO' && p.method === 'Efectivo') {
+          amountToRegister -= paymentStatus.amount;
+      }
+      return {
+        monto: Math.max(0, amountToRegister),
+        metodo_pago: p.method
+      };
+    }).filter(p => p.monto > 0);
+
+    if (payments.length === 1 && totalPaid > total) {
+        finalPayments[0].monto = total;
+    }
+
 
     const formattedDate = formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
 
@@ -424,6 +490,77 @@ export default function POSPage() {
 
   const isSaleProcessable = cartItems.length > 0 && paymentStatus?.isComplete && areClientDetailsComplete && !!selectedBranchId;
 
+
+    const handleCloseConfirmationModal = () => {
+        setIsConfirmationModalOpen(false);
+        handleFullReset();
+    };
+
+    const handleRetrySubmit = () => {
+        setIsConfirmationModalOpen(false);
+        setProcessingStatus('idle');
+        setLastSubmittedInvoice(null);
+        setConfirmationData(null);
+        handleSubmit(new Event('submit') as any);
+    }
+    
+    const renderErrorDetails = () => {
+        const details = confirmationData?.errorDetails;
+    
+        if (!details) {
+            return <p className="text-muted-foreground">No se recibieron detalles adicionales del error.</p>;
+        }
+    
+        if (typeof details !== 'object' || details === null) {
+            return <pre className="text-left text-xs whitespace-pre-wrap">{JSON.stringify(details, null, 2)}</pre>
+        }
+    
+        const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
+    
+        return (
+            <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
+                {estado_sunat && (
+                    <p className="text-center font-bold text-destructive text-base uppercase">{estado_sunat}</p>
+                )}
+                {mensaje_sunat && (
+                    <div className="flex items-start gap-3">
+                        <MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" />
+                        <div>
+                            <p className="font-bold text-red-800">Mensaje de SUNAT:</p>
+                            <p className="text-red-700">{mensaje_sunat}</p>
+                        </div>
+                    </div>
+                )}
+                 {analisis_detallado?.codigo_sunat && (
+                    <div className="flex items-start gap-3">
+                        <Code className="h-5 w-5 flex-shrink-0 text-red-500" />
+                        <div>
+                            <p className="font-bold text-red-800">Código de Error:</p>
+                            <p className="text-red-700">{analisis_detallado.codigo_sunat}</p>
+                        </div>
+                    </div>
+                )}
+                {analisis_detallado?.categoria && (
+                    <div className="flex items-start gap-3">
+                        <FileWarning className="h-5 w-5 flex-shrink-0 text-amber-600" />
+                        <div>
+                            <p className="font-bold text-amber-800">Categoría:</p>
+                            <p className="text-amber-700">{analisis_detallado.categoria}</p>
+                        </div>
+                    </div>
+                )}
+                {analisis_detallado?.solucion_automatica && (
+                    <div className="flex items-start gap-3">
+                        <ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" />
+                        <div>
+                            <p className="font-bold text-green-800">Posible Solución:</p>
+                            <p className="text-green-700">{analisis_detallado.solucion_automatica}</p>
+                        </div>
+                    </div>
+                )}
+            </div>
+        );
+    };
 
   return (
     <>
@@ -493,7 +630,7 @@ export default function POSPage() {
                           <TableRow>
                               <TableHead className="p-1 w-[70px]">Cant.</TableHead>
                               <TableHead className="p-1">Producto</TableHead>
-                              <TableHead className="p-1 text-right w-[85px]">Total S/</TableHead>
+                              <TableHead className="p-1 text-right w-[85px]">Total</TableHead>
                               <TableHead className="p-1 text-center w-[40px]">-</TableHead>
                           </TableRow>
                       </TableHeader>
@@ -562,8 +699,8 @@ export default function POSPage() {
           <div className="border-t pt-1 space-y-1 flex-shrink-0">
             <div className="flex justify-between text-xs text-muted-foreground"><span>Subtotal</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
             <div className="flex justify-between text-xs text-muted-foreground"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
-            <div className="flex justify-between font-bold text-lg text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
-            {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-1 rounded-md text-lg", paymentStatus.color)}><span className="uppercase">{paymentStatus.label}:</span><span className="font-mono">{paymentStatus.text}</span></div>}
+            <div className="flex justify-between font-bold text-2xl lg:text-3xl text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
+            {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-1 rounded-md text-lg", paymentStatus.color)}><span className="uppercase">{paymentStatus.label}</span><span className="font-mono">{paymentStatus.text}</span></div>}
              <Button className="w-full h-12 text-base" size="lg" disabled={!isSaleProcessable || isLoading} onClick={handleSubmit}>
                {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : 'Procesar Venta'}
              </Button>
@@ -636,23 +773,41 @@ export default function POSPage() {
         </DialogContent>
       </Dialog>
       {confirmationData && (
-        <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleFullReset(); setIsConfirmationModalOpen(isOpen);}}>
+        <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); }}>
           <DialogContent className="sm:max-w-md" onInteractOutside={(e) => { if (processingStatus === 'processing') e.preventDefault(); }}>
             <DialogHeader className="items-center text-center">
-                <div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : 'bg-red-100' )}>
+                <div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : (processingStatus === 'error' || processingStatus === 'timeout') ? 'bg-red-100' : 'bg-blue-100' )}>
                   {processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}
                   {processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}
                   {(processingStatus === 'error' || processingStatus === 'timeout') && <AlertTriangle className="h-8 w-8 text-red-500" />}
                 </div>
-                <DialogTitle className="text-xl">{processingStatus === 'processing' ? 'Procesando...' : (processingStatus === 'success' ? 'Éxito' : 'Error')}</DialogTitle>
+                <DialogTitle className="text-xl">
+                  {processingStatus === 'processing' && 'Procesando Comprobante'}
+                  {processingStatus === 'success' && 'Comprobante Aceptado'}
+                  {(processingStatus === 'error' || processingStatus === 'timeout') && 'Error en el Procesamiento'}
+                </DialogTitle>
+                {processingStatus === 'error' && confirmationData.errorDetails && confirmationData.errorDetails.estado_sunat && (
+                    <p className="text-lg font-semibold text-destructive">{confirmationData.errorDetails.estado_sunat}</p>
+                )}
             </DialogHeader>
             <div className="p-4 space-y-4 text-center">
                 <div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>
+                {processingStatus === 'processing' && <p className="text-muted-foreground">Enviando a SUNAT y esperando respuesta...</p>}
+                {processingStatus === 'success' && <p className="text-green-600 font-semibold">¡El comprobante fue aceptado por SUNAT!</p>}
+                {processingStatus === 'timeout' && <p className="text-amber-600 font-semibold">No se recibió respuesta de SUNAT. El comprobante puede ser válido. Revise en consultas.</p>}
+                {processingStatus === 'error' && renderErrorDetails()}
             </div>
             <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
-                <Button onClick={() => setIsInvoiceModalOpen(true)} disabled={processingStatus !== 'success'} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button>
-                <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} disabled={processingStatus !== 'success'} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button>
-                <Button onClick={handleFullReset} variant="outline" className="w-full">Finalizar y Crear Nuevo</Button>
+                {processingStatus === 'success' && (
+                  <>
+                      <Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button>
+                      <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button>
+                  </>
+                )}
+                {processingStatus === 'error' && (
+                    <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar Envío</Button>
+                )}
+                <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Finalizar y Crear Otro</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -662,5 +817,3 @@ export default function POSPage() {
     </>
   );
 }
-
-    
