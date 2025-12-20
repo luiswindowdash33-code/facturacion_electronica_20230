@@ -1,3 +1,4 @@
+
 'use client';
 
 import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, PlusCircle, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch } from 'lucide-react';
@@ -107,7 +108,7 @@ export default function POSPage() {
   }, [toast]);
   
   const fetchCorrelative = useCallback(async () => {
-    if (!userData || !userData.tienda_id) return;
+    if (!userData || !userData.tienda_id || allBranches.length === 0) return;
 
     setIsLoadingCorrelative(true);
     setCorrelative(null); setSerie(''); setSeriePrefix('');
@@ -257,15 +258,12 @@ export default function POSPage() {
         return;
     }
     
-    // Aquí iría la lógica completa de `handleSubmit` del InvoiceForm, adaptada para POS.
-    // Como es un cambio grande, lo simulamos por ahora.
-    
-    const fullSerie = `${seriePrefix}${serie}`;
-    const documentNumber = `${fullSerie}-${String(correlative).padStart(8, '0')}`;
-    
     // Lógica de simulación para mostrar modal
     const latestIdResult = await getLatestErrorLogId();
     const lastErrorId = latestIdResult.data ?? 0;
+    
+    const fullSerie = `${seriePrefix}${serie}`;
+    const documentNumber = `${fullSerie}-${String(correlative).padStart(8, '0')}`;
     
     setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: null, lastErrorId });
     setProcessingStatus('processing');
@@ -465,5 +463,3 @@ export default function POSPage() {
     </>
   );
 }
-
-    
