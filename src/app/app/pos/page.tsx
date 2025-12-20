@@ -328,12 +328,12 @@ export default function POSPage() {
   return (
     <>
     <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
-       <div className="lg:col-span-2 flex flex-col p-4 gap-2 h-screen">
+       <div className="lg:col-span-2 flex flex-col p-2 md:p-4 gap-2 h-screen">
           <Card className="flex-1 flex flex-col min-h-0 shadow-lg">
-            <CardContent className="p-3 flex-1 flex flex-col gap-2">
+            <CardContent className="p-2 md:p-3 flex-1 flex flex-col gap-2">
               
               <div className="flex-shrink-0 p-1">
-                <header className="flex flex-col sm:flex-row items-center justify-between gap-2 bg-background p-1 rounded-lg shadow">
+                <header className="flex flex-col sm:flex-row items-center justify-between gap-2">
                   <Button variant="outline" asChild size="sm">
                     <Link href="/app/dashboard">
                       <ArrowLeft className="mr-2 h-4 w-4" />
@@ -355,7 +355,7 @@ export default function POSPage() {
                 </header>
               </div>
 
-              <div className="flex-shrink-0 flex flex-wrap items-center gap-2">
+              <div className="flex-shrink-0 flex flex-col sm:flex-row flex-wrap items-center gap-2">
                   <div className="flex items-center gap-1 border border-muted rounded-md p-0.5">
                       <Button variant={docType === 'boleta' ? 'default' : 'ghost'} onClick={() => setDocType('boleta')} className="h-7 px-2 text-xs">
                           <Receipt className="mr-1 h-3 w-3"/> Boleta
@@ -389,29 +389,29 @@ export default function POSPage() {
                 </div>
               </div>
               
-              <ScrollArea className="flex-1 border rounded-md max-h-72 min-h-0">
+              <ScrollArea className="flex-1 border rounded-md max-h-48 md:max-h-72 min-h-0">
                  <div className="overflow-x-auto">
                     <Table>
                         <TableHeader>
                         <TableRow>
-                            <TableHead className="py-1 min-w-[150px]">Producto</TableHead>
-                            <TableHead className="w-20 text-center py-1">Cant.</TableHead>
-                            <TableHead className="w-24 text-right py-1">Total</TableHead>
-                            <TableHead className="w-10 text-center py-1">-</TableHead>
+                            <TableHead className="p-2 min-w-[150px]">Producto</TableHead>
+                            <TableHead className="p-2 w-20 text-center">Cant.</TableHead>
+                            <TableHead className="p-2 w-24 text-right">Total</TableHead>
+                            <TableHead className="p-2 w-10 text-center">-</TableHead>
                         </TableRow>
                         </TableHeader>
                         <TableBody>
                             {cartItems.length > 0 ? cartItems.map(item => (
                                 <TableRow key={item.id}>
-                                    <TableCell className="py-1">
+                                    <TableCell className="p-1">
                                         <p className="font-semibold text-sm leading-tight">{item.description}</p>
                                         <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
                                     </TableCell>
-                                    <TableCell className="py-1">
+                                    <TableCell className="p-1">
                                         <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)} className="h-8 w-16 text-center" />
                                     </TableCell>
-                                    <TableCell className="py-1 font-bold text-right">S/ {(item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
-                                    <TableCell className="py-1 text-center">
+                                    <TableCell className="p-1 font-bold text-right">S/ {(item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
+                                    <TableCell className="p-1 text-center">
                                         <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}>
                                             <XCircle className="h-4 w-4"/>
                                         </Button>
@@ -465,14 +465,14 @@ export default function POSPage() {
           </Card>
       </div>
 
-      <div className="lg:col-span-3 p-4 flex flex-col h-screen">
+      <div className="lg:col-span-3 p-2 md:p-4 flex flex-col h-screen">
         <Card className="h-full flex-1 flex flex-col shadow-lg">
-            <CardHeader className="p-4 flex-shrink-0">
+            <CardHeader className="p-2 md:p-4 flex-shrink-0">
                 <Input placeholder="Buscar producto por nombre o código..." className="w-full" />
             </CardHeader>
-            <CardContent className="p-4 flex-1 flex flex-col min-h-0">
-                <ScrollArea className="flex-1 -m-4">
-                   <div className="p-4">
+            <CardContent className="p-2 md:p-4 flex-1 flex flex-col min-h-0">
+                <ScrollArea className="flex-1 -m-2 md:-m-4">
+                   <div className="p-2 md:p-4">
                    {loadingProducts ? <div className="flex items-center justify-center h-full"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div> : 
                     !selectedBranchId && userData?.role === 'Administrador' ? (
                        <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-8">
