@@ -326,8 +326,8 @@ export default function POSPage() {
   return (
     <>
     <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
-      <div className="lg:col-span-2 flex flex-col p-4 gap-4">
-        <header className="flex items-center justify-between bg-background p-3 rounded-lg shadow">
+      <div className="lg:col-span-2 flex flex-col p-4 gap-4 h-screen">
+        <header className="flex items-center justify-between bg-background p-3 rounded-lg shadow flex-shrink-0">
           <Button variant="outline" asChild>
             <Link href="/app/dashboard">
               <ArrowLeft className="mr-2 h-4 w-4" />
@@ -351,7 +351,7 @@ export default function POSPage() {
 
         <Card className="flex-1 flex flex-col min-h-0">
             <CardContent className="p-4 flex-1 flex flex-col gap-4">
-                <div className="space-y-3">
+                <div className="space-y-3 flex-shrink-0">
                     <div className="grid grid-cols-3 gap-2">
                         <Button variant={docType === 'boleta' ? 'default' : 'outline'} onClick={() => setDocType('boleta')} className="h-9">
                             <Receipt className="mr-2 h-4 w-4"/> Boleta
@@ -369,7 +369,7 @@ export default function POSPage() {
                     <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-base h-9 bg-muted/80" />
                 </div>
                 
-                 <div className="space-y-2">
+                 <div className="space-y-2 flex-shrink-0">
                     <div className="flex items-center justify-between gap-4">
                         <Label>Cliente</Label>
                          <div className="flex items-center space-x-2">
@@ -424,7 +424,7 @@ export default function POSPage() {
                     </div>
                 </div>
                 
-                <div className="border-t mt-auto pt-4 space-y-3">
+                <div className="border-t mt-auto pt-4 space-y-3 flex-shrink-0">
                     <Label className="font-semibold">Métodos de Pago</Label>
                     {payments.map((payment, index) => (
                       <div key={payment.id} className="flex gap-2 items-center">
@@ -444,7 +444,7 @@ export default function POSPage() {
                     ))}
                 </div>
 
-                <div className="border-t mt-4 pt-4 space-y-2">
+                <div className="border-t mt-4 pt-4 space-y-2 flex-shrink-0">
                     <div className="flex justify-between text-sm"><span>Subtotal</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
                     <div className="flex justify-between text-sm"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
                     <div className="flex justify-between font-bold text-lg text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
@@ -457,11 +457,11 @@ export default function POSPage() {
         </Card>
       </div>
 
-      <div className="lg:col-span-3 p-4 flex flex-col">
-        <Card className="h-full flex-1">
+      <div className="lg:col-span-3 p-4 flex flex-col h-screen">
+        <Card className="h-full flex-1 flex flex-col">
             <CardContent className="p-4 h-full flex flex-col">
-                <Input placeholder="Buscar producto por nombre o código..." className="mb-4" />
-                <div className="flex-grow overflow-y-auto">
+                <Input placeholder="Buscar producto por nombre o código..." className="mb-4 flex-shrink-0" />
+                <div className="flex-grow overflow-y-auto min-h-0">
                    {loadingProducts ? <div className="flex items-center justify-center h-full"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div> : 
                     !selectedBranchId && userData?.role === 'Administrador' ? (
                        <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-8">
@@ -494,7 +494,7 @@ export default function POSPage() {
                    )}
                 </div>
                  {totalPages > 1 && (
-                    <div className="flex items-center justify-center pt-4 border-t mt-4">
+                    <div className="flex items-center justify-center pt-4 border-t mt-4 flex-shrink-0">
                         <Pagination>
                         <PaginationContent>
                             <PaginationItem><PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.max(1, p - 1)); }} className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''}/></PaginationItem>
