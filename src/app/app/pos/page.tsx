@@ -11,6 +11,8 @@ import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import { useState, useMemo } from 'react';
 import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext } from '@/components/ui/pagination';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { ClientForm } from '@/components/clients/client-form';
 
 
 // Mock data, to be replaced with real data
@@ -32,6 +34,8 @@ export default function POSPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 12;
   const [docType, setDocType] = useState<'boleta' | 'factura' | 'nota_credito'>('boleta');
+  const [isClientModalOpen, setIsClientModalOpen] = useState(false);
+
 
   const paginatedProducts = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
@@ -42,6 +46,7 @@ export default function POSPage() {
 
 
   return (
+    <>
     <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
       {/* Columna Izquierda: Carrito y Acciones */}
       <div className="lg:col-span-2 flex flex-col p-4 gap-4">
@@ -60,24 +65,24 @@ export default function POSPage() {
                 {/* -- Tipo de Documento -- */}
                 <div className="space-y-3">
                     <div className="grid grid-cols-3 gap-2">
-                        <Button variant={docType === 'boleta' ? 'default' : 'outline'} onClick={() => setDocType('boleta')} className="h-10">
-                            <Receipt className="mr-2 h-5 w-5"/> Boleta
+                        <Button variant={docType === 'boleta' ? 'default' : 'outline'} onClick={() => setDocType('boleta')} className="h-9">
+                            <Receipt className="mr-2 h-4 w-4"/> Boleta
                         </Button>
-                         <Button variant={docType === 'factura' ? 'default' : 'outline'} onClick={() => setDocType('factura')} className="h-10">
-                            <FileText className="mr-2 h-5 w-5"/> Factura
+                         <Button variant={docType === 'factura' ? 'default' : 'outline'} onClick={() => setDocType('factura')} className="h-9">
+                            <FileText className="mr-2 h-4 w-4"/> Factura
                         </Button>
-                        <Button variant={docType === 'nota_credito' ? 'destructive' : 'outline'} onClick={() => setDocType('nota_credito')} className="h-10">
-                            <FileMinus className="mr-2 h-5 w-5"/> N. Crédito
+                        <Button variant={docType === 'nota_credito' ? 'destructive' : 'outline'} onClick={() => setDocType('nota_credito')} className="h-9">
+                            <FileMinus className="mr-2 h-4 w-4"/> N. Crédito
                         </Button>
                     </div>
 
                     {docType === 'nota_credito' ? (
                         <div className="flex gap-2">
-                            <Input placeholder="Buscar doc. a afectar (ej: F001-123)" />
-                            <Button variant="secondary" size="icon"><Search className="h-4 w-4"/></Button>
+                            <Input placeholder="Buscar doc. a afectar (ej: F001-123)" className="h-9"/>
+                            <Button variant="secondary" size="icon" className="h-9 w-9"><Search className="h-4 w-4"/></Button>
                         </div>
                     ) : (
-                        <Input value={docType === 'boleta' ? "B001-000123" : "F001-000456"} readOnly className="text-center font-bold text-lg h-10 bg-muted/80" />
+                        <Input value={docType === 'boleta' ? "B001-000123" : "F001-000456"} readOnly className="text-center font-bold text-base h-9 bg-muted/80" />
                     )}
                 </div>
 
@@ -85,7 +90,7 @@ export default function POSPage() {
                 <div className="flex items-center gap-2 my-4">
                     <Input placeholder="Buscar cliente por DNI/RUC..." className="flex-grow"/>
                     <Button variant="outline" size="icon"><Search className="h-4 w-4"/></Button>
-                    <Button variant="secondary" size="icon"><UserPlus className="h-4 w-4"/></Button>
+                    <Button variant="secondary" size="icon" onClick={() => setIsClientModalOpen(true)}><UserPlus className="h-4 w-4"/></Button>
                 </div>
                  <div className="p-3 rounded-md bg-muted text-muted-foreground text-sm">
                     <p className="font-bold">CLIENTES VARIOS</p>
@@ -195,5 +200,23 @@ export default function POSPage() {
         </Card>
       </div>
     </div>
+    <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}>
+        <DialogContent className="sm:max-w-[650px]">
+          <DialogHeader>
+            <DialogTitle>Añadir Nuevo Cliente</DialogTitle>
+            <DialogDescription>
+                Rellene los datos para registrar un nuevo cliente en el sistema.
+            </DialogDescription>
+          </DialogHeader>
+          <ClientForm 
+            onSave={(data) => {
+              console.log('Guardando cliente:', data);
+              setIsClientModalOpen(false);
+            }} 
+            onCancel={() => setIsClientModalOpen(false)} 
+          />
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
