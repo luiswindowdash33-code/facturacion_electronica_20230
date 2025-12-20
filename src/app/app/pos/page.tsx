@@ -47,6 +47,8 @@ export default function POSPage() {
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
+  
+  const [productSearchTerm, setProductSearchTerm] = useState('');
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 12;
@@ -173,13 +175,27 @@ export default function POSPage() {
   const filteredProducts = useMemo(() => {
     const branchIdNum = selectedBranchId ? Number(selectedBranchId) : null;
     if (!branchIdNum) return [];
-    return allProducts.filter(p => p.tienda_id === branchIdNum);
-  }, [allProducts, selectedBranchId]);
+    
+    let productsByBranch = allProducts.filter(p => p.tienda_id === branchIdNum);
+
+    if (productSearchTerm) {
+        productsByBranch = productsByBranch.filter(p => 
+            p.description.toLowerCase().includes(productSearchTerm.toLowerCase()) ||
+            p.code.toLowerCase().includes(productSearchTerm.toLowerCase())
+        );
+    }
+    return productsByBranch;
+  }, [allProducts, selectedBranchId, productSearchTerm]);
 
   const paginatedProducts = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
     return filteredProducts.slice(startIndex, startIndex + itemsPerPage);
   }, [currentPage, filteredProducts]);
+  
+  useEffect(() => {
+      setCurrentPage(1);
+  }, [productSearchTerm]);
+
 
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
   
@@ -230,17 +246,19 @@ export default function POSPage() {
   };
   
   const handleItemChange = (id: string, value: string) => {
-    const newQuantity = parseInt(value, 10);
     if (value === '') {
         setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: 0 } : item));
-    } else if (!isNaN(newQuantity) && newQuantity >= 0) {
+        return;
+    }
+    const newQuantity = parseInt(value, 10);
+    if (!isNaN(newQuantity) && newQuantity >= 0) {
         setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: newQuantity } : item));
     }
   };
 
   const handleItemBlur = (id: string, value: number) => {
     if (value === 0) {
-      setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: 1 } : item));
+      setCartItems(prev => prev.filter(item => item.id !== id));
     }
   };
 
@@ -486,7 +504,12 @@ export default function POSPage() {
       <div className="lg:col-span-3 p-2 md:p-4 flex flex-col h-screen">
         <Card className="h-full flex-1 flex flex-col shadow-lg">
             <CardHeader className="p-2 md:p-4 flex-shrink-0">
-                <Input placeholder="Buscar producto por nombre o código..." className="w-full" />
+                <Input 
+                  placeholder="Buscar producto por nombre o código..." 
+                  className="w-full"
+                  value={productSearchTerm}
+                  onChange={(e) => setProductSearchTerm(e.target.value)}
+                />
             </CardHeader>
             <CardContent className="p-2 md:p-4 flex-1 flex flex-col min-h-0">
               <div className="flex-1 overflow-y-auto">
@@ -501,8 +524,8 @@ export default function POSPage() {
                   ) : filteredProducts.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-8">
                       <PackageSearch className="h-12 w-12 mb-4" />
-                      <p className="font-semibold">No hay productos en esta tienda</p>
-                      <p className="text-sm">Añada productos al catálogo de esta sucursal para poder venderlos.</p>
+                      <p className="font-semibold">{productSearchTerm ? 'No se encontraron productos' : 'No hay productos en esta tienda'}</p>
+                      <p className="text-sm">{productSearchTerm ? 'Intente con otro término de búsqueda.' : 'Añada productos al catálogo de esta sucursal.'}</p>
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
