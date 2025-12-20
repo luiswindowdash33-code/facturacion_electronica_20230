@@ -1,3 +1,4 @@
+
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
@@ -386,3 +387,5 @@ export async function createAndSubmitInvoice(invoiceData: any) {
        return { success: false, error: `No se pudo conectar con el servicio de facturación: ${error.message}` };
     }
 }
+
+    

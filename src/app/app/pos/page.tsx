@@ -1,3 +1,4 @@
+
 'use client';
 
 import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X } from 'lucide-react';
@@ -365,12 +366,14 @@ export default function POSPage() {
 
     const formattedDate = formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
 
+    const clientUbigeo = isGenericClient ? companyData.ubigeo : currentClient.ubigeo;
+
     const invoiceData = {
       ublVersion: "2.1", tipoOperacion: "0101", tipoDoc: tipoDocCod, serie: fullSerie, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate, fecVencimiento: formattedDate,
       formaPago: { moneda: "PEN", tipo: "Contado" }, tipoMoneda: "PEN",
       client: { 
         tipoDoc: clientDocType, numDoc: currentClient.num_doc, rznSocial: currentClient.name, 
-        address: { direccion: currentClient.address, ubigeo: currentClient.ubigeo }, email: '' 
+        address: { direccion: currentClient.address, ubigeo: clientUbigeo }, email: '' 
       },
       company: { 
           ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name,
@@ -659,3 +662,5 @@ export default function POSPage() {
     </>
   );
 }
+
+    
