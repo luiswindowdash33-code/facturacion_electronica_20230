@@ -229,7 +229,21 @@ export default function POSPage() {
     toast({ title: "Producto Añadido", description: `Se añadió "${newItem.description}".` });
   };
   
-  const handleItemChange = (id: string, field: 'quantity', value: number) => setCartItems(prev => prev.map(item => item.id === id ? { ...item, [field]: value } : item));
+  const handleItemChange = (id: string, value: string) => {
+    const newQuantity = parseInt(value, 10);
+    if (value === '') {
+        setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: 0 } : item));
+    } else if (!isNaN(newQuantity) && newQuantity >= 0) {
+        setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: newQuantity } : item));
+    }
+  };
+
+  const handleItemBlur = (id: string, value: number) => {
+    if (value === 0) {
+      setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: 1 } : item));
+    }
+  };
+
   const handleItemDelete = (id: string) => setCartItems(prev => prev.filter(item => item.id !== id));
   
    const handleSearchClient = async () => {
@@ -385,7 +399,7 @@ export default function POSPage() {
             </div>
           </div>
           
-           <div className="flex-1 border rounded-md min-h-0 flex flex-col">
+            <div className="flex-1 border rounded-md min-h-0 flex flex-col">
               <div className="overflow-x-auto flex-shrink-0">
                   <Table>
                       <TableHeader className="sticky top-0 bg-muted z-10">
@@ -408,7 +422,13 @@ export default function POSPage() {
                                       <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
                                   </TableCell>
                                   <TableCell className="p-1 w-[70px]">
-                                      <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)} className="h-8 w-16 text-center" />
+                                      <Input 
+                                        type="number" 
+                                        value={item.quantity === 0 ? '' : item.quantity} 
+                                        onChange={(e) => handleItemChange(item.id, e.target.value)} 
+                                        onBlur={(e) => handleItemBlur(item.id, item.quantity)}
+                                        className="h-8 w-16 text-center" 
+                                      />
                                   </TableCell>
                                   <TableCell className="p-1 font-bold text-right w-[85px]">{ (item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
                                   <TableCell className="p-1 text-center w-[40px]">
@@ -456,7 +476,7 @@ export default function POSPage() {
             <div className="flex justify-between text-xs text-muted-foreground"><span>Subtotal</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
             <div className="flex justify-between text-xs text-muted-foreground"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
             <div className="flex justify-between font-bold text-lg text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
-            {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-1 rounded-md", paymentStatus.color)}><span className="text-lg">{paymentStatus.label}:</span><span className="font-mono text-lg">{paymentStatus.text}</span></div>}
+            {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-1 rounded-md text-lg", paymentStatus.color)}><span className="uppercase">{paymentStatus.label}:</span><span className="font-mono">{paymentStatus.text}</span></div>}
              <Button className="w-full h-12 text-base" size="lg" disabled={!isSaleProcessable || isLoading} onClick={handleSubmit}>
                {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : 'Procesar Venta'}
              </Button>
