@@ -333,7 +333,7 @@ export default function POSPage() {
             <CardContent className="p-3 flex-1 flex flex-col gap-2">
               
               <div className="flex-shrink-0">
-                <header className="flex items-center justify-between bg-background p-2 rounded-lg shadow">
+                <header className="flex items-center justify-between bg-background p-1 rounded-lg shadow">
                   <Button variant="outline" asChild size="sm">
                     <Link href="/app/dashboard">
                       <ArrowLeft className="mr-2 h-4 w-4" />
@@ -357,7 +357,7 @@ export default function POSPage() {
               </div>
               
               <div className="flex-shrink-0 flex items-center gap-2">
-                  <div className="flex items-center gap-1 border border-muted rounded-md p-1">
+                  <div className="flex items-center gap-1 border border-muted rounded-md p-0.5">
                       <Button variant={docType === 'boleta' ? 'default' : 'ghost'} onClick={() => setDocType('boleta')} className="h-7 px-2 text-xs">
                           <Receipt className="mr-1 h-3 w-3"/> Boleta
                       </Button>
@@ -370,7 +370,7 @@ export default function POSPage() {
                           </Link>
                       </Button>
                   </div>
-                  <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-sm h-9 bg-muted/80 flex-1" />
+                  <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-sm h-8 bg-muted/80 flex-1" />
               </div>
               
               <div className="flex-shrink-0 space-y-1">
@@ -390,7 +390,7 @@ export default function POSPage() {
                 </div>
               </div>
               
-               <ScrollArea className="flex-1 border rounded-md max-h-72 min-h-0">
+              <ScrollArea className="flex-1 border rounded-md max-h-72 min-h-0">
                  <Table>
                     <TableHeader>
                       <TableRow>
@@ -432,7 +432,7 @@ export default function POSPage() {
               </ScrollArea>
               
               <div className="border-t mt-auto pt-2 space-y-2 flex-shrink-0">
-                <Label className="font-semibold text-sm">Métodos de Pago</Label>
+                <Label className="font-semibold text-xs">Métodos de Pago</Label>
                 {payments.map((payment, index) => (
                   <div key={payment.id} className="flex gap-2 items-center">
                     <Select value={payment.method} onValueChange={(value) => updatePayment(payment.id, 'method', value)}>
