@@ -255,14 +255,17 @@ export default function POSPage() {
     toast({ title: "Producto Añadido", description: `Se añadió "${newItem.description}".` });
   };
   
-  const handleItemChange = (id: string, value: string) => {
-    const newQuantity = parseInt(value, 10);
+ const handleItemChange = (id: string, value: string) => {
     if (value === '') {
         setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: 0 } : item));
-    } else if (!isNaN(newQuantity) && newQuantity >= 0) {
-        setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: newQuantity } : item));
+    } else {
+        const newQuantity = parseInt(value, 10);
+        if (!isNaN(newQuantity) && newQuantity >= 0) {
+            setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: newQuantity } : item));
+        }
     }
   };
+
 
   const handleItemBlur = (id: string, value: number) => {
     if (value === 0) {
@@ -404,7 +407,7 @@ export default function POSPage() {
 
     const companyData = allBranches.find(b => b.id.toString() === branchId);
     if (!companyData) {
-        toast({ variant: "destructive", title: "Error de Configuración", description: "No se pudieron cargar los datos de la empresa seleccionada." });
+        toast({ variant: "destructive", title: "Error de Configuración", description: "No se pudieron cargar los datos de la empresa." });
         setIsLoading(false);
         return;
     }
@@ -488,7 +491,7 @@ export default function POSPage() {
     }
   };
 
-  const isSaleProcessable = cartItems.length > 0 && paymentStatus?.isComplete && areClientDetailsComplete && !!selectedBranchId;
+  const isSaleProcessable = cartItems.length > 0 && !!paymentStatus?.isComplete && areClientDetailsComplete && !!selectedBranchId;
 
 
     const handleCloseConfirmationModal = () => {
@@ -624,13 +627,13 @@ export default function POSPage() {
           </div>
           
             <div className="flex-1 border rounded-md min-h-0 flex flex-col">
-              <div className="overflow-x-auto flex-shrink-0">
+              <div className="flex-shrink-0">
                   <Table>
                       <TableHeader className="sticky top-0 bg-muted z-10">
                           <TableRow>
                               <TableHead className="p-1 w-[70px]">Cant.</TableHead>
                               <TableHead className="p-1">Producto</TableHead>
-                              <TableHead className="p-1 text-right w-[85px]">Total</TableHead>
+                              <TableHead className="p-1 text-right w-[85px]">Total S/</TableHead>
                               <TableHead className="p-1 text-center w-[40px]">-</TableHead>
                           </TableRow>
                       </TableHeader>
@@ -699,7 +702,7 @@ export default function POSPage() {
           <div className="border-t pt-1 space-y-1 flex-shrink-0">
             <div className="flex justify-between text-xs text-muted-foreground"><span>Subtotal</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
             <div className="flex justify-between text-xs text-muted-foreground"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
-            <div className="flex justify-between font-bold text-2xl lg:text-3xl text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
+            <div className="flex justify-between font-bold text-2xl text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
             {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-1 rounded-md text-lg", paymentStatus.color)}><span className="uppercase">{paymentStatus.label}</span><span className="font-mono">{paymentStatus.text}</span></div>}
              <Button className="w-full h-12 text-base" size="lg" disabled={!isSaleProcessable || isLoading} onClick={handleSubmit}>
                {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : 'Procesar Venta'}
