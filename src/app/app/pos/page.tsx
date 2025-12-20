@@ -397,37 +397,39 @@ export default function POSPage() {
                     </TableRow>
                 </TableHeader>
               </Table>
-              <div className="flex-1 overflow-y-auto">
-                <Table>
-                    <TableBody>
-                        {cartItems.length > 0 ? cartItems.map(item => (
-                            <TableRow key={item.id}>
-                                <TableCell className="p-1 min-w-[150px]">
-                                    <p className="font-semibold text-sm leading-tight">{item.description}</p>
-                                    <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
-                                </TableCell>
-                                <TableCell className="p-1 w-20">
-                                    <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)} className="h-8 w-16 text-center" />
-                                </TableCell>
-                                <TableCell className="p-1 w-24 font-bold text-right">S/ {(item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
-                                <TableCell className="p-1 w-10 text-center">
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}>
-                                        <XCircle className="h-4 w-4"/>
-                                    </Button>
-                                </TableCell>
-                            </TableRow>
-                        )) : (
-                        <TableRow>
-                                <TableCell colSpan={4} className="h-32 text-center text-muted-foreground">
-                                <div className="flex flex-col items-center justify-center gap-2">
-                                        <ShoppingCart className="h-8 w-8" />
-                                        <span>El carrito está vacío</span>
-                                </div>
-                                </TableCell>
-                        </TableRow>
-                        )}
-                    </TableBody>
-                </Table>
+              <div className="flex-1 overflow-x-auto">
+                <div className="flex-1 overflow-y-auto min-h-0">
+                  <Table>
+                      <TableBody>
+                          {cartItems.length > 0 ? cartItems.map(item => (
+                              <TableRow key={item.id}>
+                                  <TableCell className="p-1 min-w-[150px]">
+                                      <p className="font-semibold text-sm leading-tight">{item.description}</p>
+                                      <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
+                                  </TableCell>
+                                  <TableCell className="p-1 w-20">
+                                      <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)} className="h-8 w-16 text-center" />
+                                  </TableCell>
+                                  <TableCell className="p-1 w-24 font-bold text-right">S/ {(item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
+                                  <TableCell className="p-1 w-10 text-center">
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}>
+                                          <XCircle className="h-4 w-4"/>
+                                      </Button>
+                                  </TableCell>
+                              </TableRow>
+                          )) : (
+                          <TableRow>
+                                  <TableCell colSpan={4} className="h-32 text-center text-muted-foreground">
+                                  <div className="flex flex-col items-center justify-center gap-2">
+                                          <ShoppingCart className="h-8 w-8" />
+                                          <span>El carrito está vacío</span>
+                                  </div>
+                                  </TableCell>
+                          </TableRow>
+                          )}
+                      </TableBody>
+                  </Table>
+                </div>
               </div>
           </div>
           
