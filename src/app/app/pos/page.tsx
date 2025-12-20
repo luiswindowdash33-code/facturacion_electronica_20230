@@ -29,6 +29,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
 import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -327,126 +328,140 @@ export default function POSPage() {
   return (
     <>
     <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
-      <div className="lg:col-span-2 flex flex-col p-4 gap-4 h-screen">
-        <Card className="flex-1 flex flex-col min-h-0 shadow-lg">
+       <div className="lg:col-span-2 flex flex-col p-4 gap-4 h-screen">
+          <Card className="flex-1 flex flex-col min-h-0 shadow-lg">
             <CardContent className="p-4 flex-1 flex flex-col gap-4">
-                <div className="flex-shrink-0">
-                    <header className="flex items-center justify-between bg-background p-3 rounded-lg shadow">
-                        <Button variant="outline" asChild>
-                        <Link href="/app/dashboard">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Volver al Panel
-                        </Link>
-                        </Button>
-                        <div className='flex items-center gap-2'>
-                        {userData?.role === 'Administrador' && (
-                            <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
-                                <SelectTrigger className="w-[180px] h-9">
-                                    <SelectValue placeholder="Seleccionar Tienda..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}><Store className="mr-2 h-4 w-4 inline-block"/>{branch.name}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        )}
-                        <h1 className="text-xl font-bold hidden xl:block">Punto de Venta</h1>
-                        </div>
-                    </header>
-                </div>
-                
-                <div className="flex-shrink-0 space-y-3">
-                    <div className="grid grid-cols-3 gap-2">
-                        <Button variant={docType === 'boleta' ? 'default' : 'outline'} onClick={() => setDocType('boleta')} className="h-9">
-                            <Receipt className="mr-2 h-4 w-4"/> Boleta
-                        </Button>
-                         <Button variant={docType === 'factura' ? 'default' : 'outline'} onClick={() => setDocType('factura')} className="h-9">
-                            <FileText className="mr-2 h-4 w-4"/> Factura
-                        </Button>
-                        <Button variant={docType === 'nota_credito' ? 'destructive' : 'outline'} asChild className="h-9">
-                            <Link href="/app/invoices/credit-note">
-                                <FileMinus className="mr-2 h-4 w-4"/> N. Crédito
-                            </Link>
-                        </Button>
-                    </div>
-
-                    <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-base h-9 bg-muted/80" />
-                </div>
-                
-                 <div className="flex-shrink-0 space-y-2">
-                    <div className="flex items-center justify-between">
-                        <Label>Cliente</Label>
-                        {areClientDetailsComplete && !isGenericClient && <span className="text-xs font-semibold text-green-600">Datos del Cliente Cargados</span>}
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <Input id="client-doc" placeholder="DNI/RUC" className="w-32 flex-shrink-0" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient} />
-                        <Input id="client-name" placeholder="Nombre o Razón Social" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-grow" />
-                        <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} disabled={isSearchingClient || isGenericClient}><Search className="h-4 w-4"/></Button>
-                        <Button type="button" variant="secondary" size="icon" onClick={handleOpenClientModal} disabled={isGenericClient}><UserPlus className="h-4 w-4"/></Button>
-                        <div className="flex items-center space-x-2 pl-2">
-                            <Switch id="generic-client-switch" checked={isGenericClient} onCheckedChange={setIsGenericClient} />
-                            <Label htmlFor="generic-client-switch" className="text-sm">Varios</Label>
-                        </div>
-                    </div>
-                </div>
-                
-                <ScrollArea className="flex-1 border rounded-md min-h-0">
-                    <div className="p-2 space-y-2">
-                    {cartItems.map(item => (
-                        <div key={item.id} className="flex items-start justify-between gap-3 p-2 rounded-md hover:bg-muted">
-                           <div className="flex-grow">
-                                <p className="font-semibold text-sm leading-tight">{item.description}</p>
-                                <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
-                            </div>
-                             <div className="flex items-center gap-2">
-                                <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)} className="h-8 w-16 text-center" />
-                                <p className="font-bold w-20 text-right text-sm">S/ {(item.quantity * item.unitPrice * 1.18).toFixed(2)}</p>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}>
-                                    <XCircle className="h-4 w-4"/>
-                                </Button>
-                            </div>
-                        </div>
-                    ))}
-                    {cartItems.length === 0 && (
-                        <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-8 min-h-[150px]">
-                            <ShoppingCart className="h-12 w-12 mb-4" />
-                            <p className="font-semibold">El carrito está vacío</p>
-                            <p className="text-sm">Añada productos desde el catálogo.</p>
-                        </div>
-                    )}
-                    </div>
-                </ScrollArea>
-                
-                <div className="border-t mt-auto pt-4 space-y-3 flex-shrink-0">
-                    <Label className="font-semibold">Métodos de Pago</Label>
-                    {payments.map((payment, index) => (
-                      <div key={payment.id} className="flex gap-2 items-center">
-                        <Select value={payment.method} onValueChange={(value) => updatePayment(payment.id, 'method', value)}>
-                          <SelectTrigger><SelectValue /></SelectTrigger>
-                          <SelectContent>{paymentMethods.map(pm => <SelectItem key={pm.id} value={pm.id}>{pm.label}</SelectItem>)}</SelectContent>
+              
+              <div className="flex-shrink-0">
+                <header className="flex items-center justify-between bg-background p-3 rounded-lg shadow">
+                  <Button variant="outline" asChild>
+                    <Link href="/app/dashboard">
+                      <ArrowLeft className="mr-2 h-4 w-4" />
+                      Volver al Panel
+                    </Link>
+                  </Button>
+                  <div className='flex items-center gap-2'>
+                    {userData?.role === 'Administrador' && (
+                        <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
+                            <SelectTrigger className="w-[180px] h-9">
+                                <SelectValue placeholder="Seleccionar Tienda..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}><Store className="mr-2 h-4 w-4 inline-block"/>{branch.name}</SelectItem>)}
+                            </SelectContent>
                         </Select>
-                        <Input type="number" placeholder="Monto" value={payment.amount} onChange={(e) => updatePayment(payment.id, 'amount', e.target.value)} className="w-full"/>
-                        {payments.length > 1 ? (
-                             <Button variant="ghost" size="icon" onClick={() => removePaymentMethod(payment.id)}><XCircle className="h-4 w-4 text-destructive" /></Button>
-                        ) : (
-                            <Button type="button" variant="outline" size="icon" onClick={addPaymentMethod} className="h-10 px-3 flex-shrink-0">
-                                <Plus className="h-4 w-4" />
-                            </Button>
+                    )}
+                    <h1 className="text-xl font-bold hidden xl:block">Punto de Venta</h1>
+                  </div>
+                </header>
+              </div>
+              
+              <div className="flex-shrink-0 space-y-3">
+                <div className="grid grid-cols-3 gap-2">
+                  <Button variant={docType === 'boleta' ? 'default' : 'outline'} onClick={() => setDocType('boleta')} className="h-9">
+                      <Receipt className="mr-2 h-4 w-4"/> Boleta
+                  </Button>
+                  <Button variant={docType === 'factura' ? 'default' : 'outline'} onClick={() => setDocType('factura')} className="h-9">
+                      <FileText className="mr-2 h-4 w-4"/> Factura
+                  </Button>
+                  <Button variant={docType === 'nota_credito' ? 'destructive' : 'outline'} asChild className="h-9">
+                      <Link href="/app/invoices/credit-note">
+                          <FileMinus className="mr-2 h-4 w-4"/> N. Crédito
+                      </Link>
+                  </Button>
+                </div>
+                <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-base h-9 bg-muted/80" />
+              </div>
+              
+              <div className="flex-shrink-0 space-y-2">
+                <div className="flex items-center justify-between">
+                    <Label>Cliente</Label>
+                    {areClientDetailsComplete && !isGenericClient && <span className="text-xs font-semibold text-green-600">Datos del Cliente Cargados</span>}
+                </div>
+                <div className="flex items-center gap-2">
+                    <Input id="client-doc" placeholder="DNI/RUC" className="w-32 flex-shrink-0" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient} />
+                    <Input id="client-name" placeholder="Nombre o Razón Social" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-grow" />
+                    <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} disabled={isSearchingClient || isGenericClient}><Search className="h-4 w-4"/></Button>
+                    <Button type="button" variant="secondary" size="icon" onClick={handleOpenClientModal} disabled={isGenericClient}><UserPlus className="h-4 w-4"/></Button>
+                    <div className="flex items-center space-x-2 pl-2">
+                        <Switch id="generic-client-switch" checked={isGenericClient} onCheckedChange={setIsGenericClient} />
+                        <Label htmlFor="generic-client-switch" className="text-sm">Varios</Label>
+                    </div>
+                </div>
+              </div>
+              
+              <ScrollArea className="flex-1 border rounded-md min-h-0 max-h-72">
+                 <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Producto</TableHead>
+                        <TableHead className="w-20 text-center">Cant.</TableHead>
+                        <TableHead className="w-28 text-right">Total</TableHead>
+                        <TableHead className="w-10 text-center">-</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {cartItems.length > 0 ? cartItems.map(item => (
+                            <TableRow key={item.id}>
+                                <TableCell className="py-1">
+                                    <p className="font-semibold text-sm leading-tight">{item.description}</p>
+                                    <p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p>
+                                </TableCell>
+                                <TableCell className="py-1">
+                                    <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 1)} className="h-8 w-16 text-center" />
+                                </TableCell>
+                                <TableCell className="py-1 font-bold text-right">S/ {(item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell>
+                                <TableCell className="py-1 text-center">
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}>
+                                        <XCircle className="h-4 w-4"/>
+                                    </Button>
+                                </TableCell>
+                            </TableRow>
+                        )) : (
+                           <TableRow>
+                                <TableCell colSpan={4} className="h-32 text-center text-muted-foreground">
+                                   <div className="flex flex-col items-center justify-center gap-2">
+                                        <ShoppingCart className="h-8 w-8" />
+                                        <span>El carrito está vacío</span>
+                                   </div>
+                                </TableCell>
+                           </TableRow>
                         )}
-                      </div>
-                    ))}
-                </div>
+                    </TableBody>
+                </Table>
+              </ScrollArea>
+              
+              <div className="border-t mt-auto pt-4 space-y-3 flex-shrink-0">
+                <Label className="font-semibold">Métodos de Pago</Label>
+                {payments.map((payment, index) => (
+                  <div key={payment.id} className="flex gap-2 items-center">
+                    <Select value={payment.method} onValueChange={(value) => updatePayment(payment.id, 'method', value)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>{paymentMethods.map(pm => <SelectItem key={pm.id} value={pm.id}>{pm.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                    <Input type="number" placeholder="Monto" value={payment.amount} onChange={(e) => updatePayment(payment.id, 'amount', e.target.value)} className="w-full"/>
+                    {payments.length > 1 ? (
+                         <Button variant="ghost" size="icon" onClick={() => removePaymentMethod(payment.id)}><XCircle className="h-4 w-4 text-destructive" /></Button>
+                    ) : (
+                        <Button type="button" variant="outline" size="icon" onClick={addPaymentMethod} className="h-10 px-3 flex-shrink-0">
+                            <Plus className="h-4 w-4" />
+                        </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
 
-                <div className="border-t pt-4 space-y-1 flex-shrink-0">
-                    <div className="flex justify-between text-sm"><span>Subtotal</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
-                    <div className="flex justify-between text-sm"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
-                    <div className="flex justify-between font-bold text-lg text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
-                    {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-2 rounded-md text-xl", paymentStatus.color)}><span className="uppercase">{paymentStatus.label}:</span><span className="font-mono">{paymentStatus.text}</span></div>}
-                     <Button className="w-full h-12 text-lg" size="lg" disabled={!isSaleProcessable || isLoading} onClick={handleSubmit}>
-                       {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : 'Procesar Venta'}
-                     </Button>
-                </div>
+              <div className="border-t pt-2 space-y-1 flex-shrink-0">
+                <div className="flex justify-between text-sm"><span>Subtotal</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
+                <div className="flex justify-between text-sm"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
+                <div className="flex justify-between font-bold text-lg text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
+                {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-2 rounded-md text-xl", paymentStatus.color)}><span className="uppercase">{paymentStatus.label}:</span><span className="font-mono">{paymentStatus.text}</span></div>}
+                 <Button className="w-full h-12 text-lg" size="lg" disabled={!isSaleProcessable || isLoading} onClick={handleSubmit}>
+                   {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : 'Procesar Venta'}
+                 </Button>
+              </div>
             </CardContent>
-        </Card>
+          </Card>
       </div>
 
       <div className="lg:col-span-3 p-4 flex flex-col h-screen">
