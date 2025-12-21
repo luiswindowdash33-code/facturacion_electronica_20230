@@ -394,10 +394,7 @@ export default function POSPage() {
     
     setIsLoading(true);
     
-    const [sunatConfigResult, latestIdResult] = await Promise.all([
-      getSunatConfig(),
-      getLatestErrorLogId()
-    ]);
+    const sunatConfigResult = await getSunatConfig();
     
     if (sunatConfigResult.error || !sunatConfigResult.data) {
         toast({ variant: "destructive", title: "Error de Configuración", description: `No se encontró la configuración de SUNAT: ${sunatConfigResult.error}` });
@@ -412,8 +409,6 @@ export default function POSPage() {
         setIsLoading(false);
         return;
     }
-
-    const lastErrorId = latestIdResult.data ?? 0;
     
     const fullSerie = `${seriePrefix}${serie}`;
     const documentNumber = `${fullSerie}-${String(correlative).padStart(8, '0')}`;
@@ -486,6 +481,9 @@ export default function POSPage() {
     }
     
     try {
+        const latestIdResult = await getLatestErrorLogId();
+        const lastErrorId = latestIdResult.data ?? 0;
+
         const response = await fetch(API_URL, { 
             method: 'POST', 
             headers: { 'Content-Type': 'application/json' }, 
@@ -839,5 +837,3 @@ export default function POSPage() {
     </>
   );
 }
-
-    
