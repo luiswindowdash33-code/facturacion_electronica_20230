@@ -756,7 +756,7 @@ export default function POSPage() {
                   ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
                         {paginatedProducts.map(product => (
-                             <Card key={product.id} className="overflow-hidden group cursor-pointer hover:border-primary transition-colors flex flex-col">
+                             <Card key={product.id} className="overflow-hidden group cursor-pointer hover:border-primary transition-colors flex flex-col" onClick={() => handleProductSelect(product)}>
                                 <div className="relative w-full aspect-square bg-muted"><Image src={`https://picsum.photos/seed/${product.id}/200`} alt={product.description} layout="fill" objectFit="cover" /></div>
                                 <div className="p-2 flex-grow flex flex-col">
                                     <p className="font-bold text-xs truncate group-hover:text-primary flex-grow">{product.description}</p>
@@ -765,7 +765,6 @@ export default function POSPage() {
                                         <p className="font-extrabold text-sm">S/{product.price.toFixed(2)}</p>
                                     </div>
                                 </div>
-                                <Button size="sm" className="w-full rounded-t-none text-xs" onClick={() => handleProductSelect(product)}>Agregar</Button>
                             </Card>
                         ))}
                     </div>

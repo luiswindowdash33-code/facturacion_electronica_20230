@@ -9,8 +9,8 @@ import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Loader2, PackagePlus, PlusCircle, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import type { Product, ProductPackage } from '@/app/(app)/products/page';
-import { getProductPackages, upsertProductPackage, deleteProductPackage } from '@/app/(app)/products/actions';
+import type { Product, ProductPackage } from '@/app/app/products/page';
+import { getProductPackages, upsertProductPackage, deleteProductPackage } from '@/app/app/products/actions';
 
 interface ProductPackagesModalProps {
   isOpen: boolean;

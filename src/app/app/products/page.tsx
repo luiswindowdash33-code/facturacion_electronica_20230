@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useMemo } from "react";
@@ -15,7 +16,7 @@ import { getProducts } from "./queries";
 import { ProductForm } from "@/components/products/product-form";
 import { StockAdjustmentForm } from "@/components/products/stock-adjustment-form";
 import { StockCorrectionForm } from "@/components/products/stock-correction-form";
-import type { Branch } from "../empresas/page";
+import type { Branch } from "../empresas/sucursales/page";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
