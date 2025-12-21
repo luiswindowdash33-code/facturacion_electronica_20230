@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X } from 'lucide-react';
@@ -836,3 +835,5 @@ export default function POSPage() {
     </>
   );
 }
+
+    
