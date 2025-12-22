@@ -50,6 +50,8 @@ const Toast = React.forwardRef<
     <ToastPrimitives.Root
       ref={ref}
       className={cn(toastVariants({ variant }), className)}
+      // Este onClick evita que el cierre del toast cierre también el modal que está detrás.
+      onClick={(e) => e.stopPropagation()}
       {...props}
     >
       <div className={cn("absolute left-4 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full",
