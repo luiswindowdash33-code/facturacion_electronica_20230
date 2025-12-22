@@ -126,9 +126,9 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     if (isGenericClient) return true;
     
     const hasBaseInfo = !!currentClient.num_doc && !!currentClient.name;
-    const requiresAddress = type === 'factura' || (type === 'boleta' && total > 700);
+    const requiresAddressAndUbigeo = type === 'factura' || (type === 'boleta' && total > 700);
     
-    if (requiresAddress) {
+    if (requiresAddressAndUbigeo) {
         return hasBaseInfo && !!currentClient.address && !!currentClient.ubigeo;
     }
     
@@ -402,8 +402,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         toast({variant: 'destructive', title: 'Error', description: 'El número de documento es requerido.'});
         return;
     }
-    if (!clientData.ubigeo) {
-        toast({variant: 'destructive', title: 'Error', description: 'El ubigeo es requerido. Por favor seleccione departamento, provincia y distrito.'});
+    if (!clientData.ubigeo || clientData.ubigeo.trim() === '') {
+        toast({
+            variant: 'destructive',
+            title: 'Información Incompleta',
+            description: 'El Ubigeo es obligatorio. Por favor, seleccione departamento, provincia y distrito.'
+        });
         return;
     }
 
@@ -473,10 +477,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     if (!correlative || !serie || !seriePrefix || !branchId) {
         toast({ variant: "destructive", title: "Error", description: "El correlativo o la tienda no se han cargado. Por favor, seleccione una tienda o recargue la página." });
         return;
-    }
-    if (isGenericClient && total > 700) {
-      toast({ variant: "destructive", title: "Validación SUNAT", description: "No se puede emitir a 'Cliente Varios' por un monto mayor a S/ 700.00. Debe identificar al cliente." });
-      return;
     }
     if (!isGenericClient && !areClientDetailsComplete) {
        toast({ variant: "destructive", title: "Datos Incompletos", description: "Faltan datos del cliente (Dirección/Ubigeo). Por favor, complételos antes de emitir." });
@@ -695,7 +695,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     );
 };
 
-  const isEmissionButtonDisabled = isLoading || processingStatus !== 'idle' || items.length === 0 || !paymentStatus?.isComplete || (!isGenericClient && !areClientDetailsComplete);
+  const isEmissionButtonDisabled = isLoading || processingStatus !== 'idle' || items.length === 0 || !paymentStatus?.isComplete || !areClientDetailsComplete;
 
   return (
     <>
@@ -883,7 +883,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         </div>
       </form>
       <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}>
-        <DialogContent className="sm:max-w-[650px]">
+        <DialogContent className="sm:max-w-[650px]" onInteractOutside={(e) => e.preventDefault()}>
           <DialogHeader><DialogTitle>Crear/Editar Cliente</DialogTitle></DialogHeader>
           <ClientForm 
             client={clientForModal} 

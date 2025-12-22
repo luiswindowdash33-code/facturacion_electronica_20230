@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X } from 'lucide-react';
@@ -83,13 +81,22 @@ export default function POSPage() {
   const [allBranches, setAllBranches] = useState<any[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
   
+  const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = useMemo(() => {
+      const gravadas = cartItems.filter(item => item.igv_type.startsWith('Gravado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
+      const exoneradas = cartItems.filter(item => item.igv_type.startsWith('Exonerado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
+      const inafectas = cartItems.filter(item => item.igv_type.startsWith('Inafecto')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
+      const igv = gravadas * 0.18;
+      const currentTotal = gravadas * 1.18 + exoneradas + inafectas;
+      return { mtoOperGravadas: gravadas, mtoOperExoneradas: exoneradas, mtoOperInafectas: inafectas, mtoIGV: igv, total: currentTotal, totalInWords: numberToWords(currentTotal) };
+  }, [cartItems]);
+  
   const areClientDetailsComplete = useMemo(() => {
     if (isGenericClient) return true;
     
     const hasBaseInfo = !!currentClient.num_doc && !!currentClient.name;
-    const requiresAddress = docType === 'factura' || (docType === 'boleta' && total > 700);
+    const requiresAddressAndUbigeo = docType === 'factura' || (docType === 'boleta' && total > 700);
     
-    if (requiresAddress) {
+    if (requiresAddressAndUbigeo) {
         return hasBaseInfo && !!currentClient.address && !!currentClient.ubigeo;
     }
     
@@ -221,14 +228,6 @@ export default function POSPage() {
   const removePaymentMethod = (id: number) => setPayments(payments.filter(p => p.id !== id));
   const updatePayment = (id: number, field: 'method' | 'amount', value: string) => setPayments(payments.map(p => p.id === id ? { ...p, [field]: value } : p));
 
-  const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = useMemo(() => {
-      const gravadas = cartItems.filter(item => item.igv_type.startsWith('Gravado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
-      const exoneradas = cartItems.filter(item => item.igv_type.startsWith('Exonerado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
-      const inafectas = cartItems.filter(item => item.igv_type.startsWith('Inafecto')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
-      const igv = gravadas * 0.18;
-      const currentTotal = gravadas * 1.18 + exoneradas + inafectas;
-      return { mtoOperGravadas: gravadas, mtoOperExoneradas: exoneradas, mtoOperInafectas: inafectas, mtoIGV: igv, total: currentTotal, totalInWords: numberToWords(currentTotal) };
-  }, [cartItems]);
 
   const totalPaid = useMemo(() => payments.reduce((acc, payment) => acc + (parseFloat(payment.amount || '0') || 0), 0), [payments]);
 
@@ -326,7 +325,7 @@ export default function POSPage() {
   
   const handleSaveClient = async (clientData: Partial<Client>) => {
     if (!clientData.num_doc) { toast({variant: 'destructive', title: 'Error', description: 'El número de documento es requerido.'}); return; }
-    if (!clientData.ubigeo) {
+    if (!clientData.ubigeo || clientData.ubigeo.trim() === '') {
         toast({variant: 'destructive', title: 'Error', description: 'El ubigeo es requerido. Por favor seleccione departamento, provincia y distrito.'});
         return;
     }
@@ -408,7 +407,7 @@ export default function POSPage() {
    const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const branchId = selectedBranchId;
-    if (!correlative || !serie || !seriePrefix || !branchId || (isGenericClient && total > 700) || (!isGenericClient && !areClientDetailsComplete)) {
+    if (!correlative || !serie || !seriePrefix || !branchId || !areClientDetailsComplete) {
         toast({ variant: "destructive", title: "Datos incompletos", description: "Revise los datos del comprobante, tienda, cliente y montos. Si es factura, el cliente debe tener dirección y ubigeo." });
         return;
     }
@@ -815,7 +814,7 @@ export default function POSPage() {
       </div>
     </div>
     <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}>
-        <DialogContent className="sm:max-w-[650px]">
+        <DialogContent className="sm:max-w-[650px]" onInteractOutside={(e) => e.preventDefault()}>
           <DialogHeader><DialogTitle>Añadir/Editar Cliente</DialogTitle><DialogDescription>Rellene los datos para registrar un nuevo cliente en el sistema.</DialogDescription></DialogHeader>
           <ClientForm onSave={handleSaveClient} onCancel={() => setIsClientModalOpen(false)} client={clientForModal} />
         </DialogContent>
