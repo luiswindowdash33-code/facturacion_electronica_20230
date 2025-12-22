@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -239,22 +238,13 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         };
         
         setParsedData(data);
-        
-        setTimeout(() => {
-            if (qrCanvasRef.current && data.qrData) {
-                QRCode.toCanvas(qrCanvasRef.current, data.qrData, { width: 120, margin: 1, errorCorrectionLevel: 'H' }, (error) => {
-                    if (error) console.error("Error al generar QR:", error);
-                });
-            }
-        }, 0);
-
 
       } catch (error: any) {
         console.error("Failed to parse XML:", error);
         toast({
           variant: 'destructive',
           title: 'Error de Ticket',
-          description: `No se pudo procesar la información del comprobante: ${error.message}`,
+          description: `No se pudo procesar la información del comprobante: ${'' + error.message}`,
         });
         setParsedData(null);
       } finally {
@@ -266,6 +256,15 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
       parseXml();
     }
   }, [isOpen, xmlBase64, toast]);
+
+  useEffect(() => {
+    // This useEffect runs only on the client, after the component has mounted and the data has been parsed.
+    if (parsedData && qrCanvasRef.current) {
+      QRCode.toCanvas(qrCanvasRef.current, parsedData.qrData, { width: 120, margin: 1, errorCorrectionLevel: 'H' }, (error) => {
+        if (error) console.error("Error al generar QR:", error);
+      });
+    }
+  }, [parsedData]);
 
 
     const handlePrint = () => {
