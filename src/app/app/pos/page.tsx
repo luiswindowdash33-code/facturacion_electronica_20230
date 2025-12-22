@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X } from 'lucide-react';
@@ -85,7 +86,10 @@ export default function POSPage() {
   const areClientDetailsComplete = useMemo(() => {
     if (isGenericClient) return true;
     if (docType === 'factura') {
-      return !!currentClient.num_doc && !!currentClient.name && !!currentClient.address && !!currentClient.ubigeo;
+      return !!currentClient.num_doc && currentClient.num_doc.length === 11 &&
+             !!currentClient.name &&
+             !!currentClient.address &&
+             !!currentClient.ubigeo;
     }
     return !!currentClient.name;
   }, [currentClient, isGenericClient, docType]);
@@ -287,18 +291,26 @@ export default function POSPage() {
     }
     setIsSearchingClient(true);
     try {
-      const { data, source } = await findClientByDoc(num_doc);
-      if (source === 'local' && data) {
-        setClientForModal(data);
-      } else {
-        const apiResult = await queryRucDni(num_doc);
-        const clientDataForModal: Partial<Client> = { num_doc };
-        if (apiResult.data) {
-          Object.assign(clientDataForModal, apiResult.data);
-        }
+      const apiResult = await queryRucDni(num_doc);
+      if (apiResult.data) {
         const nextCodeResult = await getNextClientCode();
-        clientDataForModal.code = nextCodeResult.data || '';
+        const clientDataForModal: Partial<Client> = {
+          code: nextCodeResult.data || '',
+          num_doc: apiResult.data.num_doc,
+          name: apiResult.data.name,
+          address: apiResult.data.address,
+          ubigeo: apiResult.data.ubigeo,
+        };
         setClientForModal(clientDataForModal);
+      } else {
+        const localResult = await findClientByDoc(num_doc);
+        if (localResult.data) {
+          setClientForModal(localResult.data);
+        } else {
+          const nextCodeResult = await getNextClientCode();
+          setClientForModal({ num_doc, code: nextCodeResult.data || '' });
+          toast({ variant: 'default', title: 'Cliente no encontrado', description: 'Por favor, registre los datos del nuevo cliente.' });
+        }
       }
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });
@@ -391,7 +403,7 @@ export default function POSPage() {
     event.preventDefault();
     const branchId = selectedBranchId;
     if (!correlative || !serie || !seriePrefix || !branchId || (isGenericClient && total > 700) || (!isGenericClient && !areClientDetailsComplete)) {
-        toast({ variant: "destructive", title: "Datos incompletos", description: "Revise los datos del comprobante, tienda, cliente y montos." });
+        toast({ variant: "destructive", title: "Datos incompletos", description: "Revise los datos del comprobante, tienda, cliente y montos. Si es factura, el cliente debe tener dirección y ubigeo." });
         return;
     }
     
@@ -638,7 +650,8 @@ export default function POSPage() {
           <div className="flex-shrink-0 space-y-1">
             <div className="flex items-center justify-between">
                 <Label className="text-xs">Cliente</Label>
-                {areClientDetailsComplete && !isGenericClient && <span className="text-xs font-semibold text-green-600">Datos del Cliente Cargados</span>}
+                {!isGenericClient && !areClientDetailsComplete && !!currentClient.num_doc && <span className="text-xs font-semibold text-red-600">Datos Incompletos</span>}
+                {!isGenericClient && areClientDetailsComplete && <span className="text-xs font-semibold text-green-600">Datos Completos</span>}
             </div>
              <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                 <Input id="client-doc" placeholder="DNI/RUC" className="w-28 flex-shrink-0 h-9" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient} />
@@ -731,7 +744,7 @@ export default function POSPage() {
             <div className="flex justify-between text-xs text-muted-foreground"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
             <div className="flex justify-between font-bold text-2xl text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
             {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-1 rounded-md text-lg", paymentStatus.color)}><span className="capitalize">{paymentStatus.label.toLowerCase()}</span><span className="font-mono">{paymentStatus.text}</span></div>}
-             <Button className="w-full h-12 text-base" size="lg" disabled={!isSaleProcessable || isLoading} onClick={handleSubmit}>
+             <Button className="w-full h-12 text-base" size="lg" disabled={isSaleProcessable} onClick={handleSubmit}>
                {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : 'Procesar Venta'}
              </Button>
           </div>

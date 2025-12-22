@@ -126,8 +126,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const areClientDetailsComplete = useMemo(() => {
     if (isGenericClient) return true;
-    return !!currentClient.num_doc && !!currentClient.name && !!currentClient.address && !!currentClient.ubigeo;
-  }, [currentClient, isGenericClient]);
+    if (type === 'factura') {
+      return !!currentClient.num_doc && currentClient.num_doc.length === 11 &&
+             !!currentClient.name &&
+             !!currentClient.address &&
+             !!currentClient.ubigeo;
+    }
+    // Para boletas, los datos no son estrictamente obligatorios a menos que el monto sea > 700, pero la UI puede pedirlo.
+    // La validación del botón lo reforzará. Por ahora, verificamos si tiene nombre.
+    return !!currentClient.name;
+  }, [currentClient, isGenericClient, type]);
 
   const fetchCorrelative = useCallback(async (user: any, branchId: string) => {
     setIsLoadingCorrelative(true);
@@ -359,25 +367,28 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     setIsSearchingClient(true);
     try {
-        const { data, source } = await findClientByDoc(num_doc);
-        
-        if (source === 'local' && data) {
-            setClientForModal(data);
+        // 1. Prioritize API search
+        const apiResult = await queryRucDni(num_doc);
+        if(apiResult.data) {
+             const nextCodeResult = await getNextClientCode();
+             const clientDataForModal: Partial<Client> = {
+                code: nextCodeResult.data || '',
+                num_doc: apiResult.data.num_doc,
+                name: apiResult.data.name,
+                address: apiResult.data.address,
+                ubigeo: apiResult.data.ubigeo,
+            };
+            setClientForModal(clientDataForModal);
         } else {
-            const apiResult = await queryRucDni(num_doc);
-            if (apiResult.data) {
-                const nextCodeResult = await getNextClientCode();
-                const clientDataForModal: Partial<Client> = {
-                    code: nextCodeResult.data || '',
-                    num_doc: apiResult.data.num_doc,
-                    name: apiResult.data.name,
-                    address: apiResult.data.address,
-                    ubigeo: apiResult.data.ubigeo,
-                };
-                setClientForModal(clientDataForModal);
+            // 2. Fallback to local search if API fails or not found
+            const localResult = await findClientByDoc(num_doc);
+            if (localResult.data && localResult.source === 'local') {
+                setClientForModal(localResult.data);
             } else {
+                // 3. If not found anywhere, open form for new client
                 const nextCodeResult = await getNextClientCode();
                 setClientForModal({ num_doc, code: nextCodeResult.data || '' });
+                toast({ variant: "default", title: 'Cliente no Encontrado', description: 'Por favor, registre los datos del nuevo cliente.' });
             }
         }
     } catch (e: any) {
@@ -471,7 +482,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       return;
     }
     if (!isGenericClient && !areClientDetailsComplete) {
-       toast({ variant: "destructive", title: "Datos Incompletos", description: "Faltan datos del cliente. Por favor, complételos antes de emitir." });
+       toast({ variant: "destructive", title: "Datos Incompletos", description: "Faltan datos del cliente (Dirección/Ubigeo). Por favor, complételos antes de emitir." });
        return;
     }
 
@@ -687,6 +698,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     );
 };
 
+  const isEmissionButtonDisabled = isLoading || processingStatus !== 'idle' || items.length === 0 || !paymentStatus?.isComplete || (!isGenericClient && !areClientDetailsComplete);
+
   return (
     <>
       <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
@@ -751,7 +764,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                     </Button>
                 </div>
 
-                {!isGenericClient && (
+                {!isGenericClient && !!currentClient.num_doc && (
                   <div className="w-full">
                      <div className={cn("p-3 rounded-md border text-sm", areClientDetailsComplete ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800')}>
                         <div className="flex items-center gap-2 font-bold">
@@ -866,7 +879,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 </CardContent>
             </Card>
           <div className="space-y-2">
-            <Button type="submit" className="w-full" size="lg" disabled={isLoading || processingStatus !== 'idle' || items.length === 0 || !paymentStatus?.isComplete}>
+            <Button type="submit" className="w-full" size="lg" disabled={isEmissionButtonDisabled}>
               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Procesando...</> : `Emitir ${type === 'factura' ? 'Factura' : 'Boleta'}`}
             </Button>
           </div>
