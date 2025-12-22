@@ -158,8 +158,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const issueDate = getTagValue(docNode, 'cbc:IssueDate');
         const issueTime = getTagValue(docNode, 'cbc:IssueTime');
         
-        const signatureNode = docNode.querySelector('ext\\:ExtensionContent > ds\\:Signature, ExtensionContent > Signature');
-        const digestValue = signatureNode ? getTagValue(signatureNode.querySelector('ds\\:Reference > ds\\:DigestValue, Reference > DigestValue'), 'ds:DigestValue') : '';
+        const digestValue = getTagValue(xmlDoc, 'DigestValue');
         
         const totalTaxNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
         const totalIgv = parseFloat(totalTaxNode ? getTagValue(totalTaxNode, 'cbc:TaxAmount') : '0');
