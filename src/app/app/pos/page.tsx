@@ -19,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { InvoiceItem } from '@/components/invoices/invoice-items-table';
 import { getProducts } from '@/app/app/products/queries';
 import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/app/invoices/actions';
-import { createClient as createClientAction, findClientByDoc, queryRucDni, updateClient } from '@/app/app/clients/actions';
+import { createClient as createClientAction, findClientByDoc, queryRucDni, updateClient, getNextClientCode } from '@/app/app/clients/actions';
 import { getSunatConfig } from '@/app/app/empresas/configuracion-sunat/actions';
 import { supabaseClient } from '@/lib/supabaseClient';
 import type { Product, ProductPackage } from '@/app/app/products/page';
@@ -277,35 +277,37 @@ export default function POSPage() {
 
   const handleItemDelete = (id: string) => setCartItems(prev => prev.filter(item => item.id !== id));
   
-   const handleSearchClient = async () => {
-    if (!currentClient.num_doc || isGenericClient) return;
-    setIsSearchingClient(true);
-    setCurrentClient(prev => ({ ...prev, name: '', address: '', ubigeo: '' }));
-
-    try {
-        const { data: localData, source } = await findClientByDoc(currentClient.num_doc);
-        if (source === 'local' && localData) {
-            setCurrentClient(localData);
-            toast({ title: "Cliente encontrado", description: "Datos cargados desde la base de datos local." });
-        } else {
-            const { data: apiData, error: apiError } = await queryRucDni(currentClient.num_doc);
-            if (apiError) {
-                toast({ variant: 'destructive', title: "Error de búsqueda", description: apiError });
-            } else if (apiData) {
-                setCurrentClient(prev => ({...prev, ...apiData}));
-                toast({ title: "Cliente encontrado", description: "Datos obtenidos de la API externa." });
-            }
-        }
-    } catch (e: any) {
-        toast({ variant: 'destructive', title: "Error", description: e.message });
-    } finally {
-        setIsSearchingClient(false);
+   const handleOpenClientModal = async () => {
+    if (processingStatus !== 'idle') handleFullReset();
+    const { num_doc } = currentClient;
+    if (!num_doc || isGenericClient) {
+      setClientForModal(null);
+      setIsClientModalOpen(true);
+      return;
     }
-  };
-  
-  const handleOpenClientModal = async () => {
-    setClientForModal({ num_doc: currentClient.num_doc });
-    setIsClientModalOpen(true);
+    setIsSearchingClient(true);
+    try {
+      const { data, source } = await findClientByDoc(num_doc);
+      if (source === 'local' && data) {
+        setClientForModal(data);
+      } else {
+        const apiResult = await queryRucDni(num_doc);
+        const clientDataForModal: Partial<Client> = { num_doc };
+        if (apiResult.data) {
+          Object.assign(clientDataForModal, apiResult.data);
+        }
+        const nextCodeResult = await getNextClientCode();
+        clientDataForModal.code = nextCodeResult.data || '';
+        setClientForModal(clientDataForModal);
+      }
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Error', description: e.message });
+      const nextCodeResult = await getNextClientCode();
+      setClientForModal({ num_doc, code: nextCodeResult.data || '' });
+    } finally {
+      setIsSearchingClient(false);
+      setIsClientModalOpen(true);
+    }
   };
   
   const handleSaveClient = async (clientData: Partial<Client>) => {
@@ -641,8 +643,9 @@ export default function POSPage() {
              <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                 <Input id="client-doc" placeholder="DNI/RUC" className="w-28 flex-shrink-0 h-9" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient} />
                 <Input id="client-name" placeholder="Nombre o Razón Social" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-grow h-9" />
-                <Button type="button" variant="outline" size="icon" onClick={handleSearchClient} disabled={isSearchingClient || isGenericClient} className="h-9 w-9 flex-shrink-0"><Search className="h-4 w-4"/></Button>
-                <Button type="button" variant="secondary" size="icon" onClick={handleOpenClientModal} disabled={isGenericClient} className="h-9 w-9 flex-shrink-0"><UserPlus className="h-4 w-4"/></Button>
+                 <Button type="button" variant="outline" size="icon" onClick={handleOpenClientModal} disabled={isSearchingClient || isGenericClient} className="h-9 w-9 flex-shrink-0">
+                  {isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                </Button>
                 <div className="flex items-center space-x-1 pl-1">
                     <Switch id="generic-client-switch" checked={isGenericClient} onCheckedChange={setIsGenericClient} />
                     <Label htmlFor="generic-client-switch" className="text-xs">Varios</Label>
@@ -672,7 +675,7 @@ export default function POSPage() {
                                       <Input 
                                         type="number" 
                                         value={item.quantity === 0 ? '' : item.quantity} 
-                                        onChange={(e) => handleItemChange(item.id, e.target.value)} 
+                                        onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 0)} 
                                         onBlur={() => handleItemBlur(item.id, item.quantity)}
                                         className="h-8 w-16 text-center" 
                                       />
@@ -843,5 +846,3 @@ export default function POSPage() {
     </>
   );
 }
-
-    
