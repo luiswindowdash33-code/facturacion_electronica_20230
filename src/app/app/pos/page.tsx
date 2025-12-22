@@ -256,13 +256,15 @@ export default function POSPage() {
   };
   
  const handleItemChange = (id: string, value: string) => {
-    const newQuantity = parseInt(value, 10);
     if (value === '') {
         setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: 0 } : item));
-    } else if (!isNaN(newQuantity) && newQuantity >= 0) {
-        setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: newQuantity } : item));
+    } else {
+        const newQuantity = parseInt(value, 10);
+        if (!isNaN(newQuantity) && newQuantity >= 0) {
+            setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: newQuantity } : item));
+        }
     }
-  };
+};
 
 
   const handleItemBlur = (id: string, value: number) => {
@@ -410,19 +412,22 @@ export default function POSPage() {
     const fullSerie = `${seriePrefix}${serie}`;
     const documentNumber = `${fullSerie}-${String(correlative).padStart(8, '0')}`;
     
-    const finalPayments = payments.map(p => {
-      let amountToRegister = parseFloat(p.amount || '0');
-      if (paymentStatus?.label === 'VUELTO' && p.method === 'Efectivo') {
-          amountToRegister -= paymentStatus.amount;
-      }
-      return {
-        monto: Math.max(0, amountToRegister),
-        metodo_pago: p.method
-      };
-    }).filter(p => p.monto > 0);
+    const finalPayments = [];
+    let remainingTotal = total;
 
-    if (payments.length === 1 && totalPaid > total) {
-        finalPayments[0].monto = total;
+    for (const payment of payments) {
+        if (remainingTotal <= 0) break;
+
+        const paymentAmount = parseFloat(payment.amount || '0');
+        if (isNaN(paymentAmount) || paymentAmount <= 0) continue;
+
+        const amountToRegister = Math.min(paymentAmount, remainingTotal);
+        
+        finalPayments.push({
+            monto: amountToRegister,
+            metodo_pago: payment.method
+        });
+        remainingTotal -= amountToRegister;
     }
 
 
