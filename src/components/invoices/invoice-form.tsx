@@ -354,45 +354,44 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   
   const handleOpenClientModal = async () => {
     if (processingStatus !== 'idle') handleFullReset();
-
     const { num_doc } = currentClient;
-
     if (!num_doc || isGenericClient) {
-        setClientForModal(null);
-        setIsClientModalOpen(true);
-        return;
+      const nextCodeResult = await getNextClientCode();
+      setClientForModal({ code: nextCodeResult.data || '' });
+      setIsClientModalOpen(true);
+      return;
     }
 
     setIsSearchingClient(true);
     try {
+      const localResult = await findClientByDoc(num_doc);
+      if (localResult.data) {
+        setClientForModal(localResult.data);
+      } else {
         const apiResult = await queryRucDni(num_doc);
-        if(apiResult.data) {
-             const nextCodeResult = await getNextClientCode();
-             const clientDataForModal: Partial<Client> = {
-                code: nextCodeResult.data || '',
-                num_doc: apiResult.data.num_doc,
-                name: apiResult.data.name,
-                address: apiResult.data.address,
-                ubigeo: apiResult.data.ubigeo,
-            };
-            setClientForModal(clientDataForModal);
+        if (apiResult.data) {
+          const nextCodeResult = await getNextClientCode();
+          const clientDataForModal: Partial<Client> = {
+            code: nextCodeResult.data || '',
+            num_doc: apiResult.data.num_doc,
+            name: apiResult.data.name,
+            address: apiResult.data.address,
+            ubigeo: apiResult.data.ubigeo,
+          };
+          setClientForModal(clientDataForModal);
         } else {
-            const localResult = await findClientByDoc(num_doc);
-            if (localResult.data) {
-                setClientForModal(localResult.data);
-            } else {
-                const nextCodeResult = await getNextClientCode();
-                setClientForModal({ num_doc, code: nextCodeResult.data || '' });
-                toast({ variant: "default", title: 'Cliente no Encontrado', description: 'Por favor, registre los datos del nuevo cliente.' });
-            }
+          const nextCodeResult = await getNextClientCode();
+          setClientForModal({ num_doc, code: nextCodeResult.data || '' });
+          toast({ variant: 'default', title: 'Cliente no encontrado', description: 'Por favor, registre los datos del nuevo cliente.' });
         }
+      }
     } catch (e: any) {
-        toast({ variant: 'destructive', title: 'Error', description: e.message });
-        const nextCodeResult = await getNextClientCode();
-        setClientForModal({ num_doc, code: nextCodeResult.data || '' });
+      toast({ variant: 'destructive', title: 'Error', description: e.message });
+      const nextCodeResult = await getNextClientCode();
+      setClientForModal({ num_doc, code: nextCodeResult.data || '' });
     } finally {
-        setIsSearchingClient(false);
-        setIsClientModalOpen(true);
+      setIsSearchingClient(false);
+      setIsClientModalOpen(true);
     }
   };
   
