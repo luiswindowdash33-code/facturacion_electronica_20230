@@ -321,7 +321,7 @@ export default function ClientsPage() {
       </div>
 
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="sm:max-w-[650px]">
+        <DialogContent className="sm:max-w-[650px]" onInteractOutside={(e) => e.preventDefault()}>
           <DialogHeader>
             <DialogTitle>{isCreating ? 'Nuevo Cliente' : 'Editar Cliente'}</DialogTitle>
             <DialogDescription>

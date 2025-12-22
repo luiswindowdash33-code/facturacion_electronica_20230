@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DialogFooter } from "../ui/dialog";
+import { Dialog, DialogContent, DialogFooter } from "../ui/dialog";
 import type { Client } from '@/app/app/clients/page';
 import { getNextClientCode, findClientByDoc, queryRucDni } from '@/app/app/clients/actions';
 import { useToast } from '@/hooks/use-toast';
