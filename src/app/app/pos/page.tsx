@@ -85,14 +85,16 @@ export default function POSPage() {
   
   const areClientDetailsComplete = useMemo(() => {
     if (isGenericClient) return true;
-    if (docType === 'factura') {
-      return !!currentClient.num_doc && currentClient.num_doc.length === 11 &&
-             !!currentClient.name &&
-             !!currentClient.address &&
-             !!currentClient.ubigeo;
+    
+    const hasBaseInfo = !!currentClient.num_doc && !!currentClient.name;
+    const requiresAddress = docType === 'factura' || (docType === 'boleta' && total > 700);
+    
+    if (requiresAddress) {
+        return hasBaseInfo && !!currentClient.address && !!currentClient.ubigeo;
     }
-    return !!currentClient.name;
-  }, [currentClient, isGenericClient, docType]);
+    
+    return hasBaseInfo;
+  }, [currentClient, isGenericClient, docType, total]);
 
 
   const tipoDocCod = docType === 'factura' ? '01' : '03';
@@ -324,6 +326,10 @@ export default function POSPage() {
   
   const handleSaveClient = async (clientData: Partial<Client>) => {
     if (!clientData.num_doc) { toast({variant: 'destructive', title: 'Error', description: 'El número de documento es requerido.'}); return; }
+    if (!clientData.ubigeo) {
+        toast({variant: 'destructive', title: 'Error', description: 'El ubigeo es requerido. Por favor seleccione departamento, provincia y distrito.'});
+        return;
+    }
     const existing = await findClientByDoc(clientData.num_doc);
     const result = existing.data?.id ? await updateClient(existing.data.id, clientData) : await createClientAction(clientData);
 
@@ -744,7 +750,7 @@ export default function POSPage() {
             <div className="flex justify-between text-xs text-muted-foreground"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
             <div className="flex justify-between font-bold text-2xl text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
             {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-1 rounded-md text-lg", paymentStatus.color)}><span className="capitalize">{paymentStatus.label.toLowerCase()}</span><span className="font-mono">{paymentStatus.text}</span></div>}
-             <Button className="w-full h-12 text-base" size="lg" disabled={isSaleProcessable} onClick={handleSubmit}>
+             <Button className="w-full h-12 text-base" size="lg" disabled={!isSaleProcessable} onClick={handleSubmit}>
                {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : 'Procesar Venta'}
              </Button>
           </div>

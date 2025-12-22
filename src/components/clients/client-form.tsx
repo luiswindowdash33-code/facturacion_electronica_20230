@@ -97,30 +97,38 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         if (!formData.num_doc) return;
         setIsSearching(true);
         try {
-            // 1. Buscar en la base de datos local primero
-            const localResult = await findClientByDoc(formData.num_doc);
-
-            if (localResult.data && localResult.source === 'local') {
+            const apiResult = await queryRucDni(formData.num_doc);
+            if (apiResult.data) {
                 setFormData(prev => ({
                     ...prev,
-                    name: localResult.data.name || '',
-                    address: localResult.data.address || '',
-                    ubigeo: localResult.data.ubigeo || '',
+                    name: apiResult.data.name || '',
+                    address: apiResult.data.address || '',
+                    ubigeo: apiResult.data.ubigeo || '',
                 }));
-                toast({ title: 'Cliente Encontrado', description: 'Se cargaron los datos desde la base de datos local.' });
+                toast({ title: 'Cliente Encontrado', description: 'Datos obtenidos desde el servicio externo.' });
+                 if (apiResult.data.ubigeo) {
+                    const match = ubigeoData.find(item => item.ubigeo === apiResult.data.ubigeo);
+                    if (match) {
+                        const uniqueProvinces = [...new Set(ubigeoData.filter(item => item.departamento === match.departamento).map(item => item.provincia))];
+                        const uniqueDistricts = [...new Set(ubigeoData.filter(item => item.departamento === match.departamento && item.provincia === match.provincia).map(item => item.distrito))];
+                        setProvinces(uniqueProvinces);
+                        setDistricts(uniqueDistricts);
+                        setSelectedLocation({ department: match.departamento, province: match.provincia, district: match.distrito });
+                    }
+                }
+
             } else {
-                // 2. Si no se encuentra, consultar la API externa
-                const apiResult = await queryRucDni(formData.num_doc);
-                if (apiResult.data) {
+                const localResult = await findClientByDoc(formData.num_doc);
+                if (localResult.data) {
                     setFormData(prev => ({
                         ...prev,
-                        name: apiResult.data.name || '',
-                        address: apiResult.data.address || '',
-                        ubigeo: apiResult.data.ubigeo || '',
+                        name: localResult.data.name || '',
+                        address: localResult.data.address || '',
+                        ubigeo: localResult.data.ubigeo || '',
                     }));
-                    toast({ title: 'Cliente Encontrado', description: 'Datos obtenidos desde el servicio externo.' });
+                    toast({ title: 'Cliente Encontrado', description: 'Se cargaron los datos desde la base de datos local.' });
                 } else {
-                    toast({ variant: 'destructive', title: 'No Encontrado', description: apiResult.error || 'No se encontró el cliente en la base de datos ni en el servicio externo.' });
+                    toast({ variant: 'destructive', title: 'No Encontrado', description: apiResult.error || 'No se encontró el cliente.' });
                 }
             }
         } catch (e: any) {
@@ -168,6 +176,16 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        
+        if (!formData.ubigeo || formData.ubigeo.trim() === '') {
+            toast({
+                variant: 'destructive',
+                title: 'Información Incompleta',
+                description: 'El Ubigeo es obligatorio. Por favor, seleccione departamento, provincia y distrito.'
+            });
+            return;
+        }
+
         setIsLoading(true);
         await onSave(formData);
         setIsLoading(false);
@@ -234,7 +252,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 
                 <div className="space-y-2">
                     <Label htmlFor="ubigeo">Ubigeo</Label>
-                    <Input id="ubigeo" value={formData.ubigeo} onChange={handleChange} />
+                    <Input id="ubigeo" value={formData.ubigeo} readOnly className="bg-muted/50" />
                 </div>
                 
                 <div className="space-y-2">

@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import * as React from 'react';
@@ -126,16 +124,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const areClientDetailsComplete = useMemo(() => {
     if (isGenericClient) return true;
-    if (type === 'factura') {
-      return !!currentClient.num_doc && currentClient.num_doc.length === 11 &&
-             !!currentClient.name &&
-             !!currentClient.address &&
-             !!currentClient.ubigeo;
+    
+    const hasBaseInfo = !!currentClient.num_doc && !!currentClient.name;
+    const requiresAddress = type === 'factura' || (type === 'boleta' && total > 700);
+    
+    if (requiresAddress) {
+        return hasBaseInfo && !!currentClient.address && !!currentClient.ubigeo;
     }
-    // Para boletas, los datos no son estrictamente obligatorios a menos que el monto sea > 700, pero la UI puede pedirlo.
-    // La validación del botón lo reforzará. Por ahora, verificamos si tiene nombre.
-    return !!currentClient.name;
-  }, [currentClient, isGenericClient, type]);
+    
+    return hasBaseInfo;
+  }, [currentClient, isGenericClient, type, total]);
 
   const fetchCorrelative = useCallback(async (user: any, branchId: string) => {
     setIsLoadingCorrelative(true);
@@ -367,7 +365,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     setIsSearchingClient(true);
     try {
-        // 1. Prioritize API search
         const apiResult = await queryRucDni(num_doc);
         if(apiResult.data) {
              const nextCodeResult = await getNextClientCode();
@@ -380,12 +377,10 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             };
             setClientForModal(clientDataForModal);
         } else {
-            // 2. Fallback to local search if API fails or not found
             const localResult = await findClientByDoc(num_doc);
-            if (localResult.data && localResult.source === 'local') {
+            if (localResult.data) {
                 setClientForModal(localResult.data);
             } else {
-                // 3. If not found anywhere, open form for new client
                 const nextCodeResult = await getNextClientCode();
                 setClientForModal({ num_doc, code: nextCodeResult.data || '' });
                 toast({ variant: "default", title: 'Cliente no Encontrado', description: 'Por favor, registre los datos del nuevo cliente.' });
@@ -407,12 +402,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         toast({variant: 'destructive', title: 'Error', description: 'El número de documento es requerido.'});
         return;
     }
+    if (!clientData.ubigeo) {
+        toast({variant: 'destructive', title: 'Error', description: 'El ubigeo es requerido. Por favor seleccione departamento, provincia y distrito.'});
+        return;
+    }
+
 
     const existingClientResult = await findClientByDoc(clientData.num_doc);
     let result;
 
     if (existingClientResult.data?.id) {
-        // Cliente existe, actualizar
         result = await updateClient(existingClientResult.data.id, clientData);
          if (result.error) {
             toast({variant: 'destructive', title: 'Error al Actualizar', description: `No se pudo actualizar el cliente: ${result.error}`})
@@ -423,14 +422,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             setClientForModal(null);
         }
     } else {
-        // Cliente no existe, crear
         result = await createClientAction(clientData);
         if (result.error) {
             toast({variant: 'destructive', title: 'Error al Crear', description: `No se pudo guardar el cliente: ${result.error}`})
         } else {
             toast({title: 'Éxito', description: `Cliente creado y guardado correctamente.`})
             setIsClientModalOpen(false);
-            // Volvemos a buscar para tener el ID y datos completos
             const newClient = await findClientByDoc(clientData.num_doc);
             if (newClient.data) {
                 setCurrentClient(newClient.data);
