@@ -1,3 +1,4 @@
+
 'use client';
 
 import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X } from 'lucide-react';
@@ -286,27 +287,29 @@ export default function POSPage() {
     if (processingStatus !== 'idle') handleFullReset();
     const { num_doc } = currentClient;
     if (!num_doc || isGenericClient) {
-      setClientForModal(null);
+      const nextCodeResult = await getNextClientCode();
+      setClientForModal({ code: nextCodeResult.data || '' });
       setIsClientModalOpen(true);
       return;
     }
+
     setIsSearchingClient(true);
     try {
-      const apiResult = await queryRucDni(num_doc);
-      if (apiResult.data) {
-        const nextCodeResult = await getNextClientCode();
-        const clientDataForModal: Partial<Client> = {
-          code: nextCodeResult.data || '',
-          num_doc: apiResult.data.num_doc,
-          name: apiResult.data.name,
-          address: apiResult.data.address,
-          ubigeo: apiResult.data.ubigeo,
-        };
-        setClientForModal(clientDataForModal);
+      const localResult = await findClientByDoc(num_doc);
+      if (localResult.data) {
+        setClientForModal(localResult.data);
       } else {
-        const localResult = await findClientByDoc(num_doc);
-        if (localResult.data) {
-          setClientForModal(localResult.data);
+        const apiResult = await queryRucDni(num_doc);
+        if (apiResult.data) {
+          const nextCodeResult = await getNextClientCode();
+          const clientDataForModal: Partial<Client> = {
+            code: nextCodeResult.data || '',
+            num_doc: apiResult.data.num_doc,
+            name: apiResult.data.name,
+            address: apiResult.data.address,
+            ubigeo: apiResult.data.ubigeo,
+          };
+          setClientForModal(clientDataForModal);
         } else {
           const nextCodeResult = await getNextClientCode();
           setClientForModal({ num_doc, code: nextCodeResult.data || '' });
