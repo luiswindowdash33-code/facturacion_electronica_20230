@@ -230,12 +230,12 @@ export default function POSPage() {
     if (cartItems.length === 0) return null;
     const difference = totalPaid - total;
 
-    if (Math.abs(difference) < 0.01 && total > 0) { // Pago exacto
-        return { isComplete: true, amount: 0, text: `S/ 0.00`, label: 'Pagado', color: 'text-green-600' };
-    } else if (difference > 0) { // Pagó de más, hay vuelto
-        return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'Vuelto', color: 'text-green-600' };
-    } else { // Falta pagar
-        return { isComplete: false, amount: -difference, text: `S/ ${(-difference).toFixed(2)}`, label: 'Faltante', color: 'text-red-600' };
+    if (Math.abs(difference) < 0.01 && total > 0) {
+      return { isComplete: true, amount: 0, text: `S/ 0.00`, label: 'Pagado', color: 'text-green-600' };
+    } else if (difference > 0) {
+      return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'Vuelto', color: 'text-green-600' };
+    } else {
+      return { isComplete: false, amount: -difference, text: `S/ ${(-difference).toFixed(2)}`, label: 'Faltante', color: 'text-red-600' };
     }
   }, [total, totalPaid, cartItems]);
 
@@ -672,8 +672,8 @@ export default function POSPage() {
                                       <Input 
                                         type="number" 
                                         value={item.quantity === 0 ? '' : item.quantity} 
-                                        onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 0)} 
-                                        onBlur={(e) => handleItemBlur(item.id, item.quantity)}
+                                        onChange={(e) => handleItemChange(item.id, e.target.value)} 
+                                        onBlur={() => handleItemBlur(item.id, item.quantity)}
                                         className="h-8 w-16 text-center" 
                                       />
                                   </TableCell>
@@ -843,3 +843,5 @@ export default function POSPage() {
     </>
   );
 }
+
+    
