@@ -233,7 +233,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             leyenda: leyenda,
           },
           payment: {
-            condVenta: 'CONTADO',
+            condVenta: getTagValue(docNode, 'cac:PaymentTerms/cbc:PaymentMeansID') || 'CONTADO',
             payments: paymentDetails,
           },
           qrData: qrData,
