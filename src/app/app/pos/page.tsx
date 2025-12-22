@@ -57,7 +57,7 @@ export default function POSPage() {
   const [docType, setDocType] = useState<'boleta' | 'factura' | 'nota_credito'>('boleta');
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [isGenericClient, setIsGenericClient] = useState(false);
-  const [payments, setPayments] = useState([{ id: 1, method: 'Efectivo', amount: '' }]);
+  const [payments, setPayments] = useState([{ id: Date.now(), method: 'Efectivo', amount: '' }]);
   const [cartItems, setCartItems] = useState<InvoiceItem[]>([]);
   
   const [clientForModal, setClientForModal] = useState<Partial<Client> | null>(null);
@@ -230,13 +230,15 @@ export default function POSPage() {
     if (cartItems.length === 0) return null;
     const difference = totalPaid - total;
 
-    if (totalPaid >= total && total > 0) {
-        if (payments.length === 1 && totalPaid > total) return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'Vuelto', color: 'text-green-600' };
+    if (Math.abs(difference) < 0.01 && total > 0) { // Pago exacto
         return { isComplete: true, amount: 0, text: `S/ 0.00`, label: 'Pagado', color: 'text-green-600' };
-    } else {
+    } else if (difference > 0) { // Pagó de más, hay vuelto
+        return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'Vuelto', color: 'text-green-600' };
+    } else { // Falta pagar
         return { isComplete: false, amount: -difference, text: `S/ ${(-difference).toFixed(2)}`, label: 'Faltante', color: 'text-red-600' };
     }
-  }, [total, totalPaid, cartItems, payments]);
+  }, [total, totalPaid, cartItems]);
+
 
   const handleProductSelect = (product: Product) => {
     const salePriceWithoutTax = product.igv_type.startsWith('Gravado') ? product.price / 1.18 : product.price;
@@ -323,7 +325,7 @@ export default function POSPage() {
   const handleFullReset = useCallback(() => {
     setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
     setCartItems([]);
-    setPayments([{ id: 1, method: 'Efectivo', amount: '' }]);
+    setPayments([{ id: Date.now(), method: 'Efectivo', amount: '' }]);
     setLastSubmittedInvoice(null); setProcessingStatus('idle'); setConfirmationData(null); setIsGenericClient(false);
     if(userData && selectedBranchId) fetchCorrelative(selectedBranchId);
   }, [userData, fetchCorrelative, selectedBranchId]);
@@ -414,9 +416,12 @@ export default function POSPage() {
     
     const finalPayments = [];
     let remainingTotal = total;
+    const paymentMethodsOrder = ['Yape', 'Plin', 'Tarjeta', 'Efectivo']; 
 
-    for (const payment of payments) {
-        if (remainingTotal <= 0) break;
+    const sortedPayments = [...payments].sort((a, b) => paymentMethodsOrder.indexOf(a.method) - paymentMethodsOrder.indexOf(b.method));
+
+    for (const payment of sortedPayments) {
+        if (remainingTotal <= 0.001) break;
 
         const paymentAmount = parseFloat(payment.amount || '0');
         if (isNaN(paymentAmount) || paymentAmount <= 0) continue;
@@ -468,7 +473,7 @@ export default function POSPage() {
         };
       }),
       legends: [{ code: "1000", value: totalInWords }],
-      payments: finalPayments.map(p => ({ monto: p.monto, metodo_pago: p.metodo_pago })),
+      payments: finalPayments,
       config: {
         certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user,
         clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment,
@@ -518,12 +523,12 @@ export default function POSPage() {
         handleFullReset();
     };
 
-    const handleRetrySubmit = () => {
+    const handleRetrySubmit = async () => {
         setIsConfirmationModalOpen(false);
         setProcessingStatus('idle');
         setLastSubmittedInvoice(null);
         setConfirmationData(null);
-        handleSubmit(new Event('submit') as any);
+        await handleSubmit(new Event('submit') as any);
     }
     
     const renderErrorDetails = () => {
@@ -667,7 +672,7 @@ export default function POSPage() {
                                       <Input 
                                         type="number" 
                                         value={item.quantity === 0 ? '' : item.quantity} 
-                                        onChange={(e) => handleItemChange(item.id, e.target.value)} 
+                                        onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value) || 0)} 
                                         onBlur={(e) => handleItemBlur(item.id, item.quantity)}
                                         className="h-8 w-16 text-center" 
                                       />
