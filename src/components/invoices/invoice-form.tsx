@@ -351,40 +351,43 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     const { num_doc } = currentClient;
 
-    if (num_doc && !isGenericClient) {
-        setIsSearchingClient(true);
-        const { data, error, source } = await findClientByDoc(num_doc);
+    if (!num_doc || isGenericClient) {
+        setClientForModal(null);
+        setIsClientModalOpen(true);
+        return;
+    }
+
+    setIsSearchingClient(true);
+    try {
+        const { data, source } = await findClientByDoc(num_doc);
         
         if (source === 'local' && data) {
-             const clientDataForModal: Partial<Client> = {
-                id: data?.id,
-                code: data?.code,
-                num_doc: data?.num_doc || num_doc,
-                name: data?.name || currentClient.name,
-                address: data?.address || currentClient.address,
-                ubigeo: data?.ubigeo || currentClient.ubigeo,
-            };
-            setClientForModal(clientDataForModal);
+            setClientForModal(data);
         } else {
-             const apiResult = await queryRucDni(num_doc);
-             if (apiResult.data) {
+            const apiResult = await queryRucDni(num_doc);
+            if (apiResult.data) {
+                const nextCodeResult = await getNextClientCode();
                 const clientDataForModal: Partial<Client> = {
+                    code: nextCodeResult.data || '',
                     num_doc: apiResult.data.num_doc,
                     name: apiResult.data.name,
                     address: apiResult.data.address,
                     ubigeo: apiResult.data.ubigeo,
                 };
                 setClientForModal(clientDataForModal);
-             } else {
-                setClientForModal({ num_doc }); // Pre-fill with the typed number
-             }
+            } else {
+                const nextCodeResult = await getNextClientCode();
+                setClientForModal({ num_doc, code: nextCodeResult.data || '' });
+            }
         }
+    } catch (e: any) {
+        toast({ variant: 'destructive', title: 'Error', description: e.message });
+        const nextCodeResult = await getNextClientCode();
+        setClientForModal({ num_doc, code: nextCodeResult.data || '' });
+    } finally {
         setIsSearchingClient(false);
-    } else {
-        setClientForModal(null);
+        setIsClientModalOpen(true);
     }
-    
-    setIsClientModalOpen(true);
   };
   
 
