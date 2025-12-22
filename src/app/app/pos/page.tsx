@@ -2,7 +2,7 @@
 'use client';
 
 import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -465,7 +465,7 @@ export default function POSPage() {
         };
       }),
       legends: [{ code: "1000", value: totalInWords }],
-      payments: finalPayments,
+      payments: finalPayments.map(p => ({ monto: p.monto, metodo_pago: p.metodo_pago })),
       config: {
         certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user,
         clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment,
@@ -835,5 +835,3 @@ export default function POSPage() {
     </>
   );
 }
-
-    
