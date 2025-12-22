@@ -256,13 +256,11 @@ export default function POSPage() {
   };
   
  const handleItemChange = (id: string, value: string) => {
+    const newQuantity = parseInt(value, 10);
     if (value === '') {
         setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: 0 } : item));
-    } else {
-        const newQuantity = parseInt(value, 10);
-        if (!isNaN(newQuantity) && newQuantity >= 0) {
-            setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: newQuantity } : item));
-        }
+    } else if (!isNaN(newQuantity) && newQuantity >= 0) {
+        setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: newQuantity } : item));
     }
   };
 
@@ -664,7 +662,7 @@ export default function POSPage() {
                                       <Input 
                                         type="number" 
                                         value={item.quantity === 0 ? '' : item.quantity} 
-                                        onChange={(e) => handleItemChange(item.id, 'quantity', e.target.value)} 
+                                        onChange={(e) => handleItemChange(item.id, e.target.value)} 
                                         onBlur={(e) => handleItemBlur(item.id, item.quantity)}
                                         className="h-8 w-16 text-center" 
                                       />
