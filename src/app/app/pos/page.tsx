@@ -82,6 +82,8 @@ export default function POSPage() {
   const [allBranches, setAllBranches] = useState<any[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
   
+  const [logoForPrint, setLogoForPrint] = useState<string | null>(null);
+
   const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = useMemo(() => {
       const gravadas = cartItems.filter(item => item.igv_type.startsWith('Gravado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
       const exoneradas = cartItems.filter(item => item.igv_type.startsWith('Exonerado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
@@ -349,6 +351,7 @@ export default function POSPage() {
     setCartItems([]);
     setPayments([{ id: Date.now(), method: 'Efectivo', amount: '' }]);
     setLastSubmittedInvoice(null); setProcessingStatus('idle'); setConfirmationData(null); setIsGenericClient(false);
+    setLogoForPrint(null);
     if(userData && selectedBranchId) fetchCorrelative(selectedBranchId);
   }, [userData, fetchCorrelative, selectedBranchId]);
   
@@ -376,6 +379,12 @@ export default function POSPage() {
             await updateCorrelative(tipoDocCod, seriePrefix, branchId);
             setProcessingStatus('success');
             setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
+            
+            const configResult = await getSunatConfig();
+            if (configResult.data?.logo_base64) {
+              setLogoForPrint(configResult.data.logo_base64);
+            }
+
             return;
         }
 
@@ -863,7 +872,7 @@ export default function POSPage() {
         </Dialog>
       )}
       {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
-      {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={null} />)}
+      {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={logoForPrint} />)}
     </>
   );
 }

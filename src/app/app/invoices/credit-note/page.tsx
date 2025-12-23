@@ -81,6 +81,8 @@ export default function CreditNotePage() {
 
     const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
     const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
+    
+    const [logoForPrint, setLogoForPrint] = useState<string | null>(null);
 
     
     const total = affectedInvoice?.items
@@ -292,6 +294,7 @@ export default function CreditNotePage() {
         setProcessingStatus('idle');
         setConfirmationData(null);
         setIsTicketModalOpen(false);
+        setLogoForPrint(null);
         
         if (userData?.role === 'Administrador') {
             setSelectedBranchId('');
@@ -448,6 +451,11 @@ export default function CreditNotePage() {
                 
                 setProcessingStatus('success');
                 setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
+                
+                const configResult = await getSunatConfig();
+                if (configResult.data?.logo_base64) {
+                  setLogoForPrint(configResult.data.logo_base64);
+                }
                 return;
             }
 
@@ -768,7 +776,7 @@ export default function CreditNotePage() {
                 </Dialog>
             )}
             {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
-            {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={null} />)}
+            {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={logoForPrint} />)}
         </>
       </div>
     );
