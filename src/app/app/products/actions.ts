@@ -74,9 +74,8 @@ export async function createManualProduct(productData: ProductPayload) {
             p_tienda_id: productData.tienda_id,
             p_stock_inicial: productData.stock_inicial,
             p_unit_cod: productData.unit_cod,
-            p_url_imagen: productData.url_imagen,
-            p_box_units: null, // Campo obsoleto
-            p_box_price: null, // Campo obsoleto
+            p_box_units: null, 
+            p_box_price: null, 
         });
 
         if (error) {
@@ -202,7 +201,6 @@ export async function bulkUpsertProducts(products: any[]) {
                 p_tienda_id: product.tienda_id,
                 p_stock_inicial: product.stock_change,
                 p_unit_cod: product.unit_cod || 'NIU',
-                p_url_imagen: product.url_imagen || null,
             });
 
             if (createError) {
@@ -367,7 +365,5 @@ export async function getBranchesForForm() {
     return { error: `Error al obtener las tiendas: ${error.message}` };
   }
 }
-
-    
 
     
