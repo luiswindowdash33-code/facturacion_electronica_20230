@@ -214,7 +214,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
             delete (finalPayload as any).stock_inicial;
         }
 
-        const success = await onSave(finalPayload, isCreating);
+        const success = await onSave(finalPayload, isCreating && !isProductCreated);
         if (isCreating && success) {
             setIsProductCreated(true);
             // Reset form for next product, keeping store_id if admin
@@ -396,5 +396,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
         </form>
     );
 }
+
+    
 
     

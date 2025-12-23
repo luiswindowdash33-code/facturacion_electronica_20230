@@ -3,6 +3,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from "react";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -47,6 +48,7 @@ export type Product = {
   unit_cod: string;
   category: string | null;
   tienda_id: number | null;
+  url_imagen: string | null;
   empresas: {
     id: number;
     name: string;
@@ -360,6 +362,7 @@ export default function ProductsPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-slate-900 hover:bg-slate-800">
+                    <TableHead className="text-white w-16 text-xs"></TableHead>
                     <TableHead className="text-white w-[100px] text-xs">CÓDIGO</TableHead>
                     <TableHead className="text-white text-xs">DESCRIPCIÓN</TableHead>
                     <TableHead className="text-white w-[150px] text-xs">CATEGORÍA</TableHead>
@@ -385,14 +388,14 @@ export default function ProductsPage() {
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={8} className="h-48 text-center">
+                      <TableCell colSpan={9} className="h-48 text-center">
                         <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                         <p className="mt-2 text-muted-foreground">Cargando productos...</p>
                       </TableCell>
                     </TableRow>
                   ) : error ? (
                     <TableRow>
-                      <TableCell colSpan={8} className="h-48 text-center text-destructive">
+                      <TableCell colSpan={9} className="h-48 text-center text-destructive">
                         <div className="flex flex-col items-center gap-2">
                             <AlertTriangle className="h-8 w-8"/>
                             <p className="font-semibold">Error al Cargar Productos</p>
@@ -402,7 +405,7 @@ export default function ProductsPage() {
                     </TableRow>
                   ) : paginatedProducts.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={8} className="h-48 text-center">
+                      <TableCell colSpan={9} className="h-48 text-center">
                          <div className="flex flex-col items-center gap-2">
                             <PackageSearch className="h-8 w-8 text-muted-foreground"/>
                             <p className="font-semibold">{searchTerm ? 'No se encontraron productos' : 'No hay productos registrados'}</p>
@@ -418,6 +421,15 @@ export default function ProductsPage() {
                       
                       return (
                         <TableRow key={product.id}>
+                          <TableCell className="w-16 p-1">
+                            <div className="w-12 h-12 rounded-md bg-muted flex items-center justify-center overflow-hidden">
+                              {product.url_imagen ? (
+                                <Image src={product.url_imagen} alt={product.description} width={48} height={48} className="object-cover w-full h-full" />
+                              ) : (
+                                <PackageSearch className="h-6 w-6 text-muted-foreground" />
+                              )}
+                            </div>
+                          </TableCell>
                           <TableCell className="w-[100px]">{product.code}</TableCell>
                           <TableCell className="font-medium">{product.description}</TableCell>
                           <TableCell className="w-[150px]">{product.category || '-'}</TableCell>
@@ -569,3 +581,6 @@ export default function ProductsPage() {
     </>
   );
 }
+
+
+    
