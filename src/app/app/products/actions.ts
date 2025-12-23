@@ -61,10 +61,12 @@ export async function getNextProductCode() {
 }
 
 
-export async function createManualProduct(productData: ProductPayload) {
+export async function createManualProduct(productData: Omit<ProductPayload, 'url_imagen'>) {
     const supabase = createSupabaseServerClient();
     try {
-        const { error } = await supabase.rpc('create_product_with_stock', {
+        // La función RPC no maneja la URL, la insertaremos después.
+        // Se devuelve el ID del producto creado.
+        const { data, error } = await supabase.rpc('create_product_with_stock_and_return_id', {
             p_code: productData.code,
             p_description: productData.description,
             p_price: productData.price,
@@ -76,10 +78,10 @@ export async function createManualProduct(productData: ProductPayload) {
             p_unit_cod: productData.unit_cod,
             p_box_units: null, 
             p_box_price: null, 
-        });
+        }).single();
 
         if (error) {
-            console.error('Error al llamar a RPC create_product_with_stock:', error);
+            console.error('Error al llamar a RPC create_product_with_stock_and_return_id:', error);
             if (error.message.includes('duplicate key value violates unique constraint')) {
                 return { error: `El producto con el código '${productData.code}' ya existe en esta tienda.` };
             }
@@ -87,7 +89,7 @@ export async function createManualProduct(productData: ProductPayload) {
         }
 
         revalidatePath('/products');
-        return { success: true };
+        return { success: true, data: { id: data.new_product_id } };
 
     } catch (error: any) {
         console.error('Error en la función createManualProduct:', error);
@@ -176,7 +178,6 @@ export async function bulkUpsertProducts(products: any[]) {
         try {
             let finalCode = product.code;
 
-            // Si el código está vacío, genera uno nuevo.
             if (!finalCode || String(finalCode).trim() === '') {
                 if (lastGeneratedCodeNum === -1) {
                     const { data: nextCodeData } = await getNextProductCode();
@@ -188,8 +189,7 @@ export async function bulkUpsertProducts(products: any[]) {
                 finalCode = `P${String(lastGeneratedCodeNum).padStart(3, '0')}`;
             }
 
-            // Intenta crear el producto con el código final.
-            const { error: createError } = await supabase.rpc('create_product_with_stock', {
+            const { data: createdProductData, error: createError } = await supabase.rpc('create_product_with_stock_and_return_id', {
                 p_code: finalCode,
                 p_description: product.description,
                 p_price: product.price,
@@ -201,10 +201,9 @@ export async function bulkUpsertProducts(products: any[]) {
                 p_tienda_id: product.tienda_id,
                 p_stock_inicial: product.stock_change,
                 p_unit_cod: product.unit_cod || 'NIU',
-            });
+            }).single();
 
             if (createError) {
-                // Si el producto ya existe (llave duplicada), intentamos actualizarlo.
                 if (createError.message.includes('duplicate key value violates unique constraint')) {
                     const { data: existingProduct, error: findError } = await supabase
                         .from('products')
@@ -250,6 +249,9 @@ export async function bulkUpsertProducts(products: any[]) {
                     throw createError;
                 }
             } else {
+                 if (createdProductData && product.url_imagen) {
+                     await updateProduct(createdProductData.new_product_id, { url_imagen: product.url_imagen });
+                 }
                  results.push({ upserted_code: finalCode, status: 'CREATED', message: 'Producto creado exitosamente.' });
             }
         } catch (e: any) {
@@ -269,7 +271,6 @@ export async function uploadProductImage(fileDataUrl: string, fileName: string):
     const newFileName = `${Date.now()}.${fileExt}`;
     const filePath = `product-images/${newFileName}`;
     
-    // Extraer el contenido Base64 de la Data URL
     const base64String = fileDataUrl.split(',')[1];
     if (!base64String) {
         return { error: 'Formato de imagen no válido.' };

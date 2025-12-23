@@ -396,7 +396,3 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
         </form>
     );
 }
-
-    
-
-    

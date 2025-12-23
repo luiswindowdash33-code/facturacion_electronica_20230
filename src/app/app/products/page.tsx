@@ -165,31 +165,45 @@ export default function ProductsPage() {
     setIsPackagesModalOpen(true);
   };
 
-  const handleSave = async (formData: any, isCreatingFlag?: boolean): Promise<boolean> => {
+  const handleSave = async (formData: ProductPayload, isCreatingFlag?: boolean): Promise<boolean> => {
     let result;
     const isActuallyCreating = isCreatingFlag ?? isCreating;
     
     if (isActuallyCreating) {
-        result = await createManualProduct(formData);
+        const { url_imagen, ...productData } = formData;
+        result = await createManualProduct(productData);
+
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error al crear', description: result.error });
+            return false;
+        }
+
+        // Si se creó y hay imagen, actualiza con la imagen
+        if (result.success && result.data?.id && url_imagen) {
+            const updateResult = await updateProduct(result.data.id, { url_imagen });
+            if (updateResult.error) {
+                toast({ variant: 'destructive', title: 'Error al guardar imagen', description: updateResult.error });
+                // El producto se creó, pero la imagen no. No retornamos false para que el formulario se resetee.
+            }
+        }
     } else {
         result = await updateProduct(selectedProduct!.id, formData);
+        if (result.error) {
+          toast({ variant: 'destructive', title: 'Error al actualizar', description: result.error });
+          return false;
+        }
     }
     
-    if (result.error) {
-      toast({ variant: 'destructive', title: `Error al ${isActuallyCreating ? 'crear' : 'actualizar'}`, description: result.error });
-      return false;
+    toast({ title: 'Éxito', description: `Producto ${isActuallyCreating ? 'creado' : 'actualizado'} correctamente.` });
+    
+    if (isActuallyCreating) {
+      await refreshData(false);
     } else {
-      toast({ title: 'Éxito', description: `Producto ${isActuallyCreating ? 'creado' : 'actualizado'} correctamente.` });
-      
-      if (isActuallyCreating) {
-        await refreshData(false);
-      } else {
-        setIsModalOpen(false);
-        setSelectedProduct(null);
-        await refreshData(false);
-      }
-      return true;
+      setIsModalOpen(false);
+      setSelectedProduct(null);
+      await refreshData(false);
     }
+    return true;
   };
 
 
@@ -581,6 +595,3 @@ export default function ProductsPage() {
     </>
   );
 }
-
-
-    
