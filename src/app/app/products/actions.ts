@@ -14,6 +14,7 @@ export type ProductPayload = {
     costo_unitario?: number | null;
     tienda_id?: number | null;
     stock_inicial?: number | null;
+    url_imagen?: string | null;
 };
 
 export type ProductPackagePayload = {
@@ -73,6 +74,7 @@ export async function createManualProduct(productData: ProductPayload) {
             p_tienda_id: productData.tienda_id,
             p_stock_inicial: productData.stock_inicial,
             p_unit_cod: productData.unit_cod,
+            p_url_imagen: productData.url_imagen,
             p_box_units: null, // Campo obsoleto
             p_box_price: null, // Campo obsoleto
         });
@@ -108,6 +110,7 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
             p_costo_unitario: productData.costo_unitario,
             p_tienda_id: productData.tienda_id,
             p_unit_cod: productData.unit_cod,
+            p_url_imagen: productData.url_imagen,
             p_box_units: productData.box_units, 
             p_box_price: productData.box_price,
         });
@@ -198,7 +201,8 @@ export async function bulkUpsertProducts(products: any[]) {
                 p_box_price: product.box_price,
                 p_tienda_id: product.tienda_id,
                 p_stock_inicial: product.stock_change,
-                p_unit_cod: product.unit_cod || 'NIU'
+                p_unit_cod: product.unit_cod || 'NIU',
+                p_url_imagen: product.url_imagen || null,
             });
 
             if (createError) {
@@ -226,7 +230,8 @@ export async function bulkUpsertProducts(products: any[]) {
                         p_box_units: product.box_units,
                         p_box_price: product.box_price,
                         p_tienda_id: product.tienda_id,
-                        p_unit_cod: product.unit_cod || 'NIU'
+                        p_unit_cod: product.unit_cod || 'NIU',
+                        p_url_imagen: product.url_imagen || null,
                     });
 
                     if (updateError) throw updateError;
@@ -259,6 +264,42 @@ export async function bulkUpsertProducts(products: any[]) {
     revalidatePath('/reports/inventory-movements');
     return { data: results, error: null };
 }
+
+export async function uploadProductImage(fileDataUrl: string, fileName: string): Promise<{ data?: string, error?: string }> {
+    const supabase = createSupabaseServerClient(true);
+    const fileExt = fileName.split('.').pop();
+    const newFileName = `${Date.now()}.${fileExt}`;
+    const filePath = `product-images/${newFileName}`;
+    
+    // Extraer el contenido Base64 de la Data URL
+    const base64String = fileDataUrl.split(',')[1];
+    if (!base64String) {
+        return { error: 'Formato de imagen no válido.' };
+    }
+
+    try {
+        const { error: uploadError } = await supabase.storage
+            .from('facturapro-files')
+            .upload(filePath, Buffer.from(base64String, 'base64'), {
+                contentType: `image/${fileExt}`
+            });
+
+        if (uploadError) {
+            throw uploadError;
+        }
+        
+        const { data } = supabase.storage
+            .from('facturapro-files')
+            .getPublicUrl(filePath);
+
+        return { data: data.publicUrl };
+
+    } catch (error: any) {
+        console.error('Error al subir la imagen:', error);
+        return { error: `No se pudo subir la imagen: ${error.message}` };
+    }
+}
+
 
 // --- START: Funciones para Paquetes de Productos ---
 
@@ -326,3 +367,5 @@ export async function getBranchesForForm() {
     return { error: `Error al obtener las tiendas: ${error.message}` };
   }
 }
+
+    

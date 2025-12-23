@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Separator } from '../ui/separator';
 import type { Product } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/page';
-import { Loader2, PackagePlus } from 'lucide-react';
+import { Loader2, PackagePlus, UploadCloud, X } from 'lucide-react';
 import {
   Tooltip,
   TooltipContent,
@@ -18,8 +18,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { sunatUnits } from '@/lib/constants';
-import { getNextProductCode } from '@/app/app/products/actions';
+import { getNextProductCode, uploadProductImage } from '@/app/app/products/actions';
 import { useToast } from '@/hooks/use-toast';
+import Image from 'next/image';
 
 
 interface ProductFormProps {
@@ -48,6 +49,7 @@ const getInitialFormData = (product: Product | null) => {
             unit_cod: product.unit_cod || 'NIU',
             category: product.category || '',
             tienda_id: String(product.tienda_id || ''),
+            url_imagen: product.url_imagen || '',
         };
     }
     return {
@@ -61,6 +63,7 @@ const getInitialFormData = (product: Product | null) => {
         unit_cod: 'NIU',
         category: '',
         tienda_id: '',
+        url_imagen: '',
     };
 };
 
@@ -69,6 +72,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
     const { toast } = useToast();
     const [isProductCreated, setIsProductCreated] = useState(!isCreating);
     const [isLoadingCode, setIsLoadingCode] = useState(isCreating);
+    const [isUploading, setIsUploading] = useState(false);
     
     const [formData, setFormData] = useState(() => getInitialFormData(product));
 
@@ -91,6 +95,32 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
         };
         initializeCode();
     }, [isCreating, toast]);
+
+    const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      setIsUploading(true);
+      try {
+        const fileReader = new FileReader();
+        fileReader.readAsDataURL(file);
+        fileReader.onload = async () => {
+            const fileData = fileReader.result as string;
+            const result = await uploadProductImage(fileData, file.name);
+
+            if (result.error) {
+              throw new Error(result.error);
+            }
+
+            setFormData(prev => ({...prev, url_imagen: result.data!}));
+            toast({ title: 'Imagen Subida', description: 'La imagen se ha cargado correctamente.' });
+        }
+      } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Error al subir imagen', description: error.message });
+      } finally {
+        setIsUploading(false);
+      }
+    };
 
 
     const handlePriceChange = (value: string, source: 'base' | 'final') => {
@@ -176,7 +206,8 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
             price: parseFloat(formData.price) || 0,
             costo_unitario: formData.costo_unitario ? parseFloat(formData.costo_unitario) : null,
             stock_inicial: isCreating ? (formData.stock_inicial ? parseInt(formData.stock_inicial, 10) : 0) : undefined,
-            tienda_id: Number(finalTiendaId)
+            tienda_id: Number(finalTiendaId),
+            url_imagen: formData.url_imagen || null,
         };
 
         if (!isCreating) {
@@ -186,6 +217,13 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
         const success = await onSave(finalPayload, isCreating);
         if (isCreating && success) {
             setIsProductCreated(true);
+            // Reset form for next product, keeping store_id if admin
+            setFormData(prev => ({
+                ...getInitialFormData(null),
+                tienda_id: prev.tienda_id
+            }));
+            const result = await getNextProductCode();
+            setFormData(prev => ({...prev, code: result.data || ''}));
         }
     };
 
@@ -228,6 +266,33 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="description">Descripción</Label>
                     <Input id="description" value={formData.description} onChange={handleChange} required />
+                </div>
+
+                <div className="md:col-span-2 space-y-2">
+                    <Label>Imagen del Producto</Label>
+                    <div className="flex items-center gap-4">
+                        <div className="w-24 h-24 rounded-md border border-dashed flex items-center justify-center bg-muted/50 relative">
+                            {isUploading ? (
+                                <Loader2 className="h-6 w-6 animate-spin"/>
+                            ) : formData.url_imagen ? (
+                                <>
+                                    <Image src={formData.url_imagen} alt="Vista previa" layout="fill" objectFit="cover" className="rounded-md"/>
+                                    <Button
+                                        type="button"
+                                        variant="destructive"
+                                        size="icon"
+                                        className="absolute -top-2 -right-2 h-6 w-6 rounded-full"
+                                        onClick={() => setFormData(prev => ({...prev, url_imagen: ''}))}
+                                    >
+                                        <X className="h-4 w-4" />
+                                    </Button>
+                                </>
+                            ) : (
+                                <UploadCloud className="h-6 w-6 text-muted-foreground" />
+                            )}
+                        </div>
+                        <Input id="file-upload" type="file" accept="image/*" onChange={handleFileChange} className="flex-1" disabled={isUploading}/>
+                    </div>
                 </div>
                 
                  <div className="space-y-2">
@@ -331,3 +396,5 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
         </form>
     );
 }
+
+    
