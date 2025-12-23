@@ -452,8 +452,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                         return (
                             <tr key={i}>
                                 <td className="border border-gray-400 p-1 text-center text-xs">{item.quantity.toFixed(2)}</td>
-                                <td className="border border-gray-400 p-1 text-center text-[10px]">{unitAbbreviation}</td>
-                                <td className="border border-gray-400 p-1 text-center text-[10px]">{item.code}</td>
+                                <td className="border border-gray-400 p-1 text-center text-xs">{unitAbbreviation}</td>
+                                <td className="border border-gray-400 p-1 text-center text-xs">{item.code}</td>
                                 <td className="border border-gray-400 p-1 text-xs">{item.description}</td>
                                 <td className="border border-gray-400 p-1 text-center text-xs">{formatNumber(item.vvu)}</td>
                                 <td className="border border-gray-400 p-1 text-center text-xs">{formatNumber(item.pu)}</td>
