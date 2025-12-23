@@ -373,7 +373,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
     const isCreditNote = invoice.tipoDoc.includes('NOTA DE CRÉDITO');
 
     return (
-        <div ref={invoiceRef} className="p-4 bg-white text-black text-xs leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
+        <div ref={invoiceRef} className="p-4 bg-white text-black leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
             <div className="grid grid-cols-12 gap-4">
                  <div className="col-span-8 flex flex-col justify-center">
                     <div className="flex items-center gap-4">
@@ -434,16 +434,16 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
             <div className="mt-8"></div>
             
-            <table className="w-full border-collapse border border-gray-400 text-[10px]">
+            <table className="w-full border-collapse border border-gray-400 leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
                 <thead className="bg-gray-200 font-bold text-center print-color-adjust-exact">
                     <tr>
                         <th className="border border-gray-400 p-1 w-[8%] text-xs">CANT.</th>
                         <th className="border border-gray-400 p-1 w-[8%] text-xs">UND.</th>
                         <th className="border border-gray-400 p-1 w-[10%] text-xs">CÓD.</th>
-                        <th className="border border-gray-400 p-1 text-xs">DESCRIPCIÓN</th>
+                        <th className="border border-gray-400 p-1 text-xs text-left">DESCRIPCIÓN</th>
                         <th className="border border-gray-400 p-1 w-[10%] text-xs text-center">V/U</th>
                         <th className="border border-gray-400 p-1 w-[10%] text-xs text-center">P/U</th>
-                        <th className="border border-gray-400 p-1 w-[12%] text-xs">TOTAL</th>
+                        <th className="border border-gray-400 p-1 w-[12%] text-xs text-right">TOTAL</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -451,13 +451,13 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                         const unitAbbreviation = sunatUnits.find(u => u.code === item.unitCode)?.abbreviation || item.unitCode;
                         return (
                             <tr key={i}>
-                                <td className="border border-gray-400 p-1 text-center">{item.quantity.toFixed(2)}</td>
-                                <td className="border border-gray-400 p-1 text-center text-[9px]">{unitAbbreviation}</td>
-                                <td className="border border-gray-400 p-1 text-center text-[9px]">{item.code}</td>
-                                <td className="border border-gray-400 p-1">{item.description}</td>
-                                <td className="border border-gray-400 p-1 text-center">{formatNumber(item.vvu)}</td>
-                                <td className="border border-gray-400 p-1 text-center">{formatNumber(item.pu)}</td>
-                                <td className="border border-gray-400 p-1 text-right">{formatNumber(item.total)}</td>
+                                <td className="border border-gray-400 p-1 text-center text-xs">{item.quantity.toFixed(2)}</td>
+                                <td className="border border-gray-400 p-1 text-center text-[10px]">{unitAbbreviation}</td>
+                                <td className="border border-gray-400 p-1 text-center text-[10px]">{item.code}</td>
+                                <td className="border border-gray-400 p-1 text-xs">{item.description}</td>
+                                <td className="border border-gray-400 p-1 text-center text-xs">{formatNumber(item.vvu)}</td>
+                                <td className="border border-gray-400 p-1 text-center text-xs">{formatNumber(item.pu)}</td>
+                                <td className="border border-gray-400 p-1 text-right text-xs">{formatNumber(item.total)}</td>
                             </tr>
                         )
                     })}
