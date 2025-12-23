@@ -170,22 +170,14 @@ export default function ProductsPage() {
     const isActuallyCreating = isCreatingFlag ?? isCreating;
     
     if (isActuallyCreating) {
-        const { url_imagen, ...productData } = formData;
-        result = await createManualProduct(productData);
+        // La función createManualProduct ahora puede devolver el ID del nuevo producto
+        result = await createManualProduct(formData);
 
         if (result.error) {
             toast({ variant: 'destructive', title: 'Error al crear', description: result.error });
             return false;
         }
 
-        // Si se creó y hay imagen, actualiza con la imagen
-        if (result.success && result.data?.id && url_imagen) {
-            const updateResult = await updateProduct(result.data.id, { url_imagen });
-            if (updateResult.error) {
-                toast({ variant: 'destructive', title: 'Error al guardar imagen', description: updateResult.error });
-                // El producto se creó, pero la imagen no. No retornamos false para que el formulario se resetee.
-            }
-        }
     } else {
         result = await updateProduct(selectedProduct!.id, formData);
         if (result.error) {

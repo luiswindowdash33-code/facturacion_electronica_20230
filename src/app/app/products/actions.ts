@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
@@ -61,35 +62,50 @@ export async function getNextProductCode() {
 }
 
 
-export async function createManualProduct(productData: Omit<ProductPayload, 'url_imagen'>) {
+export async function createManualProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient();
     try {
-        // La función RPC no maneja la URL, la insertaremos después.
-        // Se devuelve el ID del producto creado.
-        const { data, error } = await supabase.rpc('create_product_with_stock_and_return_id', {
-            p_code: productData.code,
-            p_description: productData.description,
-            p_price: productData.price,
-            p_igv_type: productData.igv_type,
-            p_category: productData.category,
-            p_costo_unitario: productData.costo_unitario,
-            p_tienda_id: productData.tienda_id,
-            p_stock_inicial: productData.stock_inicial,
-            p_unit_cod: productData.unit_cod,
+        // La URL de la imagen se manejará en un segundo paso.
+        const { url_imagen, ...dataForCreation } = productData;
+
+        // La función RPC ahora devuelve el ID del producto creado.
+        const { data, error } = await supabase.rpc('create_product_with_stock', {
+            p_code: dataForCreation.code,
+            p_description: dataForCreation.description,
+            p_price: dataForCreation.price,
+            p_igv_type: dataForCreation.igv_type,
+            p_category: dataForCreation.category,
+            p_costo_unitario: dataForCreation.costo_unitario,
+            p_tienda_id: dataForCreation.tienda_id,
+            p_stock_inicial: dataForCreation.stock_inicial,
+            p_unit_cod: dataForCreation.unit_cod,
             p_box_units: null, 
             p_box_price: null, 
-        }).single();
+        }).select('id').single();
 
         if (error) {
-            console.error('Error al llamar a RPC create_product_with_stock_and_return_id:', error);
+            console.error('Error al llamar a RPC create_product_with_stock:', error);
             if (error.message.includes('duplicate key value violates unique constraint')) {
                 return { error: `El producto con el código '${productData.code}' ya existe en esta tienda.` };
             }
             throw new Error(`Error en la base de datos: ${error.message}`);
         }
 
+        // Si se proporcionó una URL de imagen, la actualizamos en un segundo paso.
+        if (url_imagen && data.id) {
+            const { error: updateError } = await supabase
+                .from('products')
+                .update({ url_imagen: url_imagen })
+                .eq('id', data.id);
+
+            if (updateError) {
+                // No detenemos el flujo, pero registramos el error.
+                console.error('Error al actualizar la imagen del producto:', updateError);
+            }
+        }
+
         revalidatePath('/products');
-        return { success: true, data: { id: data.new_product_id } };
+        return { success: true };
 
     } catch (error: any) {
         console.error('Error en la función createManualProduct:', error);
