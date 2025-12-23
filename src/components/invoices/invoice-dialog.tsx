@@ -451,13 +451,13 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                         const unitAbbreviation = sunatUnits.find(u => u.code === item.unitCode)?.abbreviation || item.unitCode;
                         return (
                             <tr key={i}>
-                                <td className="border border-gray-400 p-1 text-center text-sm">{item.quantity.toFixed(2)}</td>
-                                <td className="border border-gray-400 p-1 text-center text-sm">{unitAbbreviation}</td>
-                                <td className="border border-gray-400 p-1 text-center text-sm">{item.code}</td>
-                                <td className="border border-gray-400 p-1 text-sm">{item.description}</td>
-                                <td className="border border-gray-400 p-1 text-center text-sm">{formatNumber(item.vvu)}</td>
-                                <td className="border border-gray-400 p-1 text-center text-sm">{formatNumber(item.pu)}</td>
-                                <td className="border border-gray-400 p-1 text-right text-sm">{formatNumber(item.total)}</td>
+                                <td className="border border-gray-400 p-1 text-center">{item.quantity.toFixed(2)}</td>
+                                <td className="border border-gray-400 p-1 text-center text-[9px]">{unitAbbreviation}</td>
+                                <td className="border border-gray-400 p-1 text-center text-[9px]">{item.code}</td>
+                                <td className="border border-gray-400 p-1">{item.description}</td>
+                                <td className="border border-gray-400 p-1 text-center">{formatNumber(item.vvu)}</td>
+                                <td className="border border-gray-400 p-1 text-center">{formatNumber(item.pu)}</td>
+                                <td className="border border-gray-400 p-1 text-right">{formatNumber(item.total)}</td>
                             </tr>
                         )
                     })}
