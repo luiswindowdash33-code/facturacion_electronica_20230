@@ -25,6 +25,41 @@ export type ProductPackagePayload = {
 };
 
 
+export async function getNextProductCode() {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { data: allProducts, error: fetchError } = await supabase
+            .from('products')
+            .select('code');
+
+        if (fetchError) {
+            throw new Error(`Error de base de datos: ${fetchError.message}`);
+        }
+
+        if (!allProducts || allProducts.length === 0) {
+            return { data: 'P001', error: null };
+        }
+
+        const codeNumbers = allProducts
+            .map(product => {
+                const match = product.code.match(/^P(\d+)$/);
+                return match ? parseInt(match[1], 10) : 0;
+            })
+            .filter(num => num > 0);
+
+        const lastNumber = codeNumbers.length > 0 ? Math.max(...codeNumbers) : 0;
+        const nextNumber = lastNumber + 1;
+        const nextCode = `P${String(nextNumber).padStart(3, '0')}`;
+        
+        return { data: nextCode, error: null };
+
+    } catch (error: any) {
+        console.error('Error fetching next product code:', error);
+        return { data: null, error: `No se pudo generar el código de producto: ${error.message}` };
+    }
+}
+
+
 export async function createManualProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient();
     try {
@@ -133,12 +168,27 @@ export async function adjustStock(productId: number, quantityChange: number, rea
 export async function bulkUpsertProducts(products: any[]) {
     const supabase = createSupabaseServerClient();
     const results = [];
+    let lastGeneratedCodeNum = -1;
 
     for (const product of products) {
         try {
-            // Intentamos crear el producto.
+            let finalCode = product.code;
+
+            // Si el código está vacío, genera uno nuevo.
+            if (!finalCode || String(finalCode).trim() === '') {
+                if (lastGeneratedCodeNum === -1) {
+                    const { data: nextCodeData } = await getNextProductCode();
+                    if (!nextCodeData) throw new Error('No se pudo generar un nuevo código de producto.');
+                    lastGeneratedCodeNum = parseInt(nextCodeData.replace('P', ''), 10);
+                } else {
+                    lastGeneratedCodeNum++;
+                }
+                finalCode = `P${String(lastGeneratedCodeNum).padStart(3, '0')}`;
+            }
+
+            // Intenta crear el producto con el código final.
             const { error: createError } = await supabase.rpc('create_product_with_stock', {
-                p_code: product.code,
+                p_code: finalCode,
                 p_description: product.description,
                 p_price: product.price,
                 p_igv_type: product.igv_type,
@@ -154,22 +204,20 @@ export async function bulkUpsertProducts(products: any[]) {
             if (createError) {
                 // Si el producto ya existe (llave duplicada), intentamos actualizarlo.
                 if (createError.message.includes('duplicate key value violates unique constraint')) {
-                    // Primero, obtenemos el ID del producto existente.
                     const { data: existingProduct, error: findError } = await supabase
                         .from('products')
                         .select('id')
-                        .eq('code', product.code)
+                        .eq('code', finalCode)
                         .eq('tienda_id', product.tienda_id)
                         .single();
                     
                     if (findError || !existingProduct) {
-                         throw new Error(`No se pudo encontrar el producto existente con código ${product.code} para actualizarlo.`);
+                         throw new Error(`No se pudo encontrar el producto existente con código ${finalCode} para actualizarlo.`);
                     }
                     
-                    // Actualizamos el producto (sin stock).
                     const { error: updateError } = await supabase.rpc('update_product', {
                         p_id: existingProduct.id,
-                        p_code: product.code,
+                        p_code: finalCode,
                         p_description: product.description,
                         p_price: product.price,
                         p_igv_type: product.igv_type,
@@ -183,7 +231,6 @@ export async function bulkUpsertProducts(products: any[]) {
 
                     if (updateError) throw updateError;
                     
-                    // Y si hay un cambio de stock, lo ajustamos por separado.
                     if (product.stock_change && product.stock_change !== 0) {
                         const { error: stockError } = await supabase.rpc('adjust_product_stock', {
                             p_product_id: existingProduct.id,
@@ -194,17 +241,17 @@ export async function bulkUpsertProducts(products: any[]) {
                         if (stockError) throw stockError;
                     }
 
-                    results.push({ upserted_code: product.code, status: 'UPDATED', message: 'Producto actualizado y stock ajustado.' });
+                    results.push({ upserted_code: finalCode, status: 'UPDATED', message: 'Producto actualizado y stock ajustado.' });
 
                 } else {
-                    throw createError; // Otro tipo de error en la creación
+                    throw createError;
                 }
             } else {
-                 results.push({ upserted_code: product.code, status: 'CREATED', message: 'Producto creado exitosamente.' });
+                 results.push({ upserted_code: finalCode, status: 'CREATED', message: 'Producto creado exitosamente.' });
             }
         } catch (e: any) {
-            console.error(`Error procesando el producto ${product.code}:`, e);
-            results.push({ upserted_code: product.code, status: 'ERROR', message: e.message });
+            console.error(`Error procesando el producto ${product.code || 'SIN_CODIGO'}:`, e);
+            results.push({ upserted_code: product.code || 'SIN_CODIGO', status: 'ERROR', message: e.message });
         }
     }
 

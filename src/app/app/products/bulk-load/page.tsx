@@ -17,7 +17,7 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import Link from 'next/link';
 
 type ProductExcelRow = {
-  codigo: string;
+  codigo?: string; // Código ahora es opcional
   descripcion: string;
   precio_venta: number;
   tipo_afectacion_igv: string;
@@ -99,9 +99,9 @@ export default function BulkLoadPage() {
           return newRow as ProductExcelRow;
         });
         
-        const firstInvalidRow = formattedJson.find(row => !row.codigo || !row.tienda_id);
+        const firstInvalidRow = formattedJson.find(row => !row.descripcion || !row.tienda_id);
         if (firstInvalidRow) {
-            throw new Error('Todas las filas deben tener como mínimo: `código` y `tienda_id`.');
+            throw new Error('Todas las filas deben tener como mínimo: `descripcion` y `tienda_id`.');
         }
 
         setJsonData(formattedJson);
@@ -125,13 +125,13 @@ export default function BulkLoadPage() {
     setUploadResults([]);
 
     const productsToUpsert = jsonData.map(row => ({
-      code: String(row.codigo),
-      description: row.descripcion ? String(row.descripcion) : null,
+      code: row.codigo ? String(row.codigo) : '', // Se envía vacío si es nulo
+      description: String(row.descripcion),
       price: row.precio_venta ? Number(row.precio_venta) : null,
       igv_type: row.tipo_afectacion_igv ? String(row.tipo_afectacion_igv) : 'Gravado - Operación Onerosa',
       category: row.categoria ? String(row.categoria) : null,
       costo_unitario: row.costo_unitario ? Number(row.costo_unitario) : null,
-      stock_change: row.stock ? Number(row.stock) : 0, // This is the change/initial amount
+      stock_change: row.stock ? Number(row.stock) : 0,
       box_units: row.unidades_2 ? Number(row.unidades_2) : null,
       box_price: row.precio_2 ? Number(row.precio_2) : null,
       tienda_id: Number(row.tienda_id),
@@ -153,7 +153,7 @@ export default function BulkLoadPage() {
   const handleDownloadTemplate = () => {
       const templateData = [
           {
-              codigo: "PROD001",
+              codigo: "P001 (Opcional, si no se pone se genera automático)",
               descripcion: "Producto de Ejemplo 1",
               costo_unitario: 80.00,
               stock: 10,
@@ -202,10 +202,10 @@ export default function BulkLoadPage() {
         <AlertTitle>Instrucciones</AlertTitle>
         <AlertDescription>
             <ol className="list-decimal list-inside space-y-1 mt-2">
-                <li>Descargue la plantilla. Las columnas `codigo` y `tienda_id` son **obligatorias**.</li>
-                <li>Llene el archivo. Si un producto (código + tienda) ya existe, se **actualizará**. Si no, se **creará**.</li>
-                <li>La columna `stock` representa la cantidad a **añadir** al stock actual. Para productos nuevos, es el stock inicial.</li>
-                <li>Al subir el archivo, revise los datos y luego haga clic en "Cargar y Actualizar" para procesar.</li>
+                <li>Descargue la plantilla. Las columnas `descripcion` y `tienda_id` son **obligatorias**.</li>
+                <li>Si un producto del Excel tiene un `codigo` que ya existe en esa tienda, se **actualizará**.</li>
+                <li>Si un producto del Excel **no tiene código**, el sistema le **generará uno nuevo automáticamente** y lo creará.</li>
+                <li>La columna `stock` representa la cantidad a **añadir** al stock actual o el stock inicial para productos nuevos.</li>
             </ol>
         </AlertDescription>
       </Alert>
@@ -252,7 +252,7 @@ export default function BulkLoadPage() {
                 <TableBody>
                   {jsonData.map((row, index) => (
                     <TableRow key={index}>
-                      <TableCell>{row.codigo}</TableCell>
+                      <TableCell>{row.codigo || '(Automático)'}</TableCell>
                       <TableCell>{row.descripcion}</TableCell>
                       <TableCell>{row.precio_venta}</TableCell>
                       <TableCell>{row.stock || 0}</TableCell>

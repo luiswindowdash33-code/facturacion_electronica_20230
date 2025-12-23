@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Separator } from '../ui/separator';
 import type { Product } from '@/app/(app)/products/page';
 import type { Branch } from '@/app/(app)/empresas/page';
-import { PackagePlus } from 'lucide-react';
+import { Loader2, PackagePlus } from 'lucide-react';
 import {
   Tooltip,
   TooltipContent,
@@ -18,6 +18,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { sunatUnits } from '@/lib/constants';
+import { getNextProductCode } from '@/app/app/products/actions';
+import { useToast } from '@/hooks/use-toast';
 
 
 interface ProductFormProps {
@@ -64,9 +66,32 @@ const getInitialFormData = (product: Product | null) => {
 
 
 export function ProductForm({ product, onSave, onCancel, branches, currentUser, isCreating, onOpenPackageManager }: ProductFormProps) {
+    const { toast } = useToast();
     const [isProductCreated, setIsProductCreated] = useState(!isCreating);
+    const [isLoadingCode, setIsLoadingCode] = useState(isCreating);
     
     const [formData, setFormData] = useState(() => getInitialFormData(product));
+
+     useEffect(() => {
+        const initializeCode = async () => {
+            if (isCreating) {
+                setIsLoadingCode(true);
+                try {
+                    const result = await getNextProductCode();
+                    if (result.error) {
+                        toast({ variant: 'destructive', title: 'Error de Código', description: result.error });
+                        setFormData(prev => ({ ...prev, code: 'ERROR' }));
+                    } else {
+                        setFormData(prev => ({ ...prev, code: result.data || '' }));
+                    }
+                } finally {
+                    setIsLoadingCode(false);
+                }
+            }
+        };
+        initializeCode();
+    }, [isCreating, toast]);
+
 
     const handlePriceChange = (value: string, source: 'base' | 'final') => {
         setFormData(prev => {
@@ -191,7 +216,10 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
                 <div className="space-y-2">
                     <Label htmlFor="code">Código</Label>
-                    <Input id="code" value={formData.code} onChange={handleChange} required disabled={!isCreating} />
+                    <div className="relative">
+                        <Input id="code" value={isLoadingCode ? 'Cargando...' : formData.code} onChange={handleChange} required />
+                        {isLoadingCode && <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin" />}
+                    </div>
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="category">Categoría</Label>
