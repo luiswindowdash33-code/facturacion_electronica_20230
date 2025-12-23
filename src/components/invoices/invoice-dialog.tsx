@@ -451,7 +451,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                         const unitAbbreviation = sunatUnits.find(u => u.code === item.unitCode)?.abbreviation || item.unitCode;
                         return (
                             <tr key={i}>
-                                <td className="border border-gray-400 p-1 text-center text-xs">{item.quantity.toFixed(2)}</td>
+                                <td className="border border-gray-400 p-1 text-center text-xs">{Number.isInteger(item.quantity) ? item.quantity : item.quantity.toFixed(2)}</td>
                                 <td className="border border-gray-400 p-1 text-center text-xs">{unitAbbreviation}</td>
                                 <td className="border border-gray-400 p-1 text-center text-xs">{item.code}</td>
                                 <td className="border border-gray-400 p-1 text-xs">{item.description}</td>
