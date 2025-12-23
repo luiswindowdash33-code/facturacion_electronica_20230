@@ -15,6 +15,7 @@ import { bulkUpsertProducts } from '../actions';
 import { Badge } from '@/components/ui/badge';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import Link from 'next/link';
+import { getProducts } from '../queries';
 
 type ProductExcelRow = {
   codigo?: string; // Código ahora es opcional
@@ -60,6 +61,7 @@ export default function BulkLoadPage() {
   const [jsonData, setJsonData] = useState<ProductExcelRow[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
   const [uploadResults, setUploadResults] = useState<any[]>([]);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -125,7 +127,7 @@ export default function BulkLoadPage() {
     setUploadResults([]);
 
     const productsToUpsert = jsonData.map(row => ({
-      code: row.codigo ? String(row.codigo) : '', // Se envía vacío si es nulo
+      code: row.codigo ? String(row.codigo) : '',
       description: String(row.descripcion),
       price: row.precio_venta ? Number(row.precio_venta) : null,
       igv_type: row.tipo_afectacion_igv ? String(row.tipo_afectacion_igv) : 'Gravado - Operación Onerosa',
@@ -135,6 +137,7 @@ export default function BulkLoadPage() {
       box_units: row.unidades_2 ? Number(row.unidades_2) : null,
       box_price: row.precio_2 ? Number(row.precio_2) : null,
       tienda_id: Number(row.tienda_id),
+      unit_cod: 'NIU' // Hardcoded por ahora, se puede añadir a la plantilla
     }));
     
     const result = await bulkUpsertProducts(productsToUpsert);
@@ -150,25 +153,47 @@ export default function BulkLoadPage() {
     setIsUploading(false);
   };
   
-  const handleDownloadTemplate = () => {
-      const templateData = [
-          {
-              codigo: "P001 (Opcional, si no se pone se genera automático)",
-              descripcion: "Producto de Ejemplo 1",
-              costo_unitario: 80.00,
-              stock: 10,
-              precio_venta: 120.50,
-              afectacion_igv: "Gravado - Operación Onerosa",
-              categoria: "Ejemplo",
-              precio_2: 1400.00,
-              unidades_2: 12,
-              tienda_id: 1,
-          }
-      ];
-      const worksheet = XLSX.utils.json_to_sheet(templateData);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, "PlantillaProductos");
-      XLSX.writeFile(workbook, "plantilla_productos.xlsx");
+  const handleDownloadTemplate = async () => {
+      setIsDownloading(true);
+      try {
+        const { data: productsData, error } = await getProducts();
+        if (error) throw new Error(error);
+
+        const masterData = productsData.map(p => ({
+            codigo: p.code,
+            descripcion: p.description,
+            categoria: p.category,
+        }));
+
+        const templateData = [
+            {
+                codigo: "P001 (Opcional)",
+                descripcion: "Producto de Ejemplo 1",
+                costo_unitario: 80.00,
+                stock: 10,
+                precio_venta: 120.50,
+                afectacion_igv: "Gravado - Operación Onerosa",
+                categoria: "Ejemplo",
+                tienda_id: 1,
+                precio_2: 1400.00,
+                unidades_2: 12,
+            }
+        ];
+        
+        const wsTemplate = XLSX.utils.json_to_sheet(templateData);
+        const wsMaster = XLSX.utils.json_to_sheet(masterData);
+        const workbook = XLSX.utils.book_new();
+
+        XLSX.utils.book_append_sheet(workbook, wsTemplate, "PlantillaProductos");
+        XLSX.utils.book_append_sheet(workbook, wsMaster, "MaestraProductos");
+        
+        XLSX.writeFile(workbook, "plantilla_productos_con_maestra.xlsx");
+
+      } catch (e: any) {
+        toast({ variant: 'destructive', title: 'Error al Descargar', description: `No se pudo generar la plantilla: ${e.message}`});
+      } finally {
+        setIsDownloading(false);
+      }
   };
 
   return (
@@ -202,9 +227,9 @@ export default function BulkLoadPage() {
         <AlertTitle>Instrucciones</AlertTitle>
         <AlertDescription>
             <ol className="list-decimal list-inside space-y-1 mt-2">
-                <li>Descargue la plantilla. Las columnas `descripcion` y `tienda_id` son **obligatorias**.</li>
-                <li>Si un producto del Excel tiene un `codigo` que ya existe en esa tienda, se **actualizará**.</li>
-                <li>Si un producto del Excel **no tiene código**, el sistema le **generará uno nuevo automáticamente** y lo creará.</li>
+                <li>Descargue la plantilla. Incluye una hoja "MaestraProductos" con sus productos actuales para consulta.</li>
+                <li>Si un producto en la plantilla tiene un `codigo` que ya existe, se **actualizará**.</li>
+                <li>Si un producto en la plantilla **no tiene código**, el sistema le **generará uno nuevo automáticamente**.</li>
                 <li>La columna `stock` representa la cantidad a **añadir** al stock actual o el stock inicial para productos nuevos.</li>
             </ol>
         </AlertDescription>
@@ -224,8 +249,8 @@ export default function BulkLoadPage() {
                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <FileUp className="mr-2 h-4 w-4" />}
                 Procesar Archivo
             </Button>
-            <Button variant="outline" onClick={handleDownloadTemplate}>
-                <Download className="mr-2 h-4 w-4"/>
+            <Button variant="outline" onClick={handleDownloadTemplate} disabled={isDownloading}>
+                {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Download className="mr-2 h-4 w-4" />}
                 Descargar Plantilla
             </Button>
         </CardContent>
