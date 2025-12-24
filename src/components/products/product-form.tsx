@@ -367,7 +367,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
                 <div className="space-y-2">
                     <Label htmlFor="stock_inicial">Stock Inicial</Label>
-                    <Input id="stock_inicial" type="number" value={formData.stock_inicial} onChange={handleChange} disabled={!isCreating || isProductCreated}/>
+                    <Input id="stock_inicial" type="number" value={formData.stock_inicial} onChange={handleChange} disabled={!isCreating}/>
                 </div>
                 
                 {isCreating && (
