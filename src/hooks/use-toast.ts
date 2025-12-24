@@ -10,7 +10,7 @@ import type {
 } from "@/components/ui/toast"
 
 const TOAST_LIMIT = 1
-const TOAST_REMOVE_DELAY = 4000 // Reducido a 4 segundos
+const TOAST_REMOVE_DELAY = 3000 // Reducido a 3 segundos
 
 type ToasterToast = ToastProps & {
   id: string
@@ -59,7 +59,7 @@ interface State {
 
 const toastTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
 
-const addToRemoveQueue = (toastId: string, duration: number) => {
+const addToRemoveQueue = (toastId: string) => {
   if (toastTimeouts.has(toastId)) {
     return
   }
@@ -70,7 +70,7 @@ const addToRemoveQueue = (toastId: string, duration: number) => {
       type: "REMOVE_TOAST",
       toastId: toastId,
     })
-  }, duration)
+  }, TOAST_REMOVE_DELAY)
 
   toastTimeouts.set(toastId, timeout)
 }
@@ -95,10 +95,10 @@ export const reducer = (state: State, action: Action): State => {
       const { toastId } = action
 
       if (toastId) {
-        addToRemoveQueue(toastId, TOAST_REMOVE_DELAY)
+        addToRemoveQueue(toastId)
       } else {
         state.toasts.forEach((toast) => {
-          addToRemoveQueue(toast.id, TOAST_REMOVE_DELAY)
+          addToRemoveQueue(toast.id)
         })
       }
 
@@ -155,7 +155,6 @@ function toast({ ...props }: Toast) {
     type: "ADD_TOAST",
     toast: {
       ...props,
-      duration: TOAST_REMOVE_DELAY, // Forzar la duración por defecto
       id,
       open: true,
       onOpenChange: (open) => {
