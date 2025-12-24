@@ -318,8 +318,8 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                         >
                             <div className="flex flex-col items-center justify-center text-center p-4">
                                 <UploadCloud className="w-10 h-10 mb-2 text-gray-400" />
-                                <p className="text-sm text-muted-foreground mb-2">Arrastra y suelta el archivo aquí</p>
-                                <p className="text-xs text-muted-foreground mb-2">o</p>
+                                <p className="text-sm text-muted-foreground">Arrastra y suelta el archivo aquí</p>
+                                <p className="text-xs text-muted-foreground mt-1 mb-2">o</p>
                                 <Button type="button" variant="default" size="sm" className="pointer-events-none">
                                     Elegir archivo
                                 </Button>
