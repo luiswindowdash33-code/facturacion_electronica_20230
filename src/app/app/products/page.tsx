@@ -12,7 +12,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { PlusCircle, FilePenLine, Trash2, Loader2, PackageSearch, AlertTriangle, SlidersHorizontal, Upload, ArrowDown, ChevronDown, ArrowUpDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { createManualProduct, updateProduct, deleteProduct, getBranchesForForm, ProductPayload, adjustStock, getProductByCode } from "./actions";
+import { createManualProduct, updateProduct, deleteProduct, getBranchesForForm, ProductPayload, adjustStock } from "./actions";
 import { getProducts } from "./queries";
 import { ProductForm } from "@/components/products/product-form";
 import { StockAdjustmentForm } from "@/components/products/stock-adjustment-form";
@@ -167,48 +167,26 @@ export default function ProductsPage() {
 
   const handleSave = async (formData: ProductPayload, isCreatingFlag?: boolean): Promise<boolean> => {
     const isActuallyCreating = isCreatingFlag ?? isCreating;
-
+    
+    let result;
     if (isActuallyCreating) {
-        const { url_imagen, ...productDataForCreation } = formData;
-        const createResult = await createManualProduct(productDataForCreation);
+      result = await createManualProduct(formData);
+    } else {
+      result = await updateProduct(selectedProduct!.id, formData);
+    }
 
-        if (createResult.error) {
-            toast({ variant: 'destructive', title: 'Error al crear', description: createResult.error });
-            return false;
-        }
-
-        // Si hay una imagen, buscar el ID y actualizar.
-        if (url_imagen && formData.code && formData.tienda_id) {
-            try {
-                // Pequeña espera para asegurar que la base de datos se replique si es necesario
-                await new Promise(resolve => setTimeout(resolve, 500)); 
-                
-                const findResult = await getProductByCode(formData.code, formData.tienda_id);
-                if (findResult.data?.id) {
-                    await updateProduct(findResult.data.id, { url_imagen });
-                } else {
-                     toast({ variant: 'destructive', title: 'Advertencia', description: `Producto creado, pero no se pudo encontrar para guardar la imagen. Error: ${findResult.error}`});
-                }
-            } catch (e: any) {
-                toast({ variant: 'destructive', title: 'Advertencia', description: `Producto creado, pero hubo un error al guardar la imagen: ${e.message}`});
-            }
-        }
-    } else { // Actualizando
-        const result = await updateProduct(selectedProduct!.id, formData);
-        if (result.error) {
-          toast({ variant: 'destructive', title: 'Error al actualizar', description: result.error });
-          return false;
-        }
+    if (result.error) {
+      toast({ variant: 'destructive', title: `Error al ${isActuallyCreating ? 'crear' : 'actualizar'}`, description: result.error });
+      return false;
     }
 
     toast({ title: 'Éxito', description: `Producto ${isActuallyCreating ? 'creado' : 'actualizado'} correctamente.` });
     
-    // Solo cerrar el modal si se está actualizando. Si se crea, se mantiene abierto para más productos.
     if (!isActuallyCreating) {
       setIsModalOpen(false);
       setSelectedProduct(null);
     }
-    await refreshData(false); // No mostrar el spinner de carga de página completa
+    await refreshData(false);
     return true;
   };
 

@@ -16,6 +16,8 @@ export type ProductPayload = {
     tienda_id?: number | null;
     stock_inicial?: number | null;
     url_imagen?: string | null;
+    box_units?: number | null;
+    box_price?: number | null;
 };
 
 export type ProductPackagePayload = {
@@ -62,7 +64,7 @@ export async function getNextProductCode() {
 }
 
 
-export async function createManualProduct(productData: Omit<ProductPayload, 'url_imagen'>) {
+export async function createManualProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('create_product_with_stock', {
@@ -75,8 +77,9 @@ export async function createManualProduct(productData: Omit<ProductPayload, 'url
             p_tienda_id: productData.tienda_id,
             p_stock_inicial: productData.stock_inicial,
             p_unit_cod: productData.unit_cod,
-            p_box_units: null, // Campo obsoleto, se pasa null
-            p_box_price: null, // Campo obsoleto, se pasa null
+            p_url_imagen: productData.url_imagen,
+            p_box_units: productData.box_units,
+            p_box_price: productData.box_price,
         });
 
         if (error) {
@@ -87,7 +90,6 @@ export async function createManualProduct(productData: Omit<ProductPayload, 'url
             throw new Error(`Error en la base de datos: ${error.message}`);
         }
         
-        // No se revalida aquí para hacerlo al final del proceso completo en la página
         return { success: true };
 
     } catch (error: any) {
@@ -96,33 +98,8 @@ export async function createManualProduct(productData: Omit<ProductPayload, 'url
     }
 }
 
-export async function getProductByCode(code: string, tienda_id: number) {
-    const supabase = createSupabaseServerClient();
-    try {
-        const { data, error } = await supabase
-            .from('products')
-            .select('id')
-            .eq('code', code)
-            .eq('tienda_id', tienda_id)
-            .single();
-        
-        if (error) {
-             if (error.code === 'PGRST116') { // No rows found
-                return { data: null, error: `No se encontró el producto con código ${code} en la tienda ${tienda_id}.` };
-            }
-            throw error;
-        }
 
-        return { data };
-
-    } catch (error: any) {
-        console.error('Error en getProductByCode:', error);
-        return { data: null, error: error.message };
-    }
-}
-
-
-export async function updateProduct(id: number, productData: Partial<ProductPayload & { box_units: number | null, box_price: number | null }>) {
+export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
     const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase
@@ -304,7 +281,6 @@ export async function uploadProductImage(fileDataUrl: string, fileName: string):
     }
 
     try {
-        // La función from 'buffer' está disponible en el SDK de JS v2 de Supabase
         const buffer = Buffer.from(base64String, 'base64');
 
         const { error: uploadError } = await supabase.storage

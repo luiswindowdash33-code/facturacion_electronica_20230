@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -70,9 +71,11 @@ const getInitialFormData = (product: Product | null) => {
 
 export function ProductForm({ product, onSave, onCancel, branches, currentUser, isCreating, onOpenPackageManager }: ProductFormProps) {
     const { toast } = useToast();
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [isProductCreated, setIsProductCreated] = useState(!isCreating);
     const [isLoadingCode, setIsLoadingCode] = useState(isCreating);
     const [isUploading, setIsUploading] = useState(false);
+    const [imageFile, setImageFile] = useState<File | null>(null);
     
     const [formData, setFormData] = useState(() => getInitialFormData(product));
 
@@ -99,27 +102,18 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
     const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0];
       if (!file) return;
-
-      setIsUploading(true);
-      try {
-        const fileReader = new FileReader();
-        fileReader.readAsDataURL(file);
-        fileReader.onload = async () => {
-            const fileData = fileReader.result as string;
-            const result = await uploadProductImage(fileData, file.name);
-
-            if (result.error) {
-              throw new Error(result.error);
-            }
-
-            setFormData(prev => ({...prev, url_imagen: result.data!}));
-            toast({ title: 'Imagen Subida', description: 'La imagen se ha cargado correctamente.' });
-        }
-      } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Error al subir imagen', description: error.message });
-      } finally {
-        setIsUploading(false);
+      setImageFile(file);
+      // Generate a local preview
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setFormData(prev => ({...prev, url_imagen: reader.result as string}));
       }
+      reader.readAsDataURL(file);
+    };
+
+    const handleRemoveImage = () => {
+        setImageFile(null);
+        setFormData(prev => ({...prev, url_imagen: ''}));
     };
 
 
@@ -189,41 +183,75 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
     const handleFormSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        
-        const finalTiendaId = currentUser?.role === 'Administrador' 
-            ? formData.tienda_id 
-            : String(currentUser?.tienda_id || '');
+        setIsSubmitting(true);
+        let finalImageUrl = product?.url_imagen || '';
 
-        if (!finalTiendaId) {
-            alert('Error: La tienda no está asignada. Contacte al administrador.');
-            return;
-        }
+        try {
+            // 1. Subir la imagen PRIMERO si hay una nueva.
+            if (imageFile) {
+                setIsUploading(true);
+                const fileReader = new FileReader();
+                const fileReadPromise = new Promise<string>((resolve, reject) => {
+                    fileReader.onload = () => resolve(fileReader.result as string);
+                    fileReader.onerror = reject;
+                    fileReader.readAsDataURL(imageFile);
+                });
 
-        const { basePrice, ...payload } = formData;
-        
-        const finalPayload: ProductPayload = {
-            ...payload,
-            price: parseFloat(formData.price) || 0,
-            costo_unitario: formData.costo_unitario ? parseFloat(formData.costo_unitario) : null,
-            stock_inicial: isCreating ? (formData.stock_inicial ? parseInt(formData.stock_inicial, 10) : 0) : undefined,
-            tienda_id: Number(finalTiendaId),
-            url_imagen: formData.url_imagen || null,
-        };
+                const fileDataUrl = await fileReadPromise;
+                const uploadResult = await uploadProductImage(fileDataUrl, imageFile.name);
+                
+                if (uploadResult.error) {
+                    throw new Error(uploadResult.error);
+                }
+                finalImageUrl = uploadResult.data!;
+                setIsUploading(false);
+            } else if (formData.url_imagen === '' && product?.url_imagen) {
+                 finalImageUrl = '';
+            }
 
-        if (!isCreating) {
-            delete (finalPayload as any).stock_inicial;
-        }
+            const finalTiendaId = currentUser?.role === 'Administrador' 
+                ? formData.tienda_id 
+                : String(currentUser?.tienda_id || '');
 
-        const success = await onSave(finalPayload, isCreating && !isProductCreated);
-        if (isCreating && success) {
-            setIsProductCreated(true);
-            // Reset form for next product, keeping store_id if admin
-            setFormData(prev => ({
-                ...getInitialFormData(null),
-                tienda_id: prev.tienda_id
-            }));
-            const result = await getNextProductCode();
-            setFormData(prev => ({...prev, code: result.data || ''}));
+            if (!finalTiendaId) {
+                toast({ variant: 'destructive', title: 'Error', description: 'La tienda no está asignada.' });
+                setIsSubmitting(false);
+                return;
+            }
+
+            const payload: ProductPayload = {
+                code: formData.code,
+                description: formData.description,
+                price: parseFloat(formData.price) || 0,
+                igv_type: formData.igv_type,
+                unit_cod: formData.unit_cod,
+                category: formData.category || null,
+                costo_unitario: formData.costo_unitario ? parseFloat(formData.costo_unitario) : null,
+                tienda_id: Number(finalTiendaId),
+                url_imagen: finalImageUrl,
+                stock_inicial: isCreating ? (formData.stock_inicial ? parseInt(formData.stock_inicial, 10) : 0) : undefined,
+            };
+
+            const success = await onSave(payload, isCreating && !isProductCreated);
+
+            if (isCreating && success) {
+                setIsProductCreated(true);
+                // Reset form for next product
+                setFormData(prev => ({
+                    ...getInitialFormData(null),
+                    tienda_id: prev.tienda_id, // Keep store_id if admin
+                    code: 'Cargando...', // Placeholder for new code
+                }));
+                setImageFile(null);
+                
+                const result = await getNextProductCode();
+                setFormData(prev => ({ ...prev, code: result.data || 'ERROR' }));
+            }
+        } catch (error: any) {
+             toast({ variant: 'destructive', title: 'Error en el proceso', description: error.message });
+        } finally {
+            setIsSubmitting(false);
+            setIsUploading(false);
         }
     };
 
@@ -282,7 +310,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                                         variant="destructive"
                                         size="icon"
                                         className="absolute -top-2 -right-2 h-6 w-6 rounded-full"
-                                        onClick={() => setFormData(prev => ({...prev, url_imagen: ''}))}
+                                        onClick={handleRemoveImage}
                                     >
                                         <X className="h-4 w-4" />
                                     </Button>
@@ -291,7 +319,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                                 <UploadCloud className="h-6 w-6 text-muted-foreground" />
                             )}
                         </div>
-                        <Input id="file-upload" type="file" accept="image/*" onChange={handleFileChange} className="flex-1" disabled={isUploading}/>
+                        <Input id="file-upload" type="file" accept="image/*" onChange={handleFileChange} className="flex-1" disabled={isUploading || isSubmitting}/>
                     </div>
                 </div>
                 
@@ -341,12 +369,6 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                     <Label htmlFor="stock_inicial">Stock Inicial</Label>
                     <Input id="stock_inicial" type="number" value={formData.stock_inicial} onChange={handleChange} disabled={!isCreating || isProductCreated}/>
                 </div>
-
-                {isCreating && !isProductCreated && (
-                    <div className="md:col-span-2">
-                        <Button type="submit" className="w-full">Registrar Producto</Button>
-                    </div>
-                )}
                 
                 {isCreating && (
                     <p className="text-xs text-muted-foreground md:col-span-2">
@@ -384,14 +406,13 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
             </div>
             <DialogFooter className="pt-6">
-                {!isCreating ? (
-                    <>
-                        <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>
-                        <Button type="submit">Actualizar</Button>
-                    </>
-                ) : (
-                    <Button type="button" variant="outline" onClick={onCancel}>Cerrar</Button>
-                )}
+                <Button type="button" variant="outline" onClick={onCancel}>
+                    {isCreating ? "Cerrar" : "Cancelar"}
+                </Button>
+                <Button type="submit" disabled={isSubmitting || isLoadingCode}>
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                    {isSubmitting ? "Guardando..." : (isCreating ? "Registrar y Crear Otro" : "Actualizar Producto")}
+                </Button>
             </DialogFooter>
         </form>
     );
