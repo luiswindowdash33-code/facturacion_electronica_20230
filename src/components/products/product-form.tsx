@@ -299,7 +299,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 <div className="md:col-span-2 space-y-2">
                     <Label>Imagen del Producto</Label>
                     {formData.url_imagen ? (
-                        <div className="relative w-full h-40 rounded-lg overflow-hidden">
+                        <div className="relative w-full max-w-sm mx-auto h-40 rounded-lg overflow-hidden">
                             <Image src={formData.url_imagen} alt="Vista previa" layout="fill" objectFit="cover" />
                              <Button
                                 type="button"
@@ -314,7 +314,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                     ) : (
                         <Label 
                             htmlFor="file-upload" 
-                            className="flex flex-col items-center justify-center w-full h-40 border-2 border-dashed rounded-lg cursor-pointer bg-muted/50 hover:bg-muted/80 transition-colors"
+                            className="mx-auto flex flex-col items-center justify-center w-full max-w-sm h-40 border-2 border-dashed rounded-lg cursor-pointer bg-muted/50 hover:bg-muted/80 transition-colors"
                         >
                             <div className="flex flex-col items-center justify-center text-center p-4">
                                 <UploadCloud className="w-10 h-10 mb-2 text-gray-400" />
