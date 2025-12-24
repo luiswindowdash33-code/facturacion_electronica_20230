@@ -10,7 +10,7 @@ import type {
 } from "@/components/ui/toast"
 
 const TOAST_LIMIT = 1
-const TOAST_REMOVE_DELAY = 3000 // Reducido a 3 segundos
+const TOAST_REMOVE_DELAY = 3000 // <<<<<<< TIEMPO REDUCIDO Y CENTRALIZADO
 
 type ToasterToast = ToastProps & {
   id: string
@@ -94,6 +94,7 @@ export const reducer = (state: State, action: Action): State => {
     case "DISMISS_TOAST": {
       const { toastId } = action
 
+      // Side-effect to remove the toast after a certain duration
       if (toastId) {
         addToRemoveQueue(toastId)
       } else {
@@ -162,6 +163,11 @@ function toast({ ...props }: Toast) {
       },
     },
   })
+  
+  // Lógica de auto-cierre centralizada
+  setTimeout(() => {
+    dismiss()
+  }, TOAST_REMOVE_DELAY)
 
   return {
     id: id,
