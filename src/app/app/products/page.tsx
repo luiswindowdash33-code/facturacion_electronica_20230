@@ -167,15 +167,16 @@ export default function ProductsPage() {
 
   const handleSave = async (formData: ProductPayload, isCreatingFlag?: boolean): Promise<boolean> => {
     const isActuallyCreating = isCreatingFlag ?? isCreating;
-    
+
     if (isActuallyCreating) {
         const { url_imagen, ...productDataForCreation } = formData;
         const createResult = await createManualProduct(productDataForCreation);
+
         if (createResult.error) {
             toast({ variant: 'destructive', title: 'Error al crear', description: createResult.error });
             return false;
         }
-        
+
         // Si hay una imagen, buscar el ID y actualizar.
         if (url_imagen && formData.code && formData.tienda_id) {
             try {
@@ -192,7 +193,6 @@ export default function ProductsPage() {
                 toast({ variant: 'destructive', title: 'Advertencia', description: `Producto creado, pero hubo un error al guardar la imagen: ${e.message}`});
             }
         }
-        
     } else { // Actualizando
         const result = await updateProduct(selectedProduct!.id, formData);
         if (result.error) {
@@ -200,14 +200,15 @@ export default function ProductsPage() {
           return false;
         }
     }
-    
+
     toast({ title: 'Éxito', description: `Producto ${isActuallyCreating ? 'creado' : 'actualizado'} correctamente.` });
     
+    // Solo cerrar el modal si se está actualizando. Si se crea, se mantiene abierto para más productos.
     if (!isActuallyCreating) {
       setIsModalOpen(false);
       setSelectedProduct(null);
     }
-    await refreshData(false);
+    await refreshData(false); // No mostrar el spinner de carga de página completa
     return true;
   };
 

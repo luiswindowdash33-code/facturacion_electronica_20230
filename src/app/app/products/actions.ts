@@ -62,7 +62,7 @@ export async function getNextProductCode() {
 }
 
 
-export async function createManualProduct(productData: ProductPayload) {
+export async function createManualProduct(productData: Omit<ProductPayload, 'url_imagen'>) {
     const supabase = createSupabaseServerClient();
     try {
         const { error } = await supabase.rpc('create_product_with_stock', {
@@ -86,8 +86,8 @@ export async function createManualProduct(productData: ProductPayload) {
             }
             throw new Error(`Error en la base de datos: ${error.message}`);
         }
-
-        revalidatePath('/products');
+        
+        // No se revalida aquí para hacerlo al final del proceso completo en la página
         return { success: true };
 
     } catch (error: any) {
@@ -304,10 +304,13 @@ export async function uploadProductImage(fileDataUrl: string, fileName: string):
     }
 
     try {
+        // La función from 'buffer' está disponible en el SDK de JS v2 de Supabase
+        const buffer = Buffer.from(base64String, 'base64');
+
         const { error: uploadError } = await supabase.storage
             .from('facturapro-files')
-            .upload(filePath, Buffer.from(base64String, 'base64'), {
-                contentType: `image/${fileExt}`
+            .upload(filePath, buffer, {
+                contentType: `image/${fileExt || 'png'}`
             });
 
         if (uploadError) {
