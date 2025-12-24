@@ -242,8 +242,15 @@ export default function BulkLoadPage() {
         </CardHeader>
         <CardContent className="grid sm:grid-cols-3 gap-4 items-end">
             <div className="space-y-2">
-                <Label htmlFor="excel-file">Archivo Excel</Label>
-                <Input id="excel-file" type="file" accept=".xlsx, .xls" onChange={handleFileChange} />
+                <Label>Archivo Excel</Label>
+                <div className="flex items-center gap-2">
+                    <Label htmlFor="excel-file" className="flex items-center gap-2 h-10 px-4 py-2 bg-secondary text-secondary-foreground rounded-md cursor-pointer hover:bg-secondary/80">
+                        <Upload className="h-4 w-4"/>
+                        <span>Seleccionar archivo</span>
+                    </Label>
+                    <Input id="excel-file" type="file" accept=".xlsx, .xls" onChange={handleFileChange} className="hidden"/>
+                    {file && <span className="text-sm text-muted-foreground truncate">{file.name}</span>}
+                </div>
             </div>
              <Button onClick={handleProcessFile} disabled={!file || isLoading}>
                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <FileUp className="mr-2 h-4 w-4" />}
