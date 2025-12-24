@@ -62,29 +62,36 @@ export async function getNextProductCode() {
 }
 
 
-export async function createManualProduct(productData: Omit<ProductPayload, 'url_imagen'>) {
+export async function createManualProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient();
+    const { stock_inicial, ...restOfData } = productData;
+
     try {
-        const { error } = await supabase.rpc('create_product_with_stock', {
-            p_code: productData.code,
-            p_description: productData.description,
-            p_price: productData.price,
-            p_igv_type: productData.igv_type,
-            p_category: productData.category,
-            p_costo_unitario: productData.costo_unitario,
-            p_tienda_id: productData.tienda_id,
-            p_stock_inicial: productData.stock_inicial,
-            p_unit_cod: productData.unit_cod,
-            p_box_units: null, 
-            p_box_price: null, 
-        });
+        const { data: newProduct, error } = await supabase
+            .from('products')
+            .insert({ ...restOfData, stock: stock_inicial || 0 })
+            .select('id')
+            .single();
 
         if (error) {
-            console.error('Error al llamar a RPC create_product_with_stock:', error);
+            console.error('Error al insertar el producto:', error);
             if (error.message.includes('duplicate key value violates unique constraint')) {
                 return { error: `El producto con el código '${productData.code}' ya existe en esta tienda.` };
             }
             throw new Error(`Error en la base de datos: ${error.message}`);
+        }
+        
+        if (stock_inicial && stock_inicial !== 0 && newProduct) {
+             const { error: movementError } = await supabase.rpc('adjust_product_stock', {
+                p_product_id: newProduct.id,
+                p_quantity_change: stock_inicial,
+                p_reason: 'Stock Inicial',
+                p_new_unit_cost: productData.costo_unitario
+            });
+            if (movementError) {
+                // El producto se creó, pero el movimiento falló. Se podría registrar o manejar.
+                console.warn(`Producto creado con ID ${newProduct.id}, pero falló el registro del movimiento de stock: ${movementError.message}`);
+            }
         }
 
         revalidatePath('/products');
@@ -108,7 +115,7 @@ export async function getProductByCode(code: string, tienda_id: number) {
         
         if (error) {
              if (error.code === 'PGRST116') { // No rows found
-                return { error: `No se encontró el producto recién creado con código ${code} en la tienda ${tienda_id}.` };
+                return { data: null, error: `No se encontró el producto con código ${code} en la tienda ${tienda_id}.` };
             }
             throw error;
         }
@@ -117,7 +124,7 @@ export async function getProductByCode(code: string, tienda_id: number) {
 
     } catch (error: any) {
         console.error('Error en getProductByCode:', error);
-        return { error: error.message };
+        return { data: null, error: error.message };
     }
 }
 

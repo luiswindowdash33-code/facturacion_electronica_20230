@@ -18,14 +18,14 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { sunatUnits } from '@/lib/constants';
-import { getNextProductCode, uploadProductImage } from '@/app/app/products/actions';
+import { getNextProductCode, uploadProductImage, ProductPayload } from '@/app/app/products/actions';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 
 
 interface ProductFormProps {
     product?: Product | null;
-    onSave: (data: any, isCreating?: boolean) => Promise<boolean>;
+    onSave: (data: ProductPayload, isCreating?: boolean) => Promise<boolean>;
     onCancel: () => void;
     branches: Branch[];
     currentUser: any;
@@ -201,7 +201,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
         const { basePrice, ...payload } = formData;
         
-        const finalPayload = {
+        const finalPayload: ProductPayload = {
             ...payload,
             price: parseFloat(formData.price) || 0,
             costo_unitario: formData.costo_unitario ? parseFloat(formData.costo_unitario) : null,
