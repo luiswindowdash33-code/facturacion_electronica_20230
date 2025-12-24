@@ -299,7 +299,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 <div className="md:col-span-2 space-y-2">
                     <Label>Imagen del Producto</Label>
                     <div className="flex items-center gap-4">
-                        <div className="w-24 h-24 rounded-md border border-dashed flex items-center justify-center bg-muted/50 relative">
+                        <div className="w-24 h-24 rounded-md border flex items-center justify-center bg-muted/20 relative flex-shrink-0">
                             {isUploading ? (
                                 <Loader2 className="h-6 w-6 animate-spin"/>
                             ) : formData.url_imagen ? (
@@ -309,29 +309,27 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                                         type="button"
                                         variant="destructive"
                                         size="icon"
-                                        className="absolute -top-2 -right-2 h-6 w-6 rounded-full"
+                                        className="absolute -top-2 -right-2 h-6 w-6 rounded-full shadow-md"
                                         onClick={handleRemoveImage}
                                     >
                                         <X className="h-4 w-4" />
                                     </Button>
                                 </>
                             ) : (
-                                <UploadCloud className="h-6 w-6 text-muted-foreground" />
+                                <PackagePlus className="h-8 w-8 text-muted-foreground" />
                             )}
                         </div>
-                        <div className="flex-1">
-                            <Label 
-                                htmlFor="file-upload" 
-                                className="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-lg cursor-pointer bg-muted/50 hover:bg-muted/80 transition-colors"
-                            >
-                                <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                                    <UploadCloud className="w-8 h-8 mb-2 text-muted-foreground" />
-                                    <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Haz clic o arrastra</span> una imagen aquí</p>
-                                    <p className="text-xs text-muted-foreground">PNG, JPG (MAX. 800x400px)</p>
-                                </div>
-                                <Input id="file-upload" type="file" className="hidden" accept="image/png, image/jpeg" onChange={handleFileChange} disabled={isUploading || isSubmitting}/>
-                            </Label>
-                        </div>
+                        <Label 
+                            htmlFor="file-upload" 
+                            className="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-lg cursor-pointer bg-muted/50 hover:bg-muted/80 transition-colors"
+                        >
+                            <div className="flex flex-col items-center justify-center text-center p-2">
+                                <UploadCloud className="w-8 h-8 mb-2 text-primary" />
+                                <p className="text-sm text-primary font-semibold">Elegir archivo</p>
+                                <p className="text-xs text-muted-foreground">o arrastrar y soltar</p>
+                            </div>
+                            <Input id="file-upload" type="file" className="hidden" accept="image/png, image/jpeg" onChange={handleFileChange} disabled={isUploading || isSubmitting}/>
+                        </Label>
                     </div>
                 </div>
                 
@@ -382,7 +380,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                     <Input id="stock_inicial" type="number" value={formData.stock_inicial} onChange={handleChange} disabled={!isCreating}/>
                 </div>
                 
-                {!isProductCreated && (
+                {isCreating && (
                     <p className="text-xs text-muted-foreground md:col-span-2">
                         El stock solo se puede definir al crear. Para modificarlo después, use las acciones de "Compra" o "Ajuste" desde el catálogo.
                     </p>
