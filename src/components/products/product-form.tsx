@@ -319,7 +319,19 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                                 <UploadCloud className="h-6 w-6 text-muted-foreground" />
                             )}
                         </div>
-                        <Input id="file-upload" type="file" accept="image/*" onChange={handleFileChange} className="flex-1" disabled={isUploading || isSubmitting}/>
+                        <div className="flex-1">
+                            <Label 
+                                htmlFor="file-upload" 
+                                className="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-lg cursor-pointer bg-muted/50 hover:bg-muted/80 transition-colors"
+                            >
+                                <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                                    <UploadCloud className="w-8 h-8 mb-2 text-muted-foreground" />
+                                    <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Haz clic o arrastra</span> una imagen aquí</p>
+                                    <p className="text-xs text-muted-foreground">PNG, JPG (MAX. 800x400px)</p>
+                                </div>
+                                <Input id="file-upload" type="file" className="hidden" accept="image/png, image/jpeg" onChange={handleFileChange} disabled={isUploading || isSubmitting}/>
+                            </Label>
+                        </div>
                     </div>
                 </div>
                 
@@ -370,7 +382,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                     <Input id="stock_inicial" type="number" value={formData.stock_inicial} onChange={handleChange} disabled={!isCreating}/>
                 </div>
                 
-                {isCreating && (
+                {!isProductCreated && (
                     <p className="text-xs text-muted-foreground md:col-span-2">
                         El stock solo se puede definir al crear. Para modificarlo después, use las acciones de "Compra" o "Ajuste" desde el catálogo.
                     </p>
