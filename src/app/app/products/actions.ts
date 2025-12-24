@@ -62,26 +62,22 @@ export async function getNextProductCode() {
 }
 
 
-export async function createManualProduct(productData: ProductPayload) {
+export async function createManualProduct(productData: Omit<ProductPayload, 'url_imagen'>) {
     const supabase = createSupabaseServerClient();
     try {
-        // La URL de la imagen se manejará en un segundo paso.
-        const { url_imagen, ...dataForCreation } = productData;
-
-        // La función RPC ahora devuelve el ID del producto creado.
-        const { data, error } = await supabase.rpc('create_product_with_stock', {
-            p_code: dataForCreation.code,
-            p_description: dataForCreation.description,
-            p_price: dataForCreation.price,
-            p_igv_type: dataForCreation.igv_type,
-            p_category: dataForCreation.category,
-            p_costo_unitario: dataForCreation.costo_unitario,
-            p_tienda_id: dataForCreation.tienda_id,
-            p_stock_inicial: dataForCreation.stock_inicial,
-            p_unit_cod: dataForCreation.unit_cod,
+        const { error } = await supabase.rpc('create_product_with_stock', {
+            p_code: productData.code,
+            p_description: productData.description,
+            p_price: productData.price,
+            p_igv_type: productData.igv_type,
+            p_category: productData.category,
+            p_costo_unitario: productData.costo_unitario,
+            p_tienda_id: productData.tienda_id,
+            p_stock_inicial: productData.stock_inicial,
+            p_unit_cod: productData.unit_cod,
             p_box_units: null, 
             p_box_price: null, 
-        }).select('id').single();
+        });
 
         if (error) {
             console.error('Error al llamar a RPC create_product_with_stock:', error);
@@ -89,19 +85,6 @@ export async function createManualProduct(productData: ProductPayload) {
                 return { error: `El producto con el código '${productData.code}' ya existe en esta tienda.` };
             }
             throw new Error(`Error en la base de datos: ${error.message}`);
-        }
-
-        // Si se proporcionó una URL de imagen, la actualizamos en un segundo paso.
-        if (url_imagen && data.id) {
-            const { error: updateError } = await supabase
-                .from('products')
-                .update({ url_imagen: url_imagen })
-                .eq('id', data.id);
-
-            if (updateError) {
-                // No detenemos el flujo, pero registramos el error.
-                console.error('Error al actualizar la imagen del producto:', updateError);
-            }
         }
 
         revalidatePath('/products');
@@ -113,27 +96,55 @@ export async function createManualProduct(productData: ProductPayload) {
     }
 }
 
+export async function getProductByCode(code: string, tienda_id: number) {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { data, error } = await supabase
+            .from('products')
+            .select('id')
+            .eq('code', code)
+            .eq('tienda_id', tienda_id)
+            .single();
+        
+        if (error) {
+             if (error.code === 'PGRST116') { // No rows found
+                return { error: `No se encontró el producto recién creado con código ${code} en la tienda ${tienda_id}.` };
+            }
+            throw error;
+        }
+
+        return { data };
+
+    } catch (error: any) {
+        console.error('Error en getProductByCode:', error);
+        return { error: error.message };
+    }
+}
+
 
 export async function updateProduct(id: number, productData: Partial<ProductPayload & { box_units: number | null, box_price: number | null }>) {
     const supabase = createSupabaseServerClient();
     try {
-        const { error } = await supabase.rpc('update_product', {
-            p_id: id,
-            p_code: productData.code,
-            p_description: productData.description,
-            p_price: productData.price,
-            p_igv_type: productData.igv_type,
-            p_category: productData.category,
-            p_costo_unitario: productData.costo_unitario,
-            p_tienda_id: productData.tienda_id,
-            p_unit_cod: productData.unit_cod,
-            p_url_imagen: productData.url_imagen,
-            p_box_units: productData.box_units, 
-            p_box_price: productData.box_price,
-        });
+        const { error } = await supabase
+            .from('products')
+            .update({
+                code: productData.code,
+                description: productData.description,
+                price: productData.price,
+                igv_type: productData.igv_type,
+                category: productData.category,
+                costo_unitario: productData.costo_unitario,
+                tienda_id: productData.tienda_id,
+                unit_cod: productData.unit_cod,
+                url_imagen: productData.url_imagen,
+                box_units: productData.box_units,
+                box_price: productData.box_price,
+            })
+            .eq('id', id);
+
 
         if (error) {
-            console.error('Error en RPC update_product:', error);
+            console.error('Error en Supabase update_product:', error);
             throw new Error(error.message);
         }
 

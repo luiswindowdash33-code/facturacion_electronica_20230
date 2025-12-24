@@ -12,7 +12,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { PlusCircle, FilePenLine, Trash2, Loader2, PackageSearch, AlertTriangle, SlidersHorizontal, Upload, ArrowDown, ChevronDown, ArrowUpDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { createManualProduct, updateProduct, deleteProduct, getBranchesForForm, ProductPayload, adjustStock } from "./actions";
+import { createManualProduct, updateProduct, deleteProduct, getBranchesForForm, ProductPayload, adjustStock, getProductByCode } from "./actions";
 import { getProducts } from "./queries";
 import { ProductForm } from "@/components/products/product-form";
 import { StockAdjustmentForm } from "@/components/products/stock-adjustment-form";
@@ -166,20 +166,31 @@ export default function ProductsPage() {
   };
 
   const handleSave = async (formData: ProductPayload, isCreatingFlag?: boolean): Promise<boolean> => {
-    let result;
     const isActuallyCreating = isCreatingFlag ?? isCreating;
     
     if (isActuallyCreating) {
-        // La función createManualProduct ahora puede devolver el ID del nuevo producto
-        result = await createManualProduct(formData);
-
-        if (result.error) {
-            toast({ variant: 'destructive', title: 'Error al crear', description: result.error });
+        const { url_imagen, ...creationData } = formData;
+        const createResult = await createManualProduct(creationData);
+        
+        if (createResult.error) {
+            toast({ variant: 'destructive', title: 'Error al crear', description: createResult.error });
             return false;
         }
 
-    } else {
-        result = await updateProduct(selectedProduct!.id, formData);
+        // Si hay una imagen, buscamos el producto recién creado y actualizamos la URL
+        if (url_imagen && creationData.code && creationData.tienda_id) {
+            const findResult = await getProductByCode(creationData.code, creationData.tienda_id);
+            if (findResult.data?.id) {
+                const updateResult = await updateProduct(findResult.data.id, { url_imagen });
+                if (updateResult.error) {
+                    toast({ variant: 'destructive', title: 'Advertencia', description: `Producto creado, pero no se pudo guardar la imagen: ${updateResult.error}`});
+                }
+            } else {
+                 toast({ variant: 'destructive', title: 'Advertencia', description: `Producto creado, pero no se pudo encontrar para asignarle la imagen.`});
+            }
+        }
+    } else { // Actualizando
+        const result = await updateProduct(selectedProduct!.id, formData);
         if (result.error) {
           toast({ variant: 'destructive', title: 'Error al actualizar', description: result.error });
           return false;
@@ -188,13 +199,11 @@ export default function ProductsPage() {
     
     toast({ title: 'Éxito', description: `Producto ${isActuallyCreating ? 'creado' : 'actualizado'} correctamente.` });
     
-    if (isActuallyCreating) {
-      await refreshData(false);
-    } else {
+    if (!isActuallyCreating) {
       setIsModalOpen(false);
       setSelectedProduct(null);
-      await refreshData(false);
     }
+    await refreshData(false); // Refrescar siempre
     return true;
   };
 
