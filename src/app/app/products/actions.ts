@@ -193,7 +193,7 @@ export async function bulkUpsertProducts(products: any[]) {
                 finalCode = `P${String(lastGeneratedCodeNum).padStart(3, '0')}`;
             }
 
-            const { data: createdProductData, error: createError } = await supabase.rpc('create_product_with_stock_and_return_id', {
+            const { error: createError } = await supabase.rpc('create_product_with_stock', {
                 p_code: finalCode,
                 p_description: product.description,
                 p_price: product.price,
@@ -205,7 +205,8 @@ export async function bulkUpsertProducts(products: any[]) {
                 p_tienda_id: product.tienda_id,
                 p_stock_inicial: product.stock_change,
                 p_unit_cod: product.unit_cod || 'NIU',
-            }).single();
+                p_url_imagen: product.url_imagen || null,
+            });
 
             if (createError) {
                 if (createError.message.includes('duplicate key value violates unique constraint')) {
@@ -220,31 +221,26 @@ export async function bulkUpsertProducts(products: any[]) {
                          throw new Error(`No se pudo encontrar el producto existente con código ${finalCode} para actualizarlo.`);
                     }
                     
-                    const { error: updateError } = await supabase.rpc('update_product', {
-                        p_id: existingProduct.id,
-                        p_code: finalCode,
-                        p_description: product.description,
-                        p_price: product.price,
-                        p_igv_type: product.igv_type,
-                        p_category: product.category,
-                        p_costo_unitario: product.costo_unitario,
-                        p_box_units: product.box_units,
-                        p_box_price: product.box_price,
-                        p_tienda_id: product.tienda_id,
-                        p_unit_cod: product.unit_cod || 'NIU',
-                        p_url_imagen: product.url_imagen || null,
+                    // Directamente usamos la función de updateProduct que ya tenemos
+                    const updateResult = await updateProduct(existingProduct.id, {
+                        code: finalCode,
+                        description: product.description,
+                        price: product.price,
+                        igv_type: product.igv_type,
+                        category: product.category,
+                        costo_unitario: product.costo_unitario,
+                        box_units: product.box_units,
+                        box_price: product.box_price,
+                        tienda_id: product.tienda_id,
+                        unit_cod: product.unit_cod || 'NIU',
+                        url_imagen: product.url_imagen || null,
                     });
 
-                    if (updateError) throw updateError;
+                    if (updateResult.error) throw new Error(updateResult.error);
                     
                     if (product.stock_change && product.stock_change !== 0) {
-                        const { error: stockError } = await supabase.rpc('adjust_product_stock', {
-                            p_product_id: existingProduct.id,
-                            p_quantity_change: product.stock_change,
-                            p_reason: 'Ajuste por carga masiva',
-                            p_new_unit_cost: product.costo_unitario
-                        });
-                        if (stockError) throw stockError;
+                        const stockResult = await adjustStock(existingProduct.id, product.stock_change, 'Ajuste por carga masiva', product.costo_unitario);
+                        if (stockResult.error) throw new Error(stockResult.error);
                     }
 
                     results.push({ upserted_code: finalCode, status: 'UPDATED', message: 'Producto actualizado y stock ajustado.' });
@@ -253,9 +249,6 @@ export async function bulkUpsertProducts(products: any[]) {
                     throw createError;
                 }
             } else {
-                 if (createdProductData && product.url_imagen) {
-                     await updateProduct(createdProductData.new_product_id, { url_imagen: product.url_imagen });
-                 }
                  results.push({ upserted_code: finalCode, status: 'CREATED', message: 'Producto creado exitosamente.' });
             }
         } catch (e: any) {
