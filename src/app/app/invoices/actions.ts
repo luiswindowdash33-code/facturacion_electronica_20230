@@ -49,7 +49,38 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
       throw invoiceError;
     }
 
-    // 2. Buscar el ubigeo del cliente
+    // 2. Obtener los ítems de la factura
+    const { data: itemsData, error: itemsError } = await supabase
+      .from('DETALLE_PRODUCTOS')
+      .select('codigo_producto, descripcion_producto, cantidad, valor_unitario, total_linea') // Quitado igv_type
+      .eq('serie_correlativo_factura', serieCorrelativo);
+
+    if (itemsError) {
+      console.error('Error fetching invoice items:', itemsError);
+      throw itemsError;
+    }
+    
+    // 3. Obtener el igv_type de la tabla de productos para enriquecer los items
+    const productCodes = itemsData.map(item => item.codigo_producto);
+    const { data: productsData, error: productsError } = await supabase
+        .from('products')
+        .select('code, igv_type')
+        .in('code', productCodes);
+
+    if (productsError) {
+        console.error('Error fetching product igv_types:', productsError);
+        throw productsError;
+    }
+    
+    const igvTypeMap = new Map(productsData.map(p => [p.code, p.igv_type]));
+
+    const enrichedItems = itemsData.map(item => ({
+        ...item,
+        igv_type: igvTypeMap.get(item.codigo_producto) || 'Gravado - Operación Onerosa' // Default si no se encuentra
+    }));
+
+
+    // 4. Buscar el ubigeo del cliente
     let clientData = null;
     if (invoiceData.Ruc && invoiceData.Ruc !== '-') {
         const { data: client, error: clientError } = await supabase
@@ -69,22 +100,11 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
         ...invoiceData,
         cliente_ubigeo: clientData?.ubigeo || null,
     };
-    
-    // 3. Obtener los ítems de la factura
-    const { data: itemsData, error: itemsError } = await supabase
-      .from('DETALLE_PRODUCTOS')
-      .select('codigo_producto, descripcion_producto, cantidad, valor_unitario, total_linea, igv_type')
-      .eq('serie_correlativo_factura', serieCorrelativo);
-
-    if (itemsError) {
-      console.error('Error fetching invoice items:', itemsError);
-      throw itemsError;
-    }
 
     return {
       data: {
         header: enrichedHeader,
-        items: itemsData,
+        items: enrichedItems, // Devolver los items enriquecidos
       },
     };
   } catch (error: any) {
