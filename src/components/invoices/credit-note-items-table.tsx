@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Input } from "@/components/ui/input";
@@ -18,6 +19,8 @@ export interface CreditNoteItem {
     creditNoteOrigin: string;
     availableQuantity?: number;
     originalQuantity?: number;
+    igv_type: string; // Añadido para consistencia
+    unitPrice: number; // Añadido para consistencia
 }
 
 interface CreditNoteItemsTableProps {
@@ -56,8 +59,9 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
             </TableHeader>
             <TableBody>
                 {items.map((item) => {
-                    const unitPrice = item.valor_unitario * 1.18;
-                    const totalLine = item.total_linea;
+                    const isGravado = item.igv_type.startsWith('Gravado');
+                    const unitPrice = isGravado ? item.valor_unitario * 1.18 : item.valor_unitario;
+                    const totalLine = isGravado ? item.total_linea * 1.18 : item.total_linea;
                     const isFullyReturned = !item.isCreditNoteItem && item.availableQuantity === 0;
                     
                     return (
