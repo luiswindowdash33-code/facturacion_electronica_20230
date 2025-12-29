@@ -231,6 +231,7 @@ export default function BulkLoadPage() {
                 <li>Si un producto en la plantilla tiene un `codigo` que ya existe, se **actualizará**.</li>
                 <li>Si un producto en la plantilla **no tiene código**, el sistema le **generará uno nuevo automáticamente**.</li>
                 <li>La columna `stock` representa la cantidad a **añadir** al stock actual o el stock inicial para productos nuevos.</li>
+                <li><strong className='text-destructive'>¡Importante!</strong> Si sube un producto sin código, siempre se creará como **nuevo**, incluso si ya existe otro con la misma descripción. Para actualizar, el código es obligatorio.</li>
             </ol>
         </AlertDescription>
       </Alert>
