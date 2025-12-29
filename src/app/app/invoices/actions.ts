@@ -73,7 +73,7 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
     // 3. Obtener los ítems de la factura
     const { data: itemsData, error: itemsError } = await supabase
       .from('DETALLE_PRODUCTOS')
-      .select('codigo_producto, descripcion_producto, cantidad, valor_unitario, total_linea')
+      .select('codigo_producto, descripcion_producto, cantidad, valor_unitario, total_linea, igv_type')
       .eq('serie_correlativo_factura', serieCorrelativo);
 
     if (itemsError) {
@@ -359,3 +359,5 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         return { error: `No se pudo procesar la información del documento: ${error.message}` };
     }
 }
+
+    
