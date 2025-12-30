@@ -11,7 +11,7 @@ import { Search, Info, CalendarIcon, Archive, Loader2, CheckCircle, AlertTriangl
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { cn, numberToWords } from "@/lib/utils";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { getInvoiceDetails, getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, registerCreditNotePayment, getAffectedDocumentInfo } from "@/app/app/invoices/actions";
@@ -85,12 +85,26 @@ export default function CreditNotePage() {
     const [logoForPrint, setLogoForPrint] = useState<string | null>(null);
 
     
-    const total = affectedInvoice?.items
-      .reduce((acc, item) => acc + (item.total_linea || 0), 0) || 0;
+    const { total, subTotal, igv, totalInWords } = useMemo(() => {
+        const currentTotal = affectedInvoice?.items.reduce((acc, item) => {
+            const isGravado = item.igv_type.startsWith('Gravado');
+            const itemTotal = isGravado 
+                ? (item.valor_unitario * item.cantidad * 1.18)
+                : (item.valor_unitario * item.cantidad);
+            return acc + (itemTotal || 0);
+        }, 0) || 0;
+
+        const currentSubTotal = affectedInvoice?.items.filter(i => i.igv_type.startsWith('Gravado')).reduce((acc, item) => acc + (item.valor_unitario * item.cantidad), 0) || 0;
+        const currentIgv = currentSubTotal * 0.18;
+        
+        return {
+            total: currentTotal,
+            subTotal: currentSubTotal,
+            igv: currentIgv,
+            totalInWords: numberToWords(currentTotal)
+        };
+    }, [affectedInvoice]);
       
-    const subTotal = total / 1.18;
-    const igv = total - subTotal;
-    const totalInWords = numberToWords(total);
     const tipoDocCod = "07";
 
     const fetchCorrelative = useCallback(async (user: any, docType: string, branchId: string) => {
@@ -266,7 +280,9 @@ export default function CreditNotePage() {
                  if (field === 'cantidad') {
                     const numericValue = Number(value);
                     if (!isNaN(numericValue)) {
-                        updatedItem.total_linea = item.valor_unitario * numericValue;
+                        const isGravado = item.igv_type.startsWith('Gravado');
+                        const priceWithTax = isGravado ? item.valor_unitario * 1.18 : item.valor_unitario;
+                        updatedItem.total_linea = priceWithTax * numericValue;
                     }
                 }
                 return updatedItem;
