@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X } from 'lucide-react';
@@ -778,17 +779,9 @@ export default function POSPage() {
     };
     
     const handleCreditNoteItemChange = (id: string, field: keyof CreditNoteItem, value: any) => {
-        if (!ncAffectedInvoice) return;
         const newItems = creditNoteItems.map(item => {
             if (item.id === id) {
-                const updatedItem = { ...item, [field]: value };
-                 if (field === 'quantity') {
-                    const numericValue = Number(value);
-                    if (!isNaN(numericValue)) {
-                        updatedItem.total_linea = item.valor_unitario * numericValue;
-                    }
-                }
-                return updatedItem;
+                return { ...item, [field]: value };
             }
             return item;
         });
