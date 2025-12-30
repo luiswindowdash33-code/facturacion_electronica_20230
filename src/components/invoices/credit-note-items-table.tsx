@@ -60,8 +60,8 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
             <TableBody>
                 {items.map((item) => {
                     const isGravado = item.igv_type.startsWith('Gravado');
-                    const unitPrice = isGravado ? item.valor_unitario * 1.18 : item.valor_unitario;
-                    const totalLine = isGravado ? item.total_linea * 1.18 : item.total_linea;
+                    const unitPriceWithTax = isGravado ? item.valor_unitario * 1.18 : item.valor_unitario;
+                    const totalLineWithTax = item.cantidad * unitPriceWithTax;
                     const isFullyReturned = !item.isCreditNoteItem && item.availableQuantity === 0;
                     
                     return (
@@ -85,11 +85,11 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                                 <Input
                                     type="text"
                                     readOnly
-                                    value={unitPrice.toFixed(2)}
+                                    value={unitPriceWithTax.toFixed(2)}
                                     className="h-8 w-full min-w-[80px] text-right bg-muted/50"
                                 />
                             </TableCell>
-                            <TableCell className={cn("py-1 text-right font-semibold", item.isCreditNoteItem && "text-red-600")}>S/ {totalLine.toFixed(2)}</TableCell>
+                            <TableCell className={cn("py-1 text-right font-semibold", item.isCreditNoteItem && "text-red-600")}>S/ {totalLineWithTax.toFixed(2)}</TableCell>
                             <TableCell className="py-1 text-center">
                                 <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)} className="h-8 w-8" disabled={item.isCreditNoteItem || isFullyReturned}>
                                     <Trash2 className="h-4 w-4" />
