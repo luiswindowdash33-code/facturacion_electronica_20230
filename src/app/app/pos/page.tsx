@@ -764,6 +764,7 @@ export default function POSPage() {
                     creditNoteOrigin: '',
                     availableQuantity: Number(item.cantidad), 
                     originalQuantity: Number(item.cantidad),
+                    unitPrice: Number(item.valor_unitario)
                 }));
                  setNcAffectedInvoice({ header: invoiceResult.data.header, items: mappedItems });
                  setCreditNoteItems(mappedItems);
