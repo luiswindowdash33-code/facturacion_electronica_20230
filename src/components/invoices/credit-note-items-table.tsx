@@ -30,17 +30,14 @@ interface CreditNoteItemsTableProps {
 
 export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: CreditNoteItemsTableProps) {
     
-    const handleQuantityChange = (item: CreditNoteItem, value: string) => {
-        const numericValue = Number(value);
-        if (isNaN(numericValue)) {
-            onItemChange(item.id, 'cantidad', 0);
-            return;
-        }
-
-        if (item.availableQuantity !== undefined && numericValue > item.availableQuantity) {
-             onItemChange(item.id, 'cantidad', item.availableQuantity);
+    const handleQuantityChange = (id: string, value: string) => {
+        if (value === '') {
+            onItemChange(id, 'cantidad', 0);
         } else {
-            onItemChange(item.id, 'cantidad', numericValue);
+            const newQuantity = parseInt(value, 10);
+            if (!isNaN(newQuantity) && newQuantity >= 0) {
+                onItemChange(id, 'cantidad', newQuantity);
+            }
         }
     };
 
@@ -68,8 +65,18 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                             <TableCell className="py-1">
                                 <Input
                                     type="number"
-                                    value={item.cantidad}
-                                    onChange={(e) => handleQuantityChange(item, e.target.value)}
+                                    value={item.cantidad || ''}
+                                    onChange={(e) => {
+                                        const value = e.target.value;
+                                        const numericValue = parseInt(value, 10);
+                                        if (value === '' || (!isNaN(numericValue) && numericValue >=0) ) {
+                                           if (item.availableQuantity !== undefined && numericValue > item.availableQuantity) {
+                                                handleQuantityChange(item.id, String(item.availableQuantity));
+                                            } else {
+                                                handleQuantityChange(item.id, value);
+                                            }
+                                        }
+                                    }}
                                     className={cn("h-8 w-full min-w-[70px] text-center", item.isCreditNoteItem && "font-semibold text-red-600")}
                                     readOnly={item.isCreditNoteItem || isFullyReturned}
                                 />
