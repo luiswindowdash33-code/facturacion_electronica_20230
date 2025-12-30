@@ -757,14 +757,14 @@ export default function POSPage() {
                  const mappedItems: CreditNoteItem[] = invoiceItems.map(item => ({
                     ...item,
                     id: `inv-${item.codigo_producto}-${Math.random()}`,
-                    cantidad: Number(item.cantidad),
+                    quantity: Number(item.cantidad),
                     valor_unitario: Number(item.valor_unitario),
                     total_linea: Number(item.total_linea),
                     isCreditNoteItem: false,
                     creditNoteOrigin: '',
                     availableQuantity: Number(item.cantidad), 
                     originalQuantity: Number(item.cantidad),
-                    unitPrice: Number(item.valor_unitario)
+                    unitPrice: Number(item.valor_unitario) // Asegurarse que unitPrice sea numérico
                 }));
                  setNcAffectedInvoice({ header: invoiceResult.data.header, items: mappedItems });
                  setCreditNoteItems(mappedItems);
@@ -782,7 +782,7 @@ export default function POSPage() {
         const newItems = creditNoteItems.map(item => {
             if (item.id === id) {
                 const updatedItem = { ...item, [field]: value };
-                 if (field === 'cantidad') {
+                 if (field === 'quantity') {
                     const numericValue = Number(value);
                     if (!isNaN(numericValue)) {
                         updatedItem.total_linea = item.valor_unitario * numericValue;
