@@ -86,7 +86,7 @@ export default function CreditNotePage() {
 
     
     const { total, subTotal, igv, totalInWords } = useMemo(() => {
-        const currentTotal = affectedInvoice?.items.reduce((acc, item) => {
+        const currentTotal = affectedInvoice?.items.filter(item => !item.isCreditNoteItem).reduce((acc, item) => {
             const isGravado = item.igv_type.startsWith('Gravado');
             const itemTotal = isGravado 
                 ? (item.valor_unitario * item.cantidad * 1.18)
@@ -94,7 +94,7 @@ export default function CreditNotePage() {
             return acc + (itemTotal || 0);
         }, 0) || 0;
 
-        const currentSubTotal = affectedInvoice?.items.filter(i => i.igv_type.startsWith('Gravado')).reduce((acc, item) => acc + (item.valor_unitario * item.cantidad), 0) || 0;
+        const currentSubTotal = affectedInvoice?.items.filter(i => i.igv_type.startsWith('Gravado') && !i.isCreditNoteItem).reduce((acc, item) => acc + (item.valor_unitario * item.cantidad), 0) || 0;
         const currentIgv = currentSubTotal * 0.18;
         
         return {
@@ -276,16 +276,7 @@ export default function CreditNotePage() {
     
         const newItems = affectedInvoice.items.map(item => {
             if (item.id === id) {
-                const updatedItem = { ...item, [field]: value };
-                 if (field === 'cantidad') {
-                    const numericValue = Number(value);
-                    if (!isNaN(numericValue)) {
-                        const isGravado = item.igv_type.startsWith('Gravado');
-                        const priceWithTax = isGravado ? item.valor_unitario * 1.18 : item.valor_unitario;
-                        updatedItem.total_linea = priceWithTax * numericValue;
-                    }
-                }
-                return updatedItem;
+                return { ...item, [field]: value };
             }
             return item;
         });

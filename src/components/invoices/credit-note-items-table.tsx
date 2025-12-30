@@ -20,7 +20,6 @@ export interface CreditNoteItem {
     availableQuantity?: number;
     originalQuantity?: number;
     igv_type: string; // Añadido para consistencia
-    unitPrice: number; // Añadido para consistencia
 }
 
 interface CreditNoteItemsTableProps {
