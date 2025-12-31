@@ -88,15 +88,12 @@ export default function CreditNotePage() {
     const { total, subTotal, igv, totalInWords } = useMemo(() => {
         if (!affectedInvoice) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO' };
     
-        const currentTotal = affectedInvoice.items.filter(item => !item.isCreditNoteItem && item.igv_type).reduce((acc, item) => {
-            const isGravado = item.igv_type?.startsWith('Gravado');
-            const itemTotal = isGravado 
-                ? (item.valor_unitario * item.devolucion_cantidad * 1.18)
-                : (item.valor_unitario * item.devolucion_cantidad);
+        const currentTotal = affectedInvoice.items.filter(item => !item.isCreditNoteItem && (item.igv_type || 'Gravado - Operación Onerosa').startsWith('Gravado')).reduce((acc, item) => {
+            const itemTotal = item.valor_unitario * item.devolucion_cantidad * 1.18;
             return acc + (itemTotal || 0);
         }, 0) || 0;
 
-        const currentSubTotal = affectedInvoice.items.filter(i => i.igv_type?.startsWith('Gravado') && !i.isCreditNoteItem).reduce((acc, item) => acc + (item.valor_unitario * item.devolucion_cantidad), 0) || 0;
+        const currentSubTotal = affectedInvoice.items.filter(item => !item.isCreditNoteItem && (item.igv_type || 'Gravado - Operación Onerosa').startsWith('Gravado')).reduce((acc, item) => acc + (item.valor_unitario * item.devolucion_cantidad), 0) || 0;
         const currentIgv = currentSubTotal * 0.18;
         
         return {
@@ -105,7 +102,7 @@ export default function CreditNotePage() {
             igv: currentIgv,
             totalInWords: numberToWords(currentTotal)
         };
-    }, [affectedInvoice?.items]);
+    }, [affectedInvoice]);
       
     const tipoDocCod = "07";
 
@@ -232,7 +229,7 @@ export default function CreditNotePage() {
                 return {
                     ...item,
                     id: `inv-${code}-${Math.random()}`,
-                    cantidad: originalQty, 
+                    cantidad: 0, // Iniciar la cantidad a devolver en 0
                     devolucion_cantidad: 0,
                     valor_unitario: Number(item.valor_unitario),
                     total_linea: 0, 
@@ -356,7 +353,7 @@ export default function CreditNotePage() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelative,
+          correlativo: currentCorrelativo,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,

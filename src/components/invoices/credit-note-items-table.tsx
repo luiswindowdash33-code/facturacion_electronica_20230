@@ -56,7 +56,8 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
             </TableHeader>
             <TableBody>
                 {items.map((item) => {
-                    const isGravado = item.igv_type?.startsWith('Gravado');
+                    const igvType = item.igv_type || 'Gravado - Operación Onerosa';
+                    const isGravado = igvType.startsWith('Gravado');
                     const unitPriceWithTax = isGravado ? item.valor_unitario * 1.18 : item.valor_unitario;
                     const totalLineWithTax = item.devolucion_cantidad * unitPriceWithTax;
                     const isFullyReturned = !item.isCreditNoteItem && item.availableQuantity === 0;
@@ -66,7 +67,7 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                             <TableCell className="py-1">
                                 <Input
                                     type="number"
-                                    value={item.devolucion_cantidad || ''}
+                                    value={item.devolucion_cantidad}
                                     onChange={(e) => {
                                         const value = e.target.value;
                                         const numericValue = parseInt(value, 10);
