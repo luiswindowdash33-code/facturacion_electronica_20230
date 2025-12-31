@@ -86,7 +86,7 @@ export default function CreditNotePage() {
 
     
     const { total, subTotal, igv, totalInWords } = useMemo(() => {
-        const currentTotal = affectedInvoice?.items.filter(item => !item.isCreditNoteItem).reduce((acc, item) => {
+        const currentTotal = affectedInvoice?.items.filter(item => !item.isCreditNoteItem && item.igv_type).reduce((acc, item) => {
             const isGravado = item.igv_type.startsWith('Gravado');
             const itemTotal = isGravado 
                 ? (item.valor_unitario * item.cantidad * 1.18)
@@ -94,7 +94,7 @@ export default function CreditNotePage() {
             return acc + (itemTotal || 0);
         }, 0) || 0;
 
-        const currentSubTotal = affectedInvoice?.items.filter(i => i.igv_type.startsWith('Gravado') && !i.isCreditNoteItem).reduce((acc, item) => acc + (item.valor_unitario * item.cantidad), 0) || 0;
+        const currentSubTotal = affectedInvoice?.items.filter(i => i.igv_type?.startsWith('Gravado') && !i.isCreditNoteItem).reduce((acc, item) => acc + (item.valor_unitario * item.cantidad), 0) || 0;
         const currentIgv = currentSubTotal * 0.18;
         
         return {
@@ -103,7 +103,7 @@ export default function CreditNotePage() {
             igv: currentIgv,
             totalInWords: numberToWords(currentTotal)
         };
-    }, [affectedInvoice]);
+    }, [affectedInvoice?.items]);
       
     const tipoDocCod = "07";
 
@@ -230,9 +230,9 @@ export default function CreditNotePage() {
                 return {
                     ...item,
                     id: `inv-${code}-${Math.random()}`,
-                    cantidad: originalQty,
+                    cantidad: 0, // Iniciar cantidad a devolver en 0
                     valor_unitario: Number(item.valor_unitario),
-                    total_linea: Number(item.total_linea),
+                    total_linea: 0, // Iniciar total de línea en 0
                     isCreditNoteItem: false,
                     creditNoteOrigin: '',
                     availableQuantity: availableQuantity, 
@@ -241,7 +241,6 @@ export default function CreditNotePage() {
             });
             
             if (ncResult.data && ncResult.data.length > 0) {
-                 
                  ncResult.data.forEach(nc => {
                      if (nc.items && nc.items.length > 0) {
                         nc.items.forEach((item: any) => {
@@ -253,6 +252,7 @@ export default function CreditNotePage() {
                                  total_linea: Number(item.total_linea),
                                  isCreditNoteItem: true, 
                                  creditNoteOrigin: nc.serie_correlativo,
+                                 igv_type: item.igv_type || 'Gravado - Operación Onerosa'
                              });
                          });
                      }
@@ -273,14 +273,24 @@ export default function CreditNotePage() {
     
     const handleItemChange = (id: string, field: keyof CreditNoteItem, value: any) => {
         if (!affectedInvoice) return;
-    
+        
+        let numericValue = 0;
+        if (field === 'cantidad') {
+            numericValue = parseInt(value, 10);
+            if (isNaN(numericValue)) {
+                numericValue = 0;
+            }
+        } else {
+            numericValue = value;
+        }
+
         const newItems = affectedInvoice.items.map(item => {
             if (item.id === id) {
-                return { ...item, [field]: value };
+                return { ...item, [field]: numericValue };
             }
             return item;
         });
-    
+
         setAffectedInvoice({ ...affectedInvoice, items: newItems });
     };
 
