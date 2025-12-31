@@ -14,9 +14,8 @@ import { cn, numberToWords } from "@/lib/utils";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { getInvoiceDetails, getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, registerCreditNotePayment, getAffectedDocumentInfo } from "@/app/app/invoices/actions";
+import { getInvoiceDetails, getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, registerCreditNotePayment } from "@/app/app/invoices/actions";
 import { useToast } from "@/hooks/use-toast";
-import { CreditNoteItemsTable, type CreditNoteItem } from "@/components/invoices/credit-note-items-table";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
@@ -25,17 +24,11 @@ import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import type { Branch } from "@/app/app/empresas/sucursales/page";
 import { getSunatConfig } from "@/app/app/empresas/configuracion-sunat/actions";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
-
-type ExistingCreditNoteInfo = {
-    serie_correlativo: string;
-    motivo: string;
-    items: any[];
-};
 
 const creditNoteMotives: { [key: string]: string } = {
     '01': 'Anulación de la operación',
@@ -63,7 +56,7 @@ export default function CreditNotePage() {
     const [isSearching, setIsSearching] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     
-    const [affectedInvoice, setAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
+    const [affectedInvoice, setAffectedInvoice] = useState<{header: any, items: any[] } | null>(null);
     const [userData, setUserData] = useState<any>(null);
 
     const [allBranches, setAllBranches] = useState<Branch[]>([]);
@@ -88,17 +81,14 @@ export default function CreditNotePage() {
     const { total, subTotal, igv, totalInWords } = useMemo(() => {
         if (!affectedInvoice) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO' };
     
-        const currentTotal = affectedInvoice.items.filter(item => !item.isCreditNoteItem && (item.igv_type || 'Gravado - Operación Onerosa').startsWith('Gravado')).reduce((acc, item) => {
-            const itemTotal = item.valor_unitario * item.devolucion_cantidad * 1.18;
-            return acc + (itemTotal || 0);
-        }, 0) || 0;
+        const itemsToProcess = affectedInvoice.items;
+        const gravadas = itemsToProcess.filter(item => (item.igv_type || 'Gravado - Operación Onerosa').startsWith('Gravado')).reduce((acc, item) => acc + (item.valor_unitario * item.cantidad), 0) || 0;
+        const currentIgv = gravadas * 0.18;
+        const currentTotal = gravadas + currentIgv;
 
-        const currentSubTotal = affectedInvoice.items.filter(item => !item.isCreditNoteItem && (item.igv_type || 'Gravado - Operación Onerosa').startsWith('Gravado')).reduce((acc, item) => acc + (item.valor_unitario * item.devolucion_cantidad), 0) || 0;
-        const currentIgv = currentSubTotal * 0.18;
-        
         return {
             total: currentTotal,
-            subTotal: currentSubTotal,
+            subTotal: gravadas,
             igv: currentIgv,
             totalInWords: numberToWords(currentTotal)
         };
@@ -200,96 +190,23 @@ export default function CreditNotePage() {
         const serieCorrelativo = `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`;
 
         try {
-            const [invoiceResult, ncResult] = await Promise.all([
-                getInvoiceDetails(serieCorrelativo),
-                getAffectedDocumentInfo(serieCorrelativo)
-            ]);
+            const invoiceResult = await getInvoiceDetails(serieCorrelativo);
             
             if (invoiceResult.error) {
                 toast({ variant: 'destructive', title: 'Error', description: invoiceResult.error });
                 setIsSearching(false);
                 return;
             }
-
-            const invoiceItems = invoiceResult.data?.items || [];
-            const creditNoteItems = ncResult.data?.flatMap(nc => nc.items) || [];
-
-            const returnedQuantities: { [key: string]: number } = {};
-            for (const item of creditNoteItems) {
-                const code = item.codigo_producto;
-                returnedQuantities[code] = (returnedQuantities[code] || 0) + Math.abs(item.cantidad);
-            }
-
-            const combinedItems: CreditNoteItem[] = invoiceItems.map(item => {
-                const code = item.codigo_producto;
-                const originalQty = Number(item.cantidad);
-                const returnedQty = returnedQuantities[code] || 0;
-                const availableQuantity = originalQty - returnedQty;
-
-                return {
-                    ...item,
-                    id: `inv-${code}-${Math.random()}`,
-                    cantidad: 0, // Iniciar la cantidad a devolver en 0
-                    devolucion_cantidad: 0,
-                    valor_unitario: Number(item.valor_unitario),
-                    total_linea: 0, 
-                    isCreditNoteItem: false,
-                    creditNoteOrigin: '',
-                    availableQuantity: availableQuantity, 
-                    originalQuantity: originalQty,
-                };
-            });
-            
-            if (ncResult.data && ncResult.data.length > 0) {
-                 ncResult.data.forEach(nc => {
-                     if (nc.items && nc.items.length > 0) {
-                        nc.items.forEach((item: any) => {
-                             combinedItems.push({
-                                 ...item,
-                                 id: `nc-${item.codigo_producto}-${nc.serie_correlativo}-${Math.random()}`,
-                                 cantidad: -Math.abs(Number(item.cantidad)),
-                                 devolucion_cantidad: 0,
-                                 valor_unitario: Number(item.valor_unitario),
-                                 total_linea: Number(item.total_linea),
-                                 isCreditNoteItem: true, 
-                                 creditNoteOrigin: nc.serie_correlativo,
-                                 igv_type: item.igv_type || 'Gravado - Operación Onerosa'
-                             });
-                         });
-                     }
-                 });
-            }
             
             if(invoiceResult.data){
-                 setAffectedInvoice({ header: invoiceResult.data.header, items: combinedItems });
-                 toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos de la factura y sus notas de crédito asociadas (si existen).' });
+                 setAffectedInvoice(invoiceResult.data);
+                 toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos de la factura.' });
             }
 
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error Inesperado', description: error.message });
         } finally {
             setIsSearching(false);
-        }
-    };
-    
-    const handleItemChange = (id: string, field: keyof CreditNoteItem, value: any) => {
-      if (!affectedInvoice) return;
-  
-      const newItems = affectedInvoice.items.map(item => {
-          if (item.id === id) {
-              const newDevolucionCantidad = field === 'devolucion_cantidad' ? value : item.devolucion_cantidad;
-              return { ...item, [field]: value, devolucion_cantidad: newDevolucionCantidad };
-          }
-          return item;
-      });
-  
-      setAffectedInvoice({ ...affectedInvoice, items: newItems });
-  };
-
-    const handleItemDelete = (id: string) => {
-        if (affectedInvoice) {
-            const newItems = affectedInvoice.items.filter(item => item.id !== id);
-            setAffectedInvoice(prev => prev ? ({ ...prev, items: newItems }) : null);
         }
     };
 
@@ -353,7 +270,7 @@ export default function CreditNotePage() {
           ublVersion: "2.1",
           tipoDoc: tipoDocCod,
           serie: fullSerie,
-          correlativo: currentCorrelativo,
+          correlativo: currentCorrelative,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
@@ -379,18 +296,18 @@ export default function CreditNotePage() {
           mtoIGV: igv,
           totalImpuestos: igv,
           mtoImpVenta: total,
-          details: affectedInvoice.items.filter(item => !item.isCreditNoteItem && item.devolucion_cantidad > 0).map(item => ({
+          details: affectedInvoice.items.map(item => ({
             codProducto: item.codigo_producto,
             descripcion: item.descripcion_producto,
-            cantidad: item.devolucion_cantidad,
+            cantidad: item.cantidad,
             unidad: "NIU",
             mtoValorUnitario: item.valor_unitario,
-            mtoValorVenta: item.valor_unitario * item.devolucion_cantidad,
-            mtoBaseIgv: item.valor_unitario * item.devolucion_cantidad,
+            mtoValorVenta: item.valor_unitario * item.cantidad,
+            mtoBaseIgv: item.valor_unitario * item.cantidad,
             porcentajeIgv: 18,
-            igv: item.valor_unitario * item.devolucion_cantidad * 0.18,
+            igv: item.valor_unitario * item.cantidad * 0.18,
             tipAfeIgv: 10,
-            totalImpuestos: item.valor_unitario * item.devolucion_cantidad * 0.18,
+            totalImpuestos: item.valor_unitario * item.cantidad * 0.18,
             mtoPrecioUnitario: item.valor_unitario * 1.18,
           })),
           legends: [ { code: "1000", value: totalInWords } ],
@@ -673,10 +590,31 @@ export default function CreditNotePage() {
                     </Card>
 
                     <Card>
-                        <CardHeader><CardTitle>Ítems a Devolver/Anular</CardTitle></CardHeader>
+                        <CardHeader><CardTitle>Ítems del Comprobante Original</CardTitle></CardHeader>
                         <CardContent>
-                        {affectedInvoice?.items && affectedInvoice.items.length > 0 ? (
-                            <CreditNoteItemsTable items={affectedInvoice.items} onItemChange={handleItemChange} onItemDelete={handleItemDelete} />
+                        {affectedInvoice?.items ? (
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Código</TableHead>
+                                        <TableHead>Descripción</TableHead>
+                                        <TableHead className="text-right">Cantidad</TableHead>
+                                        <TableHead className="text-right">P. Unit</TableHead>
+                                        <TableHead className="text-right">Total</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {affectedInvoice.items.map((item: any) => (
+                                        <TableRow key={item.codigo_producto}>
+                                            <TableCell>{item.codigo_producto}</TableCell>
+                                            <TableCell>{item.descripcion_producto}</TableCell>
+                                            <TableCell className="text-right">{item.cantidad}</TableCell>
+                                            <TableCell className="text-right">S/ {Number(item.valor_unitario).toFixed(2)}</TableCell>
+                                            <TableCell className="text-right">S/ {Number(item.total_linea).toFixed(2)}</TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
                         ) : (
                             <div className="flex flex-col items-center justify-center text-center h-48 border-2 border-dashed rounded-lg">
                                 <Archive className="h-10 w-10 text-muted-foreground mb-4" />
