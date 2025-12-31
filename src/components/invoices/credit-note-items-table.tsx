@@ -13,6 +13,7 @@ export interface CreditNoteItem {
     codigo_producto: string;
     descripcion_producto: string;
     cantidad: number;
+    devolucion_cantidad: number;
     valor_unitario: number; 
     total_linea: number; // Este es el total SIN IGV
     isCreditNoteItem: boolean;
@@ -32,11 +33,11 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
     
     const handleQuantityChange = (id: string, value: string) => {
         if (value === '') {
-            onItemChange(id, 'cantidad', 0);
+            onItemChange(id, 'devolucion_cantidad', 0);
         } else {
             const newQuantity = parseInt(value, 10);
             if (!isNaN(newQuantity) && newQuantity >= 0) {
-                onItemChange(id, 'cantidad', newQuantity);
+                onItemChange(id, 'devolucion_cantidad', newQuantity);
             }
         }
     };
@@ -45,7 +46,7 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
         <Table className="table-auto w-full">
             <TableHeader>
                 <TableRow>
-                    <TableHead className="w-[12%]">CANTIDAD</TableHead>
+                    <TableHead className="w-[12%]">CANT. A DEVOLVER</TableHead>
                     <TableHead className="w-[15%]">CÓDIGO</TableHead>
                     <TableHead>DESCRIPCIÓN</TableHead>
                     <TableHead className="w-[15%] text-right">P.UNIT</TableHead>
@@ -55,9 +56,9 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
             </TableHeader>
             <TableBody>
                 {items.map((item) => {
-                    const isGravado = item.igv_type.startsWith('Gravado');
+                    const isGravado = item.igv_type?.startsWith('Gravado');
                     const unitPriceWithTax = isGravado ? item.valor_unitario * 1.18 : item.valor_unitario;
-                    const totalLineWithTax = item.cantidad * unitPriceWithTax;
+                    const totalLineWithTax = item.devolucion_cantidad * unitPriceWithTax;
                     const isFullyReturned = !item.isCreditNoteItem && item.availableQuantity === 0;
                     
                     return (
@@ -65,7 +66,7 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                             <TableCell className="py-1">
                                 <Input
                                     type="number"
-                                    value={item.cantidad || ''}
+                                    value={item.devolucion_cantidad || ''}
                                     onChange={(e) => {
                                         const value = e.target.value;
                                         const numericValue = parseInt(value, 10);
@@ -83,8 +84,14 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                             </TableCell>
                             <TableCell className="py-1">{item.codigo_producto}</TableCell>
                             <TableCell className="py-1">
-                                {item.descripcion_producto}
-                                {item.isCreditNoteItem && <span className="text-xs text-red-700 block">(Devolución en N.C. {item.creditNoteOrigin})</span>}
+                                <p>{item.descripcion_producto}</p>
+                                {item.isCreditNoteItem ? (
+                                    <span className="text-xs text-red-700 block">(Devolución en N.C. {item.creditNoteOrigin})</span>
+                                ) : (
+                                    <span className="text-xs text-muted-foreground block">
+                                        Cant. Original: {item.originalQuantity} | Disp: {item.availableQuantity}
+                                    </span>
+                                )}
                                 {isFullyReturned && <Badge variant="destructive" className="ml-2">DEVUELTO</Badge>}
                             </TableCell>
                             <TableCell className="py-1 text-right">
@@ -97,9 +104,11 @@ export function CreditNoteItemsTable({ items, onItemChange, onItemDelete }: Cred
                             </TableCell>
                             <TableCell className={cn("py-1 text-right font-semibold", item.isCreditNoteItem && "text-red-600")}>S/ {totalLineWithTax.toFixed(2)}</TableCell>
                             <TableCell className="py-1 text-center">
-                                <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)} className="h-8 w-8" disabled={item.isCreditNoteItem || isFullyReturned}>
-                                    <Trash2 className="h-4 w-4" />
-                                </Button>
+                                {!item.isCreditNoteItem && (
+                                     <Button size="icon" variant="destructive" onClick={() => onItemDelete(item.id)} className="h-8 w-8" disabled={isFullyReturned}>
+                                        <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                )}
                             </TableCell>
                         </TableRow>
                     )

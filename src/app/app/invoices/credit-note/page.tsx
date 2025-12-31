@@ -86,15 +86,17 @@ export default function CreditNotePage() {
 
     
     const { total, subTotal, igv, totalInWords } = useMemo(() => {
-        const currentTotal = affectedInvoice?.items.filter(item => !item.isCreditNoteItem && item.igv_type).reduce((acc, item) => {
-            const isGravado = item.igv_type.startsWith('Gravado');
+        if (!affectedInvoice) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO' };
+    
+        const currentTotal = affectedInvoice.items.filter(item => !item.isCreditNoteItem && item.igv_type).reduce((acc, item) => {
+            const isGravado = item.igv_type?.startsWith('Gravado');
             const itemTotal = isGravado 
-                ? (item.valor_unitario * item.cantidad * 1.18)
-                : (item.valor_unitario * item.cantidad);
+                ? (item.valor_unitario * item.devolucion_cantidad * 1.18)
+                : (item.valor_unitario * item.devolucion_cantidad);
             return acc + (itemTotal || 0);
         }, 0) || 0;
 
-        const currentSubTotal = affectedInvoice?.items.filter(i => i.igv_type?.startsWith('Gravado') && !i.isCreditNoteItem).reduce((acc, item) => acc + (item.valor_unitario * item.cantidad), 0) || 0;
+        const currentSubTotal = affectedInvoice.items.filter(i => i.igv_type?.startsWith('Gravado') && !i.isCreditNoteItem).reduce((acc, item) => acc + (item.valor_unitario * item.devolucion_cantidad), 0) || 0;
         const currentIgv = currentSubTotal * 0.18;
         
         return {
@@ -230,9 +232,10 @@ export default function CreditNotePage() {
                 return {
                     ...item,
                     id: `inv-${code}-${Math.random()}`,
-                    cantidad: 0, // Iniciar cantidad a devolver en 0
+                    cantidad: originalQty, 
+                    devolucion_cantidad: 0,
                     valor_unitario: Number(item.valor_unitario),
-                    total_linea: 0, // Iniciar total de línea en 0
+                    total_linea: 0, 
                     isCreditNoteItem: false,
                     creditNoteOrigin: '',
                     availableQuantity: availableQuantity, 
@@ -248,6 +251,7 @@ export default function CreditNotePage() {
                                  ...item,
                                  id: `nc-${item.codigo_producto}-${nc.serie_correlativo}-${Math.random()}`,
                                  cantidad: -Math.abs(Number(item.cantidad)),
+                                 devolucion_cantidad: 0,
                                  valor_unitario: Number(item.valor_unitario),
                                  total_linea: Number(item.total_linea),
                                  isCreditNoteItem: true, 
@@ -272,27 +276,18 @@ export default function CreditNotePage() {
     };
     
     const handleItemChange = (id: string, field: keyof CreditNoteItem, value: any) => {
-        if (!affectedInvoice) return;
-        
-        let numericValue = 0;
-        if (field === 'cantidad') {
-            numericValue = parseInt(value, 10);
-            if (isNaN(numericValue)) {
-                numericValue = 0;
-            }
-        } else {
-            numericValue = value;
-        }
-
-        const newItems = affectedInvoice.items.map(item => {
-            if (item.id === id) {
-                return { ...item, [field]: numericValue };
-            }
-            return item;
-        });
-
-        setAffectedInvoice({ ...affectedInvoice, items: newItems });
-    };
+      if (!affectedInvoice) return;
+  
+      const newItems = affectedInvoice.items.map(item => {
+          if (item.id === id) {
+              const newDevolucionCantidad = field === 'devolucion_cantidad' ? value : item.devolucion_cantidad;
+              return { ...item, [field]: value, devolucion_cantidad: newDevolucionCantidad };
+          }
+          return item;
+      });
+  
+      setAffectedInvoice({ ...affectedInvoice, items: newItems });
+  };
 
     const handleItemDelete = (id: string) => {
         if (affectedInvoice) {
@@ -387,18 +382,18 @@ export default function CreditNotePage() {
           mtoIGV: igv,
           totalImpuestos: igv,
           mtoImpVenta: total,
-          details: affectedInvoice.items.filter(item => !item.isCreditNoteItem && item.cantidad > 0 && (item.availableQuantity ?? 0) > 0).map(item => ({
+          details: affectedInvoice.items.filter(item => !item.isCreditNoteItem && item.devolucion_cantidad > 0).map(item => ({
             codProducto: item.codigo_producto,
             descripcion: item.descripcion_producto,
-            cantidad: item.cantidad,
+            cantidad: item.devolucion_cantidad,
             unidad: "NIU",
             mtoValorUnitario: item.valor_unitario,
-            mtoValorVenta: item.valor_unitario * item.cantidad,
-            mtoBaseIgv: item.valor_unitario * item.cantidad,
+            mtoValorVenta: item.valor_unitario * item.devolucion_cantidad,
+            mtoBaseIgv: item.valor_unitario * item.devolucion_cantidad,
             porcentajeIgv: 18,
-            igv: item.valor_unitario * item.cantidad * 0.18,
+            igv: item.valor_unitario * item.devolucion_cantidad * 0.18,
             tipAfeIgv: 10,
-            totalImpuestos: item.valor_unitario * item.cantidad * 0.18,
+            totalImpuestos: item.valor_unitario * item.devolucion_cantidad * 0.18,
             mtoPrecioUnitario: item.valor_unitario * 1.18,
           })),
           legends: [ { code: "1000", value: totalInWords } ],
