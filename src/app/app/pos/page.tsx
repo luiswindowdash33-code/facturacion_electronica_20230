@@ -75,7 +75,6 @@ export default function POSPage() {
   const [isGenericClient, setIsGenericClient] = useState(false);
   const [payments, setPayments] = useState([{ id: Date.now(), method: 'Efectivo', amount: '' }]);
   const [cartItems, setCartItems] = useState<InvoiceItem[]>([]);
-  const [creditNoteItems, setCreditNoteItems] = useState<CreditNoteItem[]>([]);
   
   const [clientForModal, setClientForModal] = useState<Partial<Client> | null>(null);
 
@@ -108,20 +107,26 @@ export default function POSPage() {
   const [ncSearchValues, setNcSearchValues] = useState({ serie: '', correlativo: '' });
   const [isSearchingNcInvoice, setIsSearchingNcInvoice] = useState(false);
   const [ncAffectedInvoice, setNcAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
+  const [creditNoteItems, setCreditNoteItems] = useState<CreditNoteItem[]>([]);
   // --- END: Credit Note Specific State ---
 
 
   const isCreditNoteMode = docType === 'nota_credito';
   
   const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = useMemo(() => {
-      const itemsToProcess = isCreditNoteMode ? creditNoteItems : cartItems;
-      const gravadas = itemsToProcess.filter(item => item.igv_type.startsWith('Gravado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
-      const exoneradas = itemsToProcess.filter(item => item.igv_type.startsWith('Exonerado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
-      const inafectas = itemsToProcess.filter(item => item.igv_type.startsWith('Inafecto')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
-      const igv = gravadas * 0.18;
-      const currentTotal = gravadas * 1.18 + exoneradas + inafectas;
-      return { mtoOperGravadas: gravadas, mtoOperExoneradas: exoneradas, mtoOperInafectas: inafectas, mtoIGV: igv, total: currentTotal, totalInWords: numberToWords(currentTotal) };
+    const itemsToProcess = isCreditNoteMode ? creditNoteItems.filter(item => !item.isCreditNoteItem) : cartItems;
+    if (itemsToProcess.length === 0) return { mtoOperGravadas: 0, mtoOperExoneradas: 0, mtoOperInafectas: 0, mtoIGV: 0, total: 0, totalInWords: 'CERO CON 00/100 SOLES' };
+    
+    const gravadas = itemsToProcess.filter(item => item.igv_type.startsWith('Gravado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
+    const exoneradas = itemsToProcess.filter(item => item.igv_type.startsWith('Exonerado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
+    const inafectas = itemsToProcess.filter(item => item.igv_type.startsWith('Inafecto')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
+    
+    const igv = gravadas * 0.18;
+    const currentTotal = gravadas * 1.18 + exoneradas + inafectas;
+    
+    return { mtoOperGravadas: gravadas, mtoOperExoneradas: exoneradas, mtoOperInafectas: inafectas, mtoIGV: igv, total: currentTotal, totalInWords: numberToWords(currentTotal) };
   }, [cartItems, creditNoteItems, isCreditNoteMode]);
+
   
   const areClientDetailsComplete = useMemo(() => {
     if (isCreditNoteMode) {
@@ -700,7 +705,7 @@ export default function POSPage() {
           },
           mtoOperGravadas: mtoOperGravadas, mtoIGV: mtoIGV, totalImpuestos: mtoIGV, mtoImpVenta: total,
           details: creditNoteItems.filter(item => !item.isCreditNoteItem && item.quantity > 0 && (item.availableQuantity ?? 0) > 0).map(item => ({
-            codProducto: item.codigo_producto, descripcion: item.descripcion_producto, cantidad: item.cantidad,
+            codProducto: item.codigo_producto, descripcion: item.descripcion_producto, cantidad: item.quantity,
             unidad: "NIU", mtoValorUnitario: item.valor_unitario, mtoValorVenta: item.valor_unitario * item.quantity,
             mtoBaseIgv: item.valor_unitario * item.quantity, porcentajeIgv: 18, igv: item.valor_unitario * item.quantity * 0.18,
             tipAfeIgv: 10, totalImpuestos: item.valor_unitario * item.quantity * 0.18, mtoPrecioUnitario: item.valor_unitario * 1.18,
@@ -746,30 +751,55 @@ export default function POSPage() {
         if (processingStatus !== 'idle') handleFullReset();
         setIsSearchingNcInvoice(true);
         setNcAffectedInvoice(null);
+        setCreditNoteItems([]);
+
         const serieCorrelativo = `${ncSearchValues.serie.toUpperCase()}-${ncSearchValues.correlativo}`;
         try {
             const invoiceResult = await getInvoiceDetails(serieCorrelativo);
-            if (invoiceResult.error) {
+             if (invoiceResult.error) {
                 toast({ variant: 'destructive', title: 'Error', description: invoiceResult.error });
                 return;
             }
+            
             if(invoiceResult.data){
-                 const invoiceItems = invoiceResult.data?.items || [];
-                 const mappedItems: CreditNoteItem[] = invoiceItems.map(item => ({
+                 const { header, items, creditNoteItems: existingCNItems } = invoiceResult.data;
+                 
+                const returnedQuantities: { [key: string]: number } = {};
+                existingCNItems.forEach(cnItem => {
+                    const code = cnItem.codigo_producto;
+                    const quantity = Math.abs(cnItem.cantidad); // Usamos Math.abs porque la cantidad de NC es negativa
+                    returnedQuantities[code] = (returnedQuantities[code] || 0) + quantity;
+                });
+                
+                const originalItemsWithAvailableQty = items.map(item => ({
                     ...item,
-                    id: `inv-${item.codigo_producto}-${Math.random()}`,
-                    quantity: Number(item.cantidad),
-                    valor_unitario: Number(item.valor_unitario),
-                    total_linea: Number(item.total_linea),
+                    id: `orig-${item.codigo_producto}`,
                     isCreditNoteItem: false,
                     creditNoteOrigin: '',
-                    availableQuantity: Number(item.cantidad), 
-                    originalQuantity: Number(item.cantidad),
-                    unitPrice: Number(item.valor_unitario) // Asegurarse que unitPrice sea numérico
+                    motive: '', // No aplica para items originales
+                    availableQuantity: item.cantidad - (returnedQuantities[item.codigo_producto] || 0),
+                    originalQuantity: item.cantidad,
+                    igv_type: 'Gravado - Operación Onerosa' // Asumiendo, debe venir del producto
                 }));
-                 setNcAffectedInvoice({ header: invoiceResult.data.header, items: mappedItems });
-                 setCreditNoteItems(mappedItems);
-                 toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos de la factura.' });
+                 
+                 const combinedItems = [
+                    ...originalItemsWithAvailableQty,
+                    ...existingCNItems.map(cnItem => ({
+                        ...cnItem,
+                        id: `cn-${cnItem.serie_correlativo_factura}-${cnItem.codigo_producto}`,
+                        isCreditNoteItem: true,
+                        creditNoteOrigin: cnItem.serie_correlativo_factura,
+                        cantidad: -Math.abs(cnItem.cantidad),
+                        valor_unitario: Math.abs(cnItem.valor_unitario),
+                        total_linea: -Math.abs(cnItem.total_linea),
+                        motive: cnItem.motive || 'Motivo no especificado',
+                        igv_type: 'Gravado - Operación Onerosa'
+                    }))
+                ];
+                 
+                 setNcAffectedInvoice({ header, items: combinedItems });
+                 setCreditNoteItems(combinedItems);
+                 toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos de la factura y sus devoluciones.' });
             }
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error Inesperado', description: error.message });
@@ -789,7 +819,7 @@ export default function POSPage() {
     };
 
     const handleCreditNoteItemDelete = (id: string) => {
-      setCreditNoteItems(prev => prev.filter(item => item.id !== id));
+      setCreditNoteItems(prev => prev.filter(item => item.id !== id && !item.isCreditNoteItem));
     };
 
     // --- END: Credit Note Specific Functions ---
@@ -852,7 +882,7 @@ export default function POSPage() {
         );
     };
 
-    const isCreditNoteProcessable = isCreditNoteMode && !!ncAffectedInvoice && ncMotive && (ncMotive === '01' || !!ncReimbursementMethod) && creditNoteItems.length > 0 && !!selectedBranchId;
+    const isCreditNoteProcessable = isCreditNoteMode && !!ncAffectedInvoice && ncMotive && (ncMotive === '01' || !!ncReimbursementMethod) && creditNoteItems.filter(item => !item.isCreditNoteItem).length > 0 && !!selectedBranchId;
 
   return (
     <>
@@ -966,7 +996,7 @@ export default function POSPage() {
               </div>
               <div className="overflow-y-auto flex-1">
                 {isCreditNoteMode ? (
-                   <CreditNoteItemsTable items={creditNoteItems} onItemChange={handleCreditNoteItemChange} onItemDelete={handleCreditNoteItemDelete} />
+                   <CreditNoteItemsTable items={creditNoteItems} onItemDelete={handleCreditNoteItemDelete} />
                 ) : (
                   <Table>
                       <TableBody>
