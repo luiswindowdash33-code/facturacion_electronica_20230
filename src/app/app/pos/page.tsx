@@ -113,11 +113,12 @@ export default function POSPage() {
   const isCreditNoteMode = docType === 'nota_credito';
   
   const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = useMemo(() => {
-    let itemsToProcess;
+    let itemsToProcess: any[];
+
     if (isCreditNoteMode) {
-        itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && item.quantity > 0);
+      itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && (item.quantity ?? 0) > 0);
     } else {
-        itemsToProcess = cartItems;
+      itemsToProcess = cartItems;
     }
     
     if (itemsToProcess.length === 0) return { mtoOperGravadas: 0, mtoOperExoneradas: 0, mtoOperInafectas: 0, mtoIGV: 0, total: 0, totalInWords: 'CERO CON 00/100 SOLES' };
@@ -125,15 +126,16 @@ export default function POSPage() {
     let gravadas = 0, exoneradas = 0, inafectas = 0;
 
     for (const item of itemsToProcess) {
-        const quantity = item.quantity || 0;
+        const quantity = item.quantity || (item as any).cantidad || 0;
         const unitPrice = (item as any).valor_unitario || item.unitPrice || 0;
         const lineValue = quantity * unitPrice;
         
-        if ((item.igv_type || '').startsWith('Gravado')) {
+        const igvType = item.igv_type || '';
+        if (igvType.startsWith('Gravado')) {
             gravadas += lineValue;
-        } else if ((item.igv_type || '').startsWith('Exonerado')) {
+        } else if (igvType.startsWith('Exonerado')) {
             exoneradas += lineValue;
-        } else if ((item.igv_type || '').startsWith('Inafecto')) {
+        } else if (igvType.startsWith('Inafecto')) {
             inafectas += lineValue;
         }
     }
@@ -839,7 +841,9 @@ export default function POSPage() {
     };
 
     const handleCreditNoteItemDelete = (id: string) => {
-      setCreditNoteItems(prev => prev.filter(item => item.id !== id && !item.isCreditNoteItem));
+        setCreditNoteItems(prev => prev.map(item => 
+            item.id === id ? { ...item, quantity: 0 } : item
+        ));
     };
 
     // --- END: Credit Note Specific Functions ---
@@ -902,7 +906,7 @@ export default function POSPage() {
         );
     };
 
-    const isCreditNoteProcessable = isCreditNoteMode && !!ncAffectedInvoice && ncMotive && (ncMotive === '01' || !!ncReimbursementMethod) && creditNoteItems.filter(item => !item.isCreditNoteItem).length > 0 && !!selectedBranchId;
+    const isCreditNoteProcessable = isCreditNoteMode && !!ncAffectedInvoice && ncMotive && (ncMotive === '01' || !!ncReimbursementMethod) && creditNoteItems.filter(item => !item.isCreditNoteItem && (item.quantity ?? 0) > 0).length > 0 && !!selectedBranchId;
 
   return (
     <>
@@ -951,7 +955,7 @@ export default function POSPage() {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 items-end">
                     <div className="space-y-1">
                         <Label htmlFor="nc-affected-doc-type" className="text-xs">Tipo Doc. a Modificar</Label>
-                        <Select value={ncAffectedDocType} onValueChange={setNcAffectedDocType} disabled={isLoading || processingStatus !== 'idle'}>
+                        <Select value={ncAffectedDocType} onValueChange={(v) => { setNcAffectedDocType(v); setNcAffectedInvoice(null); setCreditNoteItems([]); setNcSearchValues({ serie: '', correlativo: '' }); }} disabled={isLoading || processingStatus !== 'idle'}>
                             <SelectTrigger id="nc-affected-doc-type" className="h-9"><SelectValue /></SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="factura">Factura</SelectItem>
@@ -1027,8 +1031,8 @@ export default function POSPage() {
                                 const totalLine = unitPriceWithTax * Math.abs(quantity);
 
                                 return (
-                                <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50/50 text-muted-foreground")}>
-                                    <TableCell className="p-1 w-[70px] text-center">
+                                <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50/50 dark:bg-red-900/10 text-muted-foreground")}>
+                                    <TableCell className="p-1 w-[70px] align-middle">
                                          {item.isCreditNoteItem ? (
                                             <div className="font-mono text-center text-sm">{quantity}</div>
                                          ) : (
@@ -1042,7 +1046,7 @@ export default function POSPage() {
                                             />
                                          )}
                                     </TableCell>
-                                    <TableCell className="p-1">
+                                    <TableCell className="p-1 align-middle">
                                         <p className="font-semibold text-sm leading-tight">{item.descripcion_producto}</p>
                                         <div className="flex items-center gap-1 text-xs">
                                           {item.isCreditNoteItem && <Badge variant="destructive">{item.motive || 'Devuelto'}</Badge>}
@@ -1050,10 +1054,10 @@ export default function POSPage() {
                                           {!item.isCreditNoteItem && !isFullyReturned && item.availableQuantity !== undefined && <span className="text-blue-600 font-bold">Disp: {item.availableQuantity}</span>}
                                         </div>
                                     </TableCell>
-                                    <TableCell className="p-1 font-bold text-right w-[85px]">
+                                    <TableCell className="p-1 font-bold text-right w-[85px] align-middle">
                                         {item.isCreditNoteItem && '-'}{totalLine.toFixed(2)}
                                     </TableCell>
-                                    <TableCell className="p-1 text-center w-[40px]">
+                                    <TableCell className="p-1 text-center w-[40px] align-middle">
                                         {!item.isCreditNoteItem && (
                                             <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleCreditNoteItemDelete(item.id)} disabled={isFullyReturned}>
                                                 <XCircle className="h-4 w-4"/>
@@ -1083,7 +1087,7 @@ export default function POSPage() {
                                       <Input 
                                         type="number" 
                                         value={item.quantity === 0 ? '' : item.quantity} 
-                                        onChange={(e) => handleItemChange(item.id, e.target.value)} 
+                                        onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value, 10) || 0)} 
                                         onBlur={() => handleItemBlur(item.id, item.quantity)}
                                         className="h-8 w-16 text-center" 
                                       />
