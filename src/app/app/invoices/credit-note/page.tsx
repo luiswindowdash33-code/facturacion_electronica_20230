@@ -84,10 +84,10 @@ export default function CreditNotePage() {
         if (creditNoteItems.length === 0) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
         
         const gravadas = creditNoteItems.reduce((acc, item) => {
-             // La cantidad de la nota de crédito ya es negativa, así que una simple multiplicación basta.
             const valorLinea = item.cantidad * item.valor_unitario;
             const isGravado = (item.igv_type || 'Gravado - Operación Onerosa').startsWith('Gravado');
             if (isGravado) {
+                // Si es un ítem de devolución, la cantidad ya es negativa, así que la suma se convierte en resta
                 return acc + valorLinea;
             }
             return acc;
@@ -211,14 +211,21 @@ export default function CreditNotePage() {
             }
             
             if(invoiceResult.data){
-                 const { items, creditNoteItems: existingCNItems } = invoiceResult.data;
+                 const { header, items, creditNoteItems: existingCNItems } = invoiceResult.data;
+                 
+                 const returnedQuantities: { [key: string]: number } = {};
+                 existingCNItems.forEach(cnItem => {
+                    returnedQuantities[cnItem.codigo_producto] = (returnedQuantities[cnItem.codigo_producto] || 0) + cnItem.cantidad;
+                 });
                  
                  const combinedItems: CreditNoteItem[] = [
                     ...items.map(item => ({
                         ...item,
                         id: `orig-${item.codigo_producto}`,
                         isCreditNoteItem: false,
-                        creditNoteOrigin: ''
+                        creditNoteOrigin: '',
+                        availableQuantity: item.cantidad - (returnedQuantities[item.codigo_producto] || 0),
+                        originalQuantity: item.cantidad
                     })),
                     ...existingCNItems.map(cnItem => ({
                         ...cnItem,
@@ -227,8 +234,8 @@ export default function CreditNotePage() {
                         creditNoteOrigin: cnItem.serie_correlativo_factura
                     }))
                  ];
-
-                 setAffectedInvoice({ header: invoiceResult.data.header, items: combinedItems });
+                 
+                 setAffectedInvoice({ header, items: combinedItems });
                  setCreditNoteItems(combinedItems);
                  toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos de la factura y sus devoluciones.' });
             }
@@ -450,7 +457,7 @@ export default function CreditNotePage() {
                     </Card>
 
                     <Card>
-                        <CardHeader><CardTitle>Ítems para Nota de Crédito</CardTitle></CardHeader>
+                        <CardHeader><CardTitle>Historial de Productos (Original y Devoluciones)</CardTitle></CardHeader>
                         <CardContent>
                         {creditNoteItems.length > 0 ? (
                            <CreditNoteItemsTable items={creditNoteItems} onItemDelete={handleDeleteItem} />

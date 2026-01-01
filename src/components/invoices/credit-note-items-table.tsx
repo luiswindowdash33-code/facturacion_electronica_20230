@@ -59,6 +59,7 @@ export function CreditNoteItemsTable({ items, onItemDelete }: CreditNoteItemsTab
                                 {item.isCreditNoteItem && (
                                     <span className="text-xs text-red-700 block">(Devolución en N.C. {item.creditNoteOrigin})</span>
                                 )}
+                                {isFullyReturned && <Badge variant="destructive">DEVUELTO</Badge>}
                             </TableCell>
                             <TableCell className="py-2 text-right">S/ {unitPriceWithTax.toFixed(2)}</TableCell>
                             <TableCell className={cn("py-2 text-right font-semibold", item.isCreditNoteItem && "text-red-600")}>
