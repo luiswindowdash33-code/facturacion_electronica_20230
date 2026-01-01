@@ -34,7 +34,7 @@ export function CreditNoteItemsTable({ items, onItemDelete }: CreditNoteItemsTab
         <Table className="table-auto w-full">
             <TableHeader>
                 <TableRow>
-                    <TableHead className="w-[15%]">CANT. ORIGINAL</TableHead>
+                    <TableHead className="w-[15%]">CANTIDAD</TableHead>
                     <TableHead>DESCRIPCIÓN</TableHead>
                     <TableHead className="w-[15%] text-right">P.UNIT</TableHead>
                     <TableHead className="w-[15%] text-right">TOTAL</TableHead>
@@ -53,7 +53,7 @@ export function CreditNoteItemsTable({ items, onItemDelete }: CreditNoteItemsTab
 
                     return (
                         <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60 data-[state=selected]:bg-red-100")}>
-                            <TableCell className="py-2 text-center">{item.originalQuantity || item.cantidad}</TableCell>
+                            <TableCell className="py-2 text-center">{item.cantidad}</TableCell>
                             <TableCell className="py-2">
                                 <p>{item.descripcion_producto}</p>
                                 {item.isCreditNoteItem && (
@@ -65,8 +65,8 @@ export function CreditNoteItemsTable({ items, onItemDelete }: CreditNoteItemsTab
                                 {item.isCreditNoteItem && '-'}S/ {totalLineWithTax.toFixed(2)}
                             </TableCell>
                             <TableCell className="py-2 text-center">
-                                <Button size="icon" variant="ghost" onClick={() => onItemDelete(item)} className="h-8 w-8" disabled={isFullyReturned}>
-                                    <Trash2 className={cn("h-4 w-4", isFullyReturned ? "text-muted-foreground" : "text-destructive")} />
+                                <Button size="icon" variant="ghost" onClick={() => onItemDelete(item)} className="h-8 w-8" disabled={isFullyReturned || item.isCreditNoteItem}>
+                                    <Trash2 className={cn("h-4 w-4", isFullyReturned || item.isCreditNoteItem ? "text-muted-foreground" : "text-destructive")} />
                                 </Button>
                             </TableCell>
                         </TableRow>

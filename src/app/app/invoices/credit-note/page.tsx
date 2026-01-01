@@ -84,6 +84,7 @@ export default function CreditNotePage() {
         if (creditNoteItems.length === 0) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
         
         const gravadas = creditNoteItems.reduce((acc, item) => {
+            if (item.isCreditNoteItem) return acc;
             const isGravado = (item.igv_type || 'Gravado - Operación Onerosa').startsWith('Gravado');
             if (isGravado) {
                 return acc + (item.valor_unitario * item.cantidad);
@@ -210,25 +211,25 @@ export default function CreditNotePage() {
             
             if(invoiceResult.data){
                  const { items, creditNoteItems: existingCNItems } = invoiceResult.data;
-                 const returnedQuantities: { [key: string]: number } = {};
-
-                 existingCNItems.forEach(cnItem => {
-                     returnedQuantities[cnItem.codigo_producto] = (returnedQuantities[cnItem.codigo_producto] || 0) + cnItem.cantidad;
-                 });
                  
-                 const combinedItems: CreditNoteItem[] = items.map(item => ({
-                     ...item,
-                     id: `orig-${item.codigo_producto}`,
-                     isCreditNoteItem: false,
-                     creditNoteOrigin: '',
-                     originalQuantity: item.cantidad,
-                     availableQuantity: item.cantidad - (returnedQuantities[item.codigo_producto] || 0),
-                     unitPrice: item.valor_unitario,
-                     igv_type: item.igv_type || 'Gravado - Operación Onerosa',
-                 }));
+                 const combinedItems: CreditNoteItem[] = [
+                    ...items.map(item => ({
+                        ...item,
+                        id: `orig-${item.codigo_producto}`,
+                        isCreditNoteItem: false,
+                        creditNoteOrigin: ''
+                    })),
+                    ...existingCNItems.map(cnItem => ({
+                        ...cnItem,
+                        id: `cn-${cnItem.serie_correlativo_factura}-${cnItem.codigo_producto}`,
+                        isCreditNoteItem: true,
+                        creditNoteOrigin: cnItem.serie_correlativo_factura
+                    }))
+                 ];
+
                  setAffectedInvoice({ header: invoiceResult.data.header, items: combinedItems });
                  setCreditNoteItems(combinedItems);
-                 toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos de la factura.' });
+                 toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos de la factura y sus devoluciones.' });
             }
 
         } catch (error: any) {
