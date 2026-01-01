@@ -112,39 +112,52 @@ export default function POSPage() {
 
   const isCreditNoteMode = docType === 'nota_credito';
   
-  const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = useMemo(() => {
+    const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = useMemo(() => {
     let itemsToProcess: any[];
 
     if (isCreditNoteMode) {
-      itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && (item.quantity ?? 0) > 0);
+      itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && (item.quantity || 0) > 0);
     } else {
       itemsToProcess = cartItems;
     }
     
-    if (itemsToProcess.length === 0) return { mtoOperGravadas: 0, mtoOperExoneradas: 0, mtoOperInafectas: 0, mtoIGV: 0, total: 0, totalInWords: 'CERO CON 00/100 SOLES' };
+    if (itemsToProcess.length === 0) {
+      return { mtoOperGravadas: 0, mtoOperExoneradas: 0, mtoOperInafectas: 0, mtoIGV: 0, total: 0, totalInWords: 'CERO CON 00/100 SOLES' };
+    }
     
     let gravadas = 0, exoneradas = 0, inafectas = 0;
 
     for (const item of itemsToProcess) {
-        const quantity = item.quantity || (item as any).cantidad || 0;
-        const unitPrice = (item as any).valor_unitario || item.unitPrice || 0;
-        const lineValue = quantity * unitPrice;
-        
-        const igvType = item.igv_type || '';
-        if (igvType.startsWith('Gravado')) {
-            gravadas += lineValue;
-        } else if (igvType.startsWith('Exonerado')) {
-            exoneradas += lineValue;
-        } else if (igvType.startsWith('Inafecto')) {
-            inafectas += lineValue;
-        }
+      const quantity = item.quantity || (item as any).cantidad || 0;
+      const unitPrice = (item as any).valor_unitario || item.unitPrice || 0;
+      
+      if (isNaN(quantity) || isNaN(unitPrice)) continue;
+
+      const lineValue = quantity * unitPrice;
+      const igvType = item.igv_type || '';
+
+      if (igvType.startsWith('Gravado')) {
+        gravadas += lineValue;
+      } else if (igvType.startsWith('Exonerado')) {
+        exoneradas += lineValue;
+      } else if (igvType.startsWith('Inafecto')) {
+        inafectas += lineValue;
+      }
     }
       
     const igv = gravadas * 0.18;
     const currentTotal = gravadas * 1.18 + exoneradas + inafectas;
       
-    return { mtoOperGravadas: gravadas, mtoOperExoneradas: exoneradas, mtoOperInafectas: inafectas, mtoIGV: igv, total: currentTotal, totalInWords: numberToWords(currentTotal) };
+    return { 
+      mtoOperGravadas: gravadas, 
+      mtoOperExoneradas: exoneradas, 
+      mtoOperInafectas: inafectas, 
+      mtoIGV: igv, 
+      total: currentTotal, 
+      totalInWords: numberToWords(currentTotal) 
+    };
   }, [cartItems, creditNoteItems, isCreditNoteMode]);
+
 
   
   const areClientDetailsComplete = useMemo(() => {
@@ -340,13 +353,11 @@ export default function POSPage() {
   };
   
  const handleItemChange = (id: string, value: string) => {
-    if (value === '') {
+    const newQuantity = parseInt(value, 10);
+    if (!isNaN(newQuantity) && newQuantity >= 0) {
+        setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: newQuantity } : item));
+    } else if (value === '') {
         setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: 0 } : item));
-    } else {
-        const newQuantity = parseInt(value, 10);
-        if (!isNaN(newQuantity) && newQuantity >= 0) {
-            setCartItems(prev => prev.map(item => item.id === id ? { ...item, quantity: newQuantity } : item));
-        }
     }
 };
 
@@ -811,7 +822,7 @@ export default function POSPage() {
                         cantidad: -Math.abs(cnItem.cantidad),
                         valor_unitario: Math.abs(cnItem.valor_unitario),
                         total_linea: -Math.abs(cnItem.total_linea),
-                        motive: cnItem.motive || 'Motivo no especificado',
+                        motive: cnItem.motive || 'Devolución por ítem',
                         igv_type: cnItem.igv_type || 'Gravado - Operación Onerosa'
                     }))
                 ];
@@ -1087,7 +1098,7 @@ export default function POSPage() {
                                       <Input 
                                         type="number" 
                                         value={item.quantity === 0 ? '' : item.quantity} 
-                                        onChange={(e) => handleItemChange(item.id, 'quantity', parseInt(e.target.value, 10) || 0)} 
+                                        onChange={(e) => handleItemChange(item.id, e.target.value)} 
                                         onBlur={() => handleItemBlur(item.id, item.quantity)}
                                         className="h-8 w-16 text-center" 
                                       />
@@ -1278,3 +1289,5 @@ export default function POSPage() {
     </>
   );
 }
+
+    
