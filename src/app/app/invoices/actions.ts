@@ -34,51 +34,56 @@ export async function getCorrelative(tipoDocCod: string, currentSeriePrefix: str
 export async function getInvoiceDetails(serieCorrelativo: string) {
   const supabase = createSupabaseServerClient();
   try {
-    // 1. Obtener la cabecera de la factura
+    // 1. Obtener la cabecera de la factura/boleta principal
     const { data: invoiceData, error: invoiceError } = await supabase
       .from('FACTURACION_SUNAT')
-      .select('cliente_nombre, Ruc, total, subtotal, igv, forma_pago, serie_correlativo')
+      .select('cliente_nombre, Ruc, total, subtotal, igv, forma_pago, serie_correlativo, fecha_emision')
       .eq('serie_correlativo', serieCorrelativo)
+      .in('tipo_comprobante', ['01', '03'])
       .single();
 
     if (invoiceError) {
       console.error('Error fetching invoice header:', invoiceError);
       if (invoiceError.code === 'PGRST116') { // No rows returned
-        return { error: 'No se encontró el comprobante.' };
+        return { error: `No se encontró una Factura o Boleta con el número ${serieCorrelativo}.` };
       }
       throw invoiceError;
     }
 
-    // 2. Obtener los ítems de la factura
-    const { data: itemsData, error: itemsError } = await supabase
+    // 2. Obtener los ítems de la factura/boleta principal
+    const { data: mainItemsData, error: mainItemsError } = await supabase
       .from('DETALLE_PRODUCTOS')
-      .select('codigo_producto, descripcion_producto, cantidad, valor_unitario, total_linea') // Quitado igv_type
+      .select('codigo_producto, descripcion_producto, cantidad, valor_unitario, total_linea')
       .eq('serie_correlativo_factura', serieCorrelativo);
 
-    if (itemsError) {
-      console.error('Error fetching invoice items:', itemsError);
-      throw itemsError;
-    }
+    if (mainItemsError) throw mainItemsError;
     
-    // 3. Obtener el igv_type de la tabla de productos para enriquecer los items
-    const productCodes = itemsData.map(item => item.codigo_producto);
-    const { data: productsData, error: productsError } = await supabase
-        .from('products')
-        .select('code, igv_type')
-        .in('code', productCodes);
-
-    if (productsError) {
-        console.error('Error fetching product igv_types:', productsError);
-        throw productsError;
-    }
+    // 3. Obtener todas las NC que afectan al documento principal
+    const { data: creditNotes, error: creditNotesError } = await supabase
+        .from('FACTURACION_SUNAT')
+        .select('serie_correlativo, sunat_success')
+        .eq('doc_afectado', serieCorrelativo)
+        .eq('tipo_comprobante', '07');
     
-    const igvTypeMap = new Map(productsData.map(p => [p.code, p.igv_type]));
+    if (creditNotesError) throw creditNotesError;
 
-    const enrichedItems = itemsData.map(item => ({
-        ...item,
-        igv_type: igvTypeMap.get(item.codigo_producto) || 'Gravado - Operación Onerosa' // Default si no se encuentra
-    }));
+    let creditNoteItemsData: any[] = [];
+    if (creditNotes && creditNotes.length > 0) {
+        // Filtrar solo las NC que no fueron anuladas y fueron aceptadas por SUNAT
+        const validCreditNoteSeries = creditNotes
+            .filter(nc => nc.sunat_success) // Considerar solo las aceptadas
+            .map(nc => nc.serie_correlativo);
+        
+        if (validCreditNoteSeries.length > 0) {
+            const { data: cnItems, error: cnItemsError } = await supabase
+                .from('DETALLE_PRODUCTOS')
+                .select('codigo_producto, descripcion_producto, cantidad, valor_unitario, total_linea, serie_correlativo_factura')
+                .in('serie_correlativo_factura', validCreditNoteSeries);
 
+            if (cnItemsError) throw cnItemsError;
+            creditNoteItemsData = cnItems || [];
+        }
+    }
 
     // 4. Buscar el ubigeo del cliente
     let clientData = null;
@@ -89,11 +94,7 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
             .eq('num_doc', invoiceData.Ruc)
             .single();
 
-        if (clientError && clientError.code !== 'PGRST116') {
-            console.error('Error fetching client ubigeo:', clientError);
-        } else if (client) {
-            clientData = client;
-        }
+        if (!clientError && client) clientData = client;
     }
     
     const enrichedHeader = {
@@ -104,7 +105,8 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
     return {
       data: {
         header: enrichedHeader,
-        items: enrichedItems, // Devolver los items enriquecidos
+        items: mainItemsData || [],
+        creditNoteItems: creditNoteItemsData,
       },
     };
   } catch (error: any) {
@@ -315,4 +317,3 @@ export async function registerCreditNotePayment(serieCorrelativo: string, monto:
   }
 }
     
-
