@@ -30,7 +30,7 @@ import { TicketDialog } from '@/components/invoices/ticket-dialog';
 import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Code, MessageSquareWarning, ShieldCheck, FileWarning } from "lucide-react";
-import { CreditNoteItemsTable, type CreditNoteItem } from "@/components/invoices/credit-note-items-table";
+import type { CreditNoteItem } from "@/components/invoices/credit-note-items-table";
 
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
@@ -113,31 +113,33 @@ export default function POSPage() {
   const isCreditNoteMode = docType === 'nota_credito';
   
   const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = useMemo(() => {
-    const itemsToProcess = isCreditNoteMode ? creditNoteItems.filter(item => !item.isCreditNoteItem) : cartItems;
-    if (itemsToProcess.length === 0) return { mtoOperGravadas: 0, mtoOperExoneradas: 0, mtoOperInafectas: 0, mtoIGV: 0, total: 0, totalInWords: 'CERO CON 00/100 SOLES' };
-    
-    let gravadas = 0, exoneradas = 0, inafectas = 0;
+      const itemsToProcess = isCreditNoteMode ? creditNoteItems.filter(item => !item.isCreditNoteItem) : cartItems;
+      if (itemsToProcess.length === 0) return { mtoOperGravadas: 0, mtoOperExoneradas: 0, mtoOperInafectas: 0, mtoIGV: 0, total: 0, totalInWords: 'CERO CON 00/100 SOLES' };
+      
+      let gravadas = 0, exoneradas = 0, inafectas = 0;
 
-    for (const item of itemsToProcess) {
-        const unitPrice = isCreditNoteMode ? (item as any).valor_unitario : item.unitPrice;
-        if (typeof unitPrice !== 'number') continue; // Skip if price is not a number
+      for (const item of itemsToProcess) {
+          const quantity = typeof item.quantity === 'number' ? item.quantity : 0;
+          const unitPrice = isCreditNoteMode 
+              ? (typeof (item as any).valor_unitario === 'number' ? (item as any).valor_unitario : 0)
+              : (typeof item.unitPrice === 'number' ? item.unitPrice : 0);
 
-        const lineValue = item.quantity * unitPrice;
-        
-        if ((item.igv_type || '').startsWith('Gravado')) {
-            gravadas += lineValue;
-        } else if ((item.igv_type || '').startsWith('Exonerado')) {
-            exoneradas += lineValue;
-        } else if ((item.igv_type || '').startsWith('Inafecto')) {
-            inafectas += lineValue;
-        }
-    }
-    
-    const igv = gravadas * 0.18;
-    const currentTotal = gravadas * 1.18 + exoneradas + inafectas;
-    
-    return { mtoOperGravadas: gravadas, mtoOperExoneradas: exoneradas, mtoOperInafectas: inafectas, mtoIGV: igv, total: currentTotal, totalInWords: numberToWords(currentTotal) };
-}, [cartItems, creditNoteItems, isCreditNoteMode]);
+          const lineValue = quantity * unitPrice;
+          
+          if ((item.igv_type || '').startsWith('Gravado')) {
+              gravadas += lineValue;
+          } else if ((item.igv_type || '').startsWith('Exonerado')) {
+              exoneradas += lineValue;
+          } else if ((item.igv_type || '').startsWith('Inafecto')) {
+              inafectas += lineValue;
+          }
+      }
+      
+      const igv = gravadas * 0.18;
+      const currentTotal = gravadas * 1.18 + exoneradas + inafectas;
+      
+      return { mtoOperGravadas: gravadas, mtoOperExoneradas: exoneradas, mtoOperInafectas: inafectas, mtoIGV: igv, total: currentTotal, totalInWords: numberToWords(currentTotal) };
+  }, [cartItems, creditNoteItems, isCreditNoteMode]);
 
   
   const areClientDetailsComplete = useMemo(() => {
@@ -820,14 +822,17 @@ export default function POSPage() {
         }
     };
     
-    const handleCreditNoteItemChange = (id: string, field: keyof CreditNoteItem, value: any) => {
-        const newItems = creditNoteItems.map(item => {
-            if (item.id === id) {
-                return { ...item, [field]: value };
+    const handleCreditNoteItemChange = (id: string, value: string) => {
+        if (value === '') {
+            setCreditNoteItems(prev => prev.map(item => item.id === id ? { ...item, quantity: 0 } : item));
+        } else {
+            const newQuantity = parseInt(value, 10);
+            const itemToUpdate = creditNoteItems.find(item => item.id === id);
+            
+            if (itemToUpdate && !isNaN(newQuantity) && newQuantity >= 0 && newQuantity <= (itemToUpdate.availableQuantity || 0)) {
+                setCreditNoteItems(prev => prev.map(item => item.id === id ? { ...item, quantity: newQuantity } : item));
             }
-            return item;
-        });
-        setCreditNoteItems(newItems);
+        }
     };
 
     const handleCreditNoteItemDelete = (id: string) => {
@@ -1025,7 +1030,7 @@ export default function POSPage() {
                                                 type="number"
                                                 value={item.quantity === 0 ? '' : item.quantity}
                                                 max={item.availableQuantity}
-                                                onChange={(e) => handleCreditNoteItemChange(item.id, 'quantity', e.target.value)}
+                                                onChange={(e) => handleCreditNoteItemChange(item.id, e.target.value)}
                                                 className="h-8 w-16 text-center"
                                                 disabled={isFullyReturned}
                                             />
