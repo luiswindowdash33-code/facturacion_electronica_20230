@@ -34,11 +34,10 @@ export function CreditNoteItemsTable({ items, onItemDelete }: CreditNoteItemsTab
         <Table className="table-auto w-full">
             <TableHeader>
                 <TableRow>
-                    <TableHead className="w-[12%]">CANT. ORIGINAL</TableHead>
-                    <TableHead className="w-[12%]">CANT. DISPONIBLE</TableHead>
+                    <TableHead className="w-[15%]">CANT. ORIGINAL</TableHead>
                     <TableHead>DESCRIPCIÓN</TableHead>
                     <TableHead className="w-[15%] text-right">P.UNIT</TableHead>
-                    <TableHead className="w-[12%] text-right">TOTAL</TableHead>
+                    <TableHead className="w-[15%] text-right">TOTAL</TableHead>
                     <TableHead className="w-[10%] text-center">ACCIONES</TableHead>
                 </TableRow>
             </TableHeader>
@@ -49,7 +48,6 @@ export function CreditNoteItemsTable({ items, onItemDelete }: CreditNoteItemsTab
                     return (
                         <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60 data-[state=selected]:bg-red-100")}>
                             <TableCell className="py-2 text-center">{item.originalQuantity || item.cantidad}</TableCell>
-                            <TableCell className="py-2 text-center font-bold">{item.availableQuantity ?? '-'}</TableCell>
                             <TableCell className="py-2">
                                 <p>{item.descripcion_producto}</p>
                                 {item.isCreditNoteItem && (
