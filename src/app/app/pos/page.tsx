@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X } from 'lucide-react';
@@ -117,15 +116,28 @@ export default function POSPage() {
     const itemsToProcess = isCreditNoteMode ? creditNoteItems.filter(item => !item.isCreditNoteItem) : cartItems;
     if (itemsToProcess.length === 0) return { mtoOperGravadas: 0, mtoOperExoneradas: 0, mtoOperInafectas: 0, mtoIGV: 0, total: 0, totalInWords: 'CERO CON 00/100 SOLES' };
     
-    const gravadas = itemsToProcess.filter(item => item.igv_type.startsWith('Gravado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
-    const exoneradas = itemsToProcess.filter(item => item.igv_type.startsWith('Exonerado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
-    const inafectas = itemsToProcess.filter(item => item.igv_type.startsWith('Inafecto')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
+    let gravadas = 0, exoneradas = 0, inafectas = 0;
+
+    for (const item of itemsToProcess) {
+        const unitPrice = isCreditNoteMode ? (item as any).valor_unitario : item.unitPrice;
+        if (typeof unitPrice !== 'number') continue; // Skip if price is not a number
+
+        const lineValue = item.quantity * unitPrice;
+        
+        if ((item.igv_type || '').startsWith('Gravado')) {
+            gravadas += lineValue;
+        } else if ((item.igv_type || '').startsWith('Exonerado')) {
+            exoneradas += lineValue;
+        } else if ((item.igv_type || '').startsWith('Inafecto')) {
+            inafectas += lineValue;
+        }
+    }
     
     const igv = gravadas * 0.18;
     const currentTotal = gravadas * 1.18 + exoneradas + inafectas;
     
     return { mtoOperGravadas: gravadas, mtoOperExoneradas: exoneradas, mtoOperInafectas: inafectas, mtoIGV: igv, total: currentTotal, totalInWords: numberToWords(currentTotal) };
-  }, [cartItems, creditNoteItems, isCreditNoteMode]);
+}, [cartItems, creditNoteItems, isCreditNoteMode]);
 
   
   const areClientDetailsComplete = useMemo(() => {
@@ -762,12 +774,12 @@ export default function POSPage() {
             }
             
             if(invoiceResult.data){
-                 const { header, items, creditNoteItems: existingCNItems } = invoiceResult.data;
-                 
+                const { header, items, creditNoteItems: existingCNItems } = invoiceResult.data;
+                
                 const returnedQuantities: { [key: string]: number } = {};
                 existingCNItems.forEach(cnItem => {
                     const code = cnItem.codigo_producto;
-                    const quantity = Math.abs(cnItem.cantidad); // Usamos Math.abs porque la cantidad de NC es negativa
+                    const quantity = Math.abs(cnItem.cantidad);
                     returnedQuantities[code] = (returnedQuantities[code] || 0) + quantity;
                 });
                 
@@ -776,10 +788,10 @@ export default function POSPage() {
                     id: `orig-${item.codigo_producto}`,
                     isCreditNoteItem: false,
                     creditNoteOrigin: '',
-                    motive: '', // No aplica para items originales
+                    motive: '',
                     availableQuantity: item.cantidad - (returnedQuantities[item.codigo_producto] || 0),
                     originalQuantity: item.cantidad,
-                    igv_type: 'Gravado - Operación Onerosa' // Asumiendo, debe venir del producto
+                    igv_type: item.igv_type || 'Gravado - Operación Onerosa'
                 }));
                  
                  const combinedItems = [
@@ -793,7 +805,7 @@ export default function POSPage() {
                         valor_unitario: Math.abs(cnItem.valor_unitario),
                         total_linea: -Math.abs(cnItem.total_linea),
                         motive: cnItem.motive || 'Motivo no especificado',
-                        igv_type: 'Gravado - Operación Onerosa'
+                        igv_type: cnItem.igv_type || 'Gravado - Operación Onerosa'
                     }))
                 ];
                  
@@ -996,7 +1008,61 @@ export default function POSPage() {
               </div>
               <div className="overflow-y-auto flex-1">
                 {isCreditNoteMode ? (
-                   <CreditNoteItemsTable items={creditNoteItems} onItemDelete={handleCreditNoteItemDelete} />
+                   <Table>
+                        <TableBody>
+                            {creditNoteItems.length > 0 ? creditNoteItems.map((item) => {
+                                const isFullyReturned = !item.isCreditNoteItem && (item.availableQuantity !== undefined && item.availableQuantity <= 0);
+                                const unitPriceWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
+                                    ? Math.abs(item.valor_unitario) * 1.18
+                                    : Math.abs(item.valor_unitario);
+                                const totalLineWithTax = unitPriceWithTax * Math.abs(item.quantity);
+
+                                return (
+                                <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50/50 text-muted-foreground")}>
+                                    <TableCell className="p-1 w-[70px] text-center">
+                                         {item.isCreditNoteItem ? Math.abs(item.quantity) : (
+                                            <Input
+                                                type="number"
+                                                value={item.quantity === 0 ? '' : item.quantity}
+                                                max={item.availableQuantity}
+                                                onChange={(e) => handleCreditNoteItemChange(item.id, 'quantity', e.target.value)}
+                                                className="h-8 w-16 text-center"
+                                                disabled={isFullyReturned}
+                                            />
+                                         )}
+                                    </TableCell>
+                                    <TableCell className="p-1">
+                                        <p className="font-semibold text-sm leading-tight">{item.descripcion_producto}</p>
+                                        <div className="flex items-center gap-1 text-xs">
+                                          {item.isCreditNoteItem && <Badge variant="destructive">{item.motive || 'Devuelto'}</Badge>}
+                                          {isFullyReturned && <Badge variant="outline">Devuelto</Badge>}
+                                          {!item.isCreditNoteItem && !isFullyReturned && item.availableQuantity !== undefined && <span className="text-blue-600 font-bold">Disp: {item.availableQuantity}</span>}
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="p-1 font-bold text-right w-[85px]">
+                                        {item.isCreditNoteItem && '-'}{ (totalLineWithTax).toFixed(2)}
+                                    </TableCell>
+                                    <TableCell className="p-1 text-center w-[40px]">
+                                        {!item.isCreditNoteItem && (
+                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleCreditNoteItemDelete(item.id)} disabled={isFullyReturned}>
+                                                <XCircle className="h-4 w-4"/>
+                                            </Button>
+                                        )}
+                                    </TableCell>
+                                </TableRow>
+                                )
+                            }) : (
+                                <TableRow>
+                                    <TableCell colSpan={4} className="h-32 text-center text-muted-foreground">
+                                    <div className="flex flex-col items-center justify-center gap-2">
+                                            <ShoppingCart className="h-8 w-8" />
+                                            <span>Busque un documento para ver sus productos.</span>
+                                    </div>
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                   </Table>
                 ) : (
                   <Table>
                       <TableBody>

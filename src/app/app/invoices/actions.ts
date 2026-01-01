@@ -5,7 +5,7 @@
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
 import { revalidatePath } from 'next/cache';
 import { startOfDay, endOfDay } from 'date-fns';
-import { XMLParser } from 'fast-xml-parser';
+
 
 export async function getCorrelative(tipoDocCod: string, currentSeriePrefix: string, activeBranchId: string) {
     const supabase = createSupabaseServerClient();
@@ -98,7 +98,8 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
                 
                 return {
                     ...item,
-                    motive: motiveDescription
+                    motive: motiveDescription,
+                    igv_type: 'Gravado - Operación Onerosa' // Asignar un valor por defecto
                 };
             });
         }
