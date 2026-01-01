@@ -113,30 +113,35 @@ export default function POSPage() {
   const isCreditNoteMode = docType === 'nota_credito';
   
   const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = useMemo(() => {
-      const itemsToProcess = isCreditNoteMode ? creditNoteItems.filter(item => !item.isCreditNoteItem) : cartItems;
-      if (itemsToProcess.length === 0) return { mtoOperGravadas: 0, mtoOperExoneradas: 0, mtoOperInafectas: 0, mtoIGV: 0, total: 0, totalInWords: 'CERO CON 00/100 SOLES' };
-      
-      let gravadas = 0, exoneradas = 0, inafectas = 0;
+    let itemsToProcess;
+    if (isCreditNoteMode) {
+        itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && item.quantity > 0);
+    } else {
+        itemsToProcess = cartItems;
+    }
+    
+    if (itemsToProcess.length === 0) return { mtoOperGravadas: 0, mtoOperExoneradas: 0, mtoOperInafectas: 0, mtoIGV: 0, total: 0, totalInWords: 'CERO CON 00/100 SOLES' };
+    
+    let gravadas = 0, exoneradas = 0, inafectas = 0;
 
-      for (const item of itemsToProcess) {
-          const quantity = typeof item.quantity === 'number' ? item.quantity : (typeof (item as any).cantidad === 'number' ? (item as any).cantidad : 0);
-          const unitPrice = typeof (item as any).valor_unitario === 'number' ? (item as any).valor_unitario : (typeof item.unitPrice === 'number' ? item.unitPrice : 0);
-
-          const lineValue = quantity * unitPrice;
-          
-          if ((item.igv_type || '').startsWith('Gravado')) {
-              gravadas += lineValue;
-          } else if ((item.igv_type || '').startsWith('Exonerado')) {
-              exoneradas += lineValue;
-          } else if ((item.igv_type || '').startsWith('Inafecto')) {
-              inafectas += lineValue;
-          }
-      }
+    for (const item of itemsToProcess) {
+        const quantity = item.quantity || 0;
+        const unitPrice = (item as any).valor_unitario || item.unitPrice || 0;
+        const lineValue = quantity * unitPrice;
+        
+        if ((item.igv_type || '').startsWith('Gravado')) {
+            gravadas += lineValue;
+        } else if ((item.igv_type || '').startsWith('Exonerado')) {
+            exoneradas += lineValue;
+        } else if ((item.igv_type || '').startsWith('Inafecto')) {
+            inafectas += lineValue;
+        }
+    }
       
-      const igv = gravadas * 0.18;
-      const currentTotal = gravadas * 1.18 + exoneradas + inafectas;
+    const igv = gravadas * 0.18;
+    const currentTotal = gravadas * 1.18 + exoneradas + inafectas;
       
-      return { mtoOperGravadas: gravadas, mtoOperExoneradas: exoneradas, mtoOperInafectas: inafectas, mtoIGV: igv, total: currentTotal, totalInWords: numberToWords(currentTotal) };
+    return { mtoOperGravadas: gravadas, mtoOperExoneradas: exoneradas, mtoOperInafectas: inafectas, mtoIGV: igv, total: currentTotal, totalInWords: numberToWords(currentTotal) };
   }, [cartItems, creditNoteItems, isCreditNoteMode]);
 
   
@@ -1018,15 +1023,18 @@ export default function POSPage() {
                                 const unitPriceWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
                                     ? Math.abs(item.valor_unitario) * 1.18
                                     : Math.abs(item.valor_unitario);
-                                const totalLineWithTax = unitPriceWithTax * Math.abs(item.cantidad);
+                                const quantity = item.quantity || (item as any).cantidad || 0;
+                                const totalLine = unitPriceWithTax * Math.abs(quantity);
 
                                 return (
                                 <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50/50 text-muted-foreground")}>
                                     <TableCell className="p-1 w-[70px] text-center">
-                                         {item.isCreditNoteItem ? Math.abs(item.cantidad) : (
+                                         {item.isCreditNoteItem ? (
+                                            <div className="font-mono text-center text-sm">{quantity}</div>
+                                         ) : (
                                             <Input
                                                 type="number"
-                                                value={item.quantity === 0 ? '' : item.quantity}
+                                                value={quantity === 0 ? '' : quantity}
                                                 max={item.availableQuantity}
                                                 onChange={(e) => handleCreditNoteItemChange(item.id, e.target.value)}
                                                 className="h-8 w-16 text-center"
@@ -1043,7 +1051,7 @@ export default function POSPage() {
                                         </div>
                                     </TableCell>
                                     <TableCell className="p-1 font-bold text-right w-[85px]">
-                                        {item.isCreditNoteItem && '-'}{ (totalLineWithTax).toFixed(2)}
+                                        {item.isCreditNoteItem && '-'}{totalLine.toFixed(2)}
                                     </TableCell>
                                     <TableCell className="p-1 text-center w-[40px]">
                                         {!item.isCreditNoteItem && (
