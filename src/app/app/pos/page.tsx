@@ -116,7 +116,7 @@ export default function POSPage() {
     let itemsToProcess: any[];
 
     if (isCreditNoteMode) {
-      itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && (item.quantity || 0) > 0);
+      itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && (item.quantity ?? 0) > 0);
     } else {
       itemsToProcess = cartItems;
     }
@@ -128,13 +128,13 @@ export default function POSPage() {
     let gravadas = 0, exoneradas = 0, inafectas = 0;
 
     for (const item of itemsToProcess) {
-      const quantity = item.quantity || (item as any).cantidad || 0;
-      const unitPrice = (item as any).valor_unitario || item.unitPrice || 0;
+      const quantity = item.quantity ?? (item as any).cantidad ?? 0;
+      const unitPrice = (item as any).valor_unitario ?? item.unitPrice ?? 0;
       
       if (isNaN(quantity) || isNaN(unitPrice)) continue;
 
       const lineValue = quantity * unitPrice;
-      const igvType = item.igv_type || '';
+      const igvType = item.igv_type || 'Gravado - Operación Onerosa';
 
       if (igvType.startsWith('Gravado')) {
         gravadas += lineValue;
@@ -1036,9 +1036,9 @@ export default function POSPage() {
                            {creditNoteItems.length > 0 ? creditNoteItems.map((item) => {
                                 const isFullyReturned = !item.isCreditNoteItem && (item.availableQuantity !== undefined && item.availableQuantity <= 0);
                                 const unitPriceWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
-                                    ? Math.abs(item.valor_unitario) * 1.18
-                                    : Math.abs(item.valor_unitario);
-                                const quantity = item.quantity || (item as any).cantidad || 0;
+                                    ? Math.abs(item.valor_unitario ?? 0) * 1.18
+                                    : Math.abs(item.valor_unitario ?? 0);
+                                const quantity = item.quantity ?? (item as any).cantidad ?? 0;
                                 const totalLine = unitPriceWithTax * Math.abs(quantity);
 
                                 return (
@@ -1066,7 +1066,7 @@ export default function POSPage() {
                                         </div>
                                     </TableCell>
                                     <TableCell className="p-1 font-bold text-right w-[85px] align-middle">
-                                        {item.isCreditNoteItem && '-'}{totalLine.toFixed(2)}
+                                        {item.isCreditNoteItem && '-'}{(item.total_linea ?? totalLine).toFixed(2)}
                                     </TableCell>
                                     <TableCell className="p-1 text-center w-[40px] align-middle">
                                         {!item.isCreditNoteItem && (
