@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { Input } from "@/components/ui/input";
@@ -46,10 +47,10 @@ export function CreditNoteItemsTable({ items, onItemDelete }: CreditNoteItemsTab
                     const isFullyReturned = !item.isCreditNoteItem && (item.availableQuantity !== undefined && item.availableQuantity <= 0);
                     
                     const unitPriceWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
-                        ? item.valor_unitario * 1.18
-                        : item.valor_unitario;
+                        ? Math.abs(item.valor_unitario) * 1.18
+                        : Math.abs(item.valor_unitario);
 
-                    const totalLineWithTax = unitPriceWithTax * item.cantidad;
+                    const totalLineWithTax = unitPriceWithTax * Math.abs(item.cantidad);
 
                     return (
                         <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60 data-[state=selected]:bg-red-100")}>

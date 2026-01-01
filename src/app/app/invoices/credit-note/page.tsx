@@ -84,10 +84,13 @@ export default function CreditNotePage() {
         if (creditNoteItems.length === 0) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
         
         const gravadas = creditNoteItems.reduce((acc, item) => {
-            const valorLinea = item.cantidad * item.valor_unitario;
+            // Valor unitario siempre es positivo
+            const valorUnitario = Math.abs(item.valor_unitario); 
+            // Cantidad es negativa para devoluciones
+            const valorLinea = item.cantidad * valorUnitario; 
+            
             const isGravado = (item.igv_type || 'Gravado - Operación Onerosa').startsWith('Gravado');
             if (isGravado) {
-                // Si es un ítem de devolución, la cantidad ya es negativa, así que la suma se convierte en resta
                 return acc + valorLinea;
             }
             return acc;
@@ -213,27 +216,31 @@ export default function CreditNotePage() {
             if(invoiceResult.data){
                  const { header, items, creditNoteItems: existingCNItems } = invoiceResult.data;
                  
-                 const returnedQuantities: { [key: string]: number } = {};
-                 existingCNItems.forEach(cnItem => {
-                    returnedQuantities[cnItem.codigo_producto] = (returnedQuantities[cnItem.codigo_producto] || 0) + cnItem.cantidad;
-                 });
+                const returnedQuantities: { [key: string]: number } = {};
+                existingCNItems.forEach(cnItem => {
+                    const code = cnItem.codigo_producto;
+                    const quantity = Math.abs(cnItem.cantidad);
+                    returnedQuantities[code] = (returnedQuantities[code] || 0) + quantity;
+                });
+                
+                const originalItemsWithAvailableQty = items.map(item => ({
+                    ...item,
+                    id: `orig-${item.codigo_producto}`,
+                    isCreditNoteItem: false,
+                    creditNoteOrigin: '',
+                    availableQuantity: item.cantidad - (returnedQuantities[item.codigo_producto] || 0),
+                    originalQuantity: item.cantidad
+                }));
                  
-                 const combinedItems: CreditNoteItem[] = [
-                    ...items.map(item => ({
-                        ...item,
-                        id: `orig-${item.codigo_producto}`,
-                        isCreditNoteItem: false,
-                        creditNoteOrigin: '',
-                        availableQuantity: item.cantidad - (returnedQuantities[item.codigo_producto] || 0),
-                        originalQuantity: item.cantidad
-                    })),
+                const combinedItems = [
+                    ...originalItemsWithAvailableQty,
                     ...existingCNItems.map(cnItem => ({
                         ...cnItem,
                         id: `cn-${cnItem.serie_correlativo_factura}-${cnItem.codigo_producto}`,
                         isCreditNoteItem: true,
                         creditNoteOrigin: cnItem.serie_correlativo_factura
                     }))
-                 ];
+                ];
                  
                  setAffectedInvoice({ header, items: combinedItems });
                  setCreditNoteItems(combinedItems);
