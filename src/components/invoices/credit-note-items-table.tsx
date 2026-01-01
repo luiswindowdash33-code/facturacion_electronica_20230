@@ -9,17 +9,17 @@ import { cn } from "@/lib/utils";
 import { Badge } from "../ui/badge";
 
 export interface CreditNoteItem {
-    id: string; // <-- Campo único
+    id: string; 
     codigo_producto: string;
     descripcion_producto: string;
     cantidad: number;
     valor_unitario: number; 
-    total_linea: number; // Este es el total SIN IGV
+    total_linea: number;
     isCreditNoteItem: boolean;
     creditNoteOrigin: string;
     availableQuantity?: number;
     originalQuantity?: number;
-    igv_type: string; // Añadido para consistencia
+    igv_type: string;
     unitPrice: number;
 }
 
@@ -43,8 +43,14 @@ export function CreditNoteItemsTable({ items, onItemDelete }: CreditNoteItemsTab
             </TableHeader>
             <TableBody>
                 {items.map((item) => {
-                    const isFullyReturned = !item.isCreditNoteItem && (item.availableQuantity === undefined || item.availableQuantity <= 0);
+                    const isFullyReturned = !item.isCreditNoteItem && (item.availableQuantity !== undefined && item.availableQuantity <= 0);
                     
+                    const unitPriceWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
+                        ? item.valor_unitario * 1.18
+                        : item.valor_unitario;
+
+                    const totalLineWithTax = unitPriceWithTax * item.cantidad;
+
                     return (
                         <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60 data-[state=selected]:bg-red-100")}>
                             <TableCell className="py-2 text-center">{item.originalQuantity || item.cantidad}</TableCell>
@@ -54,16 +60,14 @@ export function CreditNoteItemsTable({ items, onItemDelete }: CreditNoteItemsTab
                                     <span className="text-xs text-red-700 block">(Devolución en N.C. {item.creditNoteOrigin})</span>
                                 )}
                             </TableCell>
-                            <TableCell className="py-2 text-right">S/ {item.valor_unitario.toFixed(2)}</TableCell>
+                            <TableCell className="py-2 text-right">S/ {unitPriceWithTax.toFixed(2)}</TableCell>
                             <TableCell className={cn("py-2 text-right font-semibold", item.isCreditNoteItem && "text-red-600")}>
-                                {item.isCreditNoteItem && '-'}S/ {item.total_linea.toFixed(2)}
+                                {item.isCreditNoteItem && '-'}S/ {totalLineWithTax.toFixed(2)}
                             </TableCell>
                             <TableCell className="py-2 text-center">
-                                {!item.isCreditNoteItem && (
-                                     <Button size="icon" variant="ghost" onClick={() => onItemDelete(item)} className="h-8 w-8" disabled={isFullyReturned}>
-                                        <Trash2 className={cn("h-4 w-4", isFullyReturned ? "text-muted-foreground" : "text-destructive")} />
-                                    </Button>
-                                )}
+                                <Button size="icon" variant="ghost" onClick={() => onItemDelete(item)} className="h-8 w-8" disabled={isFullyReturned}>
+                                    <Trash2 className={cn("h-4 w-4", isFullyReturned ? "text-muted-foreground" : "text-destructive")} />
+                                </Button>
                             </TableCell>
                         </TableRow>
                     )

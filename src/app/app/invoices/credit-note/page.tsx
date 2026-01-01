@@ -209,36 +209,26 @@ export default function CreditNotePage() {
             }
             
             if(invoiceResult.data){
-                 const { items, creditNoteItems } = invoiceResult.data;
+                 const { items, creditNoteItems: existingCNItems } = invoiceResult.data;
                  const returnedQuantities: { [key: string]: number } = {};
 
-                 creditNoteItems.forEach(cnItem => {
+                 existingCNItems.forEach(cnItem => {
                      returnedQuantities[cnItem.codigo_producto] = (returnedQuantities[cnItem.codigo_producto] || 0) + cnItem.cantidad;
                  });
                  
-                 const combinedItems: CreditNoteItem[] = [
-                    ...items.map(item => {
-                        const returnedQty = returnedQuantities[item.codigo_producto] || 0;
-                        return {
-                            ...item,
-                            id: `orig-${item.codigo_producto}`,
-                            isCreditNoteItem: false,
-                            creditNoteOrigin: '',
-                            originalQuantity: item.cantidad,
-                            availableQuantity: item.cantidad - returnedQty,
-                            unitPrice: item.valor_unitario
-                        };
-                    }),
-                    ...creditNoteItems.map(item => ({
-                        ...item,
-                        id: `cn-${item.serie_correlativo_factura}-${item.codigo_producto}`,
-                        isCreditNoteItem: true,
-                        creditNoteOrigin: item.serie_correlativo_factura,
-                        unitPrice: item.valor_unitario
-                    }))
-                 ];
+                 const combinedItems: CreditNoteItem[] = items.map(item => ({
+                     ...item,
+                     id: `orig-${item.codigo_producto}`,
+                     isCreditNoteItem: false,
+                     creditNoteOrigin: '',
+                     originalQuantity: item.cantidad,
+                     availableQuantity: item.cantidad - (returnedQuantities[item.codigo_producto] || 0),
+                     unitPrice: item.valor_unitario,
+                     igv_type: item.igv_type || 'Gravado - Operación Onerosa',
+                 }));
                  setAffectedInvoice({ header: invoiceResult.data.header, items: combinedItems });
-                 toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos de la factura y sus notas de crédito.' });
+                 setCreditNoteItems(combinedItems);
+                 toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos de la factura.' });
             }
 
         } catch (error: any) {
@@ -248,42 +238,10 @@ export default function CreditNotePage() {
         }
     };
     
-     const handleDeleteItem = (itemToDelete: CreditNoteItem) => {
-        if(itemToDelete.availableQuantity === undefined || itemToDelete.availableQuantity <= 0) return;
-
-        setAffectedInvoice(prev => {
-            if(!prev) return null;
-            const newItems = prev.items.map(item => {
-                if(item.id === itemToDelete.id) {
-                    return {...item, availableQuantity: 0};
-                }
-                return item;
-            });
-            return {...prev, items: newItems};
-        });
-
-        setCreditNoteItems(prev => [...prev, {
-            ...itemToDelete,
-            id: `new-cn-${itemToDelete.id}`,
-            isCreditNoteItem: false, // Ahora es parte de la NC actual
-            cantidad: itemToDelete.availableQuantity || 0
-        }]);
+    const handleDeleteItem = (itemToDelete: CreditNoteItem) => {
+        setCreditNoteItems(prev => prev.filter(item => item.id !== itemToDelete.id));
     };
 
-    const handleRemoveFromCreditNote = (itemToRemove: CreditNoteItem) => {
-        setCreditNoteItems(prev => prev.filter(item => item.id !== itemToRemove.id));
-
-        setAffectedInvoice(prev => {
-            if(!prev) return null;
-            const newItems = prev.items.map(item => {
-                if(item.id === itemToRemove.creditNoteOrigin) {
-                    return {...item, availableQuantity: (item.availableQuantity || 0) + itemToRemove.cantidad };
-                }
-                return item;
-            });
-            return {...prev, items: newItems};
-        });
-    }
 
     const handleFullReset = () => {
         setDate(new Date());
@@ -490,10 +448,10 @@ export default function CreditNotePage() {
                     </Card>
 
                     <Card>
-                        <CardHeader><CardTitle>Ítems del Comprobante Original</CardTitle></CardHeader>
+                        <CardHeader><CardTitle>Ítems para Nota de Crédito</CardTitle></CardHeader>
                         <CardContent>
-                        {affectedInvoice?.items ? (
-                           <CreditNoteItemsTable items={affectedInvoice.items} onItemDelete={handleDeleteItem} />
+                        {creditNoteItems.length > 0 ? (
+                           <CreditNoteItemsTable items={creditNoteItems} onItemDelete={handleDeleteItem} />
                         ) : (
                             <div className="flex flex-col items-center justify-center text-center h-48 border-2 border-dashed rounded-lg">
                                 <Archive className="h-10 w-10 text-muted-foreground mb-4" />
@@ -503,37 +461,6 @@ export default function CreditNotePage() {
                         </CardContent>
                     </Card>
                     
-                    {creditNoteItems.length > 0 && (
-                      <Card>
-                        <CardHeader><CardTitle>Ítems a Devolver en esta Nota de Crédito</CardTitle></CardHeader>
-                        <CardContent>
-                           <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Cant.</TableHead>
-                                        <TableHead>Descripción</TableHead>
-                                        <TableHead className="text-right">Total</TableHead>
-                                        <TableHead className="text-center">Acción</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {creditNoteItems.map((item) => (
-                                        <TableRow key={item.id}>
-                                            <TableCell>{item.cantidad}</TableCell>
-                                            <TableCell>{item.descripcion_producto}</TableCell>
-                                            <TableCell className="text-right">S/ {(item.valor_unitario * item.cantidad * 1.18).toFixed(2)}</TableCell>
-                                            <TableCell className="text-center">
-                                                <Button size="icon" variant="ghost" onClick={() => handleRemoveFromCreditNote(item)}>
-                                                    <X className="h-4 w-4 text-red-500" />
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                           </Table>
-                        </CardContent>
-                      </Card>
-                    )}
                 </div>
                 <div className="space-y-6">
                     {userData?.role === 'Administrador' && (
