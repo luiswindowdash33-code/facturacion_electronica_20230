@@ -119,10 +119,8 @@ export default function POSPage() {
       let gravadas = 0, exoneradas = 0, inafectas = 0;
 
       for (const item of itemsToProcess) {
-          const quantity = typeof item.quantity === 'number' ? item.quantity : 0;
-          const unitPrice = isCreditNoteMode 
-              ? (typeof (item as any).valor_unitario === 'number' ? (item as any).valor_unitario : 0)
-              : (typeof item.unitPrice === 'number' ? item.unitPrice : 0);
+          const quantity = typeof item.quantity === 'number' ? item.quantity : (typeof (item as any).cantidad === 'number' ? (item as any).cantidad : 0);
+          const unitPrice = typeof (item as any).valor_unitario === 'number' ? (item as any).valor_unitario : (typeof item.unitPrice === 'number' ? item.unitPrice : 0);
 
           const lineValue = quantity * unitPrice;
           
@@ -1015,17 +1013,17 @@ export default function POSPage() {
                 {isCreditNoteMode ? (
                    <Table>
                         <TableBody>
-                            {creditNoteItems.length > 0 ? creditNoteItems.map((item) => {
+                           {creditNoteItems.length > 0 ? creditNoteItems.map((item) => {
                                 const isFullyReturned = !item.isCreditNoteItem && (item.availableQuantity !== undefined && item.availableQuantity <= 0);
                                 const unitPriceWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
                                     ? Math.abs(item.valor_unitario) * 1.18
                                     : Math.abs(item.valor_unitario);
-                                const totalLineWithTax = unitPriceWithTax * Math.abs(item.quantity);
+                                const totalLineWithTax = unitPriceWithTax * Math.abs(item.cantidad);
 
                                 return (
                                 <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50/50 text-muted-foreground")}>
                                     <TableCell className="p-1 w-[70px] text-center">
-                                         {item.isCreditNoteItem ? Math.abs(item.quantity) : (
+                                         {item.isCreditNoteItem ? Math.abs(item.cantidad) : (
                                             <Input
                                                 type="number"
                                                 value={item.quantity === 0 ? '' : item.quantity}
