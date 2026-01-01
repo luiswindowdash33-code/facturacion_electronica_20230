@@ -84,10 +84,11 @@ export default function CreditNotePage() {
         if (creditNoteItems.length === 0) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
         
         const gravadas = creditNoteItems.reduce((acc, item) => {
-            if (item.isCreditNoteItem) return acc;
+             // La cantidad de la nota de crédito ya es negativa, así que una simple multiplicación basta.
+            const valorLinea = item.cantidad * item.valor_unitario;
             const isGravado = (item.igv_type || 'Gravado - Operación Onerosa').startsWith('Gravado');
             if (isGravado) {
-                return acc + (item.valor_unitario * item.cantidad);
+                return acc + valorLinea;
             }
             return acc;
         }, 0);
