@@ -116,9 +116,9 @@ export default function POSPage() {
     let itemsToProcess: any[];
 
     if (isCreditNoteMode) {
-      itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && (item.quantity ?? 0) > 0);
+        itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && (item.quantity ?? 0) > 0);
     } else {
-      itemsToProcess = cartItems;
+        itemsToProcess = cartItems;
     }
     
     if (itemsToProcess.length === 0) {
@@ -128,21 +128,21 @@ export default function POSPage() {
     let gravadas = 0, exoneradas = 0, inafectas = 0;
 
     for (const item of itemsToProcess) {
-      const quantity = item.quantity ?? (item as any).cantidad ?? 0;
-      const unitPrice = (item as any).valor_unitario ?? item.unitPrice ?? 0;
-      
-      if (isNaN(quantity) || isNaN(unitPrice)) continue;
+        const quantity = Number(item.quantity) || 0;
+        const unitPrice = Number((item as any).valor_unitario ?? item.unitPrice) || 0;
 
-      const lineValue = quantity * unitPrice;
-      const igvType = item.igv_type || 'Gravado - Operación Onerosa';
+        if (isNaN(quantity) || isNaN(unitPrice)) continue;
 
-      if (igvType.startsWith('Gravado')) {
-        gravadas += lineValue;
-      } else if (igvType.startsWith('Exonerado')) {
-        exoneradas += lineValue;
-      } else if (igvType.startsWith('Inafecto')) {
-        inafectas += lineValue;
-      }
+        const lineValue = quantity * unitPrice;
+        const igvType = item.igv_type || 'Gravado - Operación Onerosa';
+
+        if (igvType.startsWith('Gravado')) {
+            gravadas += lineValue;
+        } else if (igvType.startsWith('Exonerado')) {
+            exoneradas += lineValue;
+        } else if (igvType.startsWith('Inafecto')) {
+            inafectas += lineValue;
+        }
     }
       
     const igv = gravadas * 0.18;
