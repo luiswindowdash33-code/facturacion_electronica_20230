@@ -22,6 +22,7 @@ export interface CreditNoteItem {
     originalQuantity?: number;
     igv_type: string;
     unitPrice: number;
+    motive?: string;
 }
 
 interface CreditNoteItemsTableProps {
@@ -58,7 +59,7 @@ export function CreditNoteItemsTable({ items, onItemDelete }: CreditNoteItemsTab
                             <TableCell className="py-2">
                                 <p>{item.descripcion_producto}</p>
                                 {item.isCreditNoteItem && (
-                                    <span className="text-xs text-red-700 block">(Devolución en N.C. {item.creditNoteOrigin})</span>
+                                    <span className="text-xs text-red-700 block">({item.motive || 'Devuelto'} en N.C. {item.creditNoteOrigin})</span>
                                 )}
                                 {isFullyReturned && <Badge variant="destructive">DEVUELTO</Badge>}
                             </TableCell>

@@ -84,12 +84,9 @@ export default function CreditNotePage() {
         if (creditNoteItems.length === 0) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
         
         const gravadas = creditNoteItems.reduce((acc, item) => {
-            // Valor unitario siempre es positivo
-            const valorUnitario = Math.abs(item.valor_unitario); 
-            // Cantidad es negativa para devoluciones
-            const valorLinea = item.cantidad * valorUnitario; 
+            const valorLinea = item.cantidad * item.valor_unitario;
             
-            const isGravado = (item.igv_type || 'Gravado - Operación Onerosa').startsWith('Gravado');
+            const isGravado = item.igv_type?.startsWith('Gravado');
             if (isGravado) {
                 return acc + valorLinea;
             }
@@ -219,7 +216,7 @@ export default function CreditNotePage() {
                 const returnedQuantities: { [key: string]: number } = {};
                 existingCNItems.forEach(cnItem => {
                     const code = cnItem.codigo_producto;
-                    const quantity = Math.abs(cnItem.cantidad);
+                    const quantity = Math.abs(cnItem.cantidad); // Usamos Math.abs porque la cantidad de NC es negativa
                     returnedQuantities[code] = (returnedQuantities[code] || 0) + quantity;
                 });
                 
@@ -228,8 +225,10 @@ export default function CreditNotePage() {
                     id: `orig-${item.codigo_producto}`,
                     isCreditNoteItem: false,
                     creditNoteOrigin: '',
+                    motive: '', // No aplica para items originales
                     availableQuantity: item.cantidad - (returnedQuantities[item.codigo_producto] || 0),
-                    originalQuantity: item.cantidad
+                    originalQuantity: item.cantidad,
+                    igv_type: 'Gravado - Operación Onerosa' // Asumiendo, debe venir del producto
                 }));
                  
                 const combinedItems = [
@@ -238,7 +237,12 @@ export default function CreditNotePage() {
                         ...cnItem,
                         id: `cn-${cnItem.serie_correlativo_factura}-${cnItem.codigo_producto}`,
                         isCreditNoteItem: true,
-                        creditNoteOrigin: cnItem.serie_correlativo_factura
+                        creditNoteOrigin: cnItem.serie_correlativo_factura,
+                        cantidad: -Math.abs(cnItem.cantidad),
+                        valor_unitario: Math.abs(cnItem.valor_unitario),
+                        total_linea: -Math.abs(cnItem.total_linea),
+                        motive: cnItem.motive || 'Motivo no especificado',
+                        igv_type: 'Gravado - Operación Onerosa'
                     }))
                 ];
                  

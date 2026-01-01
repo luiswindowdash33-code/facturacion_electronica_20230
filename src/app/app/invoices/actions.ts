@@ -34,7 +34,6 @@ export async function getCorrelative(tipoDocCod: string, currentSeriePrefix: str
 export async function getInvoiceDetails(serieCorrelativo: string) {
   const supabase = createSupabaseServerClient();
   try {
-    // 1. Obtener la cabecera de la factura/boleta principal
     const { data: invoiceData, error: invoiceError } = await supabase
       .from('FACTURACION_SUNAT')
       .select('cliente_nombre, Ruc, total, subtotal, igv, forma_pago, serie_correlativo, fecha_emision')
@@ -44,13 +43,12 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
 
     if (invoiceError) {
       console.error('Error fetching invoice header:', invoiceError);
-      if (invoiceError.code === 'PGRST116') { // No rows returned
+      if (invoiceError.code === 'PGRST116') {
         return { error: `No se encontró una Factura o Boleta con el número ${serieCorrelativo}.` };
       }
       throw invoiceError;
     }
 
-    // 2. Obtener los ítems de la factura/boleta principal
     const { data: mainItemsData, error: mainItemsError } = await supabase
       .from('DETALLE_PRODUCTOS')
       .select('codigo_producto, descripcion_producto, cantidad, valor_unitario, total_linea')
@@ -58,7 +56,6 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
 
     if (mainItemsError) throw mainItemsError;
     
-    // 3. Obtener todas las NC que afectan al documento principal
     const { data: creditNotes, error: creditNotesError } = await supabase
         .from('FACTURACION_SUNAT')
         .select('serie_correlativo, sunat_success')
@@ -69,9 +66,8 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
 
     let creditNoteItemsData: any[] = [];
     if (creditNotes && creditNotes.length > 0) {
-        // Filtrar solo las NC que no fueron anuladas y fueron aceptadas por SUNAT
         const validCreditNoteSeries = creditNotes
-            .filter(nc => nc.sunat_success) // Considerar solo las aceptadas
+            .filter(nc => nc.sunat_success)
             .map(nc => nc.serie_correlativo);
         
         if (validCreditNoteSeries.length > 0) {
@@ -81,11 +77,33 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
                 .in('serie_correlativo_factura', validCreditNoteSeries);
 
             if (cnItemsError) throw cnItemsError;
-            creditNoteItemsData = cnItems || [];
+            
+            const { data: paymentDetails, error: paymentError } = await supabase
+                .from('DETALLE_PAGOS')
+                .select('serie_correlativo_factura, metodo_pago')
+                .in('serie_correlativo_factura', validCreditNoteSeries);
+            
+            if (paymentError) {
+                 console.warn("Could not fetch payment details for credit notes:", paymentError.message);
+            }
+
+            const paymentMap = new Map(paymentDetails?.map(p => [p.serie_correlativo_factura, p.metodo_pago]));
+
+            creditNoteItemsData = (cnItems || []).map(item => {
+                const paymentMethod = paymentMap.get(item.serie_correlativo_factura);
+                let motiveDescription = "Devolución por ítem"; // Default
+                if (paymentMethod === 'Anulacion') {
+                    motiveDescription = "Anulación de la operación";
+                }
+                
+                return {
+                    ...item,
+                    motive: motiveDescription
+                };
+            });
         }
     }
 
-    // 4. Buscar el ubigeo del cliente
     let clientData = null;
     if (invoiceData.Ruc && invoiceData.Ruc !== '-') {
         const { data: client, error: clientError } = await supabase
