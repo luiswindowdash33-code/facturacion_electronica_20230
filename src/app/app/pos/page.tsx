@@ -112,41 +112,42 @@ export default function POSPage() {
 
   const isCreditNoteMode = docType === 'nota_credito';
   
-    const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = useMemo(() => {
-    let itemsToProcess: any[];
+  const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = useMemo(() => {
+    let itemsToProcess: any[] = [];
 
     if (isCreditNoteMode) {
-        itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && (item.quantity ?? 0) > 0);
+        itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && (Number(item.quantity) > 0));
     } else {
         itemsToProcess = cartItems;
     }
     
-    if (itemsToProcess.length === 0) {
+    if (!itemsToProcess || itemsToProcess.length === 0) {
       return { mtoOperGravadas: 0, mtoOperExoneradas: 0, mtoOperInafectas: 0, mtoIGV: 0, total: 0, totalInWords: 'CERO CON 00/100 SOLES' };
     }
     
     let gravadas = 0, exoneradas = 0, inafectas = 0;
 
     for (const item of itemsToProcess) {
-        const quantity = Number(item.quantity) || 0;
-        const unitPrice = Number((item as any).valor_unitario ?? item.unitPrice) || 0;
+        const quantity = parseFloat((item as any).quantity);
+        const unitPrice = parseFloat((item as any).valor_unitario || (item as any).unitPrice || 0);
 
         if (isNaN(quantity) || isNaN(unitPrice)) continue;
 
         const lineValue = quantity * unitPrice;
-        const igvType = item.igv_type || 'Gravado - Operación Onerosa';
+        
+        const igvType = (item.igv_type || 'Gravado').toString();
 
-        if (igvType.startsWith('Gravado')) {
+        if (igvType.includes('Gravado')) {
             gravadas += lineValue;
-        } else if (igvType.startsWith('Exonerado')) {
+        } else if (igvType.includes('Exonerado')) {
             exoneradas += lineValue;
-        } else if (igvType.startsWith('Inafecto')) {
+        } else if (igvType.includes('Inafecto')) {
             inafectas += lineValue;
         }
     }
-      
-    const igv = gravadas * 0.18;
-    const currentTotal = gravadas * 1.18 + exoneradas + inafectas;
+    
+    const igv = Math.round((gravadas * 0.18) * 100) / 100;
+    const currentTotal = Math.round((gravadas + igv + exoneradas + inafectas) * 100) / 100;
       
     return { 
       mtoOperGravadas: gravadas, 
@@ -156,7 +157,7 @@ export default function POSPage() {
       total: currentTotal, 
       totalInWords: numberToWords(currentTotal) 
     };
-  }, [cartItems, creditNoteItems, isCreditNoteMode]);
+}, [cartItems, creditNoteItems, isCreditNoteMode]);
 
 
   
@@ -1036,9 +1037,9 @@ export default function POSPage() {
                            {creditNoteItems.length > 0 ? creditNoteItems.map((item) => {
                                 const isFullyReturned = !item.isCreditNoteItem && (item.availableQuantity !== undefined && item.availableQuantity <= 0);
                                 const unitPriceWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
-                                    ? Math.abs(item.valor_unitario ?? 0) * 1.18
-                                    : Math.abs(item.valor_unitario ?? 0);
-                                const quantity = item.quantity ?? (item as any).cantidad ?? 0;
+                                    ? Math.abs((item as any).valor_unitario ?? 0) * 1.18
+                                    : Math.abs((item as any).valor_unitario ?? 0);
+                                const quantity = (item as any).quantity ?? (item as any).cantidad ?? 0;
                                 const totalLine = unitPriceWithTax * Math.abs(quantity);
 
                                 return (
@@ -1058,7 +1059,7 @@ export default function POSPage() {
                                          )}
                                     </TableCell>
                                     <TableCell className="p-1 align-middle">
-                                        <p className="font-semibold text-sm leading-tight">{item.descripcion_producto}</p>
+                                        <p className="font-semibold text-sm leading-tight">{(item as any).descripcion_producto}</p>
                                         <div className="flex items-center gap-1 text-xs">
                                           {item.isCreditNoteItem && <Badge variant="destructive">{item.motive || 'Devuelto'}</Badge>}
                                           {isFullyReturned && <Badge variant="outline">Devuelto</Badge>}
