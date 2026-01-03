@@ -128,8 +128,8 @@ export default function POSPage() {
     let gravadas = 0, exoneradas = 0, inafectas = 0;
 
     for (const item of itemsToProcess) {
-        const quantity = parseFloat((item as any).quantity);
-        const unitPrice = parseFloat((item as any).valor_unitario || (item as any).unitPrice || 0);
+        const quantity = parseFloat(item.quantity);
+        const unitPrice = parseFloat(item.valor_unitario || item.unitPrice || 0);
 
         if (isNaN(quantity) || isNaN(unitPrice)) continue;
 
@@ -810,7 +810,8 @@ export default function POSPage() {
                     motive: '',
                     availableQuantity: item.cantidad - (returnedQuantities[item.codigo_producto] || 0),
                     originalQuantity: item.cantidad,
-                    igv_type: item.igv_type || 'Gravado - Operación Onerosa'
+                    igv_type: item.igv_type || 'Gravado - Operación Onerosa',
+                    quantity: 0, // Iniciar cantidad de devolución en 0
                 }));
                  
                  const combinedItems = [
@@ -1290,5 +1291,3 @@ export default function POSPage() {
     </>
   );
 }
-
-    
