@@ -116,7 +116,7 @@ export default function POSPage() {
     let itemsToProcess: any[] = [];
 
     if (isCreditNoteMode) {
-        itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && (Number(item.quantity) > 0));
+        itemsToProcess = creditNoteItems;
     } else {
         itemsToProcess = cartItems;
     }
@@ -128,21 +128,42 @@ export default function POSPage() {
     let gravadas = 0, exoneradas = 0, inafectas = 0;
 
     for (const item of itemsToProcess) {
-        const quantity = parseFloat(item.quantity);
-        const unitPrice = parseFloat(item.valor_unitario || item.unitPrice || 0);
+        if(isCreditNoteMode) {
+          // Para Notas de crédito, calculamos el total de los items que el usuario ha marcado para devolver.
+          if (!item.isCreditNoteItem) {
+            const quantity = parseFloat(item.quantity);
+            const unitPrice = parseFloat(item.valor_unitario || item.unitPrice || 0);
 
-        if (isNaN(quantity) || isNaN(unitPrice)) continue;
+            if (isNaN(quantity) || isNaN(unitPrice) || quantity <= 0) continue;
 
-        const lineValue = quantity * unitPrice;
-        
-        const igvType = (item.igv_type || 'Gravado').toString();
+            const lineValue = quantity * unitPrice;
+            const igvType = (item.igv_type || 'Gravado').toString();
 
-        if (igvType.includes('Gravado')) {
-            gravadas += lineValue;
-        } else if (igvType.includes('Exonerado')) {
-            exoneradas += lineValue;
-        } else if (igvType.includes('Inafecto')) {
-            inafectas += lineValue;
+            if (igvType.startsWith('Gravado')) {
+                gravadas += lineValue;
+            } else if (igvType.startsWith('Exonerado')) {
+                exoneradas += lineValue;
+            } else if (igvType.startsWith('Inafecto')) {
+                inafectas += lineValue;
+            }
+          }
+        } else {
+          // Para Boletas/Facturas (modo venta normal)
+          const quantity = parseFloat(item.quantity);
+          const unitPrice = parseFloat(item.unitPrice || 0);
+
+          if (isNaN(quantity) || isNaN(unitPrice)) continue;
+
+          const lineValue = quantity * unitPrice;
+          const igvType = (item.igv_type || 'Gravado').toString();
+
+          if (igvType.startsWith('Gravado')) {
+              gravadas += lineValue;
+          } else if (igvType.startsWith('Exonerado')) {
+              exoneradas += lineValue;
+          } else if (igvType.startsWith('Inafecto')) {
+              inafectas += lineValue;
+          }
         }
     }
     
@@ -1068,7 +1089,7 @@ export default function POSPage() {
                                         </div>
                                     </TableCell>
                                     <TableCell className="p-1 font-bold text-right w-[85px] align-middle">
-                                        {item.isCreditNoteItem && '-'}{(item.total_linea ?? totalLine).toFixed(2)}
+                                        {item.isCreditNoteItem && '-'}{totalLine.toFixed(2)}
                                     </TableCell>
                                     <TableCell className="p-1 text-center w-[40px] align-middle">
                                         {!item.isCreditNoteItem && (
