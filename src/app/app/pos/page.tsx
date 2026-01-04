@@ -739,7 +739,7 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
           ublVersion: "2.1",
           tipoDoc: "07",
           serie: fullSerie,
-          correlativo: currentCorrelative,
+          correlative: currentCorrelative,
           fechaEmision: formattedDate,
           tipDocAfectado: ncAffectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${ncSearchValues.serie.toUpperCase()}-${ncSearchValues.correlativo}`,
@@ -831,14 +831,14 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
                 });
                 
                 const originalItemsWithAvailableQty: CreditNoteItem[] = items.map(item => {
-                    const availableQty = item.cantidad - (returnedQuantities[item.codigo_producto] || 0);
+                    const availableQty = (item.cantidad || 0) - (returnedQuantities[item.codigo_producto] || 0);
                     return {
                         ...item,
                         id: `orig-${item.codigo_producto}-${Math.random()}`,
                         isCreditNoteItem: false,
                         creditNoteOrigin: '',
                         motive: '',
-                        quantity: item.cantidad,
+                        quantity: item.cantidad || 0,
                         availableQuantity: availableQty,
                         originalQuantity: item.cantidad,
                         igv_type: 'Gravado - Operación Onerosa',
@@ -1057,7 +1057,7 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
                       <TableHeader className="sticky top-0 bg-muted z-10">
                            {isCreditNoteMode ? (
                               <TableRow>
-                                  <TableHead className="p-1 text-center w-[70px]">Devolver</TableHead>
+                                  <TableHead className="p-1 w-[70px]">Devolver</TableHead>
                                   <TableHead className="p-1">Producto</TableHead>
                                   <TableHead className="p-1 text-right w-[85px]">Total S/</TableHead>
                                   <TableHead className="p-1 text-center w-[40px]">-</TableHead>
@@ -1082,8 +1082,13 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
                                 const unitPriceWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
                                     ? Math.abs((item as any).valor_unitario ?? 0) * 1.18
                                     : Math.abs((item as any).valor_unitario ?? 0);
-                                const quantity = (item as any).quantity ?? 0;
-                                const totalLine = unitPriceWithTax * Math.abs(quantity);
+                                let totalLine;
+                                if (item.isCreditNoteItem) {
+                                  totalLine = item.total_linea;
+                                } else {
+                                  totalLine = unitPriceWithTax * (item.quantity ?? 0);
+                                }
+
 
                                 return (
                                 <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50/50 dark:bg-red-900/10 text-muted-foreground")}>
@@ -1093,7 +1098,7 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
                                          ) : (
                                             <Input
                                                 type="number"
-                                                value={quantity === 0 ? '' : quantity}
+                                                value={(item.quantity ?? 0) === 0 ? '' : item.quantity}
                                                 max={item.availableQuantity}
                                                 onChange={(e) => handleCreditNoteItemChange(item.id, e.target.value)}
                                                 className="h-8 w-16 text-center"
@@ -1110,7 +1115,7 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
                                         </div>
                                     </TableCell>
                                     <TableCell className="p-1 font-bold text-right w-[85px] align-middle">
-                                        {item.isCreditNoteItem && '-'}{totalLine.toFixed(2)}
+                                        {totalLine.toFixed(2)}
                                     </TableCell>
                                     <TableCell className="p-1 text-center w-[40px] align-middle">
                                         {!item.isCreditNoteItem && (
@@ -1333,6 +1338,7 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
     </>
   );
 }
+
 
 
 
