@@ -110,7 +110,7 @@ export default function POSPage() {
   const [creditNoteItems, setCreditNoteItems] = useState<CreditNoteItem[]>([]);
   
 const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalInWords } = useMemo(() => {
-    const itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && (item.quantity ?? 0) > 0);
+    const itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && (Number(item.quantity) > 0));
 
     if (itemsToProcess.length === 0) {
         return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
@@ -830,18 +830,21 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
                     returnedQuantities[code] = (returnedQuantities[code] || 0) + quantity;
                 });
                 
-                const originalItemsWithAvailableQty: CreditNoteItem[] = items.map(item => ({
-                    ...item,
-                    id: `orig-${item.codigo_producto}-${Math.random()}`,
-                    isCreditNoteItem: false,
-                    creditNoteOrigin: '',
-                    motive: '',
-                    quantity: 0,
-                    availableQuantity: item.cantidad - (returnedQuantities[item.codigo_producto] || 0),
-                    originalQuantity: item.cantidad,
-                    igv_type: 'Gravado - Operación Onerosa',
-                    unitPrice: 0 
-                }));
+                const originalItemsWithAvailableQty: CreditNoteItem[] = items.map(item => {
+                    const availableQty = item.cantidad - (returnedQuantities[item.codigo_producto] || 0);
+                    return {
+                        ...item,
+                        id: `orig-${item.codigo_producto}-${Math.random()}`,
+                        isCreditNoteItem: false,
+                        creditNoteOrigin: '',
+                        motive: '',
+                        quantity: availableQty, // Pre-fill with available quantity
+                        availableQuantity: availableQty,
+                        originalQuantity: item.cantidad,
+                        igv_type: 'Gravado - Operación Onerosa',
+                        unitPrice: 0 
+                    };
+                });
                  
                 const combinedItems = [
                     ...originalItemsWithAvailableQty,
@@ -1330,4 +1333,5 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
     </>
   );
 }
+
 
