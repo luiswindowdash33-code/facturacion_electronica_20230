@@ -109,44 +109,32 @@ export default function POSPage() {
   const [ncAffectedInvoice, setNcAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
   const [creditNoteItems, setCreditNoteItems] = useState<CreditNoteItem[]>([]);
   
-  const ncTotals = useMemo(() => {
-    const itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && (item.quantity ?? 0) > 0);
+  const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalInWords } = useMemo(() => {
+        const itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && (item.quantity ?? 0) > 0);
 
-    if (itemsToProcess.length === 0) {
-      return { mtoOperGravadas: 0, mtoOperExoneradas: 0, mtoOperInafectas: 0, mtoIGV: 0, total: 0, totalInWords: 'CERO CON 00/100 SOLES' };
-    }
+        if (itemsToProcess.length === 0) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
+        
+        const gravadas = itemsToProcess.reduce((acc, item) => {
+            const quantity = Number(item.quantity) || 0;
+            const valorUnitario = Number((item as any).valor_unitario ?? 0) || 0;
+            const lineValue = quantity * valorUnitario;
+            
+            const isGravado = (item.igv_type || 'Gravado').startsWith('Gravado');
+            if (isGravado) {
+                return acc + lineValue;
+            }
+            return acc;
+        }, 0);
 
-    let gravadas = 0, exoneradas = 0, inafectas = 0;
+        const currentIgv = Math.round((gravadas * 0.18) * 100) / 100;
+        const currentTotal = Math.round((gravadas + currentIgv) * 100) / 100;
 
-    for (const item of itemsToProcess) {
-        const quantity = parseFloat(String(item.quantity)) || 0;
-        const unitPrice = parseFloat(String((item as any).valor_unitario ?? 0)) || 0;
-
-        if (isNaN(quantity) || isNaN(unitPrice)) continue;
-
-        const lineValue = quantity * unitPrice;
-        const igvType = (item.igv_type || 'Gravado').toString();
-
-        if (igvType.includes('Gravado')) {
-            gravadas += lineValue;
-        } else if (igvType.includes('Exonerado')) {
-            exoneradas += lineValue;
-        } else if (igvType.includes('Inafecto')) {
-            inafectas += lineValue;
-        }
-    }
-    
-    const igv = Math.round((gravadas * 0.18) * 100) / 100;
-    const currentTotal = Math.round((gravadas + igv + exoneradas + inafectas) * 100) / 100;
-      
-    return { 
-      mtoOperGravadas: gravadas, 
-      mtoOperExoneradas: exoneradas, 
-      mtoOperInafectas: inafectas, 
-      mtoIGV: igv, 
-      total: currentTotal, 
-      totalInWords: numberToWords(currentTotal) 
-    };
+        return {
+            total: currentTotal,
+            subTotal: gravadas,
+            igv: currentIgv,
+            totalInWords: numberToWords(currentTotal)
+        };
   }, [creditNoteItems]);
 
   // --- END: Credit Note Specific State ---
@@ -193,7 +181,7 @@ export default function POSPage() {
   }, [cartItems, isCreditNoteMode]);
 
 
-  const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = isCreditNoteMode ? ncTotals : { mtoOperGravadas: saleMtoOperGravadas, mtoOperExoneradas: saleMtoExoneradas, mtoOperInafectas: saleMtoInafectas, mtoIGV: saleMtoIGV, total: saleTotal, totalInWords: saleTotalInWords };
+  const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = isCreditNoteMode ? {mtoOperGravadas: ncSubTotal, mtoOperExoneradas: 0, mtoOperInafectas: 0, mtoIGV: ncIgv, total: ncTotal, totalInWords: ncTotalInWords} : { mtoOperGravadas: saleMtoOperGravadas, mtoOperExoneradas: saleMtoExoneradas, mtoOperInafectas: saleMtoInafectas, mtoIGV: saleMtoIGV, total: saleTotal, totalInWords: saleTotalInWords };
 
   
   const areClientDetailsComplete = useMemo(() => {
