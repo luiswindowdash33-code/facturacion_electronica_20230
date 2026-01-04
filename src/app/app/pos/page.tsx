@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X } from 'lucide-react';
@@ -741,7 +742,73 @@ export default function POSPage() {
     };
 
     const handleSearchNcInvoice = async () => {
-        // This function is intentionally left empty as per user request.
+        if (!ncSearchValues.serie || !ncSearchValues.correlativo) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Por favor ingrese la serie y el correlativo.' });
+            return;
+        }
+        if (processingStatus !== 'idle') handleFullReset();
+
+        setIsSearchingNcInvoice(true);
+        setNcAffectedInvoice(null);
+        setCreditNoteItems([]);
+
+        const serieCorrelativo = `${ncSearchValues.serie.toUpperCase()}-${ncSearchValues.correlativo}`;
+
+        try {
+            const invoiceResult = await getInvoiceDetails(serieCorrelativo);
+            
+            if (invoiceResult.error) {
+                toast({ variant: 'destructive', title: 'Error', description: invoiceResult.error });
+                setIsSearchingNcInvoice(false);
+                return;
+            }
+            
+            if(invoiceResult.data){
+                 const { header, items, creditNoteItems: existingCNItems } = invoiceResult.data;
+                 
+                const returnedQuantities: { [key: string]: number } = {};
+                existingCNItems.forEach(cnItem => {
+                    const code = cnItem.codigo_producto;
+                    const quantity = Math.abs(cnItem.cantidad); // Usamos Math.abs porque la cantidad de NC es negativa
+                    returnedQuantities[code] = (returnedQuantities[code] || 0) + quantity;
+                });
+                
+                const originalItemsWithAvailableQty = items.map(item => ({
+                    ...item,
+                    id: `orig-${item.codigo_producto}`,
+                    isCreditNoteItem: false,
+                    creditNoteOrigin: '',
+                    motive: '', // No aplica para items originales
+                    availableQuantity: item.cantidad - (returnedQuantities[item.codigo_producto] || 0),
+                    originalQuantity: item.cantidad,
+                    igv_type: 'Gravado - Operación Onerosa' // Asumiendo, debe venir del producto
+                }));
+                 
+                const combinedItems = [
+                    ...originalItemsWithAvailableQty,
+                    ...existingCNItems.map(cnItem => ({
+                        ...cnItem,
+                        id: `cn-${cnItem.serie_correlativo_factura}-${cnItem.codigo_producto}`,
+                        isCreditNoteItem: true,
+                        creditNoteOrigin: cnItem.serie_correlativo_factura,
+                        cantidad: -Math.abs(cnItem.cantidad),
+                        valor_unitario: Math.abs(cnItem.valor_unitario),
+                        total_linea: -Math.abs(cnItem.total_linea),
+                        motive: cnItem.motive || 'Motivo no especificado',
+                        igv_type: 'Gravado - Operación Onerosa'
+                    }))
+                ];
+                 
+                 setNcAffectedInvoice({ header, items: combinedItems });
+                 setCreditNoteItems(combinedItems);
+                 toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos de la factura y sus devoluciones.' });
+            }
+
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error Inesperado', description: error.message });
+        } finally {
+            setIsSearchingNcInvoice(false);
+        }
     };
     
     const calculateNCTotals = (items: CreditNoteItem[]) => {
