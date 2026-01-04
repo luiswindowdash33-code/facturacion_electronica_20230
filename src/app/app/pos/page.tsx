@@ -838,7 +838,7 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
                         isCreditNoteItem: false,
                         creditNoteOrigin: '',
                         motive: '',
-                        quantity: availableQty, // Pre-fill with available quantity
+                        quantity: item.cantidad,
                         availableQuantity: availableQty,
                         originalQuantity: item.cantidad,
                         igv_type: 'Gravado - Operación Onerosa',
@@ -1333,5 +1333,6 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
     </>
   );
 }
+
 
 
