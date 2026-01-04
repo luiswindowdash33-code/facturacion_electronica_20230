@@ -109,15 +109,15 @@ export default function POSPage() {
   const [ncAffectedInvoice, setNcAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
   const [creditNoteItems, setCreditNoteItems] = useState<CreditNoteItem[]>([]);
   
-  const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalInWords } = useMemo(() => {
-    const itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && item.quantity > 0);
+const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalInWords } = useMemo(() => {
+    const itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && (item.quantity ?? 0) > 0);
 
     if (itemsToProcess.length === 0) {
         return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
     }
 
     const gravadas = itemsToProcess.reduce((acc, item) => {
-        const lineValue = item.quantity * item.valor_unitario;
+        const lineValue = (item.quantity ?? 0) * (item.valor_unitario ?? 0);
         const isGravado = (item.igv_type || 'Gravado').startsWith('Gravado');
         if (isGravado) {
             return acc + lineValue;
@@ -759,11 +759,11 @@ export default function POSPage() {
           mtoOperGravadas, mtoIGV, 
           totalImpuestos: mtoIGV, 
           mtoImpVenta: total,
-          details: creditNoteItems.filter(item => !item.isCreditNoteItem && item.quantity > 0).map(item => ({
+          details: creditNoteItems.filter(item => !item.isCreditNoteItem && (item.quantity ?? 0) > 0).map(item => ({
             codProducto: item.codigo_producto, descripcion: item.descripcion_producto, cantidad: item.quantity,
-            unidad: "NIU", mtoValorUnitario: item.valor_unitario, mtoValorVenta: item.valor_unitario * item.quantity,
-            mtoBaseIgv: item.valor_unitario * item.quantity, porcentajeIgv: 18, igv: item.valor_unitario * item.quantity * 0.18,
-            tipAfeIgv: 10, totalImpuestos: item.valor_unitario * item.quantity * 0.18, mtoPrecioUnitario: item.valor_unitario * 1.18,
+            unidad: "NIU", mtoValorUnitario: item.valor_unitario, mtoValorVenta: item.valor_unitario * (item.quantity ?? 0),
+            mtoBaseIgv: item.valor_unitario * (item.quantity ?? 0), porcentajeIgv: 18, igv: item.valor_unitario * (item.quantity ?? 0) * 0.18,
+            tipAfeIgv: 10, totalImpuestos: item.valor_unitario * (item.quantity ?? 0) * 0.18, mtoPrecioUnitario: item.valor_unitario * 1.18,
           })),
           legends: [ { code: "1000", value: numberToWords(total) } ],
           payments: [{ monto: -total, metodo_pago: finalReimbursementMethod }],
@@ -836,11 +836,11 @@ export default function POSPage() {
                     isCreditNoteItem: false,
                     creditNoteOrigin: '',
                     motive: '',
-                    quantity: 0, 
+                    quantity: 0,
                     availableQuantity: item.cantidad - (returnedQuantities[item.codigo_producto] || 0),
                     originalQuantity: item.cantidad,
                     igv_type: 'Gravado - Operación Onerosa',
-                    unitPrice: 0 // será sobreescrito por valor_unitario
+                    unitPrice: 0 
                 }));
                  
                 const combinedItems = [
@@ -1054,7 +1054,7 @@ export default function POSPage() {
                       <TableHeader className="sticky top-0 bg-muted z-10">
                            {isCreditNoteMode ? (
                               <TableRow>
-                                  <TableHead className="p-1 w-[70px]">Cant.</TableHead>
+                                  <TableHead className="p-1 text-center w-[70px]">Devolver</TableHead>
                                   <TableHead className="p-1">Producto</TableHead>
                                   <TableHead className="p-1 text-right w-[85px]">Total S/</TableHead>
                                   <TableHead className="p-1 text-center w-[40px]">-</TableHead>
