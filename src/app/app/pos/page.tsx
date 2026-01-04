@@ -109,24 +109,23 @@ export default function POSPage() {
   const [ncAffectedInvoice, setNcAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
   const [creditNoteItems, setCreditNoteItems] = useState<CreditNoteItem[]>([]);
   
-const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalInWords } = useMemo(() => {
-    const itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && (Number(item.quantity) > 0));
+  const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalInWords } = useMemo(() => {
+    let gravadas = 0;
 
-    if (itemsToProcess.length === 0) {
-        return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
-    }
-
-    const gravadas = itemsToProcess.reduce((acc, item) => {
+    creditNoteItems.forEach(item => {
         const lineValue = (item.quantity ?? 0) * (item.valor_unitario ?? 0);
         const isGravado = (item.igv_type || 'Gravado').startsWith('Gravado');
         if (isGravado) {
-            return acc + lineValue;
+            gravadas += lineValue;
         }
-        return acc;
-    }, 0);
+    });
 
-    const currentIgv = Math.round((gravadas * 0.18) * 100) / 100;
-    const currentTotal = Math.round((gravadas + currentIgv) * 100) / 100;
+    if (Math.abs(gravadas) < 0.001) {
+       return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
+    }
+
+    const currentIgv = gravadas * 0.18;
+    const currentTotal = gravadas + currentIgv;
 
     return {
         total: currentTotal,
@@ -134,7 +133,8 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
         igv: currentIgv,
         totalInWords: numberToWords(currentTotal)
     };
-}, [creditNoteItems]);
+  }, [creditNoteItems]);
+
 
   // --- END: Credit Note Specific State ---
 
@@ -818,8 +818,8 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
             }
             
             if(invoiceResult.data){
-                 const { header, items, creditNoteItems: existingCNItems } = invoiceResult.data;
-                 
+                const { header, items, creditNoteItems: existingCNItems } = invoiceResult.data;
+                
                 const returnedQuantities: { [key: string]: number } = {};
                 existingCNItems.forEach(cnItem => {
                     const code = cnItem.codigo_producto;
@@ -828,21 +828,20 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
                 });
                 
                 const originalItemsWithAvailableQty: CreditNoteItem[] = items.map(item => {
-                    const availableQty = (item.cantidad || 0) - (returnedQuantities[item.codigo_producto] || 0);
                     return {
                         ...item,
                         id: `orig-${item.codigo_producto}-${Math.random()}`,
                         isCreditNoteItem: false,
                         creditNoteOrigin: '',
                         motive: '',
-                        quantity: item.cantidad || 0, // Mostrar la cantidad original
-                        availableQuantity: availableQty,
+                        quantity: item.cantidad || 0,
+                        availableQuantity: (item.cantidad || 0) - (returnedQuantities[item.codigo_producto] || 0),
                         originalQuantity: item.cantidad,
                         igv_type: 'Gravado - Operación Onerosa',
                         unitPrice: 0 
                     };
                 });
-                 
+                
                 const combinedItems = [
                     ...originalItemsWithAvailableQty,
                     ...existingCNItems.map((cnItem: any) => ({
@@ -850,17 +849,17 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
                         id: `cn-${cnItem.serie_correlativo_factura}-${cnItem.codigo_producto}-${Math.random()}`,
                         isCreditNoteItem: true,
                         creditNoteOrigin: cnItem.serie_correlativo_factura,
-                        cantidad: -Math.abs(cnItem.cantidad), // Mantener cantidad negativa
+                        cantidad: -Math.abs(cnItem.cantidad),
                         valor_unitario: Math.abs(cnItem.valor_unitario),
                         total_linea: -Math.abs(cnItem.total_linea),
                         motive: cnItem.motive || 'Motivo no especificado',
                         igv_type: 'Gravado - Operación Onerosa'
                     }))
                 ];
-                 
-                 setNcAffectedInvoice({ header, items: combinedItems });
-                 setCreditNoteItems(combinedItems);
-                 toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos de la factura y sus devoluciones.' });
+                
+                setNcAffectedInvoice({ header, items: combinedItems });
+                setCreditNoteItems(combinedItems);
+                toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos de la factura y sus devoluciones.' });
             }
 
         } catch (error: any) {
@@ -1054,7 +1053,7 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
                       <TableHeader className="sticky top-0 bg-muted z-10">
                            {isCreditNoteMode ? (
                               <TableRow>
-                                  <TableHead className="p-1 w-[70px]">Devolver</TableHead>
+                                  <TableHead className="p-1 w-[80px]">A Devolver</TableHead>
                                   <TableHead className="p-1">Producto</TableHead>
                                   <TableHead className="p-1 text-right w-[85px]">Total S/</TableHead>
                                   <TableHead className="p-1 text-center w-[40px]">-</TableHead>
@@ -1077,23 +1076,22 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
                            {creditNoteItems.length > 0 ? creditNoteItems.map((item) => {
                                 const isFullyReturned = !item.isCreditNoteItem && (item.availableQuantity !== undefined && item.availableQuantity <= 0);
                                 
-                                // Para items originales (disponibles para devolver)
-                                const unitPriceWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
+                                let totalLine;
+                                const isGravado = (item.igv_type || 'Gravado').startsWith('Gravado');
+
+                                if (item.isCreditNoteItem) {
+                                  totalLine = item.total_linea; // Viene negativo de la BD
+                                } else {
+                                  const unitPriceWithTax = isGravado
                                     ? Math.abs((item as any).valor_unitario ?? 0) * 1.18
                                     : Math.abs((item as any).valor_unitario ?? 0);
-                                let totalLine;
-                                
-                                if (item.isCreditNoteItem) {
-                                  // Para items ya devueltos, usar el total_linea negativo.
-                                  totalLine = -Math.abs(item.total_linea);
-                                } else {
-                                  // Para items originales, calcular basado en la cantidad a devolver.
                                   totalLine = unitPriceWithTax * (item.quantity ?? 0);
                                 }
 
+
                                 return (
                                 <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50/50 dark:bg-red-900/10 text-muted-foreground")}>
-                                    <TableCell className="p-1 w-[70px] align-middle">
+                                    <TableCell className="p-1 w-[80px] align-middle">
                                          {item.isCreditNoteItem ? (
                                             <div className="font-mono text-center text-sm">{item.cantidad}</div>
                                          ) : (
@@ -1111,7 +1109,7 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
                                         <p className="font-semibold text-sm leading-tight">{item.descripcion_producto}</p>
                                         <div className="flex items-center gap-1 text-xs">
                                           {item.isCreditNoteItem && <Badge variant="destructive">{item.motive || 'Devuelto'}</Badge>}
-                                          {isFullyReturned && <Badge variant="outline">Devuelto</Badge>}
+                                          {isFullyReturned && <Badge variant="outline">Ya Devuelto</Badge>}
                                           {!item.isCreditNoteItem && !isFullyReturned && item.availableQuantity !== undefined && <span className="text-blue-600 font-bold">Disp: {item.availableQuantity}</span>}
                                         </div>
                                     </TableCell>
@@ -1339,6 +1337,7 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
     </>
   );
 }
+
 
 
 
