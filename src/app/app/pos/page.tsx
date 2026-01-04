@@ -575,9 +575,6 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
         return;
     }
     
-    const fullSerie = `${seriePrefix}${serie}`;
-    const documentNumber = `${fullSerie}-${String(correlative).padStart(8, '0')}`;
-    
     const finalPayments = [];
     let remainingTotal = total;
     const paymentMethodsOrder = ['Yape', 'Plin', 'Tarjeta', 'Efectivo']; 
@@ -838,7 +835,7 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
                         isCreditNoteItem: false,
                         creditNoteOrigin: '',
                         motive: '',
-                        quantity: item.cantidad || 0,
+                        quantity: item.cantidad || 0, // Mostrar la cantidad original
                         availableQuantity: availableQty,
                         originalQuantity: item.cantidad,
                         igv_type: 'Gravado - Operación Onerosa',
@@ -853,7 +850,7 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
                         id: `cn-${cnItem.serie_correlativo_factura}-${cnItem.codigo_producto}-${Math.random()}`,
                         isCreditNoteItem: true,
                         creditNoteOrigin: cnItem.serie_correlativo_factura,
-                        cantidad: -Math.abs(cnItem.cantidad),
+                        cantidad: -Math.abs(cnItem.cantidad), // Mantener cantidad negativa
                         valor_unitario: Math.abs(cnItem.valor_unitario),
                         total_linea: -Math.abs(cnItem.total_linea),
                         motive: cnItem.motive || 'Motivo no especificado',
@@ -1079,16 +1076,20 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
                         <TableBody>
                            {creditNoteItems.length > 0 ? creditNoteItems.map((item) => {
                                 const isFullyReturned = !item.isCreditNoteItem && (item.availableQuantity !== undefined && item.availableQuantity <= 0);
+                                
+                                // Para items originales (disponibles para devolver)
                                 const unitPriceWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
                                     ? Math.abs((item as any).valor_unitario ?? 0) * 1.18
                                     : Math.abs((item as any).valor_unitario ?? 0);
                                 let totalLine;
+                                
                                 if (item.isCreditNoteItem) {
-                                  totalLine = item.total_linea;
+                                  // Para items ya devueltos, usar el total_linea negativo.
+                                  totalLine = -Math.abs(item.total_linea);
                                 } else {
+                                  // Para items originales, calcular basado en la cantidad a devolver.
                                   totalLine = unitPriceWithTax * (item.quantity ?? 0);
                                 }
-
 
                                 return (
                                 <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50/50 dark:bg-red-900/10 text-muted-foreground")}>
@@ -1114,7 +1115,7 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
                                           {!item.isCreditNoteItem && !isFullyReturned && item.availableQuantity !== undefined && <span className="text-blue-600 font-bold">Disp: {item.availableQuantity}</span>}
                                         </div>
                                     </TableCell>
-                                    <TableCell className="p-1 font-bold text-right w-[85px] align-middle">
+                                    <TableCell className={cn("p-1 font-bold text-right w-[85px] align-middle", item.isCreditNoteItem && "text-red-600")}>
                                         {totalLine.toFixed(2)}
                                     </TableCell>
                                     <TableCell className="p-1 text-center w-[40px] align-middle">
@@ -1338,6 +1339,7 @@ const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalI
     </>
   );
 }
+
 
 
 
