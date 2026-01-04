@@ -110,32 +110,31 @@ export default function POSPage() {
   const [creditNoteItems, setCreditNoteItems] = useState<CreditNoteItem[]>([]);
   
   const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalInWords } = useMemo(() => {
-        const itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && (item.quantity ?? 0) > 0);
+    const itemsToProcess = creditNoteItems.filter(item => !item.isCreditNoteItem && item.quantity > 0);
 
-        if (itemsToProcess.length === 0) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
-        
-        const gravadas = itemsToProcess.reduce((acc, item) => {
-            const quantity = Number(item.quantity) || 0;
-            const valorUnitario = Number((item as any).valor_unitario ?? 0) || 0;
-            const lineValue = quantity * valorUnitario;
-            
-            const isGravado = (item.igv_type || 'Gravado').startsWith('Gravado');
-            if (isGravado) {
-                return acc + lineValue;
-            }
-            return acc;
-        }, 0);
+    if (itemsToProcess.length === 0) {
+        return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
+    }
 
-        const currentIgv = Math.round((gravadas * 0.18) * 100) / 100;
-        const currentTotal = Math.round((gravadas + currentIgv) * 100) / 100;
+    const gravadas = itemsToProcess.reduce((acc, item) => {
+        const lineValue = item.quantity * item.valor_unitario;
+        const isGravado = (item.igv_type || 'Gravado').startsWith('Gravado');
+        if (isGravado) {
+            return acc + lineValue;
+        }
+        return acc;
+    }, 0);
 
-        return {
-            total: currentTotal,
-            subTotal: gravadas,
-            igv: currentIgv,
-            totalInWords: numberToWords(currentTotal)
-        };
-  }, [creditNoteItems]);
+    const currentIgv = Math.round((gravadas * 0.18) * 100) / 100;
+    const currentTotal = Math.round((gravadas + currentIgv) * 100) / 100;
+
+    return {
+        total: currentTotal,
+        subTotal: gravadas,
+        igv: currentIgv,
+        totalInWords: numberToWords(currentTotal)
+    };
+}, [creditNoteItems]);
 
   // --- END: Credit Note Specific State ---
 
@@ -831,23 +830,24 @@ export default function POSPage() {
                     returnedQuantities[code] = (returnedQuantities[code] || 0) + quantity;
                 });
                 
-                const originalItemsWithAvailableQty = items.map(item => ({
+                const originalItemsWithAvailableQty: CreditNoteItem[] = items.map(item => ({
                     ...item,
-                    id: `orig-${item.codigo_producto}`,
+                    id: `orig-${item.codigo_producto}-${Math.random()}`,
                     isCreditNoteItem: false,
                     creditNoteOrigin: '',
                     motive: '',
                     quantity: 0, 
                     availableQuantity: item.cantidad - (returnedQuantities[item.codigo_producto] || 0),
                     originalQuantity: item.cantidad,
-                    igv_type: 'Gravado - Operación Onerosa'
+                    igv_type: 'Gravado - Operación Onerosa',
+                    unitPrice: 0 // será sobreescrito por valor_unitario
                 }));
                  
                 const combinedItems = [
                     ...originalItemsWithAvailableQty,
-                    ...existingCNItems.map(cnItem => ({
+                    ...existingCNItems.map((cnItem: any) => ({
                         ...cnItem,
-                        id: `cn-${cnItem.serie_correlativo_factura}-${cnItem.codigo_producto}`,
+                        id: `cn-${cnItem.serie_correlativo_factura}-${cnItem.codigo_producto}-${Math.random()}`,
                         isCreditNoteItem: true,
                         creditNoteOrigin: cnItem.serie_correlativo_factura,
                         cantidad: -Math.abs(cnItem.cantidad),
@@ -873,23 +873,20 @@ export default function POSPage() {
     const handleCreditNoteItemChange = (id: string, value: string) => {
         const newQuantity = value === '' ? 0 : parseInt(value, 10);
         
-        const updatedItems = creditNoteItems.map(item => {
+        setCreditNoteItems(prevItems => prevItems.map(item => {
             if (item.id === id && !item.isCreditNoteItem) {
                 const available = item.availableQuantity ?? 0;
                 const clampedQuantity = Math.max(0, Math.min(newQuantity, available));
                 return { ...item, quantity: isNaN(clampedQuantity) ? 0 : clampedQuantity };
             }
             return item;
-        });
-
-        setCreditNoteItems(updatedItems);
+        }));
     };
 
     const handleCreditNoteItemDelete = (id: string) => {
-       const updatedItems = creditNoteItems.map(item => 
+       setCreditNoteItems(prevItems => prevItems.map(item => 
           item.id === id ? { ...item, quantity: 0 } : item
-       );
-       setCreditNoteItems(updatedItems);
+       ));
     };
 
     // --- END: Credit Note Specific Functions ---
@@ -1055,12 +1052,21 @@ export default function POSPage() {
               <div className="flex-shrink-0">
                   <Table>
                       <TableHeader className="sticky top-0 bg-muted z-10">
-                          <TableRow>
-                              <TableHead className="p-1 w-[70px]">Cant.</TableHead>
-                              <TableHead className="p-1">Producto</TableHead>
-                              <TableHead className="p-1 text-right w-[85px]">Total S/</TableHead>
-                              <TableHead className="p-1 text-center w-[40px]">-</TableHead>
-                          </TableRow>
+                           {isCreditNoteMode ? (
+                              <TableRow>
+                                  <TableHead className="p-1 w-[70px]">Cant.</TableHead>
+                                  <TableHead className="p-1">Producto</TableHead>
+                                  <TableHead className="p-1 text-right w-[85px]">Total S/</TableHead>
+                                  <TableHead className="p-1 text-center w-[40px]">-</TableHead>
+                              </TableRow>
+                           ) : (
+                              <TableRow>
+                                  <TableHead className="p-1 w-[70px]">Cant.</TableHead>
+                                  <TableHead className="p-1">Producto</TableHead>
+                                  <TableHead className="p-1 text-right w-[85px]">Total S/</TableHead>
+                                  <TableHead className="p-1 text-center w-[40px]">-</TableHead>
+                              </TableRow>
+                           )}
                       </TableHeader>
                   </Table>
               </div>
@@ -1073,14 +1079,14 @@ export default function POSPage() {
                                 const unitPriceWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
                                     ? Math.abs((item as any).valor_unitario ?? 0) * 1.18
                                     : Math.abs((item as any).valor_unitario ?? 0);
-                                const quantity = (item as any).quantity ?? (item as any).cantidad ?? 0;
+                                const quantity = (item as any).quantity ?? 0;
                                 const totalLine = unitPriceWithTax * Math.abs(quantity);
 
                                 return (
                                 <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50/50 dark:bg-red-900/10 text-muted-foreground")}>
                                     <TableCell className="p-1 w-[70px] align-middle">
                                          {item.isCreditNoteItem ? (
-                                            <div className="font-mono text-center text-sm">{quantity}</div>
+                                            <div className="font-mono text-center text-sm">{item.cantidad}</div>
                                          ) : (
                                             <Input
                                                 type="number"
@@ -1093,7 +1099,7 @@ export default function POSPage() {
                                          )}
                                     </TableCell>
                                     <TableCell className="p-1 align-middle">
-                                        <p className="font-semibold text-sm leading-tight">{(item as any).descripcion_producto}</p>
+                                        <p className="font-semibold text-sm leading-tight">{item.descripcion_producto}</p>
                                         <div className="flex items-center gap-1 text-xs">
                                           {item.isCreditNoteItem && <Badge variant="destructive">{item.motive || 'Devuelto'}</Badge>}
                                           {isFullyReturned && <Badge variant="outline">Devuelto</Badge>}
@@ -1324,3 +1330,4 @@ export default function POSPage() {
     </>
   );
 }
+
