@@ -108,7 +108,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
         </div>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarMenu className="gap-1 mt-8">
+        <SidebarMenu className="gap-2 mt-8">
             {NAV_LINKS.map((link) => {
                if (currentUser?.role !== 'Administrador' && (link.href === '/app/users' || link.href === '/app/empresas')) {
                     return null;
