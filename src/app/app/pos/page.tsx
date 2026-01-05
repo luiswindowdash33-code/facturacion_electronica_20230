@@ -109,23 +109,24 @@ export default function POSPage() {
   const [creditNoteItems, setCreditNoteItems] = useState<CreditNoteItem[]>([]);
   
   const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalInWords } = useMemo(() => {
-    const gravadas = creditNoteItems.reduce((acc, item) => {
-        // Incluir items que NO son de una NC previa Y tienen cantidad > 0
+    let gravadas = 0;
+    
+    creditNoteItems.forEach(item => {
+        // Items nuevos que se están devolviendo (los que el usuario modifica)
         if (!item.isCreditNoteItem && (item.quantity ?? 0) > 0) {
             const valorLinea = (item.quantity ?? 0) * (item.valor_unitario ?? 0);
-            if ((item.igv_type || 'Gravado').startsWith('Gravado')) {
-                return acc + valorLinea;
+             if ((item.igv_type || 'Gravado').startsWith('Gravado')) {
+                gravadas += valorLinea;
             }
         }
-        // Incluir items que SÍ son de una NC previa (su total_linea ya es negativo)
+        // Items de notas de crédito ya existentes (vienen con total_linea negativo)
         if (item.isCreditNoteItem) {
              const valorLineaSinIgv = (item.igv_type || 'Gravado').startsWith('Gravado')
                 ? item.total_linea / 1.18
                 : item.total_linea;
-            return acc + valorLineaSinIgv;
+            gravadas += valorLineaSinIgv;
         }
-        return acc;
-    }, 0);
+    });
 
     if (Math.abs(gravadas) < 0.001) {
        return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
@@ -608,6 +609,9 @@ export default function POSPage() {
 
     const clientUbigeo = isGenericClient ? companyData.ubigeo : currentClient.ubigeo;
 
+    const fullSerie = `${seriePrefix}${serie}`;
+    const documentNumber = `${fullSerie}-${String(correlative).padStart(8, '0')}`;
+
     const invoiceData = {
       ublVersion: "2.1", tipoOperacion: "0101", tipoDoc: tipoDocCod, serie: fullSerie, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate, fecVencimiento: formattedDate,
       formaPago: { moneda: "PEN", tipo: "Contado" }, tipoMoneda: "PEN",
@@ -841,11 +845,11 @@ export default function POSPage() {
                         isCreditNoteItem: false,
                         creditNoteOrigin: '',
                         motive: '',
-                        quantity: 0, // Iniciar en 0 para que el usuario ingrese la cantidad a devolver
+                        quantity: item.cantidad,
                         availableQuantity: (item.cantidad || 0) - (returnedQuantities[item.codigo_producto] || 0),
                         originalQuantity: item.cantidad,
                         igv_type: 'Gravado - Operación Onerosa',
-                        unitPrice: 0 
+                        unitPrice: item.valor_unitario
                     };
                 });
                 
@@ -1060,7 +1064,7 @@ export default function POSPage() {
                       <TableHeader className="sticky top-0 bg-muted z-10">
                            {isCreditNoteMode ? (
                               <TableRow>
-                                  <TableHead className="p-1 w-[80px]">A Devolver</TableHead>
+                                  <TableHead className="p-1 w-[80px]">Cant. Original</TableHead>
                                   <TableHead className="p-1">Producto</TableHead>
                                   <TableHead className="p-1 text-right w-[85px]">Total S/</TableHead>
                                   <TableHead className="p-1 text-center w-[40px]">-</TableHead>
@@ -1104,7 +1108,7 @@ export default function POSPage() {
                                          ) : (
                                             <Input
                                                 type="number"
-                                                value={(item.quantity ?? 0) === 0 ? '' : item.quantity}
+                                                value={item.quantity === 0 ? '' : item.quantity}
                                                 max={item.availableQuantity}
                                                 onChange={(e) => handleCreditNoteItemChange(item.id, e.target.value)}
                                                 className="h-8 w-16 text-center"
@@ -1344,10 +1348,3 @@ export default function POSPage() {
     </>
   );
 }
-
-
-
-
-
-
-
