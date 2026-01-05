@@ -108,7 +108,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
         </div>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarMenu className="gap-4 mt-8">
+        <SidebarMenu className="gap-1 mt-8">
             {NAV_LINKS.map((link) => {
                if (currentUser?.role !== 'Administrador' && (link.href === '/app/users' || link.href === '/app/empresas')) {
                     return null;
@@ -126,7 +126,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
                     </button>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
-                    <ul className='ml-4 mt-2 border-l border-sidebar-border pl-4 space-y-2'>
+                    <ul className='ml-4 mt-2 border-l border-sidebar-border pl-4 space-y-1'>
                     {link.subLinks.map((subLink) => (
                         <li key={subLink.href}>
                         <button onClick={() => handleLinkClick(subLink.href)} className={cn("flex items-center gap-2 rounded-md p-1.5 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground w-full text-left", pathname === subLink.href && 'text-sidebar-primary-foreground font-semibold bg-sidebar-primary')}>
