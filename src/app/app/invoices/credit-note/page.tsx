@@ -228,7 +228,7 @@ export default function CreditNotePage() {
                     isCreditNoteItem: false,
                     creditNoteOrigin: '',
                     motive: '', // No aplica para items originales
-                    quantity: item.cantidad,
+                    cantidad: item.availableQuantity,
                     availableQuantity: (item.cantidad || 0) - (returnedQuantities[item.codigo_producto] || 0),
                     originalQuantity: item.cantidad,
                     igv_type: 'Gravado - Operación Onerosa' // Asumiendo, debe venir del producto
@@ -333,7 +333,7 @@ export default function CreditNotePage() {
           ublVersion: "2.1",
           tipoDoc: "07",
           serie: fullSerie,
-          correlative: currentCorrelative,
+          correlativo: currentCorrelativo,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedInvoice.header.tipo_comprobante,
           numDocfectado: affectedInvoice.header.serie_correlativo,
@@ -746,4 +746,3 @@ export default function CreditNotePage() {
       </div>
     );
 }
-
