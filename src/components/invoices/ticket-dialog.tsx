@@ -162,7 +162,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const totalTaxNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
         const totalIgv = parseFloat(totalTaxNode ? getTagValue(totalTaxNode, 'cbc:TaxAmount') : '0');
         
-        const monetaryTotalNode = docNode.getElementsByTagName(isCreditNote ? 'cac:RequestedMonetaryTotal' : 'cac:LegalMonetaryTotal')[0];
+        const monetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0];
         
         let totalVenta = 0;
         if(monetaryTotalNode) {
