@@ -84,7 +84,7 @@ export default function CreditNotePage() {
         if (creditNoteItems.length === 0) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
 
         const currentItemsTotal = creditNoteItems
-            .filter(item => !item.isCreditNoteItem && item.cantidad > 0 && item.availableQuantity && item.availableQuantity > 0)
+            .filter(item => !item.isCreditNoteItem && item.cantidad > 0 && (item.availableQuantity ?? 0) > 0)
             .reduce((acc, item) => {
                  const valorLinea = item.cantidad * item.valor_unitario;
                  return acc + valorLinea;
