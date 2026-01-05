@@ -84,8 +84,10 @@ export default function CreditNotePage() {
         if (creditNoteItems.length === 0) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
         
         const gravadas = creditNoteItems.reduce((acc, item) => {
+            if (item.isCreditNoteItem) {
+                return acc + (item.total_linea / 1.18);
+            }
             const valorLinea = item.cantidad * item.valor_unitario;
-            
             const isGravado = item.igv_type?.startsWith('Gravado');
             if (isGravado) {
                 return acc + valorLinea;
@@ -169,7 +171,9 @@ export default function CreditNotePage() {
     
     useEffect(() => {
         if (userData?.role === 'Colaborador' && userData.tienda_id && allBranches.length > 0) {
-            fetchCorrelative(userData, affectedDocType, userData.tienda_id.toString());
+             const branchId = userData.tienda_id.toString();
+             setSelectedBranchId(branchId);
+             fetchCorrelative(userData, affectedDocType, branchId);
         } else if (userData?.role === 'Administrador' && selectedBranchId && allBranches.length > 0) {
             fetchCorrelative(userData, affectedDocType, selectedBranchId);
         }
@@ -226,7 +230,8 @@ export default function CreditNotePage() {
                     isCreditNoteItem: false,
                     creditNoteOrigin: '',
                     motive: '', // No aplica para items originales
-                    availableQuantity: item.cantidad - (returnedQuantities[item.codigo_producto] || 0),
+                    quantity: (item.cantidad || 0) - (returnedQuantities[item.codigo_producto] || 0),
+                    availableQuantity: (item.cantidad || 0) - (returnedQuantities[item.codigo_producto] || 0),
                     originalQuantity: item.cantidad,
                     igv_type: 'Gravado - Operación Onerosa' // Asumiendo, debe venir del producto
                 }));
@@ -283,12 +288,168 @@ export default function CreditNotePage() {
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
-        // Lógica de envío principal
+        const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+        const isReimbursementValid = motive === '01' || (motive !== '01' && !!reimbursementMethod);
+
+        if (!affectedInvoice || !motive || !isReimbursementValid || !userData || !branchId || !creditNoteCorrelativo) {
+            toast({ variant: "destructive", title: "Datos incompletos", description: "Por favor, complete todos los campos requeridos." });
+            return;
+        }
+
+        const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
+        if (itemsToSubmit.length === 0) {
+            toast({ variant: "destructive", title: "Sin productos", description: "Debe haber al menos un producto para generar la nota de crédito." });
+            return;
+        }
+        
+        setIsLoading(true);
+
+        const sunatConfigResult = await getSunatConfig();
+        if (sunatConfigResult.error || !sunatConfigResult.data) {
+            toast({ variant: "destructive", title: "Error de Configuración", description: `No se encontró la configuración de SUNAT: ${sunatConfigResult.error}` });
+            setIsLoading(false);
+            return;
+        }
+        const sunatConfig = sunatConfigResult.data;
+
+        const companyData = allBranches.find(b => b.id.toString() === branchId);
+        if (!companyData) {
+            toast({ variant: "destructive", title: "Error de Configuración", description: "No se pudieron cargar los datos de la empresa seleccionada." });
+            setIsLoading(false);
+            return;
+        }
+
+        const fullSerie = `${creditNoteSeriePrefix}${creditNoteSerie}`;
+        const currentCorrelative = String(creditNoteCorrelativo).padStart(8, '0');
+        const documentNumber = `${fullSerie}-${currentCorrelative}`;
+        const formattedDate = formatInTimeZone(date || new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
+        const motiveDescription = creditNoteMotives[motive] || 'ANULACION';
+
+        const clientUbigeo = affectedInvoice.header.Ruc === '-' ? companyData.ubigeo : affectedInvoice.header.cliente_ubigeo;
+        const clientTipoDoc = affectedInvoice.header.Ruc === '-' ? '0' : (affectedInvoice.header.Ruc.length === 11 ? '6' : '1');
+        
+        const finalReimbursementMethod = motive === '01' ? 'Anulacion' : reimbursementMethod;
+
+        const creditNoteData = {
+          ublVersion: "2.1",
+          tipoDoc: "07",
+          serie: fullSerie,
+          correlative: currentCorrelative,
+          fechaEmision: formattedDate,
+          tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
+          numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
+          codMotivo: motive,
+          desMotivo: motiveDescription,
+          tipoMoneda: "PEN",
+          client: {
+            tipoDoc: clientTipoDoc,
+            numDoc: clientTipoDoc === '0' ? '-' : affectedInvoice.header.Ruc,
+            rznSocial: affectedInvoice.header.cliente_nombre,
+            address: { ubigeo: clientUbigeo }
+          },
+          company: { 
+              ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name,
+              address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigeo: companyData.razon_social },
+          },
+          tienda_id: Number(branchId),
+          mtoOperGravadas: subTotal, mtoIGV: igv, totalImpuestos: igv, mtoImpVenta: total,
+          details: itemsToSubmit.map(item => ({
+            codProducto: item.codigo_producto, descripcion: item.descripcion_producto, cantidad: item.cantidad,
+            unidad: "NIU", mtoValorUnitario: item.valor_unitario, mtoValorVenta: item.valor_unitario * item.cantidad,
+            mtoBaseIgv: item.valor_unitario * item.cantidad, porcentajeIgv: 18, igv: item.valor_unitario * item.cantidad * 0.18,
+            tipAfeIgv: 10, totalImpuestos: item.valor_unitario * item.cantidad * 0.18, mtoPrecioUnitario: item.valor_unitario * 1.18,
+          })),
+          legends: [ { code: "1000", value: totalInWords } ],
+          payments: [{ monto: -total, metodo_pago: finalReimbursementMethod }],
+          config: {
+            certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment,
+          }
+        };
+
+        try {
+            const latestIdResult = await getLatestErrorLogId();
+            const lastErrorId = latestIdResult.data ?? 0;
+
+            const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
+            if (!API_URL) throw new Error("La URL del webhook de n8n no está configurada.");
+
+            const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(creditNoteData) });
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`Error en la API: ${response.status} - ${errorText}`);
+            }
+            
+            const responseData = await response.json();
+            
+            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null, lastErrorId });
+            setProcessingStatus('processing');
+            setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' });
+            setIsConfirmationModalOpen(true);
+        } catch (error: any) {
+           toast({ variant: "destructive", title: "Error de Conexión", description: `No se pudo conectar con el servicio de facturación: ${error.message}` });
+        } finally {
+            setIsLoading(false);
+        }
     };
     
     useEffect(() => {
-        // Lógica de sondeo (polling)
-    }, [lastSubmittedInvoice, processingStatus, userData, selectedBranchId, tipoDocCod, creditNoteSeriePrefix, affectedInvoice, motive, reimbursementMethod, total]);
+         if (!lastSubmittedInvoice || processingStatus !== 'processing') return;
+
+        const pollInterval = 3000;
+        const maxAttempts = 20;
+        let attempts = 0;
+        
+        let intervalId: NodeJS.Timeout;
+
+        const poll = async () => {
+            if (attempts >= maxAttempts) {
+                clearInterval(intervalId);
+                setProcessingStatus('timeout');
+                return;
+            }
+            attempts++;
+
+            const successResult = await checkForSuccess(lastSubmittedInvoice.serie_correlativo);
+            if (successResult.data?.sunat_success === true) {
+                clearInterval(intervalId);
+                const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+                await updateCorrelative(tipoDocCod, creditNoteSeriePrefix, branchId);
+                
+                if (motive !== '01') {
+                    await registerCreditNotePayment(lastSubmittedInvoice.serie_correlativo, -total, reimbursementMethod);
+                }
+                
+                setProcessingStatus('success');
+                setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
+                
+                const configResult = await getSunatConfig();
+                if (configResult.data?.logo_base64) {
+                    setLogoForPrint(configResult.data.logo_base64);
+                }
+
+                return;
+            }
+
+            if (lastSubmittedInvoice.lastErrorId !== null) {
+                const errorResult = await checkForNewErrorLog(lastSubmittedInvoice.lastErrorId);
+                if (errorResult.data?.error_details) {
+                    clearInterval(intervalId);
+                    setProcessingStatus('error');
+                    
+                    let parsedError = errorResult.data.error_details;
+                    try {
+                        if (typeof parsedError === 'string') parsedError = JSON.parse(parsedError);
+                        if (Array.isArray(parsedError)) parsedError = parsedError[0];
+                    } catch(e) {}
+                    setConfirmationData(prev => ({...prev!, errorDetails: parsedError }));
+                }
+            }
+        };
+
+        intervalId = setInterval(poll, pollInterval);
+
+        return () => clearInterval(intervalId);
+    }, [lastSubmittedInvoice, processingStatus, userData, selectedBranchId, tipoDocCod, creditNoteSeriePrefix, motive, reimbursementMethod, total]);
 
 
     const handleCloseConfirmationModal = () => {
