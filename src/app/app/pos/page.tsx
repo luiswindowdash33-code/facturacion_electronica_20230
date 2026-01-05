@@ -109,37 +109,35 @@ export default function POSPage() {
   const [creditNoteItems, setCreditNoteItems] = useState<CreditNoteItem[]>([]);
   
   const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalInWords } = useMemo(() => {
-    let gravadas = 0;
+    const totalFromNewItems = creditNoteItems
+      .filter(item => !item.isCreditNoteItem && (item.quantity ?? 0) > 0)
+      .reduce((acc, item) => {
+        const lineValue = (item.quantity ?? 0) * (item.valor_unitario ?? 0);
+        const lineTotalWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
+          ? lineValue * 1.18
+          : lineValue;
+        return acc + lineTotalWithTax;
+      }, 0);
+
+    const totalFromExistingCN = creditNoteItems
+      .filter(item => item.isCreditNoteItem)
+      .reduce((acc, item) => acc + item.total_linea, 0); // total_linea ya viene negativo
     
-    creditNoteItems.forEach(item => {
-        // Items nuevos que se están devolviendo (los que el usuario modifica)
-        if (!item.isCreditNoteItem && (item.quantity ?? 0) > 0) {
-            const valorLinea = (item.quantity ?? 0) * (item.valor_unitario ?? 0);
-             if ((item.igv_type || 'Gravado').startsWith('Gravado')) {
-                gravadas += valorLinea;
-            }
-        }
-        // Items de notas de crédito ya existentes (vienen con total_linea negativo)
-        if (item.isCreditNoteItem) {
-             const valorLineaSinIgv = (item.igv_type || 'Gravado').startsWith('Gravado')
-                ? item.total_linea / 1.18
-                : item.total_linea;
-            gravadas += valorLineaSinIgv;
-        }
-    });
+    const finalTotal = totalFromNewItems + totalFromExistingCN;
 
-    if (Math.abs(gravadas) < 0.001) {
-       return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
+    if (Math.abs(finalTotal) < 0.001) {
+      return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
     }
-
-    const currentIgv = gravadas * 0.18;
-    const currentTotal = gravadas + currentIgv;
-
+    
+    // Asumimos que todos tienen la misma tasa de IGV para el cálculo inverso
+    const gravadas = finalTotal / 1.18;
+    const igv = finalTotal - gravadas;
+    
     return {
-        total: currentTotal,
-        subTotal: gravadas,
-        igv: currentIgv,
-        totalInWords: numberToWords(currentTotal)
+      total: finalTotal,
+      subTotal: gravadas,
+      igv: igv,
+      totalInWords: numberToWords(finalTotal)
     };
   }, [creditNoteItems]);
 
@@ -330,7 +328,7 @@ export default function POSPage() {
     } else {
       setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
     }
-  }, [isGenericClient, docType]);
+  }, [isGenericClient]);
   
   useEffect(() => {
     if (ncMotive === '01') { 
@@ -853,7 +851,6 @@ export default function POSPage() {
                         availableQuantity: (item.cantidad || 0) - (returnedQuantities[item.codigo_producto] || 0),
                         originalQuantity: item.cantidad,
                         igv_type: 'Gravado - Operación Onerosa',
-                        unitPrice: item.valor_unitario
                     };
                 });
                 
@@ -1068,7 +1065,7 @@ export default function POSPage() {
                       <TableHeader className="sticky top-0 bg-muted z-10">
                            {isCreditNoteMode ? (
                               <TableRow>
-                                  <TableHead className="p-1 w-[80px]">Cant. Original</TableHead>
+                                  <TableHead className="p-1 w-[80px]">Cant. a Devolver</TableHead>
                                   <TableHead className="p-1">Producto</TableHead>
                                   <TableHead className="p-1 text-right w-[85px]">Total S/</TableHead>
                                   <TableHead className="p-1 text-center w-[40px]">-</TableHead>
@@ -1235,7 +1232,7 @@ export default function POSPage() {
           </div>
       </div>
 
-      <div className="lg:col-span-3 p-2 md:p-4 flex flex-col h-screen">
+      <div className={cn("lg:col-span-3 p-2 md:p-4 flex flex-col h-screen", isCreditNoteMode && "opacity-20 pointer-events-none")}>
         <Card className="h-full flex-1 flex flex-col shadow-lg">
             <CardHeader className="p-2 md:p-4 flex-shrink-0">
                 <Input 
