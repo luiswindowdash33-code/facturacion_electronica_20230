@@ -166,11 +166,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         
         let totalVenta = 0;
         if(monetaryTotalNode) {
-            if (isCreditNote) {
-                totalVenta = parseFloat(getTagValue(monetaryTotalNode, 'cbc:TaxInclusiveAmount') || getTagValue(monetaryTotalNode, 'cbc:PayableAmount') || '0');
-            } else {
-                totalVenta = parseFloat(getTagValue(monetaryTotalNode, 'cbc:PayableAmount') || '0');
-            }
+            totalVenta = parseFloat(getTagValue(monetaryTotalNode, 'cbc:PayableAmount') || '0');
         }
         
         let totalGravada;
