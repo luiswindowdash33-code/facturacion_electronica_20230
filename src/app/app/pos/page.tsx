@@ -297,6 +297,33 @@ export default function POSPage() {
     }
   }, [selectedBranchId, docType, ncAffectedDocType, fetchCorrelative, allBranches]);
   
+  const handleFullReset = useCallback(() => {
+    // Reset para ventas
+    setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
+    setCartItems([]);
+    setPayments([{ id: Date.now(), method: 'Efectivo', amount: '' }]);
+    setIsGenericClient(false);
+    
+    // Reset para N.C.
+    setNcAffectedInvoice(null);
+    setNcSearchValues({ serie: '', correlativo: '' });
+    setNcMotive('');
+    setNcReimbursementMethod('');
+    setCreditNoteItems([]);
+
+    // Reset común
+    setLastSubmittedInvoice(null);
+    setProcessingStatus('idle');
+    setConfirmationData(null);
+    setLogoForPrint(null);
+    
+    if(userData && selectedBranchId) fetchCorrelative(selectedBranchId);
+  }, [userData, fetchCorrelative, selectedBranchId]);
+
+  useEffect(() => {
+    handleFullReset();
+  }, [docType, handleFullReset]);
+  
   useEffect(() => {
     if (isGenericClient) {
       setCurrentClient({ num_doc: '-', name: 'CLIENTES VARIOS', address: '', ubigeo: '' });
@@ -461,29 +488,6 @@ export default function POSPage() {
         if (newClient.data) setCurrentClient(newClient.data);
     }
   };
-  
-  const handleFullReset = useCallback(() => {
-    // Reset para ventas
-    setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
-    setCartItems([]);
-    setPayments([{ id: Date.now(), method: 'Efectivo', amount: '' }]);
-    setIsGenericClient(false);
-    
-    // Reset para N.C.
-    setNcAffectedInvoice(null);
-    setNcSearchValues({ serie: '', correlativo: '' });
-    setNcMotive('');
-    setNcReimbursementMethod('');
-    setCreditNoteItems([]);
-
-    // Reset común
-    setLastSubmittedInvoice(null);
-    setProcessingStatus('idle');
-    setConfirmationData(null);
-    setLogoForPrint(null);
-    setDocType('boleta'); // Volver al modo por defecto
-    if(userData && selectedBranchId) fetchCorrelative(selectedBranchId);
-  }, [userData, fetchCorrelative, selectedBranchId]);
   
   useEffect(() => {
     if (!lastSubmittedInvoice || processingStatus !== 'processing') return;
