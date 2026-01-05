@@ -163,7 +163,15 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const totalIgv = parseFloat(totalTaxNode ? getTagValue(totalTaxNode, 'cbc:TaxAmount') : '0');
         
         const monetaryTotalNode = docNode.getElementsByTagName(isCreditNote ? 'cac:RequestedMonetaryTotal' : 'cac:LegalMonetaryTotal')[0];
-        const totalVenta = parseFloat(monetaryTotalNode ? getTagValue(monetaryTotalNode, isCreditNote ? 'cbc:TaxInclusiveAmount' : 'cbc:PayableAmount') : '0');
+        
+        let totalVenta = 0;
+        if(monetaryTotalNode) {
+            if (isCreditNote) {
+                totalVenta = parseFloat(getTagValue(monetaryTotalNode, 'cbc:TaxInclusiveAmount') || getTagValue(monetaryTotalNode, 'cbc:PayableAmount') || '0');
+            } else {
+                totalVenta = parseFloat(getTagValue(monetaryTotalNode, 'cbc:PayableAmount') || '0');
+            }
+        }
         
         let totalGravada;
         if(isCreditNote) {
