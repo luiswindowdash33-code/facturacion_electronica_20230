@@ -163,7 +163,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const totalIgv = parseFloat(totalTaxNode ? getTagValue(totalTaxNode, 'cbc:TaxAmount') : '0');
         
         const monetaryTotalNode = docNode.getElementsByTagName(isCreditNote ? 'cac:RequestedMonetaryTotal' : 'cac:LegalMonetaryTotal')[0];
-        const totalVenta = parseFloat(monetaryTotalNode ? getTagValue(monetaryTotalNode, 'cbc:PayableAmount') : '0');
+        const totalVenta = parseFloat(monetaryTotalNode ? getTagValue(monetaryTotalNode, isCreditNote ? 'cbc:TaxInclusiveAmount' : 'cbc:PayableAmount') : '0');
         
         let totalGravada;
         if(isCreditNote) {
@@ -454,7 +454,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                           <tr className="item-line">
                               <td className="align-top pr-1">{item.quantity}</td>
                               <td className="uppercase align-top pr-1">{item.description}</td>
-                              <td className="text-right align-top">{formatCurrency(item.unitPrice)}</td>
+                              <td className="text-right align-top">{formatCurrency(item.total)}</td>
                           </tr>
                         </React.Fragment>
                     ))}
