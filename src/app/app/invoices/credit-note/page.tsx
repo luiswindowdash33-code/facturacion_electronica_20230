@@ -81,18 +81,16 @@ export default function CreditNotePage() {
 
     
     const { total, subTotal, igv, totalInWords } = useMemo(() => {
-        const itemsToConsider = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
-        if (itemsToConsider.length === 0) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
-        
-        const gravadas = itemsToConsider.reduce((acc, item) => {
-            const valorLinea = item.cantidad * item.valor_unitario;
-            const isGravado = item.igv_type?.startsWith('Gravado');
-            if (isGravado) {
-                return acc + valorLinea;
-            }
-            return acc;
-        }, 0);
+        if (creditNoteItems.length === 0) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
 
+        const currentItemsTotal = creditNoteItems
+            .filter(item => !item.isCreditNoteItem && item.cantidad > 0 && item.availableQuantity && item.availableQuantity > 0)
+            .reduce((acc, item) => {
+                 const valorLinea = item.cantidad * item.valor_unitario;
+                 return acc + valorLinea;
+            }, 0);
+        
+        const gravadas = currentItemsTotal;
         const currentIgv = gravadas * 0.18;
         const currentTotal = gravadas + currentIgv;
 
@@ -218,21 +216,25 @@ export default function CreditNotePage() {
                 const returnedQuantities: { [key: string]: number } = {};
                 existingCNItems.forEach(cnItem => {
                     const code = cnItem.codigo_producto;
-                    const quantity = Math.abs(cnItem.cantidad); // Usamos Math.abs porque la cantidad de NC es negativa
+                    const quantity = Math.abs(cnItem.cantidad);
                     returnedQuantities[code] = (returnedQuantities[code] || 0) + quantity;
                 });
                 
-                const originalItemsWithAvailableQty = items.map(item => ({
-                    ...item,
-                    id: `orig-${item.codigo_producto}`,
-                    isCreditNoteItem: false,
-                    creditNoteOrigin: '',
-                    motive: '', // No aplica para items originales
-                    cantidad: (item.cantidad || 0) - (returnedQuantities[item.codigo_producto] || 0), // Cantidad a devolver inicia en la disponible
-                    availableQuantity: (item.cantidad || 0) - (returnedQuantities[item.codigo_producto] || 0),
-                    originalQuantity: item.cantidad,
-                    igv_type: 'Gravado - Operación Onerosa' // Asumiendo, debe venir del producto
-                }));
+                const originalItemsWithAvailableQty = items.map(item => {
+                    const originalQty = item.cantidad || 0;
+                    const returnedQty = returnedQuantities[item.codigo_producto] || 0;
+                    return {
+                        ...item,
+                        id: `orig-${item.codigo_producto}`,
+                        isCreditNoteItem: false,
+                        creditNoteOrigin: '',
+                        motive: '', // No aplica para items originales
+                        cantidad: originalQty, // <- Muestra siempre la cantidad original
+                        availableQuantity: originalQty - returnedQty,
+                        originalQuantity: originalQty,
+                        igv_type: 'Gravado - Operación Onerosa' // Asumiendo, debe venir del producto
+                    }
+                });
                  
                 const combinedItems = [
                     ...originalItemsWithAvailableQty,
