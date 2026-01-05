@@ -81,12 +81,10 @@ export default function CreditNotePage() {
 
     
     const { total, subTotal, igv, totalInWords } = useMemo(() => {
-        if (creditNoteItems.length === 0) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
+        const itemsToConsider = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
+        if (itemsToConsider.length === 0) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
         
-        const gravadas = creditNoteItems.reduce((acc, item) => {
-            if (item.isCreditNoteItem) {
-                return acc + (item.total_linea / 1.18);
-            }
+        const gravadas = itemsToConsider.reduce((acc, item) => {
             const valorLinea = item.cantidad * item.valor_unitario;
             const isGravado = item.igv_type?.startsWith('Gravado');
             if (isGravado) {
@@ -230,7 +228,7 @@ export default function CreditNotePage() {
                     isCreditNoteItem: false,
                     creditNoteOrigin: '',
                     motive: '', // No aplica para items originales
-                    quantity: (item.cantidad || 0) - (returnedQuantities[item.codigo_producto] || 0),
+                    quantity: item.cantidad,
                     availableQuantity: (item.cantidad || 0) - (returnedQuantities[item.codigo_producto] || 0),
                     originalQuantity: item.cantidad,
                     igv_type: 'Gravado - Operación Onerosa' // Asumiendo, debe venir del producto
@@ -296,9 +294,9 @@ export default function CreditNotePage() {
             return;
         }
 
-        const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
+        const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0 && (item.availableQuantity ?? 0) > 0);
         if (itemsToSubmit.length === 0) {
-            toast({ variant: "destructive", title: "Sin productos", description: "Debe haber al menos un producto para generar la nota de crédito." });
+            toast({ variant: "destructive", title: "Sin productos", description: "Debe haber al menos un producto con cantidad a devolver para generar la nota de crédito." });
             return;
         }
         
@@ -322,11 +320,12 @@ export default function CreditNotePage() {
         const fullSerie = `${creditNoteSeriePrefix}${creditNoteSerie}`;
         const currentCorrelative = String(creditNoteCorrelativo).padStart(8, '0');
         const documentNumber = `${fullSerie}-${currentCorrelative}`;
-        const formattedDate = formatInTimeZone(date || new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
-        const motiveDescription = creditNoteMotives[motive] || 'ANULACION';
+        const formattedDate = new Date().toISOString();
+        const motiveDescription = creditNoteMotives[motive] || 'Otros';
 
-        const clientUbigeo = affectedInvoice.header.Ruc === '-' ? companyData.ubigeo : affectedInvoice.header.cliente_ubigeo;
-        const clientTipoDoc = affectedInvoice.header.Ruc === '-' ? '0' : (affectedInvoice.header.Ruc.length === 11 ? '6' : '1');
+        const isClienteVarios = affectedInvoice.header.Ruc === '-';
+        const clientUbigeo = isClienteVarios ? companyData.ubigeo : affectedInvoice.header.cliente_ubigeo;
+        const clientTipoDoc = isClienteVarios ? '0' : (affectedInvoice.header.Ruc.length === 11 ? '6' : '1');
         
         const finalReimbursementMethod = motive === '01' ? 'Anulacion' : reimbursementMethod;
 
@@ -336,14 +335,14 @@ export default function CreditNotePage() {
           serie: fullSerie,
           correlative: currentCorrelative,
           fechaEmision: formattedDate,
-          tipDocAfectado: affectedDocType === 'factura' ? '01' : '03',
-          numDocfectado: `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`,
+          tipDocAfectado: affectedInvoice.header.tipo_comprobante,
+          numDocfectado: affectedInvoice.header.serie_correlativo,
           codMotivo: motive,
           desMotivo: motiveDescription,
           tipoMoneda: "PEN",
           client: {
             tipoDoc: clientTipoDoc,
-            numDoc: clientTipoDoc === '0' ? '-' : affectedInvoice.header.Ruc,
+            numDoc: isClienteVarios ? '-' : Number(affectedInvoice.header.Ruc),
             rznSocial: affectedInvoice.header.cliente_nombre,
             address: { ubigeo: clientUbigeo }
           },
@@ -747,3 +746,4 @@ export default function CreditNotePage() {
       </div>
     );
 }
+

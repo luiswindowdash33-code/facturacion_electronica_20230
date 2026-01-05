@@ -36,7 +36,7 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
   try {
     const { data: invoiceData, error: invoiceError } = await supabase
       .from('FACTURACION_SUNAT')
-      .select('cliente_nombre, Ruc, total, subtotal, igv, forma_pago, serie_correlativo, fecha_emision')
+      .select('cliente_nombre, Ruc, total, subtotal, igv, forma_pago, serie_correlativo, fecha_emision, tipo_comprobante')
       .eq('serie_correlativo', serieCorrelativo)
       .in('tipo_comprobante', ['01', '03'])
       .single();
@@ -334,5 +334,23 @@ export async function registerCreditNotePayment(serieCorrelativo: string, monto:
       console.error("Error registering credit note payment:", error);
       return { error: `No se pudo registrar el reembolso: ${error.message}`};
   }
+}
+
+// Nueva función para obtener solo la info necesaria del doc afectado
+export async function getAffectedDocumentInfo(serieCorrelativo: string) {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { data, error } = await supabase
+            .from('FACTURACION_SUNAT')
+            .select('tipo_comprobante, serie_correlativo, Ruc, cliente_nombre, cliente_ubigeo')
+            .eq('serie_correlativo', serieCorrelativo)
+            .in('tipo_comprobante', ['01', '03'])
+            .single();
+
+        if (error) throw error;
+        return { data };
+    } catch (error: any) {
+        return { error: `Error al obtener documento afectado: ${error.message}` };
+    }
 }
     
