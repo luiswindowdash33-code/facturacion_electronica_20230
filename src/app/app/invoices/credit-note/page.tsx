@@ -228,7 +228,7 @@ export default function CreditNotePage() {
                     isCreditNoteItem: false,
                     creditNoteOrigin: '',
                     motive: '', // No aplica para items originales
-                    cantidad: item.availableQuantity,
+                    cantidad: (item.cantidad || 0) - (returnedQuantities[item.codigo_producto] || 0), // Cantidad a devolver inicia en la disponible
                     availableQuantity: (item.cantidad || 0) - (returnedQuantities[item.codigo_producto] || 0),
                     originalQuantity: item.cantidad,
                     igv_type: 'Gravado - Operación Onerosa' // Asumiendo, debe venir del producto
@@ -333,7 +333,7 @@ export default function CreditNotePage() {
           ublVersion: "2.1",
           tipoDoc: "07",
           serie: fullSerie,
-          correlativo: currentCorrelativo,
+          correlativo: currentCorrelative,
           fechaEmision: formattedDate,
           tipDocAfectado: affectedInvoice.header.tipo_comprobante,
           numDocfectado: affectedInvoice.header.serie_correlativo,
@@ -534,6 +534,8 @@ export default function CreditNotePage() {
         );
     };
 
+    const isEmissionButtonDisabled = isLoading || processingStatus !== 'idle' || !affectedInvoice || !motive || (motive !== '01' && !reimbursementMethod) || total <= 0;
+
     return (
       <div className="flex flex-col gap-4 p-4 md:p-8">
        <header>
@@ -691,7 +693,7 @@ export default function CreditNotePage() {
                         </CardContent>
                     </Card>
                     <div className="space-y-2">
-                        <Button type="submit" className="w-full" size="lg" disabled={!affectedInvoice || isLoading || processingStatus !== 'idle' || total === 0}>
+                        <Button type="submit" className="w-full" size="lg" disabled={isEmissionButtonDisabled}>
                              {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Enviando...</> : 'Emitir Nota de Crédito'}
                         </Button>
                     </div>
@@ -746,3 +748,4 @@ export default function CreditNotePage() {
       </div>
     );
 }
+

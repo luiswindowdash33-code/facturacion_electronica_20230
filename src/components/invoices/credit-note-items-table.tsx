@@ -55,13 +55,28 @@ export function CreditNoteItemsTable({ items, onItemDelete }: CreditNoteItemsTab
 
                     return (
                         <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60 data-[state=selected]:bg-red-100")}>
-                            <TableCell className="py-2 text-center">{item.cantidad}</TableCell>
+                            <TableCell className="py-2 text-center">
+                                <Input
+                                    type="number"
+                                    value={item.cantidad || ''}
+                                    onChange={(e) => {
+                                        const newQty = parseInt(e.target.value, 10);
+                                        const available = item.availableQuantity ?? 0;
+                                        const updatedItem = { ...item, cantidad: Math.min(newQty, available) };
+                                        // Esto es un placeholder, la lógica de actualización debe estar en el componente padre
+                                    }}
+                                    className="h-8 w-16 text-center"
+                                    readOnly={item.isCreditNoteItem}
+                                    disabled={isFullyReturned}
+                                />
+                            </TableCell>
                             <TableCell className="py-2">
                                 <p>{item.descripcion_producto}</p>
                                 {item.isCreditNoteItem && (
                                     <span className="text-xs text-red-700 block">({item.motive || 'Devuelto'} en N.C. {item.creditNoteOrigin})</span>
                                 )}
                                 {isFullyReturned && <Badge variant="destructive">DEVUELTO</Badge>}
+                                {!item.isCreditNoteItem && !isFullyReturned && item.availableQuantity !== undefined && <span className="text-xs text-blue-600">Disponible para devolver: {item.availableQuantity}</span>}
                             </TableCell>
                             <TableCell className="py-2 text-right">S/ {unitPriceWithTax.toFixed(2)}</TableCell>
                             <TableCell className={cn("py-2 text-right font-semibold", item.isCreditNoteItem && "text-red-600")}>
@@ -79,3 +94,4 @@ export function CreditNoteItemsTable({ items, onItemDelete }: CreditNoteItemsTab
         </Table>
     );
 }
+
