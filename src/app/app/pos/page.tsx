@@ -109,37 +109,26 @@ export default function POSPage() {
   const [creditNoteItems, setCreditNoteItems] = useState<CreditNoteItem[]>([]);
   
   const { total: ncTotal, subTotal: ncSubTotal, igv: ncIgv, totalInWords: ncTotalInWords } = useMemo(() => {
-    const totalFromNewItems = creditNoteItems
-      .filter(item => !item.isCreditNoteItem && (item.quantity ?? 0) > 0)
-      .reduce((acc, item) => {
-        const lineValue = (item.quantity ?? 0) * (item.valor_unitario ?? 0);
-        const lineTotalWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
-          ? lineValue * 1.18
-          : lineValue;
-        return acc + lineTotalWithTax;
-      }, 0);
+        if (creditNoteItems.length === 0) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
 
-    const totalFromExistingCN = creditNoteItems
-      .filter(item => item.isCreditNoteItem)
-      .reduce((acc, item) => acc + item.total_linea, 0); // total_linea ya viene negativo
-    
-    const finalTotal = totalFromNewItems + totalFromExistingCN;
+        const currentItemsTotal = creditNoteItems
+            .filter(item => !item.isCreditNoteItem && item.cantidad > 0 && (item.availableQuantity ?? 0) > 0)
+            .reduce((acc, item) => {
+                 const valorLinea = item.cantidad * item.valor_unitario;
+                 return acc + valorLinea;
+            }, 0);
+        
+        const gravadas = currentItemsTotal;
+        const currentIgv = gravadas * 0.18;
+        const currentTotal = gravadas + currentIgv;
 
-    if (Math.abs(finalTotal) < 0.001) {
-      return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
-    }
-    
-    // Asumimos que todos tienen la misma tasa de IGV para el cálculo inverso
-    const gravadas = finalTotal / 1.18;
-    const igv = finalTotal - gravadas;
-    
-    return {
-      total: finalTotal,
-      subTotal: gravadas,
-      igv: igv,
-      totalInWords: numberToWords(finalTotal)
-    };
-  }, [creditNoteItems]);
+        return {
+            total: currentTotal,
+            subTotal: gravadas,
+            igv: currentIgv,
+            totalInWords: numberToWords(currentTotal)
+        };
+    }, [creditNoteItems]);
 
 
   // --- END: Credit Note Specific State ---
@@ -758,7 +747,7 @@ export default function POSPage() {
           tipoMoneda: "PEN",
           client: {
             tipoDoc: clientTipoDoc,
-            numDoc: isClienteVarios ? '-' : Number(ncAffectedInvoice.header.Ruc),
+            numDoc: isClienteVarios ? '-' : String(ncAffectedInvoice.header.Ruc),
             rznSocial: ncAffectedInvoice.header.cliente_nombre,
             address: { ubigeo: clientUbigeo }
           },
@@ -903,9 +892,7 @@ export default function POSPage() {
     };
 
     const handleCreditNoteItemDelete = (id: string) => {
-       setCreditNoteItems(prevItems => prevItems.map(item => 
-          item.id === id ? { ...item, quantity: 0 } : item
-       ));
+       setCreditNoteItems(prevItems => prevItems.filter(item => item.id !== id));
     };
 
     // --- END: Credit Note Specific Functions ---
