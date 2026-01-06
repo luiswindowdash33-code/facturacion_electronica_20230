@@ -747,7 +747,7 @@ export default function POSPage() {
           tipoMoneda: "PEN",
           client: {
             tipoDoc: clientTipoDoc,
-            numDoc: isClienteVarios ? '-' : String(ncAffectedInvoice.header.Ruc),
+            numDoc: isClienteVarios ? '-' : Number(ncAffectedInvoice.header.Ruc),
             rznSocial: ncAffectedInvoice.header.cliente_nombre,
             address: { ubigeo: clientUbigeo }
           },
@@ -892,7 +892,7 @@ export default function POSPage() {
     };
 
     const handleCreditNoteItemDelete = (id: string) => {
-       setCreditNoteItems(prevItems => prevItems.filter(item => item.id !== id));
+        setCreditNoteItems(prevItems => prevItems.filter(item => item.id !== id));
     };
 
     // --- END: Credit Note Specific Functions ---
@@ -1344,5 +1344,3 @@ export default function POSPage() {
     </>
   );
 }
-
-    
