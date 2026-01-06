@@ -749,7 +749,7 @@ export default function POSPage() {
           ublVersion: "2.1",
           tipoDoc: "07",
           serie: fullSerie,
-          correlative: currentCorrelative,
+          correlativo: currentCorrelative,
           fechaEmision: formattedDate,
           tipDocAfectado: ncAffectedDocType === 'factura' ? '01' : '03',
           numDocfectado: `${ncSearchValues.serie.toUpperCase()}-${ncSearchValues.correlativo}`,
@@ -1349,3 +1349,5 @@ export default function POSPage() {
     </>
   );
 }
+
+    
