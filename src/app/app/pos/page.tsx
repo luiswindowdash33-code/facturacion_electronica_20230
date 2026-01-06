@@ -705,6 +705,14 @@ export default function POSPage() {
             toast({ variant: "destructive", title: "Datos incompletos", description: "Por favor, complete todos los campos requeridos, incluyendo tienda, motivo y método de reembolso." });
             return;
         }
+
+        const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && (item.quantity ?? 0) > 0);
+        
+        if (itemsToSubmit.length === 0) {
+            toast({ variant: "destructive", title: "Sin Productos", description: "Debe haber al menos un producto con cantidad mayor a cero para devolver." });
+            return;
+        }
+
         setIsLoading(true);
 
         const sunatConfigResult = await getSunatConfig();
@@ -766,7 +774,7 @@ export default function POSPage() {
           mtoOperGravadas, mtoIGV, 
           totalImpuestos: mtoIGV, 
           mtoImpVenta: total,
-          details: creditNoteItems.filter(item => !item.isCreditNoteItem && (item.quantity ?? 0) > 0).map(item => ({
+          details: itemsToSubmit.map(item => ({
             codProducto: item.codigo_producto, descripcion: item.descripcion_producto, cantidad: item.quantity,
             unidad: "NIU", mtoValorUnitario: item.valor_unitario, mtoValorVenta: item.valor_unitario * (item.quantity ?? 0),
             mtoBaseIgv: item.valor_unitario * (item.quantity ?? 0), porcentajeIgv: 18, igv: item.valor_unitario * (item.quantity ?? 0) * 0.18,
@@ -844,7 +852,7 @@ export default function POSPage() {
                         isCreditNoteItem: false,
                         creditNoteOrigin: '',
                         motive: '',
-                        quantity: item.cantidad,
+                        quantity: 0, // Inicia en 0 para que el usuario ingrese la cantidad a devolver
                         availableQuantity: (item.cantidad || 0) - (returnedQuantities[item.codigo_producto] || 0),
                         originalQuantity: item.cantidad,
                         igv_type: 'Gravado - Operación Onerosa',
@@ -852,7 +860,7 @@ export default function POSPage() {
                 });
                 
                 const combinedItems = [
-                    ...originalItemsWithAvailableQty,
+                    ...originalItemsWithAvailableQty.filter(item => (item.availableQuantity ?? 0) > 0), // Solo mostrar los que se pueden devolver
                     ...existingCNItems.map((cnItem: any) => ({
                         ...cnItem,
                         id: `cn-${cnItem.serie_correlativo_factura}-${cnItem.codigo_producto}-${Math.random()}`,
@@ -892,7 +900,12 @@ export default function POSPage() {
     };
 
     const handleCreditNoteItemDelete = (id: string) => {
-        setCreditNoteItems(prevItems => prevItems.filter(item => item.id !== id));
+        setCreditNoteItems(prevItems => prevItems.map(item => {
+            if (item.id === id) {
+                return { ...item, quantity: 0 };
+            }
+            return item;
+        }));
     };
 
     // --- END: Credit Note Specific Functions ---
