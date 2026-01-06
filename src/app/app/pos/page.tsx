@@ -4,7 +4,7 @@
 import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Input } from "@/components/ui/input";
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { cn, numberToWords } from '@/lib/utils';
@@ -762,9 +762,17 @@ export default function POSPage() {
             rznSocial: ncAffectedInvoice.header.cliente_nombre,
             address: { ubigeo: clientUbigeo }
           },
-          company: {
-            ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name, sucursal_id: branchId,
-            address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigeo: companyData.razon_social },
+          company: { 
+              ruc: sunatConfig.ruc, 
+              razonSocial: sunatConfig.razon_social, 
+              nombreComercial: companyData.name,
+              address: { 
+                  direccion: companyData.direccion, 
+                  provincia: companyData.province, 
+                  departamento: companyData.department, 
+                  distrito: companyData.district, 
+                  ubigeo: companyData.razon_social 
+              },
           },
           mtoOperGravadas, mtoIGV, 
           totalImpuestos: mtoIGV, 
