@@ -2,7 +2,7 @@
 
 'use client';
 
-import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X, Archive, Trash2 } from 'lucide-react';
+import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X, Archive, Trash2, Code, MessageSquareWarning, ShieldCheck, FileWarning, CalendarIcon } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from "@/components/ui/input";
@@ -31,8 +31,7 @@ import { es } from "date-fns/locale";
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
 import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Code, MessageSquareWarning, ShieldCheck, FileWarning, CalendarIcon } from "lucide-react";
-import { CreditNoteItemsTable, type CreditNoteItem } from "@/components/invoices/credit-note-items-table";
+import type { CreditNoteItem } from "@/components/invoices/credit-note-items-table";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -504,7 +503,7 @@ export default function POSPage() {
     }
   };
   
-  useEffect(() => {
+ useEffect(() => {
     if (!lastSubmittedInvoice || processingStatus !== 'processing') return;
 
     const pollInterval = 3000;
@@ -521,14 +520,20 @@ export default function POSPage() {
         attempts++;
 
         const successResult = await checkForSuccess(lastSubmittedInvoice.serie_correlativo);
+        
         if (successResult.data?.sunat_success === true) {
             clearInterval(intervalId);
             const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
-            const docCode = lastSubmittedInvoice.serie_correlativo.startsWith('F') ? '01' : (lastSubmittedInvoice.serie_correlativo.startsWith('B') ? '03' : '07');
             
-            let seriePrefixToUpdate = seriePrefix;
+            const docCode = lastSubmittedInvoice.serie_correlativo.startsWith('FF') || lastSubmittedInvoice.serie_correlativo.startsWith('BB')
+              ? '07'
+              : (lastSubmittedInvoice.serie_correlativo.startsWith('F') ? '01' : '03');
+
+            let seriePrefixToUpdate;
             if (docCode === '07') {
                  seriePrefixToUpdate = ncSeriePrefix;
+            } else {
+                 seriePrefixToUpdate = seriePrefix;
             }
 
             await updateCorrelative(docCode, seriePrefixToUpdate, branchId);
