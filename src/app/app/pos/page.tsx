@@ -118,7 +118,7 @@ export default function POSPage() {
   const [ncSerie, setNcSerie] = useState('');
   const [ncCorrelative, setNcCorrelative] = useState<number | null>(null);
   const [ncSeriePrefix, setNcSeriePrefix] = useState('');
-  const [isLoadingNcCorrelative, setIsLoadingNcCorrelative] = useState(false);
+  const [isLoadingNcCorrelative, setIsLoadingNcCorrelative] = useState(true);
   // --- END: Credit Note Specific State ---
   
   const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = useMemo(() => {
@@ -309,14 +309,20 @@ export default function POSPage() {
   }, [toast]);
   
   useEffect(() => {
-    if (selectedBranchId && allBranches.length > 0) {
-        if (docType === 'nota-credito') {
+    if (docType === 'nota-credito') {
+        if (selectedBranchId && allBranches.length > 0) {
             fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
-        } else {
-            fetchCorrelative(selectedBranchId, docType as 'factura' | 'boleta');
         }
     }
-  }, [selectedBranchId, docType, ncAffectedDocType, allBranches, fetchCorrelative, fetchNCCorrelative]);
+  }, [docType, selectedBranchId, ncAffectedDocType, allBranches, fetchNCCorrelative]);
+
+  useEffect(() => {
+    if (docType === 'factura' || docType === 'boleta') {
+        if (selectedBranchId && allBranches.length > 0) {
+            fetchCorrelative(selectedBranchId, docType);
+        }
+    }
+  }, [docType, selectedBranchId, allBranches, fetchCorrelative]);
   
   const handleFullReset = useCallback(() => {
     setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
@@ -1022,7 +1028,7 @@ export default function POSPage() {
           </div>
           
           {docType === 'nota-credito' ? (
-              <div className="flex-1 flex flex-col min-h-0 space-y-4 h-full">
+               <div className="flex-1 flex flex-col min-h-0 space-y-4 h-full">
                   <Card>
                       <CardHeader className="p-4 pb-2">
                           <Label>Documento a Modificar</Label>
@@ -1065,18 +1071,20 @@ export default function POSPage() {
                       </CardContent>
                   </Card>
                    <div className="flex-1 border rounded-md min-h-0 flex flex-col">
-                     <Label className="p-2 font-semibold text-sm flex-shrink-0">Productos a devolver</Label>
+                     <div className="p-2 font-semibold text-sm flex-shrink-0 bg-muted border-b">
+                       Productos a devolver
+                     </div>
+                     <div className="overflow-y-auto flex-1">
                      {ncAffectedInvoice ? (
-                         <div className="overflow-y-auto flex-1">
-                            <CreditNoteItemsTable items={creditNoteItems} onItemDelete={handleDeleteCreditNoteItem} onItemChange={handleCreditNoteItemChange} />
-                         </div>
+                         <CreditNoteItemsTable items={creditNoteItems} onItemDelete={handleDeleteCreditNoteItem} onItemChange={handleCreditNoteItemChange} />
                       ) : (
-                           <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-muted-foreground">
+                           <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-muted-foreground h-full">
                               <Archive className="h-12 w-12 mb-4"/>
                               <p className="font-semibold">Busque un comprobante</p>
                               <p className="text-sm">Ingrese la serie y correlativo del documento que desea modificar.</p>
                           </div>
                       )}
+                      </div>
                   </div>
 
                   <div className="space-y-2 flex-shrink-0">
