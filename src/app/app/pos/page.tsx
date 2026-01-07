@@ -524,7 +524,7 @@ export default function POSPage() {
             clearInterval(intervalId);
             const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
             const docCode = lastSubmittedInvoice.serie_correlativo.startsWith('F') ? '01' : (lastSubmittedInvoice.serie_correlativo.startsWith('B') ? '03' : '07');
-            const seriePrefixToUpdate = lastSubmittedInvoice.serie_correlativo.substring(0, lastSubmittedInvoice.serie_correlativo.indexOf('-')).replace(/\d/g, '');
+            const seriePrefixToUpdate = lastSubmittedInvoice.serie_correlativo.substring(0, lastSubmittedInvoice.serie_correlativo.indexOf('-')).replace(/[0-9]/g, '');
 
             await updateCorrelative(docCode, seriePrefixToUpdate, branchId);
             
@@ -1044,7 +1044,7 @@ export default function POSPage() {
                                     <Label className="text-xs">Serie</Label>
                                     <Input className="h-9" placeholder="F001" value={ncSearchValues.serie} onChange={(e) => setNcSearchValues(p => ({...p, serie: e.target.value}))}/>
                                 </div>
-                                <div className='space-y-1 flex-grow'>
+                                <div className='space-y-1 w-20'>
                                     <Label className="text-xs">Correlativo</Label>
                                     <Input className="h-9" placeholder="123" value={ncSearchValues.correlativo} onChange={(e) => setNcSearchValues(p => ({...p, correlativo: e.target.value}))}/>
                                 </div>
