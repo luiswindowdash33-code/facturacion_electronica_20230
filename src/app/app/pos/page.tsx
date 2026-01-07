@@ -309,17 +309,19 @@ export default function POSPage() {
   }, [toast]);
   
   useEffect(() => {
-    // Logic for Boleta/Factura correlatives
-    if ((docType === 'factura' || docType === 'boleta') && selectedBranchId && allBranches.length > 0) {
+    if (docType === 'factura' || docType === 'boleta') {
+      if (selectedBranchId && allBranches.length > 0) {
         fetchCorrelative(selectedBranchId, docType);
+      }
     }
   }, [docType, selectedBranchId, allBranches.length, fetchCorrelative]);
 
   useEffect(() => {
-      // Logic for Nota de Crédito correlatives
-      if (docType === 'nota-credito' && selectedBranchId && allBranches.length > 0) {
-          fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
+    if (docType === 'nota-credito') {
+      if (selectedBranchId && allBranches.length > 0) {
+        fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
       }
+    }
   }, [docType, selectedBranchId, ncAffectedDocType, allBranches.length, fetchNCCorrelative]);
   
   const handleFullReset = useCallback(() => {
