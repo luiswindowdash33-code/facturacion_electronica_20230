@@ -230,7 +230,7 @@ export default function POSPage() {
         }
         
         setSeriePrefix(finalSeriePrefix);
-        setSerie(String(currentSerieNum).padStart(3, '0'));
+        setSerie(String(currentSerieNum));
         setCorrelative(nextCorr);
     } catch (error: any) {
         toast({ variant: 'destructive', title: 'Error de Conexión', description: `No se pudo obtener el correlativo para la serie ${finalSeriePrefix}: ${error.message}` });
@@ -266,7 +266,7 @@ export default function POSPage() {
           }
           
           setNcSeriePrefix(finalSeriePrefix);
-          setNcSerie(String(currentSerieNum).padStart(3, '0'));
+          setNcSerie(String(currentSerieNum));
           setNcCorrelative(nextCorr);
       } catch (error: any) {
           toast({ variant: 'destructive', title: 'Error de Conexión', description: `No se pudo obtener el correlativo para la serie ${finalSeriePrefix}: ${error.message}` });
@@ -316,7 +316,7 @@ export default function POSPage() {
             fetchCorrelative(selectedBranchId, docType as 'factura' | 'boleta');
         }
     }
-  }, [selectedBranchId, docType, ncAffectedDocType, allBranches.length, fetchCorrelative, fetchNCCorrelative]);
+  }, [selectedBranchId, docType, ncAffectedDocType, allBranches, fetchCorrelative, fetchNCCorrelative]);
   
   const handleFullReset = useCallback(() => {
     setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
@@ -343,7 +343,7 @@ export default function POSPage() {
             fetchCorrelative(selectedBranchId, docType as 'factura' | 'boleta');
         }
     }
-  }, [userData, selectedBranchId, docType, ncAffectedDocType, allBranches.length, fetchCorrelative, fetchNCCorrelative]);
+  }, [userData, selectedBranchId, docType, ncAffectedDocType, allBranches, fetchCorrelative, fetchNCCorrelative]);
 
   useEffect(() => {
     handleFullReset();
@@ -1323,7 +1323,3 @@ export default function POSPage() {
     </>
   );
 }
-
-    
-
-    
