@@ -2,7 +2,7 @@
 
 'use client';
 
-import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X, Archive } from 'lucide-react';
+import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X, Archive, Trash2 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from "@/components/ui/input";
@@ -309,19 +309,21 @@ export default function POSPage() {
     loadInitialData();
   }, [toast]);
   
-  useEffect(() => {
-    if (docType === 'factura' || docType === 'boleta') {
-      if (selectedBranchId && allBranches.length > 0) {
-        fetchCorrelative(selectedBranchId, docType);
+    useEffect(() => {
+      if (docType === 'boleta' || docType === 'factura') {
+        if (selectedBranchId && allBranches.length > 0) {
+          fetchCorrelative(selectedBranchId, docType);
+        }
       }
-    }
-  }, [docType, selectedBranchId, allBranches.length, fetchCorrelative]);
+    }, [docType, selectedBranchId, allBranches.length, fetchCorrelative]);
   
-  useEffect(() => {
-    if (docType === 'nota-credito' && selectedBranchId && allBranches.length > 0) {
-      fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
-    }
-  }, [docType, selectedBranchId, ncAffectedDocType, allBranches.length, fetchNCCorrelative]);
+    useEffect(() => {
+        if (docType === 'nota-credito') {
+            if (selectedBranchId && ncAffectedDocType) {
+                fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
+            }
+        }
+    }, [docType, selectedBranchId, ncAffectedDocType, fetchNCCorrelative]);
   
   const handleFullReset = useCallback(() => {
     setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
@@ -1068,68 +1070,68 @@ export default function POSPage() {
                         </CardContent>
                     </Card>
                    <div className="flex-1 border rounded-md min-h-0 flex flex-col">
-                     <div className="flex-shrink-0">
-                        <Table>
-                            <TableHeader className="sticky top-0 bg-muted z-10">
-                                <TableRow>
-                                    <TableHead className="p-1 text-xs w-[70px]">Cant.</TableHead>
-                                    <TableHead className="p-1 text-xs">Producto</TableHead>
-                                    <TableHead className="p-1 text-xs text-right w-[85px]">Total S/</TableHead>
-                                    <TableHead className="p-1 text-xs text-center w-[40px]">-</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                        </Table>
-                    </div>
-                     <ScrollArea className="flex-1">
-                        {ncAffectedInvoice ? (
+                        <div className="flex-shrink-0">
                             <Table>
-                                <TableBody>
-                                    {creditNoteItems.map(item => {
-                                        const isFullyReturned = !item.isCreditNoteItem && (item.availableQuantity !== undefined && item.availableQuantity <= 0);
-                                        const unitPriceWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
-                                            ? Math.abs(item.valor_unitario) * 1.18
-                                            : Math.abs(item.valor_unitario);
-                                        const totalLineWithTax = unitPriceWithTax * Math.abs(item.cantidad);
-
-                                        return (
-                                        <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60")}>
-                                            <TableCell className="p-1 w-[70px]">
-                                                <Input
-                                                    type="number"
-                                                    value={item.cantidad || ''}
-                                                    onChange={(e) => handleCreditNoteItemChange(item.id, parseInt(e.target.value, 10))}
-                                                    className="h-8 w-16 text-center"
-                                                    readOnly={item.isCreditNoteItem}
-                                                    disabled={isFullyReturned}
-                                                />
-                                            </TableCell>
-                                            <TableCell className="p-1 text-xs">
-                                                <p>{item.descripcion_producto}</p>
-                                                {item.isCreditNoteItem && <span className="text-red-700">({item.motive || 'Devuelto'} en N.C. {item.creditNoteOrigin})</span>}
-                                                {isFullyReturned && <Badge variant="destructive">DEVUELTO</Badge>}
-                                                {!item.isCreditNoteItem && !isFullyReturned && item.availableQuantity !== undefined && <span className="text-blue-600">Disp: {item.availableQuantity}</span>}
-                                            </TableCell>
-                                            <TableCell className={cn("p-1 text-right w-[85px] font-semibold", item.isCreditNoteItem && "text-red-600")}>
-                                                {item.isCreditNoteItem && '-'}S/ {totalLineWithTax.toFixed(2)}
-                                            </TableCell>
-                                            <TableCell className="p-1 text-center w-[40px]">
-                                                <Button size="icon" variant="ghost" onClick={() => handleDeleteCreditNoteItem(item)} className="h-8 w-8" disabled={isFullyReturned || item.isCreditNoteItem}>
-                                                    <Trash2 className={cn("h-4 w-4", isFullyReturned || item.isCreditNoteItem ? "text-muted-foreground" : "text-destructive")} />
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                        )
-                                    })}
-                                </TableBody>
+                                <TableHeader className="sticky top-0 bg-muted z-10">
+                                    <TableRow>
+                                        <TableHead className="p-1 text-xs w-[70px]">Cant.</TableHead>
+                                        <TableHead className="p-1 text-xs">Producto</TableHead>
+                                        <TableHead className="p-1 text-xs text-right w-[85px]">Total S/</TableHead>
+                                        <TableHead className="p-1 text-xs text-center w-[40px]">-</TableHead>
+                                    </TableRow>
+                                </TableHeader>
                             </Table>
-                        ) : (
-                             <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-muted-foreground h-full">
-                                <Archive className="h-12 w-12 mb-4"/>
-                                <p className="font-semibold">Busque un comprobante</p>
-                                <p className="text-sm">Ingrese la serie y correlativo del documento que desea modificar.</p>
-                            </div>
-                        )}
-                      </ScrollArea>
+                        </div>
+                        <ScrollArea className="flex-1">
+                            {ncAffectedInvoice ? (
+                                <Table>
+                                    <TableBody>
+                                        {creditNoteItems.map(item => {
+                                            const isFullyReturned = !item.isCreditNoteItem && (item.availableQuantity !== undefined && item.availableQuantity <= 0);
+                                            const unitPriceWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
+                                                ? Math.abs(item.valor_unitario) * 1.18
+                                                : Math.abs(item.valor_unitario);
+                                            const totalLineWithTax = unitPriceWithTax * Math.abs(item.cantidad);
+
+                                            return (
+                                            <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60")}>
+                                                <TableCell className="p-1 w-[70px]">
+                                                    <Input
+                                                        type="number"
+                                                        value={item.cantidad || ''}
+                                                        onChange={(e) => handleCreditNoteItemChange(item.id, parseInt(e.target.value, 10))}
+                                                        className="h-8 w-16 text-center"
+                                                        readOnly={item.isCreditNoteItem}
+                                                        disabled={isFullyReturned}
+                                                    />
+                                                </TableCell>
+                                                <TableCell className="p-1 text-xs">
+                                                    <p>{item.descripcion_producto}</p>
+                                                    {item.isCreditNoteItem && <span className="text-red-700">({item.motive || 'Devuelto'} en N.C. {item.creditNoteOrigin})</span>}
+                                                    {isFullyReturned && <Badge variant="destructive">DEVUELTO</Badge>}
+                                                    {!item.isCreditNoteItem && !isFullyReturned && item.availableQuantity !== undefined && <span className="text-blue-600">Disp: {item.availableQuantity}</span>}
+                                                </TableCell>
+                                                <TableCell className={cn("p-1 text-right w-[85px] font-semibold", item.isCreditNoteItem && "text-red-600")}>
+                                                    {item.isCreditNoteItem && '-'}S/ {totalLineWithTax.toFixed(2)}
+                                                </TableCell>
+                                                <TableCell className="p-1 text-center w-[40px]">
+                                                    <Button size="icon" variant="ghost" onClick={() => handleDeleteCreditNoteItem(item)} className="h-8 w-8" disabled={isFullyReturned || item.isCreditNoteItem}>
+                                                        <Trash2 className={cn("h-4 w-4", isFullyReturned || item.isCreditNoteItem ? "text-muted-foreground" : "text-destructive")} />
+                                                    </Button>
+                                                </TableCell>
+                                            </TableRow>
+                                            )
+                                        })}
+                                    </TableBody>
+                                </Table>
+                            ) : (
+                                <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-muted-foreground h-full">
+                                    <Archive className="h-12 w-12 mb-4"/>
+                                    <p className="font-semibold">Busque un comprobante</p>
+                                    <p className="text-sm">Ingrese la serie y correlativo del documento que desea modificar.</p>
+                                </div>
+                            )}
+                          </ScrollArea>
                   </div>
 
                   <div className="space-y-2 flex-shrink-0">
