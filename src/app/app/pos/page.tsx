@@ -1029,30 +1029,28 @@ export default function POSPage() {
                             <Label>Documento a Modificar</Label>
                         </CardHeader>
                         <CardContent className="p-4 pt-0">
-                            <div className="grid grid-cols-[1fr_auto] gap-4 items-end">
-                                <div className="grid grid-cols-2 gap-2">
-                                    <div className="space-y-2">
-                                        <Label>Tipo Doc.</Label>
-                                        <Select value={ncAffectedDocType} onValueChange={(v) => setNcAffectedDocType(v as 'factura' | 'boleta')}>
-                                            <SelectTrigger className='w-auto'><SelectValue /></SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="factura">Factura</SelectItem>
-                                                <SelectItem value="boleta">Boleta</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                    <div className='flex items-end gap-2'>
-                                      <div className='space-y-2'>
+                           <div className="flex flex-wrap items-end gap-2">
+                                <div className="space-y-2 flex-shrink-0">
+                                    <Label>Tipo Doc.</Label>
+                                    <Select value={ncAffectedDocType} onValueChange={(v) => setNcAffectedDocType(v as 'factura' | 'boleta')}>
+                                        <SelectTrigger className="w-[110px]"><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="factura">Factura</SelectItem>
+                                            <SelectItem value="boleta">Boleta</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className='flex items-end gap-2 flex-grow'>
+                                    <div className='space-y-2 flex-1'>
                                         <Label>Serie</Label>
-                                        <Input placeholder="F001" value={ncSearchValues.serie} onChange={(e) => setNcSearchValues(p => ({...p, serie: e.target.value}))}/>
-                                      </div>
-                                      <div className='space-y-2'>
+                                        <Input className="min-w-[70px]" placeholder="F001" value={ncSearchValues.serie} onChange={(e) => setNcSearchValues(p => ({...p, serie: e.target.value}))}/>
+                                    </div>
+                                    <div className='space-y-2 flex-1'>
                                         <Label>Correlativo</Label>
-                                        <Input placeholder="123" value={ncSearchValues.correlativo} onChange={(e) => setNcSearchValues(p => ({...p, correlativo: e.target.value}))}/>
-                                      </div>
+                                        <Input className="min-w-[80px]" placeholder="123" value={ncSearchValues.correlativo} onChange={(e) => setNcSearchValues(p => ({...p, correlativo: e.target.value}))}/>
                                     </div>
                                 </div>
-                                <Button size="icon" onClick={handleSearchNCInvoice} disabled={isSearchingNc}>
+                                <Button size="icon" onClick={handleSearchNCInvoice} disabled={isSearchingNc} className="flex-shrink-0">
                                     {isSearchingNc ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4"/>}
                                 </Button>
                             </div>
