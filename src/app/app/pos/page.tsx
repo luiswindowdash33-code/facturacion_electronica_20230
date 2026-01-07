@@ -1,7 +1,7 @@
 
 'use client';
 
-import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X } from 'lucide-react';
+import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X, Archive } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from "@/components/ui/input";
@@ -25,12 +25,15 @@ import { supabaseClient } from '@/lib/supabaseClient';
 import type { Product, ProductPackage } from '@/app/app/products/page';
 import type { Client } from '@/app/app/clients/page';
 import { useToast } from '@/hooks/use-toast';
-import { formatInTimeZone } from 'date-fns-tz';
+import { format, formatInTimeZone } from 'date-fns-tz';
+import { es } from "date-fns/locale";
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
 import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Code, MessageSquareWarning, ShieldCheck, FileWarning } from "lucide-react";
-import type { CreditNoteItem } from "@/components/invoices/credit-note-items-table";
+import { Code, MessageSquareWarning, ShieldCheck, FileWarning, CalendarIcon } from "lucide-react";
+import { CreditNoteItemsTable, type CreditNoteItem } from "@/components/invoices/credit-note-items-table";
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
 
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
@@ -69,7 +72,7 @@ export default function POSPage() {
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 12;
-  const [docType, setDocType] = useState<'boleta' | 'factura'>('boleta');
+  const [docType, setDocType] = useState<'boleta' | 'factura' | 'nota-credito'>('boleta');
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [isGenericClient, setIsGenericClient] = useState(false);
   const [payments, setPayments] = useState([{ id: Date.now(), method: 'Efectivo', amount: '' }]);
@@ -99,17 +102,23 @@ export default function POSPage() {
   
   const [logoForPrint, setLogoForPrint] = useState<string | null>(null);
 
-  // --- START: Credit Note Specific State (DEACTIVATED) ---
+  // --- START: Credit Note Specific State ---
+  const [ncDate, setNcDate] = useState<Date | undefined>(new Date());
   const [ncAffectedDocType, setNcAffectedDocType] = useState('factura');
   const [ncMotive, setNcMotive] = useState<string>('');
   const [ncReimbursementMethod, setNcReimbursementMethod] = useState<string>('');
+
   const [ncSearchValues, setNcSearchValues] = useState({ serie: '', correlativo: '' });
-  const [isSearchingNcInvoice, setIsSearchingNcInvoice] = useState(false);
+  const [isSearchingNc, setIsSearchingNc] = useState(false);
+  
   const [ncAffectedInvoice, setNcAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
   const [creditNoteItems, setCreditNoteItems] = useState<CreditNoteItem[]>([]);
+
+  const [ncSerie, setNcSerie] = useState('');
+  const [ncCorrelative, setNcCorrelative] = useState<number | null>(null);
+  const [ncSeriePrefix, setNcSeriePrefix] = useState('');
+  const [isLoadingNcCorrelative, setIsLoadingNcCorrelative] = useState(false);
   // --- END: Credit Note Specific State ---
-  
-  const isCreditNoteMode = false;
   
   const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = useMemo(() => {
     if (!cartItems || cartItems.length === 0) {
@@ -148,6 +157,27 @@ export default function POSPage() {
       totalInWords: numberToWords(currentTotal) 
     };
   }, [cartItems]);
+  
+  const { ncTotal, ncSubTotal, ncIgv, ncTotalInWords } = useMemo(() => {
+    const itemsToSum = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
+    if (itemsToSum.length === 0) return { ncTotal: 0, ncSubTotal: 0, ncIgv: 0, ncTotalInWords: 'CERO CON 00/100 SOLES' };
+
+    const currentItemsTotal = itemsToSum.reduce((acc, item) => {
+         const valorLinea = item.cantidad * item.valor_unitario;
+         return acc + valorLinea;
+    }, 0);
+    
+    const gravadas = currentItemsTotal;
+    const currentIgv = gravadas * 0.18;
+    const currentTotal = gravadas + currentIgv;
+
+    return {
+        ncTotal: currentTotal,
+        ncSubTotal: gravadas,
+        ncIgv: currentIgv,
+        ncTotalInWords: numberToWords(currentTotal)
+    };
+  }, [creditNoteItems]);
 
   const areClientDetailsComplete = useMemo(() => {
     if (isGenericClient) return true;
@@ -204,7 +234,7 @@ export default function POSPage() {
     loadInitialData();
   }, [toast]);
   
-  const fetchCorrelative = useCallback(async (branchId: string) => {
+  const fetchCorrelative = useCallback(async (branchId: string, forDocType: 'factura' | 'boleta') => {
     if (!branchId || allBranches.length === 0) return;
 
     setIsLoadingCorrelative(true);
@@ -217,11 +247,12 @@ export default function POSPage() {
       return;
     }
     
-    const baseDocPrefix = docType === 'factura' ? 'F' : 'B';
+    const baseDocPrefix = forDocType === 'factura' ? 'F' : 'B';
     const finalSeriePrefix = `${baseDocPrefix}${branch.serie_prefijo}`;
+    const docCode = forDocType === 'factura' ? '01' : '03';
 
     try {
-        const result = await getCorrelative(tipoDocCod, finalSeriePrefix, branchId);
+        const result = await getCorrelative(docCode, finalSeriePrefix, branchId);
         if (result.error) throw new Error(result.error);
         
         let currentSerieNum = 1; let nextCorr = 1;
@@ -238,13 +269,54 @@ export default function POSPage() {
     } finally {
       setIsLoadingCorrelative(false);
     }
-  }, [docType, tipoDocCod, toast, allBranches]);
+  }, [toast, allBranches]);
+
+    const fetchNCCorrelative = useCallback(async (branchId: string, forAffectedDocType: 'factura' | 'boleta') => {
+        if (!branchId || allBranches.length === 0) return;
+        
+        setIsLoadingNcCorrelative(true);
+        setNcCorrelative(null); setNcSerie(''); setNcSeriePrefix('');
+
+        const branch = allBranches.find(b => b.id.toString() === branchId);
+        if (!branch?.serie_prefijo) {
+          toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.' });
+          setIsLoadingNcCorrelative(false);
+          return;
+        }
+        
+        const baseDocPrefix = forAffectedDocType === 'factura' ? 'FF' : 'BB';
+        const finalSeriePrefix = `${baseDocPrefix}${branch.serie_prefijo}`;
+
+        try {
+            const result = await getCorrelative('07', finalSeriePrefix, branchId);
+            if (result.error) throw new Error(result.error);
+            
+            let currentSerieNum = 1; let nextCorr = 1;
+            if (result.data) {
+                currentSerieNum = result.data.serie;
+                nextCorr = result.data.correlativo_actual + 1;
+            }
+            
+            setNcSeriePrefix(finalSeriePrefix);
+            setNcSerie(String(currentSerieNum));
+            setNcCorrelative(nextCorr);
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error de Conexión', description: `No se pudo obtener el correlativo para la serie ${finalSeriePrefix}: ${error.message}` });
+        } finally {
+          setIsLoadingNcCorrelative(false);
+        }
+  }, [toast, allBranches]);
+
 
   useEffect(() => {
     if (selectedBranchId && allBranches.length > 0) {
-        fetchCorrelative(selectedBranchId);
+        if (docType === 'nota-credito') {
+            fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
+        } else {
+            fetchCorrelative(selectedBranchId, docType);
+        }
     }
-  }, [selectedBranchId, docType, fetchCorrelative, allBranches]);
+  }, [selectedBranchId, docType, ncAffectedDocType, fetchCorrelative, fetchNCCorrelative, allBranches]);
   
   const handleFullReset = useCallback(() => {
     setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
@@ -256,8 +328,22 @@ export default function POSPage() {
     setConfirmationData(null);
     setLogoForPrint(null);
     
-    if(userData && selectedBranchId) fetchCorrelative(selectedBranchId);
-  }, [userData, fetchCorrelative, selectedBranchId]);
+    // Reset NC state
+    setNcDate(new Date());
+    setNcAffectedInvoice(null);
+    setCreditNoteItems([]);
+    setNcSearchValues({ serie: '', correlativo: '' });
+    setNcMotive('');
+    setNcReimbursementMethod('');
+    
+    if(userData && selectedBranchId) {
+        if (docType === 'nota-credito') {
+            fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
+        } else {
+            fetchCorrelative(selectedBranchId, docType);
+        }
+    }
+  }, [userData, selectedBranchId, docType, ncAffectedDocType, fetchCorrelative, fetchNCCorrelative]);
 
   useEffect(() => {
     handleFullReset();
@@ -436,7 +522,14 @@ export default function POSPage() {
         if (successResult.data?.sunat_success === true) {
             clearInterval(intervalId);
             const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
-            await updateCorrelative(tipoDocCod, seriePrefix, branchId);
+            const docCode = lastSubmittedInvoice.serie_correlativo.startsWith('F') ? '01' : (lastSubmittedInvoice.serie_correlativo.startsWith('B') ? '03' : '07');
+            const seriePrefixToUpdate = lastSubmittedInvoice.serie_correlativo.substring(0, lastSubmittedInvoice.serie_correlativo.indexOf('-')).replace(/\d/g, '');
+
+            await updateCorrelative(docCode, seriePrefixToUpdate, branchId);
+            
+            if (docCode === '07' && ncMotive !== '01') {
+                await registerCreditNotePayment(lastSubmittedInvoice.serie_correlativo, -ncTotal, ncReimbursementMethod);
+            }
             
             setProcessingStatus('success');
             setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
@@ -457,15 +550,9 @@ export default function POSPage() {
                 
                 let parsedError = errorResult.data.error_details;
                 try {
-                    if (typeof parsedError === 'string') {
-                        parsedError = JSON.parse(parsedError);
-                    }
-                    if (Array.isArray(parsedError)) {
-                        parsedError = parsedError[0];
-                    }
-                } catch(e) {
-                   // If it cannot be parsed, leave it as is
-                }
+                    if (typeof parsedError === 'string') parsedError = JSON.parse(parsedError);
+                    if (Array.isArray(parsedError)) parsedError = parsedError[0];
+                } catch(e) {}
 
                 setConfirmationData(prev => ({...prev!, errorDetails: parsedError }));
             }
@@ -475,11 +562,16 @@ export default function POSPage() {
     intervalId = setInterval(poll, pollInterval);
 
     return () => clearInterval(intervalId);
-  }, [lastSubmittedInvoice, processingStatus, userData, selectedBranchId, tipoDocCod, seriePrefix]);
+  }, [lastSubmittedInvoice, processingStatus, userData, selectedBranchId, ncMotive, ncReimbursementMethod, ncTotal]);
   
    const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     
+    if (docType === 'nota-credito') {
+        await handleCreditNoteSubmit();
+        return;
+    }
+
     const branchId = selectedBranchId;
     if (!correlative || !serie || !seriePrefix || !branchId || !areClientDetailsComplete) {
         toast({ variant: "destructive", title: "Datos incompletos", description: "Revise los datos del comprobante, tienda, cliente y montos. Si es factura, el cliente debe tener dirección y ubigeo." });
@@ -610,6 +702,207 @@ export default function POSPage() {
 
   const isSaleProcessable = cartItems.length > 0 && !!paymentStatus?.isComplete && areClientDetailsComplete && !!selectedBranchId;
 
+  // Credit Note Logic
+    const handleSearchNCInvoice = async () => {
+        if (!ncSearchValues.serie || !ncSearchValues.correlativo) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Por favor ingrese la serie y el correlativo.' });
+            return;
+        }
+        if (processingStatus !== 'idle') handleFullReset();
+
+        setIsSearchingNc(true);
+        setNcAffectedInvoice(null);
+        setCreditNoteItems([]);
+
+        const serieCorrelativo = `${ncSearchValues.serie.toUpperCase()}-${ncSearchValues.correlativo}`;
+
+        try {
+            const invoiceResult = await getInvoiceDetails(serieCorrelativo);
+            
+            if (invoiceResult.error) {
+                toast({ variant: 'destructive', title: 'Error', description: invoiceResult.error });
+                setIsSearchingNc(false);
+                return;
+            }
+            
+            if(invoiceResult.data){
+                 const { header, items, creditNoteItems: existingCNItems } = invoiceResult.data;
+                 
+                const returnedQuantities: { [key: string]: number } = {};
+                existingCNItems.forEach(cnItem => {
+                    const code = cnItem.codigo_producto;
+                    const quantity = Math.abs(cnItem.cantidad);
+                    returnedQuantities[code] = (returnedQuantities[code] || 0) + quantity;
+                });
+                
+                const originalItemsWithAvailableQty = items.map(item => {
+                    const originalQty = item.cantidad || 0;
+                    const returnedQty = returnedQuantities[item.codigo_producto] || 0;
+                    return {
+                        ...item,
+                        id: `orig-${item.codigo_producto}`,
+                        isCreditNoteItem: false,
+                        creditNoteOrigin: '',
+                        motive: '',
+                        cantidad: originalQty,
+                        availableQuantity: originalQty - returnedQty,
+                        originalQuantity: originalQty,
+                        igv_type: 'Gravado - Operación Onerosa'
+                    }
+                });
+                 
+                const combinedItems = [
+                    ...originalItemsWithAvailableQty,
+                    ...existingCNItems.map(cnItem => ({
+                        ...cnItem,
+                        id: `cn-${cnItem.serie_correlativo_factura}-${cnItem.codigo_producto}`,
+                        isCreditNoteItem: true,
+                        creditNoteOrigin: cnItem.serie_correlativo_factura,
+                        cantidad: -Math.abs(cnItem.cantidad),
+                        valor_unitario: Math.abs(cnItem.valor_unitario),
+                        total_linea: -Math.abs(cnItem.total_linea),
+                        motive: cnItem.motive || 'Motivo no especificado',
+                        igv_type: 'Gravado - Operación Onerosa'
+                    }))
+                ];
+                 
+                 setNcAffectedInvoice({ header, items: combinedItems });
+                 setCreditNoteItems(combinedItems);
+                 toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos de la factura y sus devoluciones.' });
+            }
+
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error Inesperado', description: error.message });
+        } finally {
+            setIsSearchingNc(false);
+        }
+    };
+
+    const handleDeleteCreditNoteItem = (itemToDelete: CreditNoteItem) => {
+        setCreditNoteItems(prev => prev.filter(item => item.id !== itemToDelete.id));
+    };
+
+    const handleCreditNoteItemChange = (itemId: string, newQuantity: number) => {
+        setCreditNoteItems(prev =>
+            prev.map(item => {
+                if (item.id === itemId && !item.isCreditNoteItem) {
+                    const available = item.availableQuantity ?? 0;
+                    const finalQuantity = Math.max(0, Math.min(newQuantity, available));
+                    return { ...item, cantidad: finalQuantity };
+                }
+                return item;
+            })
+        );
+    };
+
+    const handleCreditNoteSubmit = async () => {
+        const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+        const isReimbursementValid = ncMotive === '01' || (ncMotive !== '01' && !!ncReimbursementMethod);
+
+        if (!ncAffectedInvoice || !ncMotive || !isReimbursementValid || !userData || !branchId || !ncCorrelative) {
+            toast({ variant: "destructive", title: "Datos incompletos", description: "Por favor, complete todos los campos requeridos para la Nota de Crédito." });
+            return;
+        }
+
+        const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
+        if (itemsToSubmit.length === 0) {
+            toast({ variant: "destructive", title: "Sin productos", description: "Debe haber al menos un producto con cantidad a devolver para generar la nota de crédito." });
+            return;
+        }
+        
+        setIsLoading(true);
+
+        const sunatConfigResult = await getSunatConfig();
+        if (sunatConfigResult.error || !sunatConfigResult.data) {
+            toast({ variant: "destructive", title: "Error de Configuración", description: `No se encontró la configuración de SUNAT: ${sunatConfigResult.error}` });
+            setIsLoading(false);
+            return;
+        }
+        const sunatConfig = sunatConfigResult.data;
+
+        const companyData = allBranches.find(b => b.id.toString() === branchId);
+        if (!companyData) {
+            toast({ variant: "destructive", title: "Error de Configuración", description: "No se pudieron cargar los datos de la empresa seleccionada." });
+            setIsLoading(false);
+            return;
+        }
+
+        const fullSerie = `${ncSeriePrefix}${ncSerie}`;
+        const currentCorrelative = String(ncCorrelative).padStart(8, '0');
+        const documentNumber = `${fullSerie}-${currentCorrelative}`;
+        const formattedDate = new Date().toISOString();
+        const motiveDescription = creditNoteMotives[ncMotive] || 'Otros';
+
+        const isClienteVarios = ncAffectedInvoice.header.Ruc === '-';
+        const clientUbigeo = isClienteVarios ? companyData.ubigeo : ncAffectedInvoice.header.cliente_ubigeo;
+        const clientTipoDoc = isClienteVarios ? '0' : (ncAffectedInvoice.header.Ruc.length === 11 ? '6' : '1');
+        
+        const finalReimbursementMethod = ncMotive === '01' ? 'Anulacion' : ncReimbursementMethod;
+
+        const creditNoteData = {
+          ublVersion: "2.1", tipoDoc: "07", serie: fullSerie, correlativo: currentCorrelative, fechaEmision: formattedDate,
+          tipDocAfectado: ncAffectedInvoice.header.tipo_comprobante, numDocfectado: ncAffectedInvoice.header.serie_correlativo,
+          codMotivo: ncMotive, desMotivo: motiveDescription, tipoMoneda: "PEN",
+          client: { tipoDoc: clientTipoDoc, numDoc: isClienteVarios ? '-' : Number(ncAffectedInvoice.header.Ruc), rznSocial: ncAffectedInvoice.header.cliente_nombre, address: { ubigeo: clientUbigeo } },
+          company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name, address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigeo: companyData.razon_social } },
+          tienda_id: Number(branchId),
+          mtoOperGravadas: ncSubTotal, mtoIGV: ncIgv, totalImpuestos: ncIgv, mtoImpVenta: ncTotal,
+          details: itemsToSubmit.map(item => ({
+            codProducto: item.codigo_producto, descripcion: item.descripcion_producto, cantidad: item.cantidad,
+            unidad: "NIU", mtoValorUnitario: item.valor_unitario, mtoValorVenta: item.valor_unitario * item.cantidad,
+            mtoBaseIgv: item.valor_unitario * item.cantidad, porcentajeIgv: 18, igv: item.valor_unitario * item.cantidad * 0.18,
+            tipAfeIgv: 10, totalImpuestos: item.valor_unitario * item.cantidad * 0.18, mtoPrecioUnitario: item.valor_unitario * 1.18,
+          })),
+          legends: [ { code: "1000", value: ncTotalInWords } ],
+          payments: [{ monto: -ncTotal, metodo_pago: finalReimbursementMethod }],
+          config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }
+        };
+
+        try {
+            const latestIdResult = await getLatestErrorLogId();
+            const lastErrorId = latestIdResult.data ?? 0;
+
+            const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
+            if (!API_URL) throw new Error("La URL del webhook de n8n no está configurada.");
+
+            const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(creditNoteData) });
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`Error en la API: ${response.status} - ${errorText}`);
+            }
+            
+            const responseData = await response.json();
+            
+            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null, lastErrorId });
+            setProcessingStatus('processing');
+            setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' });
+            setIsConfirmationModalOpen(true);
+        } catch (error: any) {
+           toast({ variant: "destructive", title: "Error de Conexión", description: `No se pudo conectar con el servicio de facturación: ${error.message}` });
+        } finally {
+            setIsLoading(false);
+        }
+    };
+    
+    useEffect(() => {
+        if (ncMotive === '01') { 
+            setNcReimbursementMethod('Anulacion');
+            if (ncAffectedInvoice) {
+                setCreditNoteItems(prev => prev.map(item => item.isCreditNoteItem ? item : {...item, cantidad: item.originalQuantity || 0}))
+            }
+        } else if (ncMotive) { 
+            if (ncReimbursementMethod === 'Anulacion') {
+                setNcReimbursementMethod(''); 
+            }
+        } else {
+            setNcReimbursementMethod('');
+        }
+    }, [ncMotive, ncReimbursementMethod, ncAffectedInvoice]);
+    
+    const isEmissionButtonDisabled = isLoading || processingStatus !== 'idle' || (docType === 'nota-credito' 
+        ? (!ncAffectedInvoice || !ncMotive || (ncMotive !== '01' && !ncReimbursementMethod) || ncTotal <= 0) 
+        : (items.length === 0 || !paymentStatus?.isComplete || !areClientDetailsComplete)
+    );
 
     const handleCloseConfirmationModal = () => {
         setIsConfirmationModalOpen(false);
@@ -717,16 +1010,73 @@ export default function POSPage() {
                   <Button variant={docType === 'factura' ? 'default' : 'ghost'} onClick={() => setDocType('factura')} className="h-7 px-2 text-xs">
                       <FileText className="mr-1 h-3 w-3"/> Factura
                   </Button>
+                  <Button variant={docType === 'nota-credito' ? 'default' : 'ghost'} onClick={() => setDocType('nota-credito')} className="h-7 px-2 text-xs">
+                      <FileMinus className="mr-1 h-3 w-3"/> N. Crédito
+                  </Button>
               </div>
               <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-sm h-8 bg-muted/80 flex-1 min-w-[150px]" />
           </div>
           
-          {isCreditNoteMode ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-center p-4 border-2 border-dashed rounded-lg bg-muted/30 text-muted-foreground">
-                  <FileMinus className="h-12 w-12 mb-4"/>
-                  <p className="font-semibold">Funcionalidad de Notas de Crédito</p>
-                  <p className="text-sm">Esta sección ha sido desactivada temporalmente.</p>
-              </div>
+          {docType === 'nota-credito' ? (
+                <div className="flex-1 flex flex-col min-h-0 space-y-4">
+                    <Card>
+                        <CardHeader className="p-4">
+                            <Label>Documento a Modificar</Label>
+                        </CardHeader>
+                        <CardContent className="p-4 pt-0">
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 items-end">
+                                <Select value={ncAffectedDocType} onValueChange={(v) => setNcAffectedDocType(v as 'factura' | 'boleta')}>
+                                    <SelectTrigger><SelectValue /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="factura">Factura</SelectItem>
+                                        <SelectItem value="boleta">Boleta</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <div className="flex gap-2">
+                                    <Input placeholder="F001" value={ncSearchValues.serie} onChange={(e) => setNcSearchValues(p => ({...p, serie: e.target.value}))}/>
+                                    <Input placeholder="123" value={ncSearchValues.correlativo} onChange={(e) => setNcSearchValues(p => ({...p, correlativo: e.target.value}))}/>
+                                    <Button size="icon" onClick={handleSearchNCInvoice} disabled={isSearchingNc}>
+                                        {isSearchingNc ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4"/>}
+                                    </Button>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+                    {ncAffectedInvoice ? (
+                        <div className="flex-1 flex flex-col min-h-0 space-y-4">
+                            <div className='flex-shrink-0'>
+                                <Label>Productos a devolver</Label>
+                                <div className='border rounded-md mt-1'>
+                                    <CreditNoteItemsTable items={creditNoteItems} onItemDelete={handleDeleteCreditNoteItem} onItemChange={handleCreditNoteItemChange} />
+                                </div>
+                            </div>
+                            <div className="space-y-2 flex-shrink-0">
+                                <Label>Motivo de Emisión</Label>
+                                <Select value={ncMotive} onValueChange={setNcMotive} required>
+                                    <SelectTrigger><SelectValue placeholder="Seleccione un motivo"/></SelectTrigger>
+                                    <SelectContent>
+                                      {Object.entries(creditNoteMotives).map(([code, desc]) => <SelectItem key={code} value={code}>{desc}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-2 flex-shrink-0">
+                                <Label>Gestión de Reembolso</Label>
+                                <Select value={ncReimbursementMethod} onValueChange={setNcReimbursementMethod} required disabled={ncMotive === '01'}>
+                                    <SelectTrigger><SelectValue placeholder={ncMotive === '01' ? 'Anulación (Automático)' : "Seleccionar reembolso..."} /></SelectTrigger>
+                                    <SelectContent>
+                                      {Object.entries(reimbursementMethods).map(([key, label]) => <SelectItem key={key} value={key}>{label}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+                    ) : (
+                         <div className="flex-1 flex flex-col items-center justify-center text-center p-4 border-2 border-dashed rounded-lg bg-muted/30 text-muted-foreground">
+                            <Archive className="h-12 w-12 mb-4"/>
+                            <p className="font-semibold">Busque un comprobante</p>
+                            <p className="text-sm">Ingrese la serie y correlativo del documento que desea modificar.</p>
+                        </div>
+                    )}
+                </div>
           ) : (
             <>
              <div className="flex-shrink-0 space-y-1">
@@ -824,17 +1174,27 @@ export default function POSPage() {
         )}
 
           <div className="border-t pt-1 space-y-1 flex-shrink-0">
-            <div className="flex justify-between text-xs text-muted-foreground"><span>Subtotal</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
-            <div className="flex justify-between text-xs text-muted-foreground"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
-            <div className="flex justify-between font-bold text-2xl text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
-            {cartItems.length > 0 && paymentStatus && !isCreditNoteMode && <div className={cn("flex justify-between font-bold p-1 rounded-md text-lg", paymentStatus.color)}><span className="capitalize">{paymentStatus.label.toLowerCase()}</span><span className="font-mono">{paymentStatus.text}</span></div>}
-             <Button className="w-full h-12 text-base" size="lg" disabled={isCreditNoteMode || !isSaleProcessable} onClick={handleSubmit}>
-               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : `Procesar Venta`}
+            {docType === 'nota-credito' ? (
+                <>
+                    <div className="flex justify-between text-xs text-muted-foreground"><span>Subtotal</span><span>S/ {ncSubTotal.toFixed(2)}</span></div>
+                    <div className="flex justify-between text-xs text-muted-foreground"><span>IGV (18%)</span><span>S/ {ncIgv.toFixed(2)}</span></div>
+                    <div className="flex justify-between font-bold text-2xl text-primary"><span>TOTAL</span><span>S/ {ncTotal.toFixed(2)}</span></div>
+                </>
+            ) : (
+                <>
+                    <div className="flex justify-between text-xs text-muted-foreground"><span>Subtotal</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
+                    <div className="flex justify-between text-xs text-muted-foreground"><span>IGV (18%)</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
+                    <div className="flex justify-between font-bold text-2xl text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>
+                    {cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-1 rounded-md text-lg", paymentStatus.color)}><span className="capitalize">{paymentStatus.label.toLowerCase()}</span><span className="font-mono">{paymentStatus.text}</span></div>}
+                </>
+            )}
+             <Button className="w-full h-12 text-base" size="lg" disabled={isEmissionButtonDisabled} onClick={handleSubmit}>
+               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : `Procesar ${docType === 'nota-credito' ? 'Nota de Crédito' : 'Venta'}`}
              </Button>
           </div>
       </div>
 
-      <div className={cn("lg:col-span-3 p-2 md:p-4 flex flex-col h-screen", isCreditNoteMode && "opacity-20 pointer-events-none")}>
+      <div className={cn("lg:col-span-3 p-2 md:p-4 flex flex-col h-screen", docType === 'nota-credito' && "opacity-20 pointer-events-none")}>
         <Card className="h-full flex-1 flex flex-col shadow-lg">
             <CardHeader className="p-2 md:p-4 flex-shrink-0">
                 <Input 
