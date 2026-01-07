@@ -310,20 +310,16 @@ export default function POSPage() {
   }, [toast]);
   
   useEffect(() => {
-      if (docType === 'boleta' || docType === 'factura') {
-        if (selectedBranchId && allBranches.length > 0) {
-          fetchCorrelative(selectedBranchId, docType);
-        }
-      }
+    if (docType !== 'nota-credito' && selectedBranchId && allBranches.length > 0) {
+      fetchCorrelative(selectedBranchId, docType);
+    }
   }, [docType, selectedBranchId, allBranches.length, fetchCorrelative]);
   
   useEffect(() => {
-    if (docType === 'nota-credito') {
-        if (selectedBranchId) {
-            fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
-        }
+    if (docType === 'nota-credito' && selectedBranchId && allBranches.length > 0) {
+        fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
     }
-  }, [docType, selectedBranchId, ncAffectedDocType, fetchNCCorrelative]);
+  }, [docType, selectedBranchId, ncAffectedDocType, allBranches.length, fetchNCCorrelative]);
   
   const handleFullReset = useCallback(() => {
     setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
@@ -343,12 +339,12 @@ export default function POSPage() {
     setNcMotive('');
     setNcReimbursementMethod('');
     
-    if(userData && selectedBranchId && allBranches.length > 0) {
-        if (docType === 'nota-credito') {
-            fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
-        } else {
-            fetchCorrelative(selectedBranchId, docType as 'factura' | 'boleta');
-        }
+    if (userData && selectedBranchId && allBranches.length > 0) {
+      if (docType === 'nota-credito') {
+        fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
+      } else {
+        fetchCorrelative(selectedBranchId, docType as 'factura' | 'boleta');
+      }
     }
   }, [userData, selectedBranchId, docType, ncAffectedDocType, allBranches, fetchCorrelative, fetchNCCorrelative]);
 
@@ -514,7 +510,6 @@ export default function POSPage() {
     const pollInterval = 3000;
     const maxAttempts = 20;
     let attempts = 0;
-    
     let intervalId: NodeJS.Timeout;
 
     const poll = async () => {
@@ -530,7 +525,11 @@ export default function POSPage() {
             clearInterval(intervalId);
             const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
             const docCode = lastSubmittedInvoice.serie_correlativo.startsWith('F') ? '01' : (lastSubmittedInvoice.serie_correlativo.startsWith('B') ? '03' : '07');
-            const seriePrefixToUpdate = lastSubmittedInvoice.serie_correlativo.substring(0, lastSubmittedInvoice.serie_correlativo.indexOf('-')).replace(/[0-9]/g, '');
+            
+            let seriePrefixToUpdate = seriePrefix;
+            if (docCode === '07') {
+                 seriePrefixToUpdate = ncSeriePrefix;
+            }
 
             await updateCorrelative(docCode, seriePrefixToUpdate, branchId);
             
@@ -554,22 +553,19 @@ export default function POSPage() {
             if (errorResult.data?.error_details) {
                 clearInterval(intervalId);
                 setProcessingStatus('error');
-                
                 let parsedError = errorResult.data.error_details;
                 try {
                     if (typeof parsedError === 'string') parsedError = JSON.parse(parsedError);
                     if (Array.isArray(parsedError)) parsedError = parsedError[0];
                 } catch(e) {}
-
                 setConfirmationData(prev => ({...prev!, errorDetails: parsedError }));
             }
         }
     };
 
     intervalId = setInterval(poll, pollInterval);
-
     return () => clearInterval(intervalId);
-  }, [lastSubmittedInvoice, processingStatus, userData, selectedBranchId, ncMotive, ncReimbursementMethod, ncTotal]);
+  }, [lastSubmittedInvoice, processingStatus, userData, selectedBranchId, ncMotive, ncReimbursementMethod, ncTotal, seriePrefix, ncSeriePrefix]);
   
    const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -1070,7 +1066,7 @@ export default function POSPage() {
                         </CardContent>
                     </Card>
                    <div className="flex-1 border rounded-md min-h-0 flex flex-col">
-                        <div className="flex-shrink-0">
+                      <div className="flex-shrink-0">
                           <Table>
                               <TableHeader className="sticky top-0 bg-muted z-10">
                                   <TableRow>
@@ -1081,58 +1077,58 @@ export default function POSPage() {
                                   </TableRow>
                               </TableHeader>
                           </Table>
-                        </div>
-                        <ScrollArea className="flex-1">
-                            {ncAffectedInvoice ? (
-                                <Table>
-                                    <TableBody>
-                                        {creditNoteItems.map(item => {
-                                            const isFullyReturned = !item.isCreditNoteItem && (item.availableQuantity !== undefined && item.availableQuantity <= 0);
-                                            const unitPriceWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
-                                                ? Math.abs(item.valor_unitario) * 1.18
-                                                : Math.abs(item.valor_unitario);
-                                            const totalLineWithTax = unitPriceWithTax * Math.abs(item.cantidad);
+                      </div>
+                      <ScrollArea className="flex-1">
+                          {ncAffectedInvoice ? (
+                              <Table>
+                                  <TableBody>
+                                    {creditNoteItems.map(item => {
+                                        const isFullyReturned = !item.isCreditNoteItem && (item.availableQuantity !== undefined && item.availableQuantity <= 0);
+                                        const unitPriceWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
+                                            ? Math.abs(item.valor_unitario) * 1.18
+                                            : Math.abs(item.valor_unitario);
+                                        const totalLineWithTax = unitPriceWithTax * Math.abs(item.cantidad);
 
-                                            return (
-                                            <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60 dark:bg-red-900/10 dark:hover:bg-red-900/20")}>
-                                                <TableCell className="p-1 w-[70px]">
-                                                    <Input
-                                                        type="number"
-                                                        value={item.cantidad || ''}
-                                                        onChange={(e) => handleCreditNoteItemChange(item.id, parseInt(e.target.value, 10))}
-                                                        className="h-8 w-16 text-center"
-                                                        readOnly={item.isCreditNoteItem}
-                                                        disabled={isFullyReturned}
-                                                    />
-                                                </TableCell>
-                                                <TableCell className="p-1 text-xs">
-                                                    <p>{item.descripcion_producto}</p>
-                                                    {item.isCreditNoteItem && <span className="text-red-700">({item.motive || 'Devuelto'} en N.C. {item.creditNoteOrigin})</span>}
-                                                    {isFullyReturned && <Badge variant="destructive">DEVUELTO</Badge>}
-                                                    {!item.isCreditNoteItem && !isFullyReturned && item.availableQuantity !== undefined && <span className="text-blue-600">Disp: {item.availableQuantity}</span>}
-                                                </TableCell>
-                                                <TableCell className={cn("p-1 text-right w-[85px] font-semibold", item.isCreditNoteItem && "text-red-600")}>
-                                                    {item.isCreditNoteItem && '-'}S/ {totalLineWithTax.toFixed(2)}
-                                                </TableCell>
-                                                <TableCell className="p-1 text-center w-[40px]">
-                                                    <Button size="icon" variant="ghost" onClick={() => handleDeleteCreditNoteItem(item)} className="h-8 w-8" disabled={isFullyReturned || item.isCreditNoteItem}>
-                                                        <Trash2 className={cn("h-4 w-4", isFullyReturned || item.isCreditNoteItem ? "text-muted-foreground" : "text-destructive")} />
-                                                    </Button>
-                                                </TableCell>
-                                            </TableRow>
-                                            )
-                                        })}
-                                    </TableBody>
-                                </Table>
-                            ) : (
-                                <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-muted-foreground h-full">
-                                    <Archive className="h-12 w-12 mb-4"/>
-                                    <p className="font-semibold">Busque un comprobante</p>
-                                    <p className="text-sm">Ingrese la serie y correlativo del documento que desea modificar.</p>
-                                </div>
-                            )}
-                          </ScrollArea>
-                  </div>
+                                        return (
+                                        <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60 dark:bg-red-900/10 dark:hover:bg-red-900/20")}>
+                                            <TableCell className="p-1 w-[70px]">
+                                                <Input
+                                                    type="number"
+                                                    value={item.cantidad || ''}
+                                                    onChange={(e) => handleCreditNoteItemChange(item.id, parseInt(e.target.value, 10))}
+                                                    className="h-8 w-16 text-center"
+                                                    readOnly={item.isCreditNoteItem}
+                                                    disabled={isFullyReturned}
+                                                />
+                                            </TableCell>
+                                            <TableCell className="p-1 text-xs">
+                                                <p>{item.descripcion_producto}</p>
+                                                {item.isCreditNoteItem && <span className="text-red-700">({item.motive || 'Devuelto'} en N.C. {item.creditNoteOrigin})</span>}
+                                                {isFullyReturned && <Badge variant="destructive">DEVUELTO</Badge>}
+                                                {!item.isCreditNoteItem && !isFullyReturned && item.availableQuantity !== undefined && <span className="text-blue-600">Disp: {item.availableQuantity}</span>}
+                                            </TableCell>
+                                            <TableCell className={cn("p-1 text-right w-[85px] font-semibold", item.isCreditNoteItem && "text-red-600")}>
+                                                {item.isCreditNoteItem && '-'}S/ {totalLineWithTax.toFixed(2)}
+                                            </TableCell>
+                                            <TableCell className="p-1 text-center w-[40px]">
+                                                <Button size="icon" variant="ghost" onClick={() => handleDeleteCreditNoteItem(item)} className="h-8 w-8" disabled={isFullyReturned || item.isCreditNoteItem}>
+                                                    <Trash2 className={cn("h-4 w-4", isFullyReturned || item.isCreditNoteItem ? "text-muted-foreground" : "text-destructive")} />
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                        )
+                                    })}
+                                  </TableBody>
+                              </Table>
+                          ) : (
+                              <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-muted-foreground h-full">
+                                  <Archive className="h-12 w-12 mb-4"/>
+                                  <p className="font-semibold">Busque un comprobante</p>
+                                  <p className="text-sm">Ingrese la serie y correlativo del documento que desea modificar.</p>
+                              </div>
+                          )}
+                        </ScrollArea>
+                    </div>
 
                   <div className="space-y-2 flex-shrink-0">
                       <Label>Gestión de Reembolso</Label>
