@@ -147,7 +147,7 @@ export default function POSPage() {
     }
     
     const igv = Math.round((gravadas * 0.18) * 100) / 100;
-    const currentTotal = Math.round((gravadas + igv + exoneradas + inafectas) * 100) / 100;
+    const currentTotal = Math.round((gravadas * 1.18 + exoneradas + inafectas) * 100) / 100;
       
     return { 
       mtoOperGravadas: gravadas, 
@@ -202,6 +202,78 @@ export default function POSPage() {
     return '1'; // Default DNI
   }, [isGenericClient, currentClient.num_doc]);
 
+  const fetchCorrelative = useCallback(async (branchId: string, forDocType: 'factura' | 'boleta') => {
+    if (!branchId || allBranches.length === 0) return;
+
+    setIsLoadingCorrelative(true);
+    setCorrelative(null); setSerie(''); setSeriePrefix('');
+
+    const branch = allBranches.find(b => b.id.toString() === branchId);
+    if (!branch?.serie_prefijo) {
+      if(allBranches.length > 0) toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.' });
+      setIsLoadingCorrelative(false);
+      return;
+    }
+    
+    const baseDocPrefix = forDocType === 'factura' ? 'F' : 'B';
+    const finalSeriePrefix = `${baseDocPrefix}${branch.serie_prefijo}`;
+    const docCode = forDocType === 'factura' ? '01' : '03';
+
+    try {
+        const result = await getCorrelative(docCode, finalSeriePrefix, branchId);
+        if (result.error) throw new Error(result.error);
+        
+        let currentSerieNum = 1; let nextCorr = 1;
+        if (result.data) {
+            currentSerieNum = result.data.serie;
+            nextCorr = result.data.correlativo_actual + 1;
+        }
+        
+        setSeriePrefix(finalSeriePrefix);
+        setSerie(String(currentSerieNum).padStart(3, '0'));
+        setCorrelative(nextCorr);
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Error de Conexión', description: `No se pudo obtener el correlativo para la serie ${finalSeriePrefix}: ${error.message}` });
+    } finally {
+      setIsLoadingCorrelative(false);
+    }
+  }, [toast, allBranches]);
+
+  const fetchNCCorrelative = useCallback(async (branchId: string, forAffectedDocType: 'factura' | 'boleta') => {
+      if (!branchId || allBranches.length === 0) return;
+      
+      setIsLoadingNcCorrelative(true);
+      setNcCorrelative(null); setNcSerie(''); setNcSeriePrefix('');
+
+      const branch = allBranches.find(b => b.id.toString() === branchId);
+      if (!branch?.serie_prefijo) {
+        if (allBranches.length > 0) toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.' });
+        setIsLoadingNcCorrelative(false);
+        return;
+      }
+      
+      const baseDocPrefix = forAffectedDocType === 'factura' ? 'FF' : 'BB';
+      const finalSeriePrefix = `${baseDocPrefix}${branch.serie_prefijo}`;
+
+      try {
+          const result = await getCorrelative('07', finalSeriePrefix, branchId);
+          if (result.error) throw new Error(result.error);
+          
+          let currentSerieNum = 1; let nextCorr = 1;
+          if (result.data) {
+              currentSerieNum = result.data.serie;
+              nextCorr = result.data.correlativo_actual + 1;
+          }
+          
+          setNcSeriePrefix(finalSeriePrefix);
+          setNcSerie(String(currentSerieNum).padStart(3, '0'));
+          setNcCorrelative(nextCorr);
+      } catch (error: any) {
+          toast({ variant: 'destructive', title: 'Error de Conexión', description: `No se pudo obtener el correlativo para la serie ${finalSeriePrefix}: ${error.message}` });
+      } finally {
+        setIsLoadingNcCorrelative(false);
+      }
+  }, [toast, allBranches]);
 
    useEffect(() => {
     async function loadInitialData() {
@@ -236,88 +308,16 @@ export default function POSPage() {
     loadInitialData();
   }, [toast]);
   
-  const fetchCorrelative = useCallback(async (branchId: string, forDocType: 'factura' | 'boleta') => {
-    if (!branchId || allBranches.length === 0) return;
-
-    setIsLoadingCorrelative(true);
-    setCorrelative(null); setSerie(''); setSeriePrefix('');
-
-    const branch = allBranches.find(b => b.id.toString() === branchId);
-    if (!branch?.serie_prefijo) {
-      if(allBranches.length > 0) toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.' });
-      setIsLoadingCorrelative(false);
-      return;
-    }
-    
-    const baseDocPrefix = forDocType === 'factura' ? 'F' : 'B';
-    const finalSeriePrefix = `${baseDocPrefix}${branch.serie_prefijo}`;
-    const docCode = forDocType === 'factura' ? '01' : '03';
-
-    try {
-        const result = await getCorrelative(docCode, finalSeriePrefix, branchId);
-        if (result.error) throw new Error(result.error);
-        
-        let currentSerieNum = 1; let nextCorr = 1;
-        if (result.data) {
-            currentSerieNum = result.data.serie;
-            nextCorr = result.data.correlativo_actual + 1;
-        }
-        
-        setSeriePrefix(finalSeriePrefix);
-        setSerie(String(currentSerieNum).padStart(2, '0'));
-        setCorrelative(nextCorr);
-    } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Error de Conexión', description: `No se pudo obtener el correlativo para la serie ${finalSeriePrefix}: ${error.message}` });
-    } finally {
-      setIsLoadingCorrelative(false);
-    }
-  }, [toast, allBranches]);
-
-    const fetchNCCorrelative = useCallback(async (branchId: string, forAffectedDocType: 'factura' | 'boleta') => {
-        if (!branchId || allBranches.length === 0) return;
-        
-        setIsLoadingNcCorrelative(true);
-        setNcCorrelative(null); setNcSerie(''); setNcSeriePrefix('');
-
-        const branch = allBranches.find(b => b.id.toString() === branchId);
-        if (!branch?.serie_prefijo) {
-          if (allBranches.length > 0) toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.' });
-          setIsLoadingNcCorrelative(false);
-          return;
-        }
-        
-        const baseDocPrefix = forAffectedDocType === 'factura' ? 'FF' : 'BB';
-        const finalSeriePrefix = `${baseDocPrefix}${branch.serie_prefijo}`;
-
-        try {
-            const result = await getCorrelative('07', finalSeriePrefix, branchId);
-            if (result.error) throw new Error(result.error);
-            
-            let currentSerieNum = 1; let nextCorr = 1;
-            if (result.data) {
-                currentSerieNum = result.data.serie;
-                nextCorr = result.data.correlativo_actual + 1;
-            }
-            
-            setNcSeriePrefix(finalSeriePrefix);
-            setNcSerie(String(currentSerieNum));
-            setNcCorrelative(nextCorr);
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error de Conexión', description: `No se pudo obtener el correlativo para la serie ${finalSeriePrefix}: ${error.message}` });
-        } finally {
-          setIsLoadingNcCorrelative(false);
-        }
-  }, [toast, allBranches]);
 
   useEffect(() => {
     if (selectedBranchId && allBranches.length > 0) {
         if (docType === 'nota-credito') {
             fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
         } else {
-            fetchCorrelative(selectedBranchId, docType);
+            fetchCorrelative(selectedBranchId, docType as 'factura' | 'boleta');
         }
     }
-  }, [selectedBranchId, docType, ncAffectedDocType, fetchCorrelative, fetchNCCorrelative, allBranches.length]);
+  }, [selectedBranchId, docType, ncAffectedDocType, allBranches.length, fetchCorrelative, fetchNCCorrelative]);
   
   const handleFullReset = useCallback(() => {
     setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
@@ -341,10 +341,10 @@ export default function POSPage() {
         if (docType === 'nota-credito') {
             fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
         } else {
-            fetchCorrelative(selectedBranchId, docType);
+            fetchCorrelative(selectedBranchId, docType as 'factura' | 'boleta');
         }
     }
-  }, [userData, selectedBranchId, docType, ncAffectedDocType, fetchCorrelative, fetchNCCorrelative, allBranches.length]);
+  }, [userData, selectedBranchId, docType, ncAffectedDocType, allBranches.length, fetchCorrelative, fetchNCCorrelative]);
 
   useEffect(() => {
     handleFullReset();
@@ -1030,7 +1030,7 @@ export default function POSPage() {
                       </CardHeader>
                       <CardContent className="p-4 pt-0">
                           <div className="flex flex-wrap gap-2 items-end">
-                            <div className="space-y-1">
+                            <div className="space-y-1 flex-shrink-0">
                                 <Label className="text-xs">Tipo Doc.</Label>
                                 <Select value={ncAffectedDocType} onValueChange={(v) => setNcAffectedDocType(v as 'factura' | 'boleta')}>
                                     <SelectTrigger className="h-9 w-28"><SelectValue /></SelectTrigger>
@@ -1322,3 +1322,5 @@ export default function POSPage() {
     </>
   );
 }
+
+    
