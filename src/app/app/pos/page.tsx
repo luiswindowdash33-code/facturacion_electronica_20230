@@ -1040,15 +1040,13 @@ export default function POSPage() {
                                         </SelectContent>
                                     </Select>
                                 </div>
-                                <div className='flex items-end gap-2 flex-grow'>
-                                    <div className='space-y-2 flex-1'>
-                                        <Label>Serie</Label>
-                                        <Input className="min-w-[70px]" placeholder="F001" value={ncSearchValues.serie} onChange={(e) => setNcSearchValues(p => ({...p, serie: e.target.value}))}/>
-                                    </div>
-                                    <div className='space-y-2 flex-1'>
-                                        <Label>Correlativo</Label>
-                                        <Input className="min-w-[80px]" placeholder="123" value={ncSearchValues.correlativo} onChange={(e) => setNcSearchValues(p => ({...p, correlativo: e.target.value}))}/>
-                                    </div>
+                                <div className='space-y-2'>
+                                    <Label>Serie</Label>
+                                    <Input className="w-24" placeholder="F001" value={ncSearchValues.serie} onChange={(e) => setNcSearchValues(p => ({...p, serie: e.target.value}))}/>
+                                </div>
+                                <div className='space-y-2'>
+                                    <Label>Correlativo</Label>
+                                    <Input className="w-24" placeholder="123" value={ncSearchValues.correlativo} onChange={(e) => setNcSearchValues(p => ({...p, correlativo: e.target.value}))}/>
                                 </div>
                                 <Button size="icon" onClick={handleSearchNCInvoice} disabled={isSearchingNc} className="flex-shrink-0">
                                     {isSearchingNc ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4"/>}
