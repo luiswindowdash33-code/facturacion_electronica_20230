@@ -163,11 +163,11 @@ export default function POSPage() {
     const { ncTotal, ncSubTotal, ncIgv, ncTotalInWords } = useMemo(() => {
         if (creditNoteItems.length === 0) return { ncTotal: 0, ncSubTotal: 0, ncIgv: 0, ncTotalInWords: 'CERO CON 00/100 SOLES' };
 
-        const currentItemsTotal = creditNoteItems
-            .filter(item => !item.isCreditNoteItem && item.cantidad > 0 && (item.availableQuantity ?? 0) > 0)
-            .reduce((acc, item) => {
-                const valorLinea = item.cantidad * item.valor_unitario;
-                return acc + valorLinea;
+        const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0 && (item.availableQuantity ?? 0) > 0);
+        
+        const currentItemsTotal = itemsToSubmit.reduce((acc, item) => {
+                 const valorLinea = item.cantidad * item.valor_unitario;
+                 return acc + valorLinea;
             }, 0);
         
         const gravadas = currentItemsTotal;
@@ -231,7 +231,7 @@ export default function POSPage() {
         }
         
         setSeriePrefix(finalSeriePrefix);
-        setSerie(String(currentSerieNum));
+        setSerie(String(currentSerieNum).padStart(2, '0'));
         setCorrelative(nextCorr);
     } catch (error: any) {
         toast({ variant: 'destructive', title: 'Error de Conexión', description: `No se pudo obtener el correlativo para la serie ${finalSeriePrefix}: ${error.message}` });
@@ -1071,16 +1071,16 @@ export default function POSPage() {
                     </Card>
                    <div className="flex-1 border rounded-md min-h-0 flex flex-col">
                         <div className="flex-shrink-0">
-                            <Table>
-                                <TableHeader className="sticky top-0 bg-muted z-10">
-                                    <TableRow>
-                                        <TableHead className="p-1 text-xs w-[70px]">Cant.</TableHead>
-                                        <TableHead className="p-1 text-xs">Producto</TableHead>
-                                        <TableHead className="p-1 text-xs text-right w-[85px]">Total S/</TableHead>
-                                        <TableHead className="p-1 text-xs text-center w-[40px]">-</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                            </Table>
+                          <Table>
+                              <TableHeader className="sticky top-0 bg-muted z-10">
+                                  <TableRow>
+                                      <TableHead className="p-1 text-xs w-[70px]">Cant.</TableHead>
+                                      <TableHead className="p-1 text-xs">Producto</TableHead>
+                                      <TableHead className="p-1 text-xs text-right w-[85px]">Total S/</TableHead>
+                                      <TableHead className="p-1 text-xs text-center w-[40px]">-</TableHead>
+                                  </TableRow>
+                              </TableHeader>
+                          </Table>
                         </div>
                         <ScrollArea className="flex-1">
                             {ncAffectedInvoice ? (
