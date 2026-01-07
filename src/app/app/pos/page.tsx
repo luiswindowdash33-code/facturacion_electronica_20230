@@ -901,7 +901,7 @@ export default function POSPage() {
     
     const isEmissionButtonDisabled = isLoading || processingStatus !== 'idle' || (docType === 'nota-credito' 
         ? (!ncAffectedInvoice || !ncMotive || (ncMotive !== '01' && !ncReimbursementMethod) || ncTotal <= 0) 
-        : (items.length === 0 || !paymentStatus?.isComplete || !areClientDetailsComplete)
+        : (cartItems.length === 0 || !paymentStatus?.isComplete || !areClientDetailsComplete)
     );
 
     const handleCloseConfirmationModal = () => {
