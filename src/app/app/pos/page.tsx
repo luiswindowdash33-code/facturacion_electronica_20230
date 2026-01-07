@@ -309,21 +309,21 @@ export default function POSPage() {
     loadInitialData();
   }, [toast]);
   
-    useEffect(() => {
+  useEffect(() => {
       if (docType === 'boleta' || docType === 'factura') {
         if (selectedBranchId && allBranches.length > 0) {
           fetchCorrelative(selectedBranchId, docType);
         }
       }
-    }, [docType, selectedBranchId, allBranches.length, fetchCorrelative]);
+  }, [docType, selectedBranchId, allBranches.length, fetchCorrelative]);
   
-    useEffect(() => {
-        if (docType === 'nota-credito') {
-            if (selectedBranchId && ncAffectedDocType) {
-                fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
-            }
+  useEffect(() => {
+    if (docType === 'nota-credito') {
+        if (selectedBranchId) {
+            fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
         }
-    }, [docType, selectedBranchId, ncAffectedDocType, fetchNCCorrelative]);
+    }
+  }, [docType, selectedBranchId, ncAffectedDocType, fetchNCCorrelative]);
   
   const handleFullReset = useCallback(() => {
     setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
@@ -811,7 +811,7 @@ export default function POSPage() {
             return;
         }
 
-        const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
+        const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0 && (item.availableQuantity ?? 0) > 0);
         if (itemsToSubmit.length === 0) {
             toast({ variant: "destructive", title: "Sin productos", description: "Debe haber al menos un producto con cantidad a devolver para generar la nota de crédito." });
             return;
@@ -1094,7 +1094,7 @@ export default function POSPage() {
                                             const totalLineWithTax = unitPriceWithTax * Math.abs(item.cantidad);
 
                                             return (
-                                            <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60")}>
+                                            <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60 dark:bg-red-900/10 dark:hover:bg-red-900/20")}>
                                                 <TableCell className="p-1 w-[70px]">
                                                     <Input
                                                         type="number"
