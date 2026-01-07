@@ -118,7 +118,7 @@ export default function POSPage() {
   const [ncSerie, setNcSerie] = useState('');
   const [ncCorrelative, setNcCorrelative] = useState<number | null>(null);
   const [ncSeriePrefix, setNcSeriePrefix] = useState('');
-  const [isLoadingNcCorrelative, setIsLoadingNcCorrelative] = useState(true);
+  const [isLoadingNcCorrelative, setIsLoadingNcCorrelative] = useState(false);
   // --- END: Credit Note Specific State ---
   
   const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = useMemo(() => {
@@ -309,20 +309,20 @@ export default function POSPage() {
   }, [toast]);
   
   useEffect(() => {
-    if (docType === 'nota-credito') {
-        if (selectedBranchId && allBranches.length > 0) {
-            fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
-        }
-    }
-  }, [docType, selectedBranchId, ncAffectedDocType, allBranches, fetchNCCorrelative]);
-
-  useEffect(() => {
     if (docType === 'factura' || docType === 'boleta') {
-        if (selectedBranchId && allBranches.length > 0) {
-            fetchCorrelative(selectedBranchId, docType);
-        }
+      if (selectedBranchId && allBranches.length > 0) {
+        fetchCorrelative(selectedBranchId, docType);
+      }
     }
   }, [docType, selectedBranchId, allBranches, fetchCorrelative]);
+  
+  useEffect(() => {
+    if (docType === 'nota-credito') {
+      if (selectedBranchId && allBranches.length > 0) {
+        fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
+      }
+    }
+  }, [docType, selectedBranchId, ncAffectedDocType, allBranches, fetchNCCorrelative]);
   
   const handleFullReset = useCallback(() => {
     setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
@@ -1028,62 +1028,60 @@ export default function POSPage() {
           </div>
           
           {docType === 'nota-credito' ? (
-               <div className="flex-1 flex flex-col min-h-0 space-y-4 h-full">
-                  <Card>
-                      <CardHeader className="p-4 pb-2">
-                          <Label>Documento a Modificar</Label>
-                      </CardHeader>
-                      <CardContent className="p-4 pt-0">
-                          <div className="flex flex-wrap gap-2 items-end">
-                            <div className="space-y-1 flex-shrink-0">
-                                <Label className="text-xs">Tipo Doc.</Label>
-                                <Select value={ncAffectedDocType} onValueChange={(v) => setNcAffectedDocType(v as 'factura' | 'boleta')}>
-                                    <SelectTrigger className="h-9 w-28"><SelectValue /></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="factura">Factura</SelectItem>
-                                        <SelectItem value="boleta">Boleta</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                             <div className="flex-1 flex items-end gap-2 min-w-[200px]">
-                                <div className='space-y-1 flex-1'>
+               <div className="flex-1 flex flex-col min-h-0 space-y-4">
+                    <Card>
+                        <CardHeader className="p-4 pb-2">
+                            <Label>Documento a Modificar</Label>
+                        </CardHeader>
+                        <CardContent className="p-4 pt-0">
+                            <div className="flex flex-wrap gap-2 items-end">
+                                <div className="space-y-1 flex-shrink-0">
+                                    <Label className="text-xs">Tipo Doc.</Label>
+                                    <Select value={ncAffectedDocType} onValueChange={(v) => setNcAffectedDocType(v as 'factura' | 'boleta')}>
+                                        <SelectTrigger className="h-9 w-[110px]"><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="factura">Factura</SelectItem>
+                                            <SelectItem value="boleta">Boleta</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className='space-y-1 flex-1 min-w-[80px]'>
                                     <Label className="text-xs">Serie</Label>
                                     <Input className="h-9 w-full" placeholder="F001" value={ncSearchValues.serie} onChange={(e) => setNcSearchValues(p => ({...p, serie: e.target.value}))}/>
                                 </div>
-                                <div className='space-y-1 flex-1'>
+                                <div className='space-y-1 flex-1 min-w-[100px]'>
                                     <Label className="text-xs">Correlativo</Label>
                                     <Input className="h-9 w-full" placeholder="Correlativo" value={ncSearchValues.correlativo} onChange={(e) => setNcSearchValues(p => ({...p, correlativo: e.target.value}))}/>
                                 </div>
                                 <Button size="icon" onClick={handleSearchNCInvoice} disabled={isSearchingNc} className="flex-shrink-0 h-9 w-9">
                                     {isSearchingNc ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4"/>}
                                 </Button>
+                                <div className="space-y-1 flex-1 min-w-[150px]">
+                                    <Label className="text-xs">Motivo de Emisión</Label>
+                                    <Select value={ncMotive} onValueChange={setNcMotive} required>
+                                        <SelectTrigger className="h-9"><SelectValue placeholder="Seleccionar motivo"/></SelectTrigger>
+                                        <SelectContent>
+                                        {Object.entries(creditNoteMotives).map(([code, desc]) => <SelectItem key={code} value={code}>{desc}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                             </div>
-                             <div className="space-y-1 flex-1 min-w-[150px]">
-                                <Label className="text-xs">Motivo de Emisión</Label>
-                                <Select value={ncMotive} onValueChange={setNcMotive} required>
-                                    <SelectTrigger className="h-9"><SelectValue placeholder="Seleccionar motivo"/></SelectTrigger>
-                                    <SelectContent>
-                                      {Object.entries(creditNoteMotives).map(([code, desc]) => <SelectItem key={code} value={code}>{desc}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        </div>
-                      </CardContent>
-                  </Card>
+                        </CardContent>
+                    </Card>
                    <div className="flex-1 border rounded-md min-h-0 flex flex-col">
                      <div className="p-2 font-semibold text-sm flex-shrink-0 bg-muted border-b">
                        Productos a devolver
                      </div>
-                     <div className="overflow-y-auto flex-1">
-                     {ncAffectedInvoice ? (
-                         <CreditNoteItemsTable items={creditNoteItems} onItemDelete={handleDeleteCreditNoteItem} onItemChange={handleCreditNoteItemChange} />
-                      ) : (
-                           <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-muted-foreground h-full">
-                              <Archive className="h-12 w-12 mb-4"/>
-                              <p className="font-semibold">Busque un comprobante</p>
-                              <p className="text-sm">Ingrese la serie y correlativo del documento que desea modificar.</p>
-                          </div>
-                      )}
+                      <div className="flex-1 overflow-y-auto">
+                        {ncAffectedInvoice ? (
+                            <CreditNoteItemsTable items={creditNoteItems} onItemDelete={handleDeleteCreditNoteItem} onItemChange={handleCreditNoteItemChange} />
+                        ) : (
+                            <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-muted-foreground h-full">
+                                <Archive className="h-12 w-12 mb-4"/>
+                                <p className="font-semibold">Busque un comprobante</p>
+                                <p className="text-sm">Ingrese la serie y correlativo del documento que desea modificar.</p>
+                            </div>
+                        )}
                       </div>
                   </div>
 
