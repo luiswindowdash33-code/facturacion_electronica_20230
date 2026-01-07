@@ -1025,41 +1025,41 @@ export default function POSPage() {
           {docType === 'nota-credito' ? (
                 <div className="flex-1 flex flex-col min-h-0 space-y-4">
                     <Card>
-                        <CardHeader className="p-4">
+                        <CardHeader className="p-4 pb-2">
                             <Label>Documento a Modificar</Label>
                         </CardHeader>
                         <CardContent className="p-4 pt-0">
                            <div className="flex flex-wrap items-end gap-2">
-                                <div className="space-y-2 flex-shrink-0">
-                                    <Label>Tipo Doc.</Label>
+                                <div className="space-y-1 flex-grow">
+                                    <Label className="text-xs">Tipo Doc.</Label>
                                     <Select value={ncAffectedDocType} onValueChange={(v) => setNcAffectedDocType(v as 'factura' | 'boleta')}>
-                                        <SelectTrigger className="w-[110px]"><SelectValue /></SelectTrigger>
+                                        <SelectTrigger className="w-full h-9"><SelectValue /></SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="factura">Factura</SelectItem>
                                             <SelectItem value="boleta">Boleta</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
-                                <div className='space-y-2'>
-                                    <Label>Serie</Label>
-                                    <Input className="w-24" placeholder="F001" value={ncSearchValues.serie} onChange={(e) => setNcSearchValues(p => ({...p, serie: e.target.value}))}/>
+                                <div className='space-y-1 flex-grow'>
+                                    <Label className="text-xs">Serie</Label>
+                                    <Input className="w-full h-9" placeholder="F001" value={ncSearchValues.serie} onChange={(e) => setNcSearchValues(p => ({...p, serie: e.target.value}))}/>
                                 </div>
-                                <div className='space-y-2'>
-                                    <Label>Correlativo</Label>
-                                    <Input className="w-24" placeholder="123" value={ncSearchValues.correlativo} onChange={(e) => setNcSearchValues(p => ({...p, correlativo: e.target.value}))}/>
+                                <div className='space-y-1 flex-grow'>
+                                    <Label className="text-xs">Correlativo</Label>
+                                    <Input className="w-full h-9" placeholder="123" value={ncSearchValues.correlativo} onChange={(e) => setNcSearchValues(p => ({...p, correlativo: e.target.value}))}/>
                                 </div>
-                                <Button size="icon" onClick={handleSearchNCInvoice} disabled={isSearchingNc} className="flex-shrink-0">
+                                <Button size="icon" onClick={handleSearchNCInvoice} disabled={isSearchingNc} className="flex-shrink-0 h-9 w-9">
                                     {isSearchingNc ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4"/>}
                                 </Button>
-                            </div>
-                             <div className="space-y-2 mt-4">
-                                <Label>Motivo de Emisión</Label>
-                                <Select value={ncMotive} onValueChange={setNcMotive} required>
-                                    <SelectTrigger><SelectValue placeholder="Seleccione un motivo"/></SelectTrigger>
-                                    <SelectContent>
-                                      {Object.entries(creditNoteMotives).map(([code, desc]) => <SelectItem key={code} value={code}>{desc}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
+                                 <div className="space-y-1 flex-grow">
+                                    <Label className="text-xs">Motivo de Emisión</Label>
+                                    <Select value={ncMotive} onValueChange={setNcMotive} required>
+                                        <SelectTrigger className="h-9 w-full"><SelectValue placeholder="Seleccionar motivo"/></SelectTrigger>
+                                        <SelectContent>
+                                          {Object.entries(creditNoteMotives).map(([code, desc]) => <SelectItem key={code} value={code}>{desc}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                             </div>
                         </CardContent>
                     </Card>
