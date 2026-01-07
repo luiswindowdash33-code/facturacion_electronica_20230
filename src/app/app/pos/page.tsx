@@ -308,7 +308,6 @@ export default function POSPage() {
     loadInitialData();
   }, [toast]);
   
-
   useEffect(() => {
     if (selectedBranchId && allBranches.length > 0) {
         if (docType === 'nota-credito') {
@@ -1040,17 +1039,20 @@ export default function POSPage() {
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className='space-y-1 flex-1 min-w-[150px]'>
-                                <Label className="text-xs">Serie y Correlativo</Label>
-                                <div className="flex gap-1">
-                                    <Input className="h-9 w-20" placeholder="F001" value={ncSearchValues.serie} onChange={(e) => setNcSearchValues(p => ({...p, serie: e.target.value}))}/>
-                                    <Input className="h-9 flex-1" placeholder="Correlativo" value={ncSearchValues.correlativo} onChange={(e) => setNcSearchValues(p => ({...p, correlativo: e.target.value}))}/>
-                                    <Button size="icon" onClick={handleSearchNCInvoice} disabled={isSearchingNc} className="flex-shrink-0 h-9 w-9">
-                                        {isSearchingNc ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4"/>}
-                                    </Button>
+                             <div className="flex-1 flex items-end gap-2 min-w-[200px]">
+                                <div className='space-y-1 flex-1'>
+                                    <Label className="text-xs">Serie</Label>
+                                    <Input className="h-9 w-full" placeholder="F001" value={ncSearchValues.serie} onChange={(e) => setNcSearchValues(p => ({...p, serie: e.target.value}))}/>
                                 </div>
+                                <div className='space-y-1 flex-1'>
+                                    <Label className="text-xs">Correlativo</Label>
+                                    <Input className="h-9 w-full" placeholder="Correlativo" value={ncSearchValues.correlativo} onChange={(e) => setNcSearchValues(p => ({...p, correlativo: e.target.value}))}/>
+                                </div>
+                                <Button size="icon" onClick={handleSearchNCInvoice} disabled={isSearchingNc} className="flex-shrink-0 h-9 w-9">
+                                    {isSearchingNc ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4"/>}
+                                </Button>
                             </div>
-                            <div className="space-y-1 flex-1 min-w-[150px]">
+                             <div className="space-y-1 flex-1 min-w-[150px]">
                                 <Label className="text-xs">Motivo de Emisión</Label>
                                 <Select value={ncMotive} onValueChange={setNcMotive} required>
                                     <SelectTrigger className="h-9"><SelectValue placeholder="Seleccionar motivo"/></SelectTrigger>
@@ -1062,31 +1064,30 @@ export default function POSPage() {
                         </div>
                       </CardContent>
                   </Card>
-                  {ncAffectedInvoice ? (
-                      <div className="flex-1 flex flex-col min-h-0 space-y-4">
-                          <div className='flex-1 border rounded-md min-h-0 flex flex-col'>
-                            <Label className="p-2 font-semibold text-sm">Productos a devolver</Label>
-                             <div className="overflow-y-auto flex-1">
-                                <CreditNoteItemsTable items={creditNoteItems} onItemDelete={handleDeleteCreditNoteItem} onItemChange={handleCreditNoteItemChange} />
-                             </div>
+                   <div className="flex-1 border rounded-md min-h-0 flex flex-col">
+                     <Label className="p-2 font-semibold text-sm flex-shrink-0">Productos a devolver</Label>
+                     {ncAffectedInvoice ? (
+                         <div className="overflow-y-auto flex-1">
+                            <CreditNoteItemsTable items={creditNoteItems} onItemDelete={handleDeleteCreditNoteItem} onItemChange={handleCreditNoteItemChange} />
+                         </div>
+                      ) : (
+                           <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-muted-foreground">
+                              <Archive className="h-12 w-12 mb-4"/>
+                              <p className="font-semibold">Busque un comprobante</p>
+                              <p className="text-sm">Ingrese la serie y correlativo del documento que desea modificar.</p>
                           </div>
-                          <div className="space-y-2 flex-shrink-0">
-                              <Label>Gestión de Reembolso</Label>
-                              <Select value={ncReimbursementMethod} onValueChange={setNcReimbursementMethod} required disabled={ncMotive === '01'}>
-                                  <SelectTrigger><SelectValue placeholder={ncMotive === '01' ? 'Anulación (Automático)' : "Seleccionar reembolso..."} /></SelectTrigger>
-                                  <SelectContent>
-                                    {Object.entries(reimbursementMethods).map(([key, label]) => <SelectItem key={key} value={key}>{label}</SelectItem>)}
-                                  </SelectContent>
-                              </Select>
-                          </div>
-                      </div>
-                  ) : (
-                       <div className="flex-1 flex flex-col items-center justify-center text-center p-4 border-2 border-dashed rounded-lg bg-muted/30 text-muted-foreground">
-                          <Archive className="h-12 w-12 mb-4"/>
-                          <p className="font-semibold">Busque un comprobante</p>
-                          <p className="text-sm">Ingrese la serie y correlativo del documento que desea modificar.</p>
-                      </div>
-                  )}
+                      )}
+                  </div>
+
+                  <div className="space-y-2 flex-shrink-0">
+                      <Label>Gestión de Reembolso</Label>
+                      <Select value={ncReimbursementMethod} onValueChange={setNcReimbursementMethod} required disabled={ncMotive === '01'}>
+                          <SelectTrigger><SelectValue placeholder={ncMotive === '01' ? 'Anulación (Automático)' : "Seleccionar reembolso..."} /></SelectTrigger>
+                          <SelectContent>
+                            {Object.entries(reimbursementMethods).map(([key, label]) => <SelectItem key={key} value={key}>{label}</SelectItem>)}
+                          </SelectContent>
+                      </Select>
+                  </div>
               </div>
           ) : (
             <>
