@@ -35,6 +35,7 @@ import { Code, MessageSquareWarning, ShieldCheck, FileWarning, CalendarIcon } fr
 import { CreditNoteItemsTable, type CreditNoteItem } from "@/components/invoices/credit-note-items-table";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
@@ -315,12 +316,10 @@ export default function POSPage() {
       }
     }
   }, [docType, selectedBranchId, allBranches.length, fetchCorrelative]);
-
+  
   useEffect(() => {
-    if (docType === 'nota-credito') {
-      if (selectedBranchId && allBranches.length > 0) {
-        fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
-      }
+    if (docType === 'nota-credito' && selectedBranchId && allBranches.length > 0) {
+      fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
     }
   }, [docType, selectedBranchId, ncAffectedDocType, allBranches.length, fetchNCCorrelative]);
   
@@ -1069,20 +1068,68 @@ export default function POSPage() {
                         </CardContent>
                     </Card>
                    <div className="flex-1 border rounded-md min-h-0 flex flex-col">
-                     <div className="p-2 font-semibold text-sm flex-shrink-0 bg-muted border-b">
-                       Productos a devolver
-                     </div>
-                     <div className="flex-1 overflow-y-auto">
+                     <div className="flex-shrink-0">
+                        <Table>
+                            <TableHeader className="sticky top-0 bg-muted z-10">
+                                <TableRow>
+                                    <TableHead className="p-1 text-xs w-[70px]">Cant.</TableHead>
+                                    <TableHead className="p-1 text-xs">Producto</TableHead>
+                                    <TableHead className="p-1 text-xs text-right w-[85px]">Total S/</TableHead>
+                                    <TableHead className="p-1 text-xs text-center w-[40px]">-</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                        </Table>
+                    </div>
+                     <ScrollArea className="flex-1">
                         {ncAffectedInvoice ? (
-                            <CreditNoteItemsTable items={creditNoteItems} onItemDelete={handleDeleteCreditNoteItem} onItemChange={handleCreditNoteItemChange} />
+                            <Table>
+                                <TableBody>
+                                    {creditNoteItems.map(item => {
+                                        const isFullyReturned = !item.isCreditNoteItem && (item.availableQuantity !== undefined && item.availableQuantity <= 0);
+                                        const unitPriceWithTax = (item.igv_type || 'Gravado').startsWith('Gravado')
+                                            ? Math.abs(item.valor_unitario) * 1.18
+                                            : Math.abs(item.valor_unitario);
+                                        const totalLineWithTax = unitPriceWithTax * Math.abs(item.cantidad);
+
+                                        return (
+                                        <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60")}>
+                                            <TableCell className="p-1 w-[70px]">
+                                                <Input
+                                                    type="number"
+                                                    value={item.cantidad || ''}
+                                                    onChange={(e) => handleCreditNoteItemChange(item.id, parseInt(e.target.value, 10))}
+                                                    className="h-8 w-16 text-center"
+                                                    readOnly={item.isCreditNoteItem}
+                                                    disabled={isFullyReturned}
+                                                />
+                                            </TableCell>
+                                            <TableCell className="p-1 text-xs">
+                                                <p>{item.descripcion_producto}</p>
+                                                {item.isCreditNoteItem && <span className="text-red-700">({item.motive || 'Devuelto'} en N.C. {item.creditNoteOrigin})</span>}
+                                                {isFullyReturned && <Badge variant="destructive">DEVUELTO</Badge>}
+                                                {!item.isCreditNoteItem && !isFullyReturned && item.availableQuantity !== undefined && <span className="text-blue-600">Disp: {item.availableQuantity}</span>}
+                                            </TableCell>
+                                            <TableCell className={cn("p-1 text-right w-[85px] font-semibold", item.isCreditNoteItem && "text-red-600")}>
+                                                {item.isCreditNoteItem && '-'}S/ {totalLineWithTax.toFixed(2)}
+                                            </TableCell>
+                                            <TableCell className="p-1 text-center w-[40px]">
+                                                <Button size="icon" variant="ghost" onClick={() => handleDeleteCreditNoteItem(item)} className="h-8 w-8" disabled={isFullyReturned || item.isCreditNoteItem}>
+                                                    <Trash2 className={cn("h-4 w-4", isFullyReturned || item.isCreditNoteItem ? "text-muted-foreground" : "text-destructive")} />
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                        )
+                                    })}
+                                </TableBody>
+                            </Table>
                         ) : (
-                            <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-muted-foreground h-full">
+                             <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-muted-foreground h-full">
                                 <Archive className="h-12 w-12 mb-4"/>
                                 <p className="font-semibold">Busque un comprobante</p>
                                 <p className="text-sm">Ingrese la serie y correlativo del documento que desea modificar.</p>
                             </div>
                         )}
-                      </div>
+                      </ScrollArea>
                   </div>
 
                   <div className="space-y-2 flex-shrink-0">
