@@ -158,27 +158,27 @@ export default function POSPage() {
     };
   }, [cartItems]);
   
-  const { ncTotal, ncSubTotal, ncIgv, ncTotalInWords } = useMemo(() => {
-      if (creditNoteItems.length === 0) return { ncTotal: 0, ncSubTotal: 0, ncIgv: 0, ncTotalInWords: 'CERO CON 00/100 SOLES' };
+    const { ncTotal, ncSubTotal, ncIgv, ncTotalInWords } = useMemo(() => {
+        if (creditNoteItems.length === 0) return { ncTotal: 0, ncSubTotal: 0, ncIgv: 0, ncTotalInWords: 'CERO CON 00/100 SOLES' };
 
-      const currentItemsTotal = creditNoteItems
-          .filter(item => !item.isCreditNoteItem && item.cantidad > 0 && (item.availableQuantity ?? 0) > 0)
-          .reduce((acc, item) => {
-               const valorLinea = item.cantidad * item.valor_unitario;
-               return acc + valorLinea;
-          }, 0);
-      
-      const gravadas = currentItemsTotal;
-      const currentIgv = gravadas * 0.18;
-      const currentTotal = gravadas + currentIgv;
+        const currentItemsTotal = creditNoteItems
+            .filter(item => !item.isCreditNoteItem && item.cantidad > 0 && (item.availableQuantity ?? 0) > 0)
+            .reduce((acc, item) => {
+                const valorLinea = item.cantidad * item.valor_unitario;
+                return acc + valorLinea;
+            }, 0);
+        
+        const gravadas = currentItemsTotal;
+        const currentIgv = gravadas * 0.18;
+        const currentTotal = gravadas + currentIgv;
 
-      return {
-          ncTotal: currentTotal,
-          ncSubTotal: gravadas,
-          ncIgv: currentIgv,
-          ncTotalInWords: numberToWords(currentTotal)
-      };
-  }, [creditNoteItems]);
+        return {
+            ncTotal: currentTotal,
+            ncSubTotal: gravadas,
+            ncIgv: currentIgv,
+            ncTotalInWords: numberToWords(currentTotal)
+        };
+    }, [creditNoteItems]);
 
   const areClientDetailsComplete = useMemo(() => {
     if (isGenericClient) return true;
@@ -280,7 +280,7 @@ export default function POSPage() {
 
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) {
-          toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.' });
+          if (allBranches.length > 0) toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.' });
           setIsLoadingNcCorrelative(false);
           return;
         }
@@ -1030,13 +1030,16 @@ export default function POSPage() {
                         </CardHeader>
                         <CardContent className="p-4 pt-0">
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 items-end">
-                                <Select value={ncAffectedDocType} onValueChange={(v) => setNcAffectedDocType(v as 'factura' | 'boleta')}>
-                                    <SelectTrigger><SelectValue /></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="factura">Factura</SelectItem>
-                                        <SelectItem value="boleta">Boleta</SelectItem>
-                                    </SelectContent>
-                                </Select>
+                                <div className="space-y-2">
+                                    <Label>Tipo Doc.</Label>
+                                    <Select value={ncAffectedDocType} onValueChange={(v) => setNcAffectedDocType(v as 'factura' | 'boleta')}>
+                                        <SelectTrigger><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="factura">Factura</SelectItem>
+                                            <SelectItem value="boleta">Boleta</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                                 <div className="flex gap-2">
                                     <Input placeholder="F001" value={ncSearchValues.serie} onChange={(e) => setNcSearchValues(p => ({...p, serie: e.target.value}))}/>
                                     <Input placeholder="123" value={ncSearchValues.correlativo} onChange={(e) => setNcSearchValues(p => ({...p, correlativo: e.target.value}))}/>
@@ -1044,6 +1047,15 @@ export default function POSPage() {
                                         {isSearchingNc ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4"/>}
                                     </Button>
                                 </div>
+                            </div>
+                             <div className="space-y-2 mt-4">
+                                <Label>Motivo de Emisión</Label>
+                                <Select value={ncMotive} onValueChange={setNcMotive} required>
+                                    <SelectTrigger><SelectValue placeholder="Seleccione un motivo"/></SelectTrigger>
+                                    <SelectContent>
+                                      {Object.entries(creditNoteMotives).map(([code, desc]) => <SelectItem key={code} value={code}>{desc}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
                             </div>
                         </CardContent>
                     </Card>
@@ -1054,15 +1066,6 @@ export default function POSPage() {
                                 <div className='border rounded-md mt-1'>
                                     <CreditNoteItemsTable items={creditNoteItems} onItemDelete={handleDeleteCreditNoteItem} onItemChange={handleCreditNoteItemChange} />
                                 </div>
-                            </div>
-                            <div className="space-y-2 flex-shrink-0">
-                                <Label>Motivo de Emisión</Label>
-                                <Select value={ncMotive} onValueChange={setNcMotive} required>
-                                    <SelectTrigger><SelectValue placeholder="Seleccione un motivo"/></SelectTrigger>
-                                    <SelectContent>
-                                      {Object.entries(creditNoteMotives).map(([code, desc]) => <SelectItem key={code} value={code}>{desc}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
                             </div>
                             <div className="space-y-2 flex-shrink-0">
                                 <Label>Gestión de Reembolso</Label>
@@ -1231,7 +1234,7 @@ export default function POSPage() {
                              <Card key={product.id} className="overflow-hidden group cursor-pointer hover:border-primary transition-colors flex flex-col" onClick={() => handleProductSelect(product)}>
                                 <div className="relative w-full aspect-square bg-muted">
                                   {product.url_imagen ? (
-                                    <Image src={product.url_imagen} alt={product.description} layout="fill" objectFit="cover" />
+                                    <Image src={product.url_imagen} alt={product.description} fill={true} style={{objectFit: "cover"}} />
                                   ) : (
                                     <div className="w-full h-full flex items-center justify-center bg-muted">
                                       <PackageSearch className="w-1/2 h-1/2 text-muted-foreground" />
