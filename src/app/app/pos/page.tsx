@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X, Archive } from 'lucide-react';
@@ -1028,11 +1029,11 @@ export default function POSPage() {
                           <Label>Documento a Modificar</Label>
                       </CardHeader>
                       <CardContent className="p-4 pt-0">
-                         <div className="flex flex-wrap items-end gap-2">
+                          <div className="flex flex-wrap gap-2 items-end">
                             <div className="space-y-1">
                                 <Label className="text-xs">Tipo Doc.</Label>
                                 <Select value={ncAffectedDocType} onValueChange={(v) => setNcAffectedDocType(v as 'factura' | 'boleta')}>
-                                    <SelectTrigger className="h-9 w-[110px]"><SelectValue /></SelectTrigger>
+                                    <SelectTrigger className="h-9 w-28"><SelectValue /></SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="factura">Factura</SelectItem>
                                         <SelectItem value="boleta">Boleta</SelectItem>
@@ -1049,7 +1050,7 @@ export default function POSPage() {
                                     </Button>
                                 </div>
                             </div>
-                             <div className="space-y-1 flex-1 min-w-[150px]">
+                            <div className="space-y-1 flex-1 min-w-[150px]">
                                 <Label className="text-xs">Motivo de Emisión</Label>
                                 <Select value={ncMotive} onValueChange={setNcMotive} required>
                                     <SelectTrigger className="h-9"><SelectValue placeholder="Seleccionar motivo"/></SelectTrigger>
