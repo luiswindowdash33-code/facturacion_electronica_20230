@@ -1029,22 +1029,22 @@ export default function POSPage() {
                             <Label>Documento a Modificar</Label>
                         </CardHeader>
                         <CardContent className="p-4 pt-0">
-                           <div className="flex items-end gap-2 flex-wrap">
+                           <div className="flex items-end gap-2 flex-wrap sm:flex-nowrap">
                                 <div className="space-y-1 flex-grow min-w-[100px]">
                                     <Label className="text-xs">Tipo Doc.</Label>
                                     <Select value={ncAffectedDocType} onValueChange={(v) => setNcAffectedDocType(v as 'factura' | 'boleta')}>
-                                        <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                                        <SelectTrigger className="h-9 w-[110px]"><SelectValue /></SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="factura">Factura</SelectItem>
                                             <SelectItem value="boleta">Boleta</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
-                                <div className='space-y-1 w-20'>
+                                <div className='space-y-1 w-24'>
                                     <Label className="text-xs">Serie</Label>
                                     <Input className="h-9" placeholder="F001" value={ncSearchValues.serie} onChange={(e) => setNcSearchValues(p => ({...p, serie: e.target.value}))}/>
                                 </div>
-                                <div className='space-y-1 w-20'>
+                                <div className='space-y-1 w-28'>
                                     <Label className="text-xs">Correlativo</Label>
                                     <Input className="h-9" placeholder="123" value={ncSearchValues.correlativo} onChange={(e) => setNcSearchValues(p => ({...p, correlativo: e.target.value}))}/>
                                 </div>
