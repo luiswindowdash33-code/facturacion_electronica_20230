@@ -104,7 +104,7 @@ export default function POSPage() {
 
   // --- START: Credit Note Specific State ---
   const [ncDate, setNcDate] = useState<Date | undefined>(new Date());
-  const [ncAffectedDocType, setNcAffectedDocType] = useState('factura');
+  const [ncAffectedDocType, setNcAffectedDocType] = useState<'factura' | 'boleta'>('factura');
   const [ncMotive, setNcMotive] = useState<string>('');
   const [ncReimbursementMethod, setNcReimbursementMethod] = useState<string>('');
 
@@ -159,24 +159,25 @@ export default function POSPage() {
   }, [cartItems]);
   
   const { ncTotal, ncSubTotal, ncIgv, ncTotalInWords } = useMemo(() => {
-    const itemsToSum = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
-    if (itemsToSum.length === 0) return { ncTotal: 0, ncSubTotal: 0, ncIgv: 0, ncTotalInWords: 'CERO CON 00/100 SOLES' };
+      if (creditNoteItems.length === 0) return { ncTotal: 0, ncSubTotal: 0, ncIgv: 0, ncTotalInWords: 'CERO CON 00/100 SOLES' };
 
-    const currentItemsTotal = itemsToSum.reduce((acc, item) => {
-         const valorLinea = item.cantidad * item.valor_unitario;
-         return acc + valorLinea;
-    }, 0);
-    
-    const gravadas = currentItemsTotal;
-    const currentIgv = gravadas * 0.18;
-    const currentTotal = gravadas + currentIgv;
+      const currentItemsTotal = creditNoteItems
+          .filter(item => !item.isCreditNoteItem && item.cantidad > 0 && (item.availableQuantity ?? 0) > 0)
+          .reduce((acc, item) => {
+               const valorLinea = item.cantidad * item.valor_unitario;
+               return acc + valorLinea;
+          }, 0);
+      
+      const gravadas = currentItemsTotal;
+      const currentIgv = gravadas * 0.18;
+      const currentTotal = gravadas + currentIgv;
 
-    return {
-        ncTotal: currentTotal,
-        ncSubTotal: gravadas,
-        ncIgv: currentIgv,
-        ncTotalInWords: numberToWords(currentTotal)
-    };
+      return {
+          ncTotal: currentTotal,
+          ncSubTotal: gravadas,
+          ncIgv: currentIgv,
+          ncTotalInWords: numberToWords(currentTotal)
+      };
   }, [creditNoteItems]);
 
   const areClientDetailsComplete = useMemo(() => {
@@ -1014,7 +1015,11 @@ export default function POSPage() {
                       <FileMinus className="mr-1 h-3 w-3"/> N. Crédito
                   </Button>
               </div>
-              <Input value={isLoadingCorrelative ? 'Cargando...' : (correlative ? `${seriePrefix}${serie}-${String(correlative).padStart(8, '0')}`: 'Seleccione tienda')} readOnly className="text-center font-bold text-sm h-8 bg-muted/80 flex-1 min-w-[150px]" />
+              <Input 
+                value={isLoadingCorrelative || isLoadingNcCorrelative ? 'Cargando...' : ((docType === 'nota-credito' ? ncCorrelative : correlative) ? `${docType === 'nota-credito' ? ncSeriePrefix + ncSerie : seriePrefix + serie}-${String(docType === 'nota-credito' ? ncCorrelative : correlative).padStart(8, '0')}` : 'Seleccione tienda')} 
+                readOnly 
+                className="text-center font-bold text-sm h-8 bg-muted/80 flex-1 min-w-[150px]" 
+              />
           </div>
           
           {docType === 'nota-credito' ? (
