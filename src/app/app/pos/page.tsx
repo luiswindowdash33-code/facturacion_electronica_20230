@@ -309,20 +309,18 @@ export default function POSPage() {
   }, [toast]);
   
   useEffect(() => {
-    if (docType === 'factura' || docType === 'boleta') {
-      if (selectedBranchId && allBranches.length > 0) {
+    // Logic for Boleta/Factura correlatives
+    if ((docType === 'factura' || docType === 'boleta') && selectedBranchId && allBranches.length > 0) {
         fetchCorrelative(selectedBranchId, docType);
-      }
     }
-  }, [docType, selectedBranchId, allBranches, fetchCorrelative]);
-  
+  }, [docType, selectedBranchId, allBranches.length, fetchCorrelative]);
+
   useEffect(() => {
-    if (docType === 'nota-credito') {
-      if (selectedBranchId && allBranches.length > 0) {
-        fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
+      // Logic for Nota de Crédito correlatives
+      if (docType === 'nota-credito' && selectedBranchId && allBranches.length > 0) {
+          fetchNCCorrelative(selectedBranchId, ncAffectedDocType);
       }
-    }
-  }, [docType, selectedBranchId, ncAffectedDocType, allBranches, fetchNCCorrelative]);
+  }, [docType, selectedBranchId, ncAffectedDocType, allBranches.length, fetchNCCorrelative]);
   
   const handleFullReset = useCallback(() => {
     setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
@@ -1072,7 +1070,7 @@ export default function POSPage() {
                      <div className="p-2 font-semibold text-sm flex-shrink-0 bg-muted border-b">
                        Productos a devolver
                      </div>
-                      <div className="flex-1 overflow-y-auto">
+                     <div className="flex-1 overflow-y-auto">
                         {ncAffectedInvoice ? (
                             <CreditNoteItemsTable items={creditNoteItems} onItemDelete={handleDeleteCreditNoteItem} onItemChange={handleCreditNoteItemChange} />
                         ) : (
