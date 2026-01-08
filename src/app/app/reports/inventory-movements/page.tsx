@@ -47,7 +47,7 @@ const movementTypeConfig: { [key: string]: { label: string, icon: React.ElementT
     compra: { label: "Compra", icon: ArrowDown, badge: "bg-blue-600 text-white" },
     ajuste: { label: "Ajuste Manual", icon: SlidersHorizontal, badge: "bg-gray-500 text-white" },
     anulacion: { label: "Anulación", icon: RefreshCw, badge: "bg-indigo-600 text-white" },
-    devolucion: { label: "Devolución", icon: FileMinus, badge: "bg-yellow-500 text-white" },
+    devolucion: { label: "Devolución", icon: FileMinus, badge: "bg-green-700 text-white" },
     stock_inicial: { label: "Stock Inicial", icon: Package, badge: "bg-teal-600 text-white" },
     carga_masiva: { label: "Carga Masiva", icon: Upload, badge: "bg-green-600 text-white" },
 };
@@ -136,7 +136,6 @@ export default function InventoryMovementsPage() {
     };
 
     const getMovementConfig = (movement: Movement) => {
-        // Orden de prioridad para una lógica clara
         if (movement.is_anulacion) {
             return movementTypeConfig.anulacion;
         }
@@ -159,12 +158,10 @@ export default function InventoryMovementsPage() {
              return movementTypeConfig.ajuste;
         }
         
-        // Si no es ninguno de los anteriores y la cantidad es positiva, es una compra/ingreso.
         if (movement.quantity > 0) {
           return movementTypeConfig.compra;
         }
 
-        // Caso por defecto para cualquier otra cosa (aunque no debería ocurrir)
         return movementTypeConfig.ajuste;
     }
 
@@ -189,7 +186,6 @@ export default function InventoryMovementsPage() {
         const workbook = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(workbook, worksheet, "Movimientos de Inventario");
         
-        // Ajustar anchos de columna
         worksheet['!cols'] = [
             { wch: 20 }, { wch: 40 }, { wch: 15 }, { wch: 20 }, 
             { wch: 25 }, { wch: 10 }, { wch: 15 }, { wch: 12 }
