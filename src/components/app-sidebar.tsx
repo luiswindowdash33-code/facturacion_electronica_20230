@@ -117,7 +117,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
             return link.subLinks ? (
                 <Collapsible key={link.href} open={openMenu === link.href} onOpenChange={() => setOpenMenu(openMenu === link.href ? null : link.href)}>
                 <CollapsibleTrigger asChild>
-                    <button className={cn("flex w-full items-center justify-between rounded-md p-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent", pathname.startsWith(link.href) && 'bg-sidebar-accent')}>
+                    <button className={cn("flex w-full items-center justify-between rounded-full p-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent", pathname.startsWith(link.href) && 'bg-sidebar-accent')}>
                     <div className="flex items-center gap-2">
                         <link.icon className="h-5 w-5" />
                         <span>{link.label}</span>
@@ -129,7 +129,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
                     <ul className='ml-4 mt-2 border-l border-sidebar-border pl-4 space-y-1'>
                     {link.subLinks.map((subLink) => (
                         <li key={subLink.href}>
-                        <button onClick={() => handleLinkClick(subLink.href)} className={cn("flex items-center gap-2 rounded-md p-1.5 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground w-full text-left", pathname === subLink.href && 'text-sidebar-primary-foreground font-semibold bg-sidebar-primary')}>
+                        <button onClick={() => handleLinkClick(subLink.href)} className={cn("flex items-center gap-2 rounded-full p-1.5 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground w-full text-left", pathname === subLink.href && 'text-sidebar-primary-foreground font-semibold bg-sidebar-primary')}>
                             <subLink.icon className="h-5 w-5" />
                             <span>{subLink.label}</span>
                         </button>
@@ -140,7 +140,7 @@ export function AppSidebar({ onLinkClick }: AppSidebarProps) {
                 </Collapsible>
             ) : (
                 <li key={link.href}>
-                  <button onClick={() => handleLinkClick(link.href)} className={cn("flex items-center gap-2 rounded-md p-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent w-full text-left", pathname === link.href && 'bg-sidebar-primary text-sidebar-primary-foreground')}>
+                  <button onClick={() => handleLinkClick(link.href)} className={cn("flex items-center gap-2 rounded-full p-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent w-full text-left", pathname === link.href && 'bg-sidebar-primary text-sidebar-primary-foreground')}>
                       <link.icon className="h-5 w-5" />
                       <span>{link.label}</span>
                   </button>
