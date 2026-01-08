@@ -1,3 +1,4 @@
+
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
@@ -25,7 +26,7 @@ export async function getDashboardStats(tienda_id?: number) {
     
     let query = supabase
       .from('FACTURACION_SUNAT')
-      .select('id, serie_correlativo, tipo_comprobante, forma_pago, total')
+      .select('id, serie_correlativo, tipo_comprobante, forma_pago, total, sunat_success, doc_afectado')
       .gte('fecha_emision', todayStart.toISOString())
       .lte('fecha_emision', todayEnd.toISOString())
       .not('serie_correlativo', 'is', null) 
@@ -68,33 +69,28 @@ export async function getDashboardStats(tienda_id?: number) {
     
     const dailyInvoicesCount = allInvoices.length;
 
+    const validInvoiceSerials = allInvoices.map(inv => inv.serie_correlativo);
+      
+    // Lógica simplificada y corregida para el total de productos vendidos
+    let totalItemsSold = 0;
+    if (validInvoiceSerials.length > 0) {
+        const { data: saleItems, error: saleItemsError } = await supabase
+            .from('DETALLE_PRODUCTOS')
+            .select('cantidad')
+            .in('serie_correlativo_factura', validInvoiceSerials);
+
+        if (saleItemsError) throw new Error(`Error al obtener ítems de venta: ${saleItemsError.message}`);
+
+        // La suma directa de la columna 'cantidad' (que tiene negativos para devoluciones) nos da el neto.
+        totalItemsSold = saleItems.reduce((acc, item) => acc + (item.cantidad || 0), 0);
+    }
+    
+
+    // Lógica para el producto más vendido (solo considera ventas, no devoluciones)
     const saleInvoiceSerials = allInvoices
       .filter(inv => inv.tipo_comprobante === '01' || inv.tipo_comprobante === '03')
       .map(inv => inv.serie_correlativo);
       
-    const creditNoteSerials = allInvoices
-      .filter(inv => inv.tipo_comprobante === '07')
-      .map(inv => inv.serie_correlativo);
-
-    let totalItemsSold = 0;
-    if (saleInvoiceSerials.length > 0) {
-        const { data: saleItems, error: saleItemsError } = await supabase
-            .from('DETALLE_PRODUCTOS')
-            .select('cantidad')
-            .in('serie_correlativo_factura', saleInvoiceSerials);
-        if (saleItemsError) throw new Error(`Error al obtener ítems de venta: ${saleItemsError.message}`);
-        totalItemsSold = saleItems.reduce((acc, item) => acc + (item.cantidad || 0), 0);
-    }
-    if (creditNoteSerials.length > 0) {
-        const { data: creditNoteItems, error: creditNoteItemsError } = await supabase
-            .from('DETALLE_PRODUCTOS')
-            .select('cantidad')
-            .in('serie_correlativo_factura', creditNoteSerials);
-        if (creditNoteItemsError) throw new Error(`Error al obtener ítems de NC: ${creditNoteItemsError.message}`);
-        const itemsToSubtract = creditNoteItems.reduce((acc, item) => acc + (item.cantidad || 0), 0);
-        totalItemsSold -= itemsToSubtract;
-    }
-
     let topProduct = '-';
     if (saleInvoiceSerials.length > 0) {
         const { data: productSales, error: productSalesError } = await supabase
@@ -142,7 +138,7 @@ export async function getDashboardStats(tienda_id?: number) {
     return { 
       data: {
         dailyInvoicesCount,
-        totalItemsSold: Math.max(0, totalItemsSold),
+        totalItemsSold: Math.round(totalItemsSold), // Redondear por si acaso
         topProduct,
         topPaymentMethod,
       }
