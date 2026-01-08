@@ -99,21 +99,21 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     
     const totalProducts = productDetails ? new Set(productDetails.map(d => d.codigo_producto)).size : 0;
     
-    const salesInvoiceSerials = new Set(validSalesInvoices.map(inv => inv.serie_correlativo));
+    const validInvoiceSerialsForUnits = allInvoices
+        .filter(inv => !annulledInvoiceSerials.has(inv.serie_correlativo))
+        .map(inv => inv.serie_correlativo);
 
-    const totalUnitsSold = productDetails ? productDetails.reduce((sum, item) => {
-        if (annulledInvoiceSerials.has(item.serie_correlativo_factura)) return sum;
+    let totalUnitsSold = 0;
+    if (validInvoiceSerialsForUnits.length > 0) {
+        const { data: saleItems, error: saleItemsError } = await supabase
+            .from('DETALLE_PRODUCTOS')
+            .select('cantidad')
+            .in('serie_correlativo_factura', validInvoiceSerialsForUnits);
+        
+        if (saleItemsError) throw new Error(`Error al obtener ítems de venta: ${saleItemsError.message}`);
 
-        if (salesInvoiceSerials.has(item.serie_correlativo_factura)) {
-            return sum + (item.cantidad || 0);
-        }
-        const relatedNC = creditNotes.find(nc => nc.serie_correlativo === item.serie_correlativo_factura);
-        if (relatedNC && !annulledInvoiceSerials.has(relatedNC.serie_correlativo)) {
-            return sum - (item.cantidad || 0);
-        }
-        return sum;
-    }, 0) : 0;
-
+        totalUnitsSold = saleItems.reduce((acc, item) => acc + (item.cantidad || 0), 0);
+    }
     
     const productCodes = productDetails?.map(d => d.codigo_producto) || [];
     const { data: relatedProducts, error: relatedProductsError } = await supabase
