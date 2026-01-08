@@ -47,7 +47,7 @@ const movementTypeConfig: { [key: string]: { label: string, icon: React.ElementT
     compra: { label: "Compra", icon: ArrowDown, badge: "bg-blue-600 text-white" },
     ajuste: { label: "Ajuste Manual", icon: SlidersHorizontal, badge: "bg-gray-500 text-white" },
     anulacion: { label: "Anulación", icon: RefreshCw, badge: "bg-indigo-600 text-white" },
-    devolucion: { label: "Devolución", icon: FileMinus, badge: "bg-yellow-500 text-black" },
+    devolucion: { label: "Devolución", icon: FileMinus, badge: "bg-yellow-500 text-white" },
     stock_inicial: { label: "Stock Inicial", icon: Package, badge: "bg-teal-600 text-white" },
     carga_masiva: { label: "Carga Masiva", icon: Upload, badge: "bg-green-600 text-white" },
 };
