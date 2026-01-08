@@ -81,14 +81,14 @@ input[type=number] {
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
-    --sidebar-background: 222 83% 53%;
+    --sidebar-background: 196 68% 22%;
     --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 222 83% 45%;
+    --sidebar-primary: 196 68% 18%;
     --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 222 83% 60%;
+    --sidebar-accent: 196 68% 26%;
     --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 222 83% 45%;
-    --sidebar-ring: 222 83% 53%;
+    --sidebar-border: 196 68% 18%;
+    --sidebar-ring: 196 68% 22%;
   }
 }
 
