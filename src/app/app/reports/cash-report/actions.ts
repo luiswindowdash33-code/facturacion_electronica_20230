@@ -52,7 +52,7 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
     if (!invoices || invoices.length === 0) {
       return { 
         data: { 
-          summary: { IngresosEfectivo: 0, SalidasEfectivoNC: 0, Tarjeta: 0, Yape: 0, Plin: 0, SaldoAFavor: 0 },
+          summary: { IngresosEfectivo: 0, SalidasEfectivoNC: 0, Tarjeta: 0, Yape: 0, Plin: 0, SaldoAFavor: 0, EfectivoNeto: 0, TarjetaNeto: 0, YapeNeto: 0, PlinNeto: 0 },
           invoices: [] 
         } 
       };
@@ -94,7 +94,6 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
 
     if (payments) {
         for (const payment of payments) {
-            // Ignorar completamente los pagos de facturas que han sido anuladas.
             if (annulledInvoiceSerials.has(payment.serie_correlativo_factura)) {
                 continue;
             }
@@ -103,12 +102,12 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
                 const isCreditNotePayment = payment.monto < 0;
                 
                 if (payment.metodo_pago.toLowerCase() === 'efectivo') {
-                    if(isCreditNotePayment) summary.SalidasEfectivoNC += payment.monto; // Monto ya es negativo
+                    if(isCreditNotePayment) summary.SalidasEfectivoNC += payment.monto;
                     else summary.IngresosEfectivo += payment.monto;
                 } else if (payment.metodo_pago.toLowerCase() === 'saldoafavor') {
                     summary.SaldoAFavor += payment.monto;
                 } else if (payment.metodo_pago.toLowerCase() === 'anulacion') {
-                    summary.Anulacion += payment.monto; // Se registra pero no se muestra, para consistencia.
+                    summary.Anulacion += payment.monto;
                 } else if (summary.hasOwnProperty(payment.metodo_pago)) {
                     summary[payment.metodo_pago] += payment.monto;
                 }
@@ -116,6 +115,12 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
         }
     }
     
+    // Calcular valores netos
+    const EfectivoNeto = summary.IngresosEfectivo + summary.SalidasEfectivoNC;
+    const TarjetaNeto = summary.Tarjeta; // Asumiendo que las devoluciones de tarjeta se manejan aparte
+    const YapeNeto = summary.Yape;
+    const PlinNeto = summary.Plin;
+
     const detailedInvoices = invoices.map(invoice => {
       const invoicePayments = payments?.filter(p => p.serie_correlativo_factura === invoice.serie_correlativo) || [];
       return {
@@ -129,7 +134,7 @@ export async function getCashReportByDateRange(dateRange: { from: Date; to: Date
 
     return { 
         data: {
-            summary,
+            summary: { ...summary, EfectivoNeto, TarjetaNeto, YapeNeto, PlinNeto },
             invoices: detailedInvoices
         }
     };

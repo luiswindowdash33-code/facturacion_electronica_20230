@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -33,7 +34,11 @@ interface SummaryData {
     Yape: number;
     Plin: number;
     SaldoAFavor: number;
-    Anulacion?: number; // Puede no estar siempre
+    Anulacion?: number;
+    EfectivoNeto: number;
+    TarjetaNeto: number;
+    YapeNeto: number;
+    PlinNeto: number;
 }
 
 interface PaymentDetail {
@@ -53,20 +58,20 @@ interface DetailedInvoice {
 }
 
 const paymentMethodIcons: { [key: string]: React.ElementType } = {
-  IngresosEfectivo: ArrowUpRight,
+  EfectivoNeto: DollarSign,
   SalidasEfectivoNC: ArrowDownLeft,
-  Tarjeta: CreditCard,
-  Yape: Smartphone,
-  Plin: Smartphone,
+  TarjetaNeto: CreditCard,
+  YapeNeto: Smartphone,
+  PlinNeto: Smartphone,
   SaldoAFavor: DollarSign,
 };
 
 const paymentMethodColors: { [key: string]: string } = {
-  IngresosEfectivo: 'text-green-600',
+  EfectivoNeto: 'text-green-600',
   SalidasEfectivoNC: 'text-red-600',
-  Tarjeta: 'text-blue-600',
-  Yape: 'text-purple-600',
-  Plin: 'text-sky-600',
+  TarjetaNeto: 'text-blue-600',
+  YapeNeto: 'text-purple-600',
+  PlinNeto: 'text-sky-600',
   SaldoAFavor: 'text-orange-500'
 };
 
@@ -283,7 +288,7 @@ export default function CashReportPage() {
     doc.save(filename);
   };
   
-  const totalGeneral = reportSummary ? (reportSummary.IngresosEfectivo + reportSummary.SalidasEfectivoNC + reportSummary.Tarjeta + reportSummary.Yape + reportSummary.Plin) : 0;
+  const totalGeneral = reportSummary ? (reportSummary.EfectivoNeto + reportSummary.TarjetaNeto + reportSummary.YapeNeto + reportSummary.PlinNeto) : 0;
   
   const formatDate = (dateString: string | null) => {
     if (!dateString) return 'N/A';
@@ -442,11 +447,11 @@ export default function CashReportPage() {
               </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-                <StatCard title="Ingresos Efectivo" icon={paymentMethodIcons.IngresosEfectivo} value={`S/ ${(reportSummary.IngresosEfectivo || 0).toFixed(2)}`} className={paymentMethodColors.IngresosEfectivo} />
+                <StatCard title="Efectivo Neto" icon={paymentMethodIcons.EfectivoNeto} value={`S/ ${(reportSummary.EfectivoNeto || 0).toFixed(2)}`} className={paymentMethodColors.EfectivoNeto} />
                 <StatCard title="Salidas por N.C." icon={paymentMethodIcons.SalidasEfectivoNC} value={`S/ ${(reportSummary.SalidasEfectivoNC || 0).toFixed(2)}`} className={paymentMethodColors.SalidasEfectivoNC} />
-                <StatCard title="Tarjeta" icon={paymentMethodIcons.Tarjeta} value={`S/ ${(reportSummary.Tarjeta || 0).toFixed(2)}`} className={paymentMethodColors.Tarjeta} />
-                <StatCard title="Yape" icon={paymentMethodIcons.Yape} value={`S/ ${(reportSummary.Yape || 0).toFixed(2)}`} className={paymentMethodColors.Yape} />
-                <StatCard title="Plin" icon={paymentMethodIcons.Plin} value={`S/ ${(reportSummary.Plin || 0).toFixed(2)}`} className={paymentMethodColors.Plin} />
+                <StatCard title="Tarjeta Neto" icon={paymentMethodIcons.TarjetaNeto} value={`S/ ${(reportSummary.TarjetaNeto || 0).toFixed(2)}`} className={paymentMethodColors.TarjetaNeto} />
+                <StatCard title="Yape Neto" icon={paymentMethodIcons.YapeNeto} value={`S/ ${(reportSummary.YapeNeto || 0).toFixed(2)}`} className={paymentMethodColors.YapeNeto} />
+                <StatCard title="Plin Neto" icon={paymentMethodIcons.PlinNeto} value={`S/ ${(reportSummary.PlinNeto || 0).toFixed(2)}`} className={paymentMethodColors.PlinNeto} />
                  <StatCard title="Saldo a Favor (NC)" icon={paymentMethodIcons.SaldoAFavor} value={`S/ ${Math.abs(reportSummary.SaldoAFavor || 0).toFixed(2)}`} className={paymentMethodColors.SaldoAFavor} />
                 <Card className="sm:col-span-2 lg:col-span-3 xl:col-span-5 bg-primary/10 border-primary">
                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -589,7 +594,3 @@ function StatCard({ title, icon: Icon, value, className }: { title: string; icon
     </Card>
   );
 }
-
-    
-
-    
