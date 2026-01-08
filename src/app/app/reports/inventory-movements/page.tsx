@@ -30,7 +30,7 @@ interface Movement {
     created_at: string;
     quantity: number;
     stock_after_movement: number;
-    movement_type: 'venta' | 'compra' | 'ajuste';
+    movement_type: 'venta' | 'compra' | 'ajuste' | 'devolucion'; // Se añade 'devolucion'
     related_invoice: string | null;
     costo_unitario_al_momento: number | null;
     products: {
@@ -39,7 +39,7 @@ interface Movement {
         description: string;
         tienda_id: number | null;
     } | null;
-    is_anulacion?: boolean; // Propiedad opcional para marcar anulaciones
+    is_anulacion?: boolean;
 }
 
 const movementTypeConfig: { [key: string]: { label: string, icon: React.ElementType, badge: string } } = {
@@ -56,7 +56,7 @@ const movementTypeConfig: { [key: string]: { label: string, icon: React.ElementT
 export default function InventoryMovementsPage() {
     const [allMovements, setAllMovements] = useState<Movement[]>([]);
     
-    const [loading, setLoading] = useState(false); // No cargar al inicio
+    const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [currentUser, setCurrentUser] = useState<any>(null);
     const [searched, setSearched] = useState(false);
@@ -136,18 +136,19 @@ export default function InventoryMovementsPage() {
     };
 
     const getMovementConfig = (movement: Movement) => {
+        // Orden de prioridad para una lógica clara
         if (movement.is_anulacion) {
             return movementTypeConfig.anulacion;
         }
         if (movement.movement_type === 'devolucion') {
             return movementTypeConfig.devolucion;
         }
-
-        const reason = movement.related_invoice?.toLowerCase() || '';
-        
         if (movement.movement_type === 'venta') {
             return movementTypeConfig.venta;
         }
+
+        const reason = movement.related_invoice?.toLowerCase() || '';
+        
         if (reason.includes('stock inicial')) {
             return movementTypeConfig.stock_inicial;
         }
@@ -158,7 +159,13 @@ export default function InventoryMovementsPage() {
              return movementTypeConfig.ajuste;
         }
         
-        return movementTypeConfig.compra;
+        // Si no es ninguno de los anteriores y la cantidad es positiva, es una compra/ingreso.
+        if (movement.quantity > 0) {
+          return movementTypeConfig.compra;
+        }
+
+        // Caso por defecto para cualquier otra cosa (aunque no debería ocurrir)
+        return movementTypeConfig.ajuste;
     }
 
     const handleExportExcel = () => {

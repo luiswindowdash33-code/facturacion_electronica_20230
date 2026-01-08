@@ -44,10 +44,14 @@ export async function getInventoryMovements(filters: { dateRange?: { from?: Date
             return { data: [] };
         }
         
-        const devolucionMovements = movements.filter(m => (m.movement_type === 'devolucion' || m.quantity > 0) && m.related_invoice && (m.related_invoice.startsWith('FF') || m.related_invoice.startsWith('BB')));
+        const creditNoteMovements = movements.filter(m => 
+            (m.movement_type === 'devolucion' || (m.movement_type === 'venta' && m.quantity > 0)) && // Captura devoluciones o ventas positivas (entradas)
+            m.related_invoice && 
+            (m.related_invoice.startsWith('FF') || m.related_invoice.startsWith('BB'))
+        );
         
-        if (devolucionMovements.length > 0) {
-            const ncSeries = devolucionMovements.map(m => m.related_invoice).filter((value): value is string => value !== null);
+        if (creditNoteMovements.length > 0) {
+            const ncSeries = creditNoteMovements.map(m => m.related_invoice).filter((value): value is string => value !== null);
             
             const { data: paymentData, error: paymentError } = await supabase
                 .from('DETALLE_PAGOS')
@@ -58,9 +62,22 @@ export async function getInventoryMovements(filters: { dateRange?: { from?: Date
             if (!paymentError && paymentData) {
                 const anulationSerials = new Set(paymentData.map(p => p.serie_correlativo_factura));
 
+                // Marcar movimientos como anulación y asegurar que el tipo sea 'devolucion' para los que no son anulación.
                 movements = movements.map(mov => {
                     if (mov.related_invoice && anulationSerials.has(mov.related_invoice)) {
                         return { ...mov, is_anulacion: true };
+                    }
+                    if (mov.related_invoice && ncSeries.includes(mov.related_invoice) && !anulationSerials.has(mov.related_invoice)) {
+                        // Si es una nota de crédito que NO es anulación, forzar el tipo a 'devolucion'
+                        return { ...mov, movement_type: 'devolucion' };
+                    }
+                    return mov;
+                });
+            } else {
+                 // Si no hay anulaciones, simplemente marcamos las devoluciones
+                 movements = movements.map(mov => {
+                    if (mov.related_invoice && ncSeries.includes(mov.related_invoice)) {
+                        return { ...mov, movement_type: 'devolucion' };
                     }
                     return mov;
                 });
@@ -92,4 +109,3 @@ export async function getProductsForFilter() {
         return { error: `Error al obtener productos: ${error.message}` };
     }
 }
-
