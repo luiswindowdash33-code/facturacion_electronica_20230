@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X, Trash2, Code, MessageSquareWarning, ShieldCheck, FileWarning, CalendarIcon, Archive } from 'lucide-react';
@@ -503,74 +502,73 @@ export default function POSPage() {
     }
   };
   
- useEffect(() => {
+  useEffect(() => {
     if (!lastSubmittedInvoice || processingStatus !== 'processing') return;
-
+  
     const pollInterval = 3000;
     const maxAttempts = 20;
     let attempts = 0;
     let intervalId: NodeJS.Timeout;
-
+  
     const poll = async () => {
-        if (attempts >= maxAttempts) {
-            clearInterval(intervalId);
-            setProcessingStatus('timeout');
-            return;
+      if (attempts >= maxAttempts) {
+        clearInterval(intervalId);
+        setProcessingStatus('timeout');
+        return;
+      }
+      attempts++;
+  
+      const successResult = await checkForSuccess(lastSubmittedInvoice.serie_correlativo);
+  
+      if (successResult.error) {
+        // Stop polling on error, but don't set error state yet, wait for error log poll
+        return;
+      }
+      
+      if (successResult.data?.sunat_success === true) {
+        clearInterval(intervalId);
+        const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+  
+        const docCode = lastSubmittedInvoice.serie_correlativo.startsWith('FF') || lastSubmittedInvoice.serie_correlativo.startsWith('BB')
+          ? '07'
+          : (lastSubmittedInvoice.serie_correlativo.startsWith('F') ? '01' : '03');
+  
+        const seriePrefixToUpdate = docCode === '07' ? ncSeriePrefix : seriePrefix;
+  
+        await updateCorrelative(docCode, seriePrefixToUpdate, branchId);
+  
+        if (docCode === '07' && ncMotive !== '01') {
+          await registerCreditNotePayment(lastSubmittedInvoice.serie_correlativo, -ncTotal, ncReimbursementMethod);
         }
-        attempts++;
-
-        const successResult = await checkForSuccess(lastSubmittedInvoice.serie_correlativo);
-        
-        if (successResult.data?.sunat_success === true) {
-            clearInterval(intervalId);
-            const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
-            
-            const docCode = lastSubmittedInvoice.serie_correlativo.startsWith('FF') || lastSubmittedInvoice.serie_correlativo.startsWith('BB')
-              ? '07'
-              : (lastSubmittedInvoice.serie_correlativo.startsWith('F') ? '01' : '03');
-
-            let seriePrefixToUpdate;
-            if (docCode === '07') {
-                 seriePrefixToUpdate = ncSeriePrefix;
-            } else {
-                 seriePrefixToUpdate = seriePrefix;
-            }
-
-            await updateCorrelative(docCode, seriePrefixToUpdate, branchId);
-            
-            if (docCode === '07' && ncMotive !== '01') {
-                await registerCreditNotePayment(lastSubmittedInvoice.serie_correlativo, -ncTotal, ncReimbursementMethod);
-            }
-            
-            setProcessingStatus('success');
-            setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
-            
-            const configResult = await getSunatConfig();
-            if (configResult.data?.logo_base64) {
-              setLogoForPrint(configResult.data.logo_base64);
-            }
-
-            return;
+  
+        setProcessingStatus('success');
+        setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
+  
+        const configResult = await getSunatConfig();
+        if (configResult.data?.logo_base64) {
+          setLogoForPrint(configResult.data.logo_base64);
         }
-
-        if (lastSubmittedInvoice.lastErrorId !== null) {
-            const errorResult = await checkForNewErrorLog(lastSubmittedInvoice.lastErrorId);
-            if (errorResult.data?.error_details) {
-                clearInterval(intervalId);
-                setProcessingStatus('error');
-                let parsedError = errorResult.data.error_details;
-                try {
-                    if (typeof parsedError === 'string') parsedError = JSON.parse(parsedError);
-                    if (Array.isArray(parsedError)) parsedError = parsedError[0];
-                } catch(e) {}
-                setConfirmationData(prev => ({...prev!, errorDetails: parsedError }));
-            }
+        return;
+      }
+  
+      if (lastSubmittedInvoice.lastErrorId !== null) {
+        const errorResult = await checkForNewErrorLog(lastSubmittedInvoice.lastErrorId);
+        if (errorResult.data?.error_details) {
+          clearInterval(intervalId);
+          setProcessingStatus('error');
+          let parsedError = errorResult.data.error_details;
+          try {
+            if (typeof parsedError === 'string') parsedError = JSON.parse(parsedError);
+            if (Array.isArray(parsedError)) parsedError = parsedError[0];
+          } catch (e) {}
+          setConfirmationData(prev => ({ ...prev!, errorDetails: parsedError }));
         }
+      }
     };
-
+  
     intervalId = setInterval(poll, pollInterval);
     return () => clearInterval(intervalId);
-  }, [lastSubmittedInvoice, processingStatus, userData, selectedBranchId, ncMotive, ncReimbursementMethod, ncTotal, seriePrefix, ncSeriePrefix]);
+  }, [lastSubmittedInvoice, processingStatus, ncMotive, ncReimbursementMethod, ncSeriePrefix, ncTotal, seriePrefix, selectedBranchId, userData]);
   
    const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -1380,3 +1378,4 @@ export default function POSPage() {
   );
 }
 
+    
