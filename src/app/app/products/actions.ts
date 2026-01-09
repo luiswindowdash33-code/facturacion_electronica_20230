@@ -180,80 +180,103 @@ export async function bulkUpsertProducts(products: any[]) {
 
     for (const product of products) {
         try {
-            let finalCode = product.code;
+            let existingProduct: { id: number; code: string; } | null = null;
+            let finalCode = product.code ? String(product.code).trim() : '';
 
-            if (!finalCode || String(finalCode).trim() === '') {
-                if (lastGeneratedCodeNum === -1) {
-                    const { data: nextCodeData } = await getNextProductCode();
-                    if (!nextCodeData) throw new Error('No se pudo generar un nuevo código de producto.');
-                    lastGeneratedCodeNum = parseInt(nextCodeData.replace('P', ''), 10);
-                } else {
-                    lastGeneratedCodeNum++;
+            // --- INICIO DE NUEVA LÓGICA ---
+            if (!finalCode) {
+                // 1. Si no hay código, buscar por descripción exacta en la misma tienda.
+                const { data: foundByDesc, error: findByDescError } = await supabase
+                    .from('products')
+                    .select('id, code')
+                    .eq('description', product.description)
+                    .eq('tienda_id', product.tienda_id)
+                    .single();
+                
+                if (findByDescError && findByDescError.code !== 'PGRST116') { // PGRST116 = no rows found
+                    throw findByDescError;
                 }
-                finalCode = `P${String(lastGeneratedCodeNum).padStart(3, '0')}`;
-            }
 
-            const { error: createError } = await supabase.rpc('create_product_with_stock', {
-                p_code: finalCode,
-                p_description: product.description,
-                p_price: product.price,
-                p_igv_type: product.igv_type,
-                p_category: product.category,
-                p_costo_unitario: product.costo_unitario,
-                p_box_units: product.box_units,
-                p_box_price: product.box_price,
-                p_tienda_id: product.tienda_id,
-                p_stock_inicial: product.stock_change,
-                p_unit_cod: product.unit_cod || 'NIU',
-                p_url_imagen: product.url_imagen || null,
-            });
-
-            if (createError) {
-                if (createError.message.includes('duplicate key value violates unique constraint')) {
-                    const { data: existingProduct, error: findError } = await supabase
-                        .from('products')
-                        .select('id')
-                        .eq('code', finalCode)
-                        .eq('tienda_id', product.tienda_id)
-                        .single();
-                    
-                    if (findError || !existingProduct) {
-                         throw new Error(`No se pudo encontrar el producto existente con código ${finalCode} para actualizarlo.`);
-                    }
-                    
-                    // Directamente usamos la función de updateProduct que ya tenemos
-                    const updateResult = await updateProduct(existingProduct.id, {
-                        code: finalCode,
-                        description: product.description,
-                        price: product.price,
-                        igv_type: product.igv_type,
-                        category: product.category,
-                        costo_unitario: product.costo_unitario,
-                        box_units: product.box_units,
-                        box_price: product.box_price,
-                        tienda_id: product.tienda_id,
-                        unit_cod: product.unit_cod || 'NIU',
-                        url_imagen: product.url_imagen || null,
-                    });
-
-                    if (updateResult.error) throw new Error(updateResult.error);
-                    
-                    if (product.stock_change && product.stock_change !== 0) {
-                        const stockResult = await adjustStock(existingProduct.id, product.stock_change, 'Ajuste por carga masiva', product.costo_unitario);
-                        if (stockResult.error) throw new Error(stockResult.error);
-                    }
-
-                    results.push({ upserted_code: finalCode, status: 'UPDATED', message: 'Producto actualizado y stock ajustado.' });
-
+                if (foundByDesc) {
+                    // Si se encuentra, usamos ese producto para la actualización.
+                    existingProduct = foundByDesc;
+                    finalCode = foundByDesc.code;
                 } else {
-                    throw createError;
+                    // Si no se encuentra, generamos un código nuevo.
+                    if (lastGeneratedCodeNum === -1) {
+                        const { data: nextCodeData } = await getNextProductCode();
+                        if (!nextCodeData) throw new Error('No se pudo generar un nuevo código de producto.');
+                        lastGeneratedCodeNum = parseInt(nextCodeData.replace('P', ''), 10);
+                    } else {
+                        lastGeneratedCodeNum++;
+                    }
+                    finalCode = `P${String(lastGeneratedCodeNum).padStart(3, '0')}`;
                 }
             } else {
-                 results.push({ upserted_code: finalCode, status: 'CREATED', message: 'Producto creado exitosamente.' });
+                // Si hay un código, buscar por ese código para ver si existe.
+                 const { data: foundByCode, error: findByCodeError } = await supabase
+                    .from('products')
+                    .select('id, code')
+                    .eq('code', finalCode)
+                    .eq('tienda_id', product.tienda_id)
+                    .single();
+                
+                if (findByCodeError && findByCodeError.code !== 'PGRST116') {
+                    throw findByCodeError;
+                }
+                existingProduct = foundByCode;
             }
+            // --- FIN DE NUEVA LÓGICA ---
+
+            if (existingProduct) {
+                // --- Lógica de ACTUALIZACIÓN ---
+                const updateResult = await updateProduct(existingProduct.id, {
+                    code: finalCode,
+                    description: product.description,
+                    price: product.price,
+                    igv_type: product.igv_type,
+                    category: product.category,
+                    costo_unitario: product.costo_unitario,
+                    box_units: product.box_units,
+                    box_price: product.box_price,
+                    tienda_id: product.tienda_id,
+                    unit_cod: product.unit_cod || 'NIU',
+                    url_imagen: product.url_imagen || null,
+                });
+
+                if (updateResult.error) throw new Error(updateResult.error);
+                
+                if (product.stock_change && product.stock_change !== 0) {
+                    // Cambiamos el motivo a "Compra por carga masiva" para reflejar que es un re-stock.
+                    const stockResult = await adjustStock(existingProduct.id, product.stock_change, 'Compra por carga masiva', product.costo_unitario);
+                    if (stockResult.error) throw new Error(stockResult.error);
+                }
+
+                results.push({ upserted_code: finalCode, status: 'UPDATED', message: 'Producto actualizado y stock ajustado.' });
+
+            } else {
+                // --- Lógica de CREACIÓN ---
+                const { error: createError } = await supabase.rpc('create_product_with_stock', {
+                    p_code: finalCode,
+                    p_description: product.description,
+                    p_price: product.price,
+                    p_igv_type: product.igv_type,
+                    p_category: product.category,
+                    p_costo_unitario: product.costo_unitario,
+                    p_box_units: product.box_units,
+                    p_box_price: product.box_price,
+                    p_tienda_id: product.tienda_id,
+                    p_stock_inicial: product.stock_change,
+                    p_unit_cod: product.unit_cod || 'NIU',
+                    p_url_imagen: product.url_imagen || null,
+                });
+                if (createError) throw createError;
+                results.push({ upserted_code: finalCode, status: 'CREATED', message: 'Producto creado exitosamente.' });
+            }
+
         } catch (e: any) {
-            console.error(`Error procesando el producto ${product.code || 'SIN_CODIGO'}:`, e);
-            results.push({ upserted_code: product.code || 'SIN_CODIGO', status: 'ERROR', message: e.message });
+            console.error(`Error procesando el producto ${product.code || product.description}:`, e);
+            results.push({ upserted_code: product.code || product.description, status: 'ERROR', message: e.message });
         }
     }
 
@@ -365,3 +388,4 @@ export async function getBranchesForForm() {
     return { error: `Error al obtener las tiendas: ${error.message}` };
   }
 }
+

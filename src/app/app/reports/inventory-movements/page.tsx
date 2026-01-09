@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -49,7 +50,6 @@ const movementTypeConfig: { [key: string]: { label: string, icon: React.ElementT
     anulacion: { label: "Anulación", icon: RefreshCw, badge: "bg-indigo-600 text-white" },
     devolucion: { label: "Devolución", icon: FileMinus, badge: "bg-green-700 text-white" },
     stock_inicial: { label: "Stock Inicial", icon: Package, badge: "bg-teal-600 text-white" },
-    carga_masiva: { label: "Carga Masiva", icon: Upload, badge: "bg-green-600 text-white" },
 };
 
 
@@ -136,32 +136,19 @@ export default function InventoryMovementsPage() {
     };
 
     const getMovementConfig = (movement: Movement) => {
-        if (movement.is_anulacion) {
-            return movementTypeConfig.anulacion;
-        }
-        if (movement.movement_type === 'devolucion') {
-            return movementTypeConfig.devolucion;
-        }
-        if (movement.movement_type === 'venta') {
-            return movementTypeConfig.venta;
-        }
+        if (movement.is_anulacion) return movementTypeConfig.anulacion;
+        if (movement.movement_type === 'devolucion') return movementTypeConfig.devolucion;
+        if (movement.movement_type === 'venta') return movementTypeConfig.venta;
 
         const reason = movement.related_invoice?.toLowerCase() || '';
         
-        if (reason.includes('stock inicial')) {
-            return movementTypeConfig.stock_inicial;
-        }
-        if (reason.includes('carga masiva')) {
-            return movementTypeConfig.carga_masiva;
-        }
-        if (movement.movement_type === 'ajuste') {
-             return movementTypeConfig.ajuste;
-        }
+        if (reason.includes('stock inicial')) return movementTypeConfig.stock_inicial;
+        if (reason.includes('compra por carga masiva')) return movementTypeConfig.compra; // Lógica para la nueva razón.
+        if (reason.includes('carga masiva')) return movementTypeConfig.stock_inicial; // El antiguo "Ajuste por carga masiva" se interpreta como stock inicial
+        if (movement.movement_type === 'ajuste') return movementTypeConfig.ajuste;
         
-        if (movement.quantity > 0) {
-          return movementTypeConfig.compra;
-        }
-
+        // Comportamiento por defecto
+        if (movement.quantity > 0) return movementTypeConfig.compra;
         return movementTypeConfig.ajuste;
     }
 
