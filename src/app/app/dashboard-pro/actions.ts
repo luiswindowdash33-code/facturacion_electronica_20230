@@ -123,16 +123,14 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
     const relatedProductsMap = new Map(relatedProducts?.map(p => [p.code, p]));
     
-    
+    let totalCostOfGoodsSold = 0;
     let movementsQuery = supabase
         .from('inventory_movements')
         .select('related_invoice, costo_unitario_al_momento, quantity, product_id, products(id, code, description, category), movement_type, created_at')
-        .in('related_invoice', allInvoiceSerials); // <<<--- CORRECCIÓN CLAVE AQUÍ
+        .in('related_invoice', allInvoiceSerials);
         
     const { data: allMovements, error: movementsError } = await movementsQuery;
     if (movementsError) throw new Error(`Error al obtener movimientos de venta/devolución: ${movementsError.message}`);
-    
-    let totalCostOfGoodsSold = 0;
 
     if (allMovements) {
         for (const movement of allMovements) {
@@ -527,3 +525,5 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         throw error;
     }
 }
+
+    
