@@ -1,5 +1,4 @@
 
-
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
@@ -531,7 +530,3 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         throw error;
     }
 }
-
-      
-
-    
