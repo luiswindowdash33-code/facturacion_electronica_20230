@@ -92,7 +92,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
 
     const { data: productDetails, error: detailsError } = await supabase
         .from('DETALLE_PRODUCTOS')
-        .select('serie_correlativo_factura, codigo_producto, descripcion_producto, total_linea, cantidad')
+        .select('serie_correlativo_factura, codigo_producto, descripcion_producto, total_linea, cantidad, igv_type')
         .in('serie_correlativo_factura', allInvoiceSerials);
     if (detailsError) throw new Error(`Error al obtener detalles de productos: ${detailsError.message}`);
     
@@ -178,7 +178,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             if (!invoice || annulledInvoiceSerials.has(invoice.serie_correlativo)) continue;
             
             const productInfo = relatedProductsMap.get(detail.codigo_producto);
-            const igvType = productInfo?.igv_type || 'Gravado - Operación Onerosa';
+            const igvType = detail.igv_type || productInfo?.igv_type || 'Gravado - Operación Onerosa';
             const isGravado = igvType.startsWith('Gravado');
 
             const monthName = format(new Date(invoice.fecha_emision), 'MMM', { locale: es });
