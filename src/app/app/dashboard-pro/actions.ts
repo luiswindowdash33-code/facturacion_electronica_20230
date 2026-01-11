@@ -127,11 +127,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     let movementsQuery = supabase
         .from('inventory_movements')
         .select('related_invoice, costo_unitario_al_momento, quantity, product_id, products(id, code, description, category), movement_type, created_at')
-        .or('movement_type.eq.venta,movement_type.eq.devolucion');
-
-    if (tienda_id) {
-        movementsQuery = movementsQuery.eq('tienda_id', tienda_id);
-    }
+        .in('related_invoice', allInvoiceSerials); // <<<--- CORRECCIÓN CLAVE AQUÍ
         
     const { data: allMovements, error: movementsError } = await movementsQuery;
     if (movementsError) throw new Error(`Error al obtener movimientos de venta/devolución: ${movementsError.message}`);
