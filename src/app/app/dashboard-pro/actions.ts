@@ -69,15 +69,19 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         if (!salesByDay[day]) {
             salesByDay[day] = { sales: 0, profit: 0, salesWithIgv: 0 };
         }
-        salesByDay[day].sales += invoice.subtotal || 0;
-        salesByDay[day].salesWithIgv += invoice.total || 0;
-        totalSales += invoice.subtotal || 0;
-        totalSalesWithIgv += invoice.total || 0;
+        
+        const saleAmount = invoice.subtotal || 0;
+        const saleAmountWithIgv = invoice.total || 0;
+        
+        salesByDay[day].sales += saleAmount;
+        salesByDay[day].salesWithIgv += saleAmountWithIgv;
+        totalSales += saleAmount;
+        totalSalesWithIgv += saleAmountWithIgv;
     }
 
     const { data: productDetails, error: detailsError } = await supabase
         .from('DETALLE_PRODUCTOS')
-        .select('serie_correlativo_factura, codigo_producto, descripcion_producto, total_linea, cantidad, igv_type')
+        .select('serie_correlativo_factura, codigo_producto, descripcion_producto, total_linea, cantidad')
         .in('serie_correlativo_factura', validInvoiceSerials);
 
     if (detailsError) throw new Error(`Error al obtener detalles de productos: ${detailsError.message}`);
@@ -96,11 +100,10 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         totalUnitsSold = saleItems.reduce((acc, item) => acc + (item.cantidad || 0), 0);
     }
     
-    // --- NUEVA LÓGICA DE CÁLCULO DE COSTOS ---
     let movementsQuery = supabase
         .from('inventory_movements')
         .select('related_invoice, costo_unitario_al_momento, quantity, product_id, products(id, code, description, category), created_at')
-        .in('related_invoice', validInvoiceSerials);
+        .in('related_invoice', allInvoiceSerials);
         
     const { data: allMovements, error: movementsError } = await movementsQuery;
     if (movementsError) throw new Error(`Error al obtener movimientos de inventario: ${movementsError.message}`);
@@ -112,19 +115,23 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             if (!movement.related_invoice) continue;
 
             const costWithIgv = movement.costo_unitario_al_momento || 0;
-            const costWithoutIgv = costWithIgv / 1.18; // El costo se guarda CON IGV.
-            const lineCost = costWithoutIgv * movement.quantity; // La cantidad ya tiene el signo correcto (+ o -)
+            const costWithoutIgv = costWithIgv / 1.18;
+            const lineCost = costWithoutIgv * Math.abs(movement.quantity);
 
             if (!costsByDocument[movement.related_invoice]) {
                 costsByDocument[movement.related_invoice] = 0;
             }
-            costsByDocument[movement.related_invoice] -= lineCost; // Se resta porque una venta es negativa, una devolución positiva.
+             if (movement.quantity < 0) { // Venta
+                costsByDocument[movement.related_invoice] += lineCost;
+            } else { // Devolución
+                costsByDocument[movement.related_invoice] -= lineCost;
+            }
         }
     }
-
+    
     let totalCostOfGoodsSold = 0;
-    Object.values(costsByDocument).forEach(cost => {
-        totalCostOfGoodsSold += cost;
+    validInvoices.forEach(invoice => {
+        totalCostOfGoodsSold += (costsByDocument[invoice.serie_correlativo] || 0);
     });
 
     Object.entries(costsByDocument).forEach(([docSerie, docCost]) => {
@@ -137,8 +144,6 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         }
     });
 
-    // --- FIN NUEVA LÓGICA ---
-    
     const grossProfit = totalSales - totalCostOfGoodsSold;
     
     const salesByCategory: { [key: string]: { total: number; products: { name: string; quantity: number; revenue: number }[] } } = {};
@@ -161,8 +166,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             if (!invoice) continue;
             
             const productInfo = relatedProductsMap.get(detail.codigo_producto);
-            const igvType = detail.igv_type || 'Gravado - Operación Onerosa';
-            const isGravado = igvType.startsWith('Gravado');
+            const isGravado = true; // Asumimos gravado por defecto
 
             const monthName = format(new Date(invoice.fecha_emision), 'MMM', { locale: es });
             const lineRevenueWithIgv = detail.total_linea || 0;
@@ -208,7 +212,7 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             productAnalysis[analysisKey].totalSold += quantitySold;
             productAnalysis[analysisKey].totalRevenueWithIgv += lineRevenueWithIgv;
             productAnalysis[analysisKey].totalRevenueWithoutIgv += lineRevenueWithoutIgv;
-            productAnalysis[analysisKey].totalCost += costOfGoods; // El signo ya está incluido
+            productAnalysis[analysisKey].totalCost += costOfGoods;
         }
     }
     
