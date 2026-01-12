@@ -111,7 +111,6 @@ export async function createManualProduct(productData: ProductPayload) {
 export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
     const supabase = createSupabaseServerClient(true);
     try {
-        // 1. Obtener la URL de la imagen antigua antes de hacer cualquier cambio.
         const { data: existingProduct, error: fetchError } = await supabase
             .from('products')
             .select('url_imagen')
@@ -124,28 +123,24 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
         const oldImageUrl = existingProduct?.url_imagen;
 
         let finalImageUrl = productData.url_imagen;
-
-        // 2. Si se proporciona una nueva imagen, subirla.
+        
         if (productData.new_image_data_url) {
             const uploadResult = await uploadProductImage(productData.new_image_data_url, `${productData.code || 'product'}-${Date.now()}`);
             if (uploadResult.error) {
                 throw new Error(uploadResult.error);
             }
-            finalImageUrl = uploadResult.data; // URL de la nueva imagen
-        } else if (productData.url_imagen === '') {
-            // Si la url_imagen se envía como vacía, significa que el usuario la borró.
-            finalImageUrl = '';
+            finalImageUrl = uploadResult.data; 
+        } else if (productData.url_imagen === null) {
+            finalImageUrl = null;
         }
-        
-        // 3. Borrar la imagen antigua si se subió una nueva o si se eliminó la existente.
+
         if (oldImageUrl && oldImageUrl !== finalImageUrl) {
             const oldImageFileName = oldImageUrl.split('/').pop();
             if (oldImageFileName) {
                 await supabase.storage.from('facturapro-files').remove([`product-images/${oldImageFileName}`]);
             }
         }
-
-        // 4. Actualizar la base de datos con la nueva información.
+        
         const updateData: { [key: string]: any } = {
             code: productData.code,
             description: productData.description,
@@ -220,7 +215,7 @@ export async function adjustStock(productId: number, quantityChange: number, rea
 }
 
 export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     const results = [];
     let lastGeneratedCodeNum = -1;
 
@@ -320,13 +315,17 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
 
 export async function uploadProductImage(fileDataUrl: string, fileName: string): Promise<{ data?: string, error?: string }> {
     const supabase = createSupabaseServerClient(true);
-    const fileExt = fileName.split('.').pop() || 'png';
+    
+    // Extraer la extensión del tipo MIME si está disponible, si no, usar la del nombre de archivo.
+    const mimeTypeMatch = fileDataUrl.match(/^data:(image\/[a-z]+);base64,/);
+    const fileExt = mimeTypeMatch ? mimeTypeMatch[1].split('/')[1] : (fileName.split('.').pop() || 'png');
+    
     const newFileName = `${Date.now()}.${fileExt}`;
     const filePath = `product-images/${newFileName}`;
     
     const base64String = fileDataUrl.split(',')[1];
     if (!base64String) {
-        return { error: 'Formato de imagen no válido.' };
+        return { error: 'Formato de imagen no válido (no es data URL base64).' };
     }
 
     try {
