@@ -103,23 +103,30 @@ export async function createManualProduct(productData: ProductPayload) {
 export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
     const supabase = createSupabaseServerClient();
     try {
+        // Construye el objeto de actualización dinámicamente
+        const updateData: { [key: string]: any } = {
+            code: productData.code,
+            description: productData.description,
+            price: productData.price,
+            igv_type: productData.igv_type,
+            category: productData.category,
+            costo_unitario: productData.costo_unitario,
+            tienda_id: productData.tienda_id,
+            unit_cod: productData.unit_cod,
+            box_units: productData.box_units,
+            box_price: productData.box_price,
+        };
+
+        // Solo incluye url_imagen si se proporciona explícitamente
+        // Esto evita sobrescribir la URL existente con `undefined` si no se envía una nueva imagen
+        if (productData.url_imagen !== undefined) {
+            updateData.url_imagen = productData.url_imagen;
+        }
+
         const { error } = await supabase
             .from('products')
-            .update({
-                code: productData.code,
-                description: productData.description,
-                price: productData.price,
-                igv_type: productData.igv_type,
-                category: productData.category,
-                costo_unitario: productData.costo_unitario,
-                tienda_id: productData.tienda_id,
-                unit_cod: productData.unit_cod,
-                url_imagen: productData.url_imagen,
-                box_units: productData.box_units,
-                box_price: productData.box_price,
-            })
+            .update(updateData)
             .eq('id', id);
-
 
         if (error) {
             console.error('Error en Supabase update_product:', error);
@@ -133,6 +140,7 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
         return { error: `Error al actualizar el producto: ${error.message}` };
     }
 }
+
 
 export async function deleteProduct(id: number) {
     const supabase = createSupabaseServerClient();
@@ -212,9 +220,8 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
             let existingProduct: { id: number; code: string; } | null = null;
             let finalCode = product.codigo ? String(product.codigo).trim() : '';
 
-            const { data: tiendaData, error: tiendaError } = await supabase.from('facturacion_compras').select('tienda_id').eq('serie_correlativo', product.factura_serie_correlativo).single();
-            if(tiendaError || !tiendaData) throw new Error(`No se encontró la tienda para la factura ${product.factura_serie_correlativo}`);
-            const tienda_id = tiendaData.tienda_id;
+            const tienda_id = product.tienda_id;
+            if(!tienda_id) throw new Error(`El producto ${product.descripcion} no tiene un ID de tienda asignado en el Excel.`);
 
             if (!finalCode) {
                 const { data: foundByDesc, error: findByDescError } = await supabase.from('products').select('id, code').eq('description', product.descripcion).eq('tienda_id', tienda_id).single();
@@ -259,11 +266,6 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                     tienda_id: tienda_id, stock_inicial: product.stock,
                     unit_cod: product.unidad_medida || 'NIU', url_imagen: product.url_imagen,
                 });
-
-                const { data: newProd } = await supabase.from('products').select('id').eq('code', finalCode).eq('tienda_id', tienda_id).single();
-                if(newProd) {
-                    await supabase.from('inventory_movements').update({ related_invoice: product.factura_serie_correlativo }).eq('product_id', newProd.id).eq('movement_type', 'stock_inicial');
-                }
                 
                 if (createResult.error) throw new Error(createResult.error);
                 results.push({ identifier: `Producto: ${product.descripcion}`, status: 'SUCCESS', message: 'Producto nuevo creado y stock añadido.' });

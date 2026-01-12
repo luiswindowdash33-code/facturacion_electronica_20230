@@ -122,7 +122,6 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
     const handleRemoveImage = () => {
         setImageFile(null);
         setPreviewUrl(null);
-        // Marcamos la URL para ser eliminada en el backend
         setFormData(prev => ({ ...prev, url_imagen: '' }));
     };
 
@@ -194,10 +193,15 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
     const handleFormSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsSubmitting(true);
-        let finalImageUrl = formData.url_imagen;
+        let finalImageUrl = product?.url_imagen || '';
 
         try {
-            if (imageFile) {
+            // Si se eliminó la imagen
+            if (formData.url_imagen === '' && !imageFile) {
+                finalImageUrl = '';
+            } 
+            // Si se seleccionó un nuevo archivo de imagen
+            else if (imageFile) {
                 setIsUploading(true);
                 const fileDataUrl = await new Promise<string>((resolve, reject) => {
                     const reader = new FileReader();
@@ -234,7 +238,8 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 url_imagen: finalImageUrl,
                 stock_inicial: isCreating ? (formData.stock_inicial ? parseInt(formData.stock_inicial, 10) : 0) : undefined,
             };
-
+            
+            // Llama a la función onSave con el payload final
             const success = await onSave(payload, isCreating && !isProductCreated);
 
             if (isCreating && success) {
