@@ -103,7 +103,6 @@ export async function createManualProduct(productData: ProductPayload) {
 export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
     const supabase = createSupabaseServerClient();
     try {
-        // Construye el objeto de actualización dinámicamente
         const updateData: { [key: string]: any } = {
             code: productData.code,
             description: productData.description,
@@ -117,8 +116,6 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
             box_price: productData.box_price,
         };
 
-        // Solo incluye url_imagen si se proporciona explícitamente
-        // Esto evita sobrescribir la URL existente con `undefined` si no se envía una nueva imagen
         if (productData.url_imagen !== undefined) {
             updateData.url_imagen = productData.url_imagen;
         }
@@ -384,6 +381,3 @@ export async function getBranchesForForm() {
     return { error: `Error al obtener las tiendas: ${error.message}` };
   }
 }
-
-
-    

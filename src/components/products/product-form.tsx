@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -122,7 +121,6 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
     const handleRemoveImage = () => {
         setImageFile(null);
         setPreviewUrl(null);
-        setFormData(prev => ({ ...prev, url_imagen: '' }));
     };
 
 
@@ -193,15 +191,11 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
     const handleFormSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsSubmitting(true);
-        let finalImageUrl = product?.url_imagen || '';
+        let finalImageUrl: string | undefined = product?.url_imagen || undefined;
 
         try {
-            // Si se eliminó la imagen
-            if (formData.url_imagen === '' && !imageFile) {
-                finalImageUrl = '';
-            } 
-            // Si se seleccionó un nuevo archivo de imagen
-            else if (imageFile) {
+            // Si hay un nuevo archivo seleccionado para subir
+            if (imageFile) {
                 setIsUploading(true);
                 const fileDataUrl = await new Promise<string>((resolve, reject) => {
                     const reader = new FileReader();
@@ -212,10 +206,15 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 
                 const uploadResult = await uploadProductImage(fileDataUrl, imageFile.name);
                 if (uploadResult.error) throw new Error(uploadResult.error);
+                
                 finalImageUrl = uploadResult.data!;
                 setIsUploading(false);
+            } 
+            // Si no hay archivo nuevo, pero se ha quitado la vista previa (se eliminó la imagen)
+            else if (!previewUrl && product?.url_imagen) {
+                finalImageUrl = ''; // Enviar string vacío para borrar
             }
-            
+
             const finalTiendaId = currentUser?.role === 'Administrador' 
                 ? formData.tienda_id 
                 : String(currentUser?.tienda_id || '');
@@ -239,7 +238,6 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 stock_inicial: isCreating ? (formData.stock_inicial ? parseInt(formData.stock_inicial, 10) : 0) : undefined,
             };
             
-            // Llama a la función onSave con el payload final
             const success = await onSave(payload, isCreating && !isProductCreated);
 
             if (isCreating && success) {
