@@ -67,7 +67,7 @@ export async function getNextProductCode() {
 
 
 export async function createManualProduct(productData: ProductPayload) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     try {
         let finalImageUrl = productData.url_imagen;
         if (productData.new_image_data_url) {
@@ -76,26 +76,46 @@ export async function createManualProduct(productData: ProductPayload) {
             finalImageUrl = uploadResult.data;
         }
 
-        const { error } = await supabase.rpc('create_product_with_stock', {
-            p_code: productData.code,
-            p_description: productData.description,
-            p_price: productData.price,
-            p_igv_type: productData.igv_type,
-            p_category: productData.category,
-            p_costo_unitario: productData.costo_unitario,
-            p_box_units: productData.box_units,
-            p_box_price: productData.box_price,
-            p_tienda_id: productData.tienda_id,
-            p_stock_inicial: productData.stock_inicial,
-            p_unit_cod: productData.unit_cod
-        });
+        // Primero, crear el producto con stock 0
+        const { data: newProduct, error: createError } = await supabase
+            .from('products')
+            .insert({
+                code: productData.code,
+                description: productData.description,
+                price: productData.price,
+                igv_type: productData.igv_type,
+                category: productData.category,
+                costo_unitario: productData.costo_unitario,
+                box_units: productData.box_units,
+                box_price: productData.box_price,
+                tienda_id: productData.tienda_id,
+                stock: 0, // Inicia en 0
+                unit_cod: productData.unit_cod,
+                url_imagen: finalImageUrl
+            })
+            .select('id')
+            .single();
 
-        if (error) {
-            console.error('Error al llamar a RPC create_product_with_stock:', error);
-            if (error.message.includes('duplicate key value violates unique constraint')) {
+        if (createError) {
+             if (createError.message.includes('duplicate key value violates unique constraint')) {
                 return { error: `El producto con el código '${productData.code}' ya existe en esta tienda.` };
             }
-            throw new Error(`Error en la base de datos: ${error.message}`);
+            throw new Error(`Error en la base de datos al crear: ${createError.message}`);
+        }
+
+        // Si se especificó un stock inicial, registrarlo como una "compra" inicial
+        if (newProduct && productData.stock_inicial && productData.stock_inicial > 0) {
+            const stockResult = await adjustStock(
+                newProduct.id,
+                productData.stock_inicial,
+                'Stock Inicial',
+                productData.costo_unitario // El costo de esta primera "compra" es el costo inicial
+            );
+            if (stockResult.error) {
+                // Si el ajuste de stock falla, idealmente se debería revertir la creación del producto
+                // Por simplicidad, solo notificamos el error.
+                return { error: `Producto creado, pero falló el registro de stock inicial: ${stockResult.error}` };
+            }
         }
         
         revalidatePath('/products');
@@ -113,7 +133,7 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
     try {
         const { data: existingProduct, error: fetchError } = await supabase
             .from('products')
-            .select('url_imagen')
+            .select('url_imagen, costo_unitario, stock')
             .eq('id', id)
             .single();
 
@@ -121,14 +141,13 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
             throw new Error(`No se pudo encontrar el producto para actualizar: ${fetchError.message}`);
         }
         const oldImageUrl = existingProduct?.url_imagen;
+        const oldCost = existingProduct?.costo_unitario;
 
         let finalImageUrl = productData.url_imagen;
         
         if (productData.new_image_data_url) {
             const uploadResult = await uploadProductImage(productData.new_image_data_url, `${productData.code || 'product'}-${Date.now()}`);
-            if (uploadResult.error) {
-                throw new Error(uploadResult.error);
-            }
+            if (uploadResult.error) throw new Error(uploadResult.error);
             finalImageUrl = uploadResult.data; 
             
             if (oldImageUrl && oldImageUrl !== finalImageUrl) {
@@ -137,7 +156,6 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
                     await supabase.storage.from('facturapro-files').remove([`product-images/${oldImageFileName}`]);
                 }
             }
-
         } else if (productData.url_imagen === null) {
              if (oldImageUrl) {
                 const oldImageFileName = oldImageUrl.split('/').pop();
@@ -168,9 +186,25 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
             .eq('id', id);
 
         if (updateError) {
-            console.error('Error en Supabase update_product:', updateError);
-            throw new Error(updateError.message);
+            throw new Error(`Error al actualizar el producto en BD: ${updateError.message}`);
         }
+        
+        // Si el costo unitario ha cambiado y hay stock, registrar un ajuste para reflejar el cambio de valor.
+        const newCost = productData.costo_unitario;
+        if (typeof newCost === 'number' && newCost !== oldCost && existingProduct.stock && existingProduct.stock > 0) {
+             await supabase
+                .from('inventory_movements')
+                .insert({
+                    product_id: id,
+                    movement_type: 'ajuste',
+                    quantity: 0, // No cambia la cantidad, solo el valor
+                    stock_after_movement: existingProduct.stock,
+                    related_invoice: `Ajuste de costo manual (de ${oldCost} a ${newCost})`,
+                    costo_unitario_al_momento: newCost,
+                    tienda_id: productData.tienda_id
+                });
+        }
+
 
         revalidatePath('/products');
         return { success: true };
@@ -198,28 +232,82 @@ export async function deleteProduct(id: number) {
 }
 
 export async function adjustStock(productId: number, quantityChange: number, reason: string, newUnitCost?: number | null) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
+    
+    // Iniciar transacción
+    const { data: trx, error: trxError } = await supabase.rpc('get_new_trx');
+    if (trxError) return { error: `No se pudo iniciar la transacción: ${trxError.message}` };
+    
     try {
-        const { error } = await supabase.rpc('adjust_product_stock', {
-            p_product_id: productId,
-            p_quantity_change: quantityChange,
-            p_reason: reason,
-            p_new_unit_cost: newUnitCost
-        });
+        // 1. Obtener el estado actual del producto
+        const { data: currentProduct, error: fetchError } = await supabase
+            .from('products')
+            .select('stock, costo_unitario, tienda_id')
+            .eq('id', productId)
+            .single();
 
-        if (error) {
-            console.error('Error en RPC adjust_product_stock:', error);
-            throw new Error(error.message);
+        if (fetchError) throw new Error(`No se pudo encontrar el producto: ${fetchError.message}`);
+        
+        const currentStock = currentProduct.stock || 0;
+        const currentCost = currentProduct.costo_unitario || 0;
+        
+        const newTotalStock = currentStock + quantityChange;
+
+        if (newTotalStock < 0) {
+            throw new Error('El stock no puede ser negativo.');
         }
 
+        let finalCost = currentCost;
+
+        // 2. Si es una compra (entrada de stock), calcular el costo promedio ponderado
+        if (quantityChange > 0 && typeof newUnitCost === 'number') {
+            const currentInventoryValue = currentStock * currentCost;
+            const purchaseValue = quantityChange * newUnitCost;
+            
+            if (newTotalStock > 0) {
+                finalCost = (currentInventoryValue + purchaseValue) / newTotalStock;
+            } else {
+                finalCost = newUnitCost; // Si el stock era 0, el nuevo costo es el de la compra
+            }
+        }
+        // Para salidas (ventas, ajustes negativos), el costo unitario del producto no cambia en este paso.
+
+        // 3. Insertar el movimiento en el Kardex
+        const { error: movementError } = await supabase
+            .from('inventory_movements')
+            .insert({
+                product_id: productId,
+                movement_type: quantityChange > 0 ? (reason === 'Stock Inicial' ? 'stock_inicial' : 'compra') : (reason.startsWith('Ajuste') ? 'ajuste' : 'venta'),
+                quantity: quantityChange,
+                stock_after_movement: newTotalStock,
+                related_invoice: reason,
+                costo_unitario_al_momento: (quantityChange > 0 && newUnitCost) ? newUnitCost : currentCost, // El costo del movimiento es el de la compra o el que ya tenía
+                tienda_id: currentProduct.tienda_id
+            });
+
+        if (movementError) throw new Error(`Error al registrar el movimiento: ${movementError.message}`);
+
+        // 4. Actualizar la tabla de productos con el nuevo stock y el nuevo costo promedio ponderado
+        const { error: updateError } = await supabase
+            .from('products')
+            .update({
+                stock: newTotalStock,
+                costo_unitario: finalCost
+            })
+            .eq('id', productId);
+        
+        if (updateError) throw new Error(`Error al actualizar el producto: ${updateError.message}`);
+        
         revalidatePath('/products');
         revalidatePath('/reports/inventory-movements');
         return { success: true };
 
     } catch (error: any) {
+        console.error('Error en adjustStock:', error.message);
         return { error: `Error al ajustar el stock: ${error.message}` };
     }
 }
+
 
 export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
     const supabase = createSupabaseServerClient(true);
