@@ -241,7 +241,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                     code: finalCode, description: product.descripcion, price: product.precio_venta,
                     igv_type: product.tipo_afectacion_igv, category: product.categoria,
                     costo_unitario: product.costo_unitario_sin_igv, box_units: product.unidades_2,
-                    box_price: product.precio_2, tienda_id: tienda_id, unit_cod: 'NIU', url_imagen: product.url_imagen,
+                    box_price: product.precio_2, tienda_id: tienda_id, unit_cod: product.unidad_medida || 'NIU', url_imagen: product.url_imagen,
                 });
                 if (updateResult.error) throw new Error(updateResult.error);
                 
@@ -257,12 +257,9 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                     category: product.categoria, costo_unitario: product.costo_unitario_sin_igv,
                     box_units: product.unidades_2, box_price: product.precio_2,
                     tienda_id: tienda_id, stock_inicial: product.stock,
-                    unit_cod: 'NIU', url_imagen: product.url_imagen,
-                    // Pasamos la factura como razón del movimiento
+                    unit_cod: product.unidad_medida || 'NIU', url_imagen: product.url_imagen,
                 });
 
-                // La función createManualProduct ya crea el movimiento de stock inicial, necesitamos ajustar el motivo.
-                // Este es un workaround. Lo ideal sería que la RPC acepte la razón del movimiento.
                 const { data: newProd } = await supabase.from('products').select('id').eq('code', finalCode).eq('tienda_id', tienda_id).single();
                 if(newProd) {
                     await supabase.from('inventory_movements').update({ related_invoice: product.factura_serie_correlativo }).eq('product_id', newProd.id).eq('movement_type', 'stock_inicial');

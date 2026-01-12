@@ -30,6 +30,7 @@ type DetalleRow = {
   unidades_2?: number;
   precio_2?: number;
   url_imagen?: string;
+  unidad_medida?: string;
 };
 
 type CompraRow = {
@@ -68,6 +69,7 @@ const headerMappingDetalle: { [key: string]: keyof DetalleRow } = {
   'unidades2': 'unidades_2',
   'precio2': 'precio_2',
   'urlimagen': 'url_imagen',
+  'unidadmedida': 'unidad_medida',
 };
 
 const headerMappingCompras: { [key: string]: keyof CompraRow } = {
@@ -217,7 +219,8 @@ export default function BulkLoadPage() {
                 tienda_id: 1,
                 unidades_2: 6,
                 precio_2: 700.00,
-                url_imagen: ""
+                url_imagen: "",
+                unidad_medida: "NIU"
             },
             {
                 factura_serie_correlativo: "F001-12345",
@@ -231,7 +234,8 @@ export default function BulkLoadPage() {
                 tienda_id: 1,
                 unidades_2: null,
                 precio_2: null,
-                url_imagen: ""
+                url_imagen: "",
+                unidad_medida: "KGM"
             }
         ];
         
