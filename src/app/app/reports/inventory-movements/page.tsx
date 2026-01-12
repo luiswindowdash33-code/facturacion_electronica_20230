@@ -31,7 +31,7 @@ interface Movement {
     created_at: string;
     quantity: number;
     stock_after_movement: number;
-    movement_type: 'venta' | 'compra' | 'ajuste' | 'devolucion'; // Se añade 'devolucion'
+    movement_type: 'venta' | 'compra' | 'ajuste' | 'devolucion' | 'stock_inicial';
     related_invoice: string | null;
     costo_unitario_al_momento: number | null;
     products: {
@@ -138,19 +138,20 @@ export default function InventoryMovementsPage() {
     const getMovementConfig = (movement: Movement) => {
         if (movement.is_anulacion) return movementTypeConfig.anulacion;
         if (movement.movement_type === 'devolucion') return movementTypeConfig.devolucion;
+        
+        // Si el tipo de movimiento es 'stock_inicial', usa esa configuración.
+        if (movement.movement_type === 'stock_inicial') return movementTypeConfig.stock_inicial;
+
+        // Si el tipo es 'venta' (salida)
         if (movement.movement_type === 'venta') return movementTypeConfig.venta;
 
-        const reason = movement.related_invoice?.toLowerCase() || '';
-        
-        if (reason.includes('stock inicial')) return movementTypeConfig.stock_inicial;
-        if (reason.includes('compra por carga masiva')) return movementTypeConfig.compra; // Lógica para la nueva razón.
-        if (reason.includes('carga masiva')) return movementTypeConfig.stock_inicial; // El antiguo "Ajuste por carga masiva" se interpreta como stock inicial
-        if (movement.movement_type === 'ajuste') return movementTypeConfig.ajuste;
-        
-        // Comportamiento por defecto
+        // Para cualquier otra entrada que no sea venta (compras, ajustes positivos)
         if (movement.quantity > 0) return movementTypeConfig.compra;
+        
+        // Ajustes manuales negativos
         return movementTypeConfig.ajuste;
     }
+
 
     const handleExportExcel = () => {
         if (allMovements.length === 0) return;

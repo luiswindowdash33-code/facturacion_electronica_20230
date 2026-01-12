@@ -63,11 +63,12 @@ export function StockAdjustmentForm({ product, onAdjust, onCancel }: StockAdjust
                     </div>
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="reason">Motivo de la Compra/Ingreso</Label>
+                    <Label htmlFor="reason">Nº de Factura de Compra</Label>
                     <Textarea 
                         id="reason" 
                         value={reason}
                         onChange={(e) => setReason(e.target.value)}
+                        placeholder="Ej: F001-12345"
                         required
                     />
                 </div>

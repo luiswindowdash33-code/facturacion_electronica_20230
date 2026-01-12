@@ -15,18 +15,15 @@ import { bulkUpsertProducts } from '../actions';
 import { Badge } from '@/components/ui/badge';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import Link from 'next/link';
-import { getProducts } from '../queries';
 import { format } from 'date-fns';
 
-// Representa la fila en la hoja 'Detalle'
-type ProductExcelRow = {
+type DetalleRow = {
   factura_serie_correlativo: string;
   codigo?: string;
   descripcion: string;
-  stock: number;
+  stock: number; // Cantidad comprada
   costo_unitario_sin_igv?: number;
   precio_venta: number;
-  tienda_id: number;
   tipo_afectacion_igv?: string;
   categoria?: string;
   unidades_2?: number;
@@ -34,17 +31,16 @@ type ProductExcelRow = {
   url_imagen?: string;
 };
 
-// Representa la fila en la hoja 'Compras'
-type CompraExcelRow = {
+type CompraRow = {
     factura_serie_correlativo: string;
     proveedor_ruc: string;
     proveedor_razon_social: string;
-    fecha_factura: string | number; // Puede ser string o número de serie de fecha de Excel
+    fecha_factura: string | number;
     subtotal: number;
     igv: number;
     total: number;
+    tienda_id: number;
 }
-
 
 const normalizeHeader = (header: string) => {
   return header
@@ -55,8 +51,8 @@ const normalizeHeader = (header: string) => {
     .replace(/\s+/g, '');
 };
 
-const headerMapping: { [key: string]: keyof (ProductExcelRow & CompraExcelRow) } = {
-  // Hoja Detalle
+const headerMappingDetalle: { [key: string]: keyof DetalleRow } = {
+  'facturaseriecorrelativo': 'factura_serie_correlativo',
   'codigoproducto': 'codigo',
   'codigo': 'codigo',
   'descripcion': 'descripcion',
@@ -67,25 +63,27 @@ const headerMapping: { [key: string]: keyof (ProductExcelRow & CompraExcelRow) }
   'precio': 'precio_venta',
   'afectacionigv': 'tipo_afectacion_igv',
   'categoria': 'categoria',
-  'tiendaid': 'tienda_id',
   'unidades2': 'unidades_2',
   'precio2': 'precio_2',
   'urlimagen': 'url_imagen',
-  // Hoja Compras / Común
+};
+
+const headerMappingCompras: { [key: string]: keyof CompraRow } = {
   'facturaseriecorrelativo': 'factura_serie_correlativo',
   'proveedorruc': 'proveedor_ruc',
   'proveedorrazonsocial': 'proveedor_razon_social',
   'fechafactura': 'fecha_factura',
   'subtotal': 'subtotal',
   'igv': 'igv',
-  'total': 'total'
+  'total': 'total',
+  'tiendaid': 'tienda_id',
 };
 
 
 export default function BulkLoadPage() {
   const { toast } = useToast();
   const [file, setFile] = useState<File | null>(null);
-  const [jsonData, setJsonData] = useState<ProductExcelRow[]>([]);
+  const [jsonData, setJsonData] = useState<{ compras: CompraRow[], detalle: DetalleRow[] }>({ compras: [], detalle: [] });
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -94,7 +92,7 @@ export default function BulkLoadPage() {
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.files) {
       setFile(event.target.files[0]);
-      setJsonData([]);
+      setJsonData({ compras: [], detalle: [] });
       setUploadResults([]);
     }
   };
@@ -111,7 +109,6 @@ export default function BulkLoadPage() {
         const data = new Uint8Array(e.target?.result as ArrayBuffer);
         const workbook = XLSX.read(data, { type: 'array' });
         
-        // --- NUEVA LÓGICA DE LECTURA ---
         const comprasSheet = workbook.Sheets['Compras'];
         const detalleSheet = workbook.Sheets['Detalle'];
 
@@ -119,32 +116,45 @@ export default function BulkLoadPage() {
             throw new Error("El archivo Excel debe contener las hojas 'Compras' y 'Detalle'.");
         }
 
-        const rawJsonCompras = XLSX.utils.sheet_to_json<any>(comprasSheet, { raw: false });
+        const rawJsonCompras = XLSX.utils.sheet_to_json<any>(comprasSheet, { raw: false, cellDates: true });
         const rawJsonDetalle = XLSX.utils.sheet_to_json<any>(detalleSheet);
 
-        // Aquí podríamos hacer validaciones cruzadas si quisiéramos.
-        // Por ahora, solo mostraremos el detalle para mantenerlo simple.
-        const formattedDetalle = rawJsonDetalle.map(row => {
-            const newRow: Partial<ProductExcelRow> = {};
+        const formattedCompras = rawJsonCompras.map(row => {
+            const newRow: Partial<CompraRow> = {};
             for (const rawHeader in row) {
                 const normalized = normalizeHeader(rawHeader);
-                const mappedKey = headerMapping[normalized];
+                const mappedKey = headerMappingCompras[normalized];
                 if (mappedKey) {
                     (newRow as any)[mappedKey] = row[rawHeader];
                 }
             }
-            return newRow as ProductExcelRow;
+            return newRow as CompraRow;
         });
 
-        // Validar que el detalle tiene las columnas mínimas
-         const firstInvalidRow = formattedDetalle.find(row => !row.factura_serie_correlativo || !row.descripcion || !row.tienda_id);
-        if (firstInvalidRow) {
-            throw new Error('Todas las filas de la hoja `Detalle` deben tener como mínimo: `factura_serie_correlativo`, `descripcion` y `tienda_id`.');
+        const formattedDetalle = rawJsonDetalle.map(row => {
+            const newRow: Partial<DetalleRow> = {};
+            for (const rawHeader in row) {
+                const normalized = normalizeHeader(rawHeader);
+                const mappedKey = headerMappingDetalle[normalized];
+                if (mappedKey) {
+                    (newRow as any)[mappedKey] = row[rawHeader];
+                }
+            }
+            return newRow as DetalleRow;
+        });
+        
+        const firstInvalidCompra = formattedCompras.find(row => !row.factura_serie_correlativo || !row.proveedor_ruc || !row.tienda_id);
+        if (firstInvalidCompra) {
+            throw new Error('Todas las filas de la hoja `Compras` deben tener como mínimo: `factura_serie_correlativo`, `proveedor_ruc` y `tienda_id`.');
         }
         
-        // Guardamos solo el detalle para mostrar en la tabla de vista previa.
-        setJsonData(formattedDetalle);
-        toast({ title: 'Éxito', description: `${rawJsonCompras.length} compras y ${formattedDetalle.length} productos de detalle han sido leídos.` });
+        const firstInvalidDetalle = formattedDetalle.find(row => !row.factura_serie_correlativo || !row.descripcion);
+        if (firstInvalidDetalle) {
+            throw new Error('Todas las filas de la hoja `Detalle` deben tener como mínimo: `factura_serie_correlativo` y `descripcion`.');
+        }
+        
+        setJsonData({ compras: formattedCompras, detalle: formattedDetalle });
+        toast({ title: 'Éxito', description: `${formattedCompras.length} compras y ${formattedDetalle.length} productos de detalle han sido leídos.` });
       } catch (error: any) {
         toast({ variant: 'destructive', title: 'Error de Lectura', description: error.message || 'El archivo no tiene el formato correcto o está dañado.' });
         console.error(error);
@@ -156,33 +166,14 @@ export default function BulkLoadPage() {
   };
 
   const handleUpload = async () => {
-    if (jsonData.length === 0) {
-      toast({ variant: 'destructive', title: 'Error', description: 'No hay productos para cargar. Procese un archivo primero.' });
+    if (jsonData.compras.length === 0 || jsonData.detalle.length === 0) {
+      toast({ variant: 'destructive', title: 'Error', description: 'No hay datos para cargar. Procese un archivo primero.' });
       return;
     }
     setIsUploading(true);
     setUploadResults([]);
-
-    // Aquí iría la nueva lógica que procesa las dos tablas (`facturacion_compras` y `inventory_movements`)
-    // Por ahora, simularemos la subida y mostraremos los resultados como si fuera exitoso
-    const productsToUpsert = jsonData.map(row => ({
-      code: row.codigo ? String(row.codigo) : '',
-      description: String(row.descripcion),
-      price: row.precio_venta ? Number(row.precio_venta) : null,
-      igv_type: row.tipo_afectacion_igv ? String(row.tipo_afectacion_igv) : 'Gravado - Operación Onerosa',
-      category: row.categoria ? String(row.categoria) : null,
-      costo_unitario: row.costo_unitario_sin_igv ? Number(row.costo_unitario_sin_igv) : null,
-      stock_change: row.stock ? Number(row.stock) : 0,
-      box_units: row.unidades_2 ? Number(row.unidades_2) : null,
-      box_price: row.precio_2 ? Number(row.precio_2) : null,
-      tienda_id: Number(row.tienda_id),
-      unit_cod: 'NIU',
-      url_imagen: row.url_imagen || null,
-      factura_serie_correlativo: row.factura_serie_correlativo // Pasamos el dato clave
-    }));
     
-    // Esta función debería ser modificada en el futuro para manejar la lógica de 2 tablas.
-    const result = await bulkUpsertProducts(productsToUpsert);
+    const result = await bulkUpsertProducts(jsonData.compras, jsonData.detalle);
 
     if (result.error) {
       toast({ variant: 'destructive', title: 'Error en Carga Masiva', description: result.error });
@@ -198,7 +189,6 @@ export default function BulkLoadPage() {
   const handleDownloadTemplate = async () => {
       setIsDownloading(true);
       try {
-        // --- DATOS DE EJEMPLO PARA LAS DOS HOJAS ---
         const comprasData = [
             {
                 factura_serie_correlativo: "F001-12345",
@@ -208,6 +198,7 @@ export default function BulkLoadPage() {
                 subtotal: 900.00,
                 igv: 162.00,
                 total: 1062.00,
+                tienda_id: 1,
             }
         ];
         
@@ -221,7 +212,6 @@ export default function BulkLoadPage() {
                 precio_venta: 120.50,
                 afectacion_igv: "Gravado - Operación Onerosa",
                 categoria: "Ejemplo",
-                tienda_id: 1,
                 unidades_2: 6,
                 precio_2: 700.00,
                 url_imagen: ""
@@ -235,14 +225,12 @@ export default function BulkLoadPage() {
                 precio_venta: 35.00,
                 afectacion_igv: "Gravado - Operación Onerosa",
                 categoria: "Ejemplo",
-                tienda_id: 1,
                 unidades_2: null,
                 precio_2: null,
                 url_imagen: ""
             }
         ];
         
-        // --- CREACIÓN DEL EXCEL CON DOS HOJAS ---
         const wsCompras = XLSX.utils.json_to_sheet(comprasData);
         const wsDetalle = XLSX.utils.json_to_sheet(detalleData);
         
@@ -291,8 +279,8 @@ export default function BulkLoadPage() {
         <AlertDescription>
             <ol className="list-decimal list-inside space-y-1 mt-2">
                 <li>Descargue la plantilla. El archivo Excel contendrá dos hojas: <strong>"Compras"</strong> y <strong>"Detalle"</strong>.</li>
-                <li>En la hoja "Compras", registre una fila por cada factura de proveedor con sus datos generales (RUC, totales, etc.).</li>
-                <li>En la hoja "Detalle", registre una fila por cada producto perteneciente a esas facturas. Use la columna <strong>`factura_serie_correlativo`</strong> para vincular cada producto a su factura correcta.</li>
+                <li>En la hoja "Compras", registre una fila por cada factura de proveedor.</li>
+                <li>En la hoja "Detalle", registre una fila por cada producto perteneciente a esas facturas. Use la columna <strong>`factura_serie_correlativo`</strong> para vincular cada producto a su factura.</li>
                 <li>Si un `codigo` de producto ya existe, se actualizará su precio y costo. Si está en blanco o no existe, se creará un producto nuevo.</li>
                 <li>La columna `stock` en la hoja "Detalle" representa la cantidad que está ingresando en esta compra.</li>
             </ol>
@@ -327,7 +315,7 @@ export default function BulkLoadPage() {
         </CardContent>
       </Card>
       
-      {jsonData.length > 0 && (
+      {jsonData.detalle.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle>Paso 2: Revisar Productos en Detalle y Cargar</CardTitle>
@@ -342,17 +330,15 @@ export default function BulkLoadPage() {
                     <TableHead>Código</TableHead>
                     <TableHead>Descripción</TableHead>
                     <TableHead>Stock a Añadir</TableHead>
-                    <TableHead>Tienda ID</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {jsonData.map((row, index) => (
+                  {jsonData.detalle.map((row, index) => (
                     <TableRow key={index}>
                       <TableCell>{row.factura_serie_correlativo}</TableCell>
                       <TableCell>{row.codigo || '(Automático)'}</TableCell>
                       <TableCell>{row.descripcion}</TableCell>
                       <TableCell>{row.stock || 0}</TableCell>
-                      <TableCell>{row.tienda_id}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -360,7 +346,7 @@ export default function BulkLoadPage() {
             </div>
              <Button onClick={handleUpload} disabled={isUploading} className="w-full sm:w-auto">
                 {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4" />}
-                Cargar y Actualizar {jsonData.length} Registros
+                Cargar {jsonData.compras.length} Compras y {jsonData.detalle.length} Detalles
             </Button>
           </CardContent>
         </Card>
@@ -375,7 +361,7 @@ export default function BulkLoadPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Código</TableHead>
+                    <TableHead>Factura/Producto</TableHead>
                     <TableHead>Estado</TableHead>
                     <TableHead>Mensaje</TableHead>
                   </TableRow>
@@ -383,10 +369,9 @@ export default function BulkLoadPage() {
                 <TableBody>
                   {uploadResults.map((res, i) => (
                     <TableRow key={i}>
-                      <TableCell>{res.upserted_code}</TableCell>
+                      <TableCell>{res.identifier}</TableCell>
                       <TableCell>
-                        {res.status === 'UPDATED' && <Badge variant="outline" className="text-blue-600 border-blue-200"><RefreshCw className="mr-2 h-3 w-3"/>Actualizado</Badge>}
-                        {res.status === 'CREATED' && <Badge variant="outline" className="text-green-600 border-green-200"><CheckCircle className="mr-2 h-3 w-3"/>Creado</Badge>}
+                        {res.status === 'SUCCESS' && <Badge variant="outline" className="text-green-600 border-green-200"><CheckCircle className="mr-2 h-3 w-3"/>Éxito</Badge>}
                         {res.status === 'ERROR' && <Badge variant="destructive"><AlertTriangle className="mr-2 h-3 w-3"/>Error</Badge>}
                       </TableCell>
                       <TableCell>{res.message}</TableCell>
