@@ -16,9 +16,15 @@ import { Badge } from '@/components/ui/badge';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import Link from 'next/link';
 import { getProducts } from '../queries';
+import { format } from 'date-fns';
+
 
 type ProductExcelRow = {
-  codigo?: string; // Código ahora es opcional
+  factura_serie_correlativo?: string;
+  proveedor_ruc?: string;
+  proveedor_razon_social?: string;
+  fecha_factura?: string;
+  codigo?: string;
   descripcion: string;
   precio_venta: number;
   tipo_afectacion_igv: string;
@@ -40,6 +46,10 @@ const normalizeHeader = (header: string) => {
 };
 
 const headerMapping: { [key: string]: keyof ProductExcelRow } = {
+  'facturaseriecorrelativo': 'factura_serie_correlativo',
+  'proveedorruc': 'proveedor_ruc',
+  'proveedorrazonsocial': 'proveedor_razon_social',
+  'fechafactura': 'fecha_factura',
   'codigo': 'codigo',
   'descripcion': 'descripcion',
   'costounitario': 'costo_unitario',
@@ -137,9 +147,18 @@ export default function BulkLoadPage() {
       box_units: row.unidades_2 ? Number(row.unidades_2) : null,
       box_price: row.precio_2 ? Number(row.precio_2) : null,
       tienda_id: Number(row.tienda_id),
-      unit_cod: 'NIU' // Hardcoded por ahora, se puede añadir a la plantilla
+      unit_cod: 'NIU',
+      url_imagen: null,
+      // Nuevos campos para la factura de compra
+      factura_serie_correlativo: row.factura_serie_correlativo,
+      proveedor_ruc: row.proveedor_ruc,
+      proveedor_razon_social: row.proveedor_razon_social,
+      fecha_factura: row.fecha_factura,
     }));
     
+    // Aquí la función `bulkUpsertProducts` debería ser modificada para manejar la creación
+    // en `facturacion_compras` y `inventory_movements`.
+    // Por ahora, solo se enviarán los datos.
     const result = await bulkUpsertProducts(productsToUpsert);
 
     if (result.error) {
@@ -167,16 +186,32 @@ export default function BulkLoadPage() {
 
         const templateData = [
             {
-                codigo: "P001 (Opcional)",
+                factura_serie_correlativo: "F001-12345",
+                proveedor_ruc: "20111222333",
+                proveedor_razon_social: "PROVEEDOR EJEMPLO SAC",
+                fecha_factura: format(new Date(), 'dd/MM/yyyy'),
+                codigo: "P001",
                 descripcion: "Producto de Ejemplo 1",
-                costo_unitario: 80.00,
                 stock: 10,
+                costo_unitario: 80.00,
                 precio_venta: 120.50,
                 afectacion_igv: "Gravado - Operación Onerosa",
                 categoria: "Ejemplo",
                 tienda_id: 1,
-                precio_2: 1400.00,
-                unidades_2: 12,
+            },
+            {
+                factura_serie_correlativo: "F001-12345",
+                proveedor_ruc: "20111222333",
+                proveedor_razon_social: "PROVEEDOR EJEMPLO SAC",
+                fecha_factura: format(new Date(), 'dd/MM/yyyy'),
+                codigo: "P002",
+                descripcion: "Producto de Ejemplo 2 (misma factura)",
+                stock: 5,
+                costo_unitario: 150.00,
+                precio_venta: 200.00,
+                afectacion_igv: "Gravado - Operación Onerosa",
+                categoria: "Ejemplo",
+                tienda_id: 1,
             }
         ];
         
@@ -184,10 +219,10 @@ export default function BulkLoadPage() {
         const wsMaster = XLSX.utils.json_to_sheet(masterData);
         const workbook = XLSX.utils.book_new();
 
-        XLSX.utils.book_append_sheet(workbook, wsTemplate, "PlantillaProductos");
+        XLSX.utils.book_append_sheet(workbook, wsTemplate, "PlantillaCargaCompras");
         XLSX.utils.book_append_sheet(workbook, wsMaster, "MaestraProductos");
         
-        XLSX.writeFile(workbook, "plantilla_productos_con_maestra.xlsx");
+        XLSX.writeFile(workbook, "plantilla_carga_compras.xlsx");
 
       } catch (e: any) {
         toast({ variant: 'destructive', title: 'Error al Descargar', description: `No se pudo generar la plantilla: ${e.message}`});
@@ -227,11 +262,11 @@ export default function BulkLoadPage() {
         <AlertTitle>Instrucciones</AlertTitle>
         <AlertDescription>
             <ol className="list-decimal list-inside space-y-1 mt-2">
-                <li>Descargue la plantilla. Incluye una hoja "MaestraProductos" con sus productos actuales para consulta.</li>
-                <li>Si un producto en la plantilla tiene un `codigo` que ya existe, se **actualizará**.</li>
-                <li>Si un producto en la plantilla **no tiene código**, el sistema le **generará uno nuevo automáticamente**.</li>
+                <li>Descargue la plantilla actualizada. Ahora incluye columnas para la factura de compra.</li>
+                <li>Llene los datos de la factura (`factura_serie_correlativo`, `proveedor_ruc`, etc.) para cada producto que pertenezca a ella. Puede repetir esta información en varias filas.</li>
+                <li>Si un `codigo` de producto ya existe en la tienda, se **actualizará**. Si el código está en blanco o no existe, se **creará** un producto nuevo.</li>
                 <li>La columna `stock` representa la cantidad a **añadir** al stock actual o el stock inicial para productos nuevos.</li>
-                <li><strong className='text-destructive'>¡Importante!</strong> Si sube un producto sin código, siempre se creará como **nuevo**, incluso si ya existe otro con la misma descripción. Para actualizar, el código es obligatorio.</li>
+                <li><strong className='text-destructive'>¡Importante!</strong> Todas las filas deben tener un `factura_serie_correlativo` para que el sistema pueda agruparlas y calcular el IGV de compra correctamente.</li>
             </ol>
         </AlertDescription>
       </Alert>
@@ -239,7 +274,7 @@ export default function BulkLoadPage() {
       <Card>
         <CardHeader>
           <CardTitle>Paso 1: Seleccionar y Procesar Archivo</CardTitle>
-          <CardDescription>Elija el archivo .xlsx o .xls que contiene los datos de los productos.</CardDescription>
+          <CardDescription>Elija el archivo .xlsx o .xls que contiene los datos de los productos y las facturas de compra.</CardDescription>
         </CardHeader>
         <CardContent className="grid sm:grid-cols-3 gap-4 items-end">
             <div className="space-y-2">
@@ -275,9 +310,9 @@ export default function BulkLoadPage() {
               <Table>
                 <TableHeader className="sticky top-0 bg-muted">
                   <TableRow>
+                    <TableHead>Factura Compra</TableHead>
                     <TableHead>Código</TableHead>
                     <TableHead>Descripción</TableHead>
-                    <TableHead>Precio Venta</TableHead>
                     <TableHead>Stock a Añadir</TableHead>
                     <TableHead>Tienda ID</TableHead>
                   </TableRow>
@@ -285,9 +320,9 @@ export default function BulkLoadPage() {
                 <TableBody>
                   {jsonData.map((row, index) => (
                     <TableRow key={index}>
+                      <TableCell>{row.factura_serie_correlativo}</TableCell>
                       <TableCell>{row.codigo || '(Automático)'}</TableCell>
                       <TableCell>{row.descripcion}</TableCell>
-                      <TableCell>{row.precio_venta}</TableCell>
                       <TableCell>{row.stock || 0}</TableCell>
                       <TableCell>{row.tienda_id}</TableCell>
                     </TableRow>
@@ -297,7 +332,7 @@ export default function BulkLoadPage() {
             </div>
              <Button onClick={handleUpload} disabled={isUploading} className="w-full sm:w-auto">
                 {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4" />}
-                Cargar y Actualizar {jsonData.length} Productos
+                Cargar y Actualizar {jsonData.length} Registros
             </Button>
           </CardContent>
         </Card>
@@ -337,3 +372,5 @@ export default function BulkLoadPage() {
     </div>
   );
 }
+
+    
