@@ -24,6 +24,9 @@ type ProductExcelRow = {
   proveedor_ruc?: string;
   proveedor_razon_social?: string;
   fecha_factura?: string;
+  subtotal_factura?: number;
+  igv_factura?: number;
+  total_factura?: number;
   codigo?: string;
   descripcion: string;
   precio_venta: number;
@@ -50,6 +53,9 @@ const headerMapping: { [key: string]: keyof ProductExcelRow } = {
   'proveedorruc': 'proveedor_ruc',
   'proveedorrazonsocial': 'proveedor_razon_social',
   'fechafactura': 'fecha_factura',
+  'subtotalfactura': 'subtotal_factura',
+  'igvfactura': 'igv_factura',
+  'totalfactura': 'total_factura',
   'codigo': 'codigo',
   'descripcion': 'descripcion',
   'costounitariosinigv': 'costo_unitario_sin_igv',
@@ -190,6 +196,9 @@ export default function BulkLoadPage() {
                 proveedor_ruc: "20111222333",
                 proveedor_razon_social: "PROVEEDOR EJEMPLO SAC",
                 fecha_factura: format(new Date(), 'dd/MM/yyyy'),
+                subtotal_factura: 900.00,
+                igv_factura: 162.00,
+                total_factura: 1062.00,
                 codigo: "P001",
                 descripcion: "Producto de Ejemplo 1",
                 stock: 10,
@@ -206,6 +215,9 @@ export default function BulkLoadPage() {
                 proveedor_ruc: "20111222333",
                 proveedor_razon_social: "PROVEEDOR EJEMPLO SAC",
                 fecha_factura: format(new Date(), 'dd/MM/yyyy'),
+                subtotal_factura: 900.00,
+                igv_factura: 162.00,
+                total_factura: 1062.00,
                 codigo: "P002",
                 descripcion: "Producto de Ejemplo 2 (misma factura)",
                 stock: 5,
@@ -377,4 +389,3 @@ export default function BulkLoadPage() {
   );
 }
 
-    
