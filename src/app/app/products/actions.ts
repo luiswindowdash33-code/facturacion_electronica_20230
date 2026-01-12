@@ -85,9 +85,9 @@ export async function createManualProduct(productData: ProductPayload) {
             p_tienda_id: productData.tienda_id,
             p_stock_inicial: productData.stock_inicial,
             p_unit_cod: productData.unit_cod,
-            p_url_imagen: finalImageUrl, // Usar la URL final
-            p_box_units: productData.box_units,
-            p_box_price: productData.box_price,
+            p_url_imagen: finalImageUrl,
+            p_box_units: productData.box_units || null,
+            p_box_price: productData.box_price || null,
             p_related_invoice: 'Stock Inicial (Producto Nuevo)',
         });
 
@@ -99,6 +99,7 @@ export async function createManualProduct(productData: ProductPayload) {
             throw new Error(`Error en la base de datos: ${error.message}`);
         }
         
+        revalidatePath('/products');
         return { success: true };
 
     } catch (error: any) {
@@ -130,7 +131,7 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
                 throw new Error(uploadResult.error);
             }
             finalImageUrl = uploadResult.data; 
-        } else if (productData.url_imagen === '') { // Explicitly clearing the image
+        } else if (productData.url_imagen === null) {
             finalImageUrl = null;
         }
 
@@ -281,7 +282,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                     igv_type: product.tipo_afectacion_igv, category: product.categoria,
                     costo_unitario: product.costo_unitario_sin_igv, box_units: product.unidades_2,
                     box_price: product.precio_2, tienda_id: tienda_id, unit_cod: product.unidad_medida || 'NIU',
-                    url_imagen: null // No se gestiona desde el excel
+                    url_imagen: null
                 });
                 if (updateResult.error) throw new Error(updateResult.error);
                 
@@ -298,7 +299,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                     box_units: product.unidades_2, box_price: product.precio_2,
                     tienda_id: tienda_id, stock_inicial: product.stock,
                     unit_cod: product.unidad_medida || 'NIU', 
-                    url_imagen: null // No se gestiona desde el excel
+                    url_imagen: null
                 });
                 
                 if (createResult.error) throw new Error(createResult.error);
