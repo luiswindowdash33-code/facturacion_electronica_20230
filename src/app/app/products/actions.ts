@@ -76,7 +76,6 @@ export async function createManualProduct(productData: ProductPayload) {
             finalImageUrl = uploadResult.data;
         }
 
-        // Llamada RPC corregida para coincidir con la firma de la BD del usuario.
         const { error } = await supabase.rpc('create_product_with_stock', {
             p_code: productData.code,
             p_description: productData.description,
