@@ -21,11 +21,12 @@ type DetalleRow = {
   factura_serie_correlativo: string;
   codigo?: string;
   descripcion: string;
-  stock: number; // Cantidad comprada
+  stock: number;
   costo_unitario_sin_igv?: number;
   precio_venta: number;
   tipo_afectacion_igv?: string;
   categoria?: string;
+  tienda_id: number;
   unidades_2?: number;
   precio_2?: number;
   url_imagen?: string;
@@ -63,6 +64,7 @@ const headerMappingDetalle: { [key: string]: keyof DetalleRow } = {
   'precio': 'precio_venta',
   'afectacionigv': 'tipo_afectacion_igv',
   'categoria': 'categoria',
+  'tiendaid': 'tienda_id',
   'unidades2': 'unidades_2',
   'precio2': 'precio_2',
   'urlimagen': 'url_imagen',
@@ -148,9 +150,9 @@ export default function BulkLoadPage() {
             throw new Error('Todas las filas de la hoja `Compras` deben tener como mínimo: `factura_serie_correlativo`, `proveedor_ruc` y `tienda_id`.');
         }
         
-        const firstInvalidDetalle = formattedDetalle.find(row => !row.factura_serie_correlativo || !row.descripcion);
+        const firstInvalidDetalle = formattedDetalle.find(row => !row.factura_serie_correlativo || !row.descripcion || !row.tienda_id);
         if (firstInvalidDetalle) {
-            throw new Error('Todas las filas de la hoja `Detalle` deben tener como mínimo: `factura_serie_correlativo` y `descripcion`.');
+            throw new Error('Todas las filas de la hoja `Detalle` deben tener como mínimo: `factura_serie_correlativo`, `descripcion` y `tienda_id`.');
         }
         
         setJsonData({ compras: formattedCompras, detalle: formattedDetalle });
@@ -177,7 +179,7 @@ export default function BulkLoadPage() {
 
     if (result.error) {
       toast({ variant: 'destructive', title: 'Error en Carga Masiva', description: result.error });
-      setUploadResults([{ code: 'GENERAL', status: 'ERROR', message: result.error }]);
+      setUploadResults([{ identifier: 'GENERAL', status: 'ERROR', message: result.error }]);
     } else {
       toast({ title: 'Carga Completada', description: 'El proceso de carga masiva ha finalizado. Revise los resultados.' });
       setUploadResults(result.data || []);
@@ -212,6 +214,7 @@ export default function BulkLoadPage() {
                 precio_venta: 120.50,
                 afectacion_igv: "Gravado - Operación Onerosa",
                 categoria: "Ejemplo",
+                tienda_id: 1,
                 unidades_2: 6,
                 precio_2: 700.00,
                 url_imagen: ""
@@ -225,6 +228,7 @@ export default function BulkLoadPage() {
                 precio_venta: 35.00,
                 afectacion_igv: "Gravado - Operación Onerosa",
                 categoria: "Ejemplo",
+                tienda_id: 1,
                 unidades_2: null,
                 precio_2: null,
                 url_imagen: ""
@@ -270,7 +274,7 @@ export default function BulkLoadPage() {
           </BreadcrumbList>
         </Breadcrumb>
         <h1 className="text-3xl font-bold tracking-tight mt-4">Carga Masiva de Compras</h1>
-        <p className="text-muted-foreground">Registre sus facturas de compra y los productos detallados en ellas.</p>
+        <p className="text-muted-foreground">Registre sus facturas de compra y los productos detallados en ellas usando una plantilla de Excel.</p>
       </header>
       
       <Alert>
@@ -279,9 +283,9 @@ export default function BulkLoadPage() {
         <AlertDescription>
             <ol className="list-decimal list-inside space-y-1 mt-2">
                 <li>Descargue la plantilla. El archivo Excel contendrá dos hojas: <strong>"Compras"</strong> y <strong>"Detalle"</strong>.</li>
-                <li>En la hoja "Compras", registre una fila por cada factura de proveedor.</li>
-                <li>En la hoja "Detalle", registre una fila por cada producto perteneciente a esas facturas. Use la columna <strong>`factura_serie_correlativo`</strong> para vincular cada producto a su factura.</li>
-                <li>Si un `codigo` de producto ya existe, se actualizará su precio y costo. Si está en blanco o no existe, se creará un producto nuevo.</li>
+                <li>En la hoja "Compras", registre una fila por cada factura de proveedor con sus totales.</li>
+                <li>En la hoja "Detalle", registre una fila por cada producto de esas facturas, incluyendo el ID de la tienda a la que pertenece.</li>
+                <li>Si un `codigo` de producto ya existe en la tienda indicada, se actualizará su precio y costo. Si está en blanco o no existe, se creará un producto nuevo.</li>
                 <li>La columna `stock` en la hoja "Detalle" representa la cantidad que está ingresando en esta compra.</li>
             </ol>
         </AlertDescription>
@@ -327,6 +331,7 @@ export default function BulkLoadPage() {
                 <TableHeader className="sticky top-0 bg-muted">
                   <TableRow>
                     <TableHead>Factura Compra</TableHead>
+                    <TableHead>Tienda ID</TableHead>
                     <TableHead>Código</TableHead>
                     <TableHead>Descripción</TableHead>
                     <TableHead>Stock a Añadir</TableHead>
@@ -336,6 +341,7 @@ export default function BulkLoadPage() {
                   {jsonData.detalle.map((row, index) => (
                     <TableRow key={index}>
                       <TableCell>{row.factura_serie_correlativo}</TableCell>
+                      <TableCell>{row.tienda_id}</TableCell>
                       <TableCell>{row.codigo || '(Automático)'}</TableCell>
                       <TableCell>{row.descripcion}</TableCell>
                       <TableCell>{row.stock || 0}</TableCell>
@@ -361,7 +367,7 @@ export default function BulkLoadPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Factura/Producto</TableHead>
+                    <TableHead>Identificador</TableHead>
                     <TableHead>Estado</TableHead>
                     <TableHead>Mensaje</TableHead>
                   </TableRow>
