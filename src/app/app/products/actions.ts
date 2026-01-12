@@ -86,9 +86,9 @@ export async function createManualProduct(productData: ProductPayload) {
             p_tienda_id: productData.tienda_id,
             p_stock_inicial: productData.stock_inicial,
             p_unit_cod: productData.unit_cod,
-            p_url_imagen: finalImageUrl || null,
             p_box_units: productData.box_units || null,
             p_box_price: productData.box_price || null,
+            p_url_imagen: finalImageUrl || null,
             p_related_invoice: productData.related_invoice || 'Stock Inicial (Producto Nuevo)',
         });
 
@@ -228,7 +228,6 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
     const results = [];
     let lastGeneratedCodeNum = -1;
 
-    // 1. Insertar las cabeceras de las compras
     for (const compra of compras) {
         try {
             const { data, error } = await supabase
@@ -255,7 +254,6 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
         }
     }
 
-    // 2. Procesar los productos del detalle
     for (const product of detalle) {
         try {
             let existingProduct: { id: number; code: string; } | null = null;
@@ -284,7 +282,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                  existingProduct = foundByCode;
             }
 
-            if (existingProduct) { // Actualizar producto y stock
+            if (existingProduct) { 
                 const updateResult = await updateProduct(existingProduct.id, {
                     code: finalCode, description: product.descripcion, price: product.precio_venta,
                     igv_type: product.tipo_afectacion_igv, category: product.categoria,
@@ -302,7 +300,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                     if (stockResult.error) throw new Error(stockResult.error);
                 }
                 results.push({ identifier: `Producto: ${product.descripcion}`, status: 'SUCCESS', message: 'Producto actualizado y stock añadido.' });
-            } else { // Crear producto
+            } else { 
                 const createResult = await createManualProduct({
                     code: finalCode, description: product.descripcion, price: product.precio_venta,
                     igv_type: product.tipo_afectacion_igv || 'Gravado - Operación Onerosa',

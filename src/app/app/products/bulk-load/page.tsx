@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState } from 'react';
@@ -22,7 +23,7 @@ type DetalleRow = {
   codigo?: string;
   descripcion: string;
   stock: number;
-  costo_unitario_sin_igv?: number;
+  costo_unitario?: number;
   precio_venta: number;
   tipo_afectacion_igv?: string;
   categoria?: string;
@@ -59,7 +60,8 @@ const headerMappingDetalle: { [key: string]: keyof DetalleRow } = {
   'descripcion': 'descripcion',
   'stock': 'stock',
   'cantidad': 'stock',
-  'costounitariosinigv': 'costo_unitario_sin_igv',
+  'costounitariosinigv': 'costo_unitario', // Corregido para coincidir
+  'costounitario': 'costo_unitario', // Añadido para flexibilidad
   'precioventa': 'precio_venta',
   'precio': 'precio_venta',
   'afectacionigv': 'tipo_afectacion_igv',
