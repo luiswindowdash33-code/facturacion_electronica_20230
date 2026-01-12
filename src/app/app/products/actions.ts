@@ -86,7 +86,7 @@ export async function createManualProduct(productData: ProductPayload) {
             p_tienda_id: productData.tienda_id,
             p_stock_inicial: productData.stock_inicial,
             p_unit_cod: productData.unit_cod,
-            p_url_imagen: finalImageUrl,
+            p_url_imagen: finalImageUrl || null,
             p_box_units: productData.box_units || null,
             p_box_price: productData.box_price || null,
             p_related_invoice: productData.related_invoice || 'Stock Inicial (Producto Nuevo)',
@@ -293,7 +293,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                     box_price: product.precio_2 || null, 
                     tienda_id: tienda_id, 
                     unit_cod: product.unidad_medida || 'NIU',
-                    url_imagen: null, // url_imagen no se maneja en carga masiva
+                    url_imagen: null,
                 });
                 if (updateResult.error) throw new Error(updateResult.error);
                 
@@ -311,7 +311,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                     box_price: product.precio_2 || null,
                     tienda_id: tienda_id, stock_inicial: product.stock,
                     unit_cod: product.unidad_medida || 'NIU', 
-                    url_imagen: null, // url_imagen no se maneja en carga masiva
+                    url_imagen: null,
                     related_invoice: product.factura_serie_correlativo
                 });
                 
