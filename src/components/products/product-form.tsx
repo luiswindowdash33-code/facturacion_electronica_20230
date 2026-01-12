@@ -34,7 +34,7 @@ interface ProductFormProps {
     onOpenPackageManager: () => void;
 }
 
-const getInitialFormData = (product: Product | null) => {
+const getInitialFormData = (product: Product | null, currentUser: any) => {
     if (product) {
         const basePrice = product.price && product.igv_type.startsWith('Gravado') ? (product.price / 1.18).toFixed(4) : String(product.price || '');
         const finalPrice = product.price ? String(product.price) : '';
@@ -63,7 +63,7 @@ const getInitialFormData = (product: Product | null) => {
         igv_type: 'Gravado - Operación Onerosa',
         unit_cod: 'NIU',
         category: '',
-        tienda_id: '',
+        tienda_id: currentUser?.role === 'Colaborador' ? String(currentUser.tienda_id) : '',
         url_imagen: '',
     };
 };
@@ -76,8 +76,15 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
     const [isLoadingCode, setIsLoadingCode] = useState(isCreating);
     const [isUploading, setIsUploading] = useState(false);
     const [imageFile, setImageFile] = useState<File | null>(null);
+    const [previewUrl, setPreviewUrl] = useState<string | null>(product?.url_imagen || null);
     
-    const [formData, setFormData] = useState(() => getInitialFormData(product));
+    const [formData, setFormData] = useState(() => getInitialFormData(product, currentUser));
+
+     useEffect(() => {
+        setFormData(getInitialFormData(product, currentUser));
+        setPreviewUrl(product?.url_imagen || null);
+        setIsProductCreated(!isCreating);
+    }, [product, isCreating, currentUser]);
 
      useEffect(() => {
         const initializeCode = async () => {
@@ -94,26 +101,29 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 } finally {
                     setIsLoadingCode(false);
                 }
+            } else {
+                setIsLoadingCode(false);
             }
         };
         initializeCode();
     }, [isCreating, toast]);
 
-    const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0];
       if (!file) return;
       setImageFile(file);
-      // Generate a local preview
       const reader = new FileReader();
       reader.onloadend = () => {
-        setFormData(prev => ({...prev, url_imagen: reader.result as string}));
+        setPreviewUrl(reader.result as string);
       }
       reader.readAsDataURL(file);
     };
 
     const handleRemoveImage = () => {
         setImageFile(null);
-        setFormData(prev => ({...prev, url_imagen: ''}));
+        setPreviewUrl(null);
+        // Marcamos la URL para ser eliminada en el backend
+        setFormData(prev => ({ ...prev, url_imagen: '' }));
     };
 
 
@@ -184,31 +194,24 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
     const handleFormSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsSubmitting(true);
-        let finalImageUrl = product?.url_imagen || '';
+        let finalImageUrl = formData.url_imagen;
 
         try {
-            // 1. Subir la imagen PRIMERO si hay una nueva.
             if (imageFile) {
                 setIsUploading(true);
-                const fileReader = new FileReader();
-                const fileReadPromise = new Promise<string>((resolve, reject) => {
-                    fileReader.onload = () => resolve(fileReader.result as string);
-                    fileReader.onerror = reject;
-                    fileReader.readAsDataURL(imageFile);
+                const fileDataUrl = await new Promise<string>((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result as string);
+                    reader.onerror = reject;
+                    reader.readAsDataURL(imageFile);
                 });
-
-                const fileDataUrl = await fileReadPromise;
-                const uploadResult = await uploadProductImage(fileDataUrl, imageFile.name);
                 
-                if (uploadResult.error) {
-                    throw new Error(uploadResult.error);
-                }
+                const uploadResult = await uploadProductImage(fileDataUrl, imageFile.name);
+                if (uploadResult.error) throw new Error(uploadResult.error);
                 finalImageUrl = uploadResult.data!;
                 setIsUploading(false);
-            } else if (formData.url_imagen === '' && product?.url_imagen) {
-                 finalImageUrl = '';
             }
-
+            
             const finalTiendaId = currentUser?.role === 'Administrador' 
                 ? formData.tienda_id 
                 : String(currentUser?.tienda_id || '');
@@ -236,13 +239,13 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
             if (isCreating && success) {
                 setIsProductCreated(true);
-                // Reset form for next product
                 setFormData(prev => ({
-                    ...getInitialFormData(null),
-                    tienda_id: prev.tienda_id, // Keep store_id if admin
-                    code: 'Cargando...', // Placeholder for new code
+                    ...getInitialFormData(null, currentUser),
+                    tienda_id: prev.tienda_id,
+                    code: 'Cargando...',
                 }));
                 setImageFile(null);
+                setPreviewUrl(null);
                 
                 const result = await getNextProductCode();
                 setFormData(prev => ({ ...prev, code: result.data || 'ERROR' }));
@@ -298,9 +301,9 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
                 <div className="md:col-span-2 space-y-2">
                     <Label>Imagen del Producto</Label>
-                    {formData.url_imagen ? (
+                    {previewUrl ? (
                         <div className="relative w-full max-w-sm mx-auto h-40 rounded-lg overflow-hidden">
-                            <Image src={formData.url_imagen} alt="Vista previa" layout="fill" objectFit="cover" />
+                            <Image src={previewUrl} alt="Vista previa" layout="fill" objectFit="cover" />
                              <Button
                                 type="button"
                                 variant="destructive"
