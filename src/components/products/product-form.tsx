@@ -122,7 +122,8 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
 
     const handleRemoveImage = () => {
         setPreviewUrl(null);
-        setNewDataUrl(''); // Use empty string to signal removal
+        setNewDataUrl(''); // Usar cadena vacía para indicar eliminación
+        setFormData(prev => ({ ...prev, url_imagen: '' }));
     };
 
 
@@ -214,15 +215,10 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 category: formData.category || null,
                 costo_unitario: formData.costo_unitario ? parseFloat(formData.costo_unitario) : null,
                 tienda_id: Number(finalTiendaId),
-                url_imagen: previewUrl, // Usar la URL de vista previa actual (puede ser la original o null)
-                new_image_data_url: newDataUrl, // Enviar los datos de la nueva imagen si hay una
+                url_imagen: formData.url_imagen,
+                new_image_data_url: newDataUrl,
                 stock_inicial: isCreating ? (formData.stock_inicial ? parseInt(formData.stock_inicial, 10) : 0) : undefined,
             };
-            
-            // Si el usuario borró la imagen, new_image_data_url será ''
-            if (newDataUrl === '') {
-                payload.url_imagen = '';
-            }
 
             const success = await onSave(payload, isCreating && !isProductCreated);
 

@@ -68,6 +68,13 @@ export async function getNextProductCode() {
 export async function createManualProduct(productData: ProductPayload) {
     const supabase = createSupabaseServerClient();
     try {
+        let finalImageUrl = productData.url_imagen;
+        if (productData.new_image_data_url) {
+            const uploadResult = await uploadProductImage(productData.new_image_data_url, `${productData.code || 'product'}-${Date.now()}`);
+            if (uploadResult.error) throw new Error(uploadResult.error);
+            finalImageUrl = uploadResult.data;
+        }
+
         const { error } = await supabase.rpc('create_product_with_stock', {
             p_code: productData.code,
             p_description: productData.description,
@@ -78,7 +85,7 @@ export async function createManualProduct(productData: ProductPayload) {
             p_tienda_id: productData.tienda_id,
             p_stock_inicial: productData.stock_inicial,
             p_unit_cod: productData.unit_cod,
-            p_url_imagen: productData.url_imagen,
+            p_url_imagen: finalImageUrl, // Usar la URL final
             p_box_units: productData.box_units,
             p_box_price: productData.box_price,
             p_related_invoice: 'Stock Inicial (Producto Nuevo)',
@@ -104,17 +111,41 @@ export async function createManualProduct(productData: ProductPayload) {
 export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
     const supabase = createSupabaseServerClient(true);
     try {
+        // 1. Obtener la URL de la imagen antigua antes de hacer cualquier cambio.
+        const { data: existingProduct, error: fetchError } = await supabase
+            .from('products')
+            .select('url_imagen')
+            .eq('id', id)
+            .single();
+
+        if (fetchError) {
+            throw new Error(`No se pudo encontrar el producto para actualizar: ${fetchError.message}`);
+        }
+        const oldImageUrl = existingProduct?.url_imagen;
+
         let finalImageUrl = productData.url_imagen;
 
-        // Lógica de subida de imagen: solo si se proporciona una nueva imagen
+        // 2. Si se proporciona una nueva imagen, subirla.
         if (productData.new_image_data_url) {
             const uploadResult = await uploadProductImage(productData.new_image_data_url, `${productData.code || 'product'}-${Date.now()}`);
             if (uploadResult.error) {
                 throw new Error(uploadResult.error);
             }
-            finalImageUrl = uploadResult.data;
+            finalImageUrl = uploadResult.data; // URL de la nueva imagen
+        } else if (productData.url_imagen === '') {
+            // Si la url_imagen se envía como vacía, significa que el usuario la borró.
+            finalImageUrl = '';
+        }
+        
+        // 3. Borrar la imagen antigua si se subió una nueva o si se eliminó la existente.
+        if (oldImageUrl && oldImageUrl !== finalImageUrl) {
+            const oldImageFileName = oldImageUrl.split('/').pop();
+            if (oldImageFileName) {
+                await supabase.storage.from('facturapro-files').remove([`product-images/${oldImageFileName}`]);
+            }
         }
 
+        // 4. Actualizar la base de datos con la nueva información.
         const updateData: { [key: string]: any } = {
             code: productData.code,
             description: productData.description,
@@ -129,14 +160,14 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
             url_imagen: finalImageUrl,
         };
 
-        const { error } = await supabase
+        const { error: updateError } = await supabase
             .from('products')
             .update(updateData)
             .eq('id', id);
 
-        if (error) {
-            console.error('Error en Supabase update_product:', error);
-            throw new Error(error.message);
+        if (updateError) {
+            console.error('Error en Supabase update_product:', updateError);
+            throw new Error(updateError.message);
         }
 
         revalidatePath('/products');
