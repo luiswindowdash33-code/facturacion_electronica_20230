@@ -286,7 +286,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                 const updateResult = await updateProduct(existingProduct.id, {
                     code: finalCode, description: product.descripcion, price: product.precio_venta,
                     igv_type: product.tipo_afectacion_igv, category: product.categoria,
-                    costo_unitario: product.costo_unitario_sin_igv, 
+                    costo_unitario: product.costo_unitario, 
                     box_units: product.unidades_2 || null,
                     box_price: product.precio_2 || null, 
                     tienda_id: tienda_id, 
@@ -296,7 +296,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                 if (updateResult.error) throw new Error(updateResult.error);
                 
                 if (product.stock && product.stock > 0) {
-                    const stockResult = await adjustStock(existingProduct.id, product.stock, product.factura_serie_correlativo, product.costo_unitario_sin_igv);
+                    const stockResult = await adjustStock(existingProduct.id, product.stock, product.factura_serie_correlativo, product.costo_unitario);
                     if (stockResult.error) throw new Error(stockResult.error);
                 }
                 results.push({ identifier: `Producto: ${product.descripcion}`, status: 'SUCCESS', message: 'Producto actualizado y stock añadido.' });
@@ -304,7 +304,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                 const createResult = await createManualProduct({
                     code: finalCode, description: product.descripcion, price: product.precio_venta,
                     igv_type: product.tipo_afectacion_igv || 'Gravado - Operación Onerosa',
-                    category: product.categoria, costo_unitario: product.costo_unitario_sin_igv,
+                    category: product.categoria, costo_unitario: product.costo_unitario,
                     box_units: product.unidades_2 || null, 
                     box_price: product.precio_2 || null,
                     tienda_id: tienda_id, stock_inicial: product.stock,
