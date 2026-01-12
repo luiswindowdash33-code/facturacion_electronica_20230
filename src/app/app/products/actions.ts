@@ -291,7 +291,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                     box_price: product.precio_2 || null, 
                     tienda_id: tienda_id, 
                     unit_cod: product.unidad_medida || 'NIU',
-                    url_imagen: null,
+                    url_imagen: null, // No se carga desde excel
                 });
                 if (updateResult.error) throw new Error(updateResult.error);
                 
@@ -309,7 +309,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                     box_price: product.precio_2 || null,
                     tienda_id: tienda_id, stock_inicial: product.stock,
                     unit_cod: product.unidad_medida || 'NIU', 
-                    url_imagen: null,
+                    url_imagen: null, // No se carga desde excel
                     related_invoice: product.factura_serie_correlativo
                 });
                 
