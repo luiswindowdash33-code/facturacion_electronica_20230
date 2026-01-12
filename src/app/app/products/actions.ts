@@ -130,7 +130,7 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
                 throw new Error(uploadResult.error);
             }
             finalImageUrl = uploadResult.data; 
-        } else if (productData.url_imagen === null) {
+        } else if (productData.url_imagen === '') { // Explicitly clearing the image
             finalImageUrl = null;
         }
 
@@ -280,7 +280,8 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                     code: finalCode, description: product.descripcion, price: product.precio_venta,
                     igv_type: product.tipo_afectacion_igv, category: product.categoria,
                     costo_unitario: product.costo_unitario_sin_igv, box_units: product.unidades_2,
-                    box_price: product.precio_2, tienda_id: tienda_id, unit_cod: product.unidad_medida || 'NIU', url_imagen: product.url_imagen,
+                    box_price: product.precio_2, tienda_id: tienda_id, unit_cod: product.unidad_medida || 'NIU',
+                    url_imagen: null // No se gestiona desde el excel
                 });
                 if (updateResult.error) throw new Error(updateResult.error);
                 
@@ -296,7 +297,8 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                     category: product.categoria, costo_unitario: product.costo_unitario_sin_igv,
                     box_units: product.unidades_2, box_price: product.precio_2,
                     tienda_id: tienda_id, stock_inicial: product.stock,
-                    unit_cod: product.unidad_medida || 'NIU', url_imagen: product.url_imagen,
+                    unit_cod: product.unidad_medida || 'NIU', 
+                    url_imagen: null // No se gestiona desde el excel
                 });
                 
                 if (createResult.error) throw new Error(createResult.error);

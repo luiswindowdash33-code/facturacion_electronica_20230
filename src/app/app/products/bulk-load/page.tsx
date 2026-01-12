@@ -29,7 +29,6 @@ type DetalleRow = {
   tienda_id: number;
   unidades_2?: number;
   precio_2?: number;
-  url_imagen?: string;
   unidad_medida?: string;
 };
 
@@ -68,7 +67,6 @@ const headerMappingDetalle: { [key: string]: keyof DetalleRow } = {
   'tiendaid': 'tienda_id',
   'unidades2': 'unidades_2',
   'precio2': 'precio_2',
-  'urlimagen': 'url_imagen',
   'unidadmedida': 'unidad_medida',
 };
 
@@ -219,7 +217,6 @@ export default function BulkLoadPage() {
                 tienda_id: 1,
                 unidades_2: 6,
                 precio_2: 700.00,
-                url_imagen: "",
                 unidad_medida: "NIU"
             },
             {
@@ -234,7 +231,6 @@ export default function BulkLoadPage() {
                 tienda_id: 1,
                 unidades_2: null,
                 precio_2: null,
-                url_imagen: "",
                 unidad_medida: "KGM"
             }
         ];
