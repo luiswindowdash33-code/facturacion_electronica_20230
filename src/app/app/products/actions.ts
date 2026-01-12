@@ -19,6 +19,7 @@ export type ProductPayload = {
     box_units?: number | null;
     box_price?: number | null;
     new_image_data_url?: string | null;
+    related_invoice?: string;
 };
 
 export type ProductPackagePayload = {
@@ -88,7 +89,7 @@ export async function createManualProduct(productData: ProductPayload) {
             p_url_imagen: finalImageUrl,
             p_box_units: productData.box_units || null,
             p_box_price: productData.box_price || null,
-            p_related_invoice: 'Stock Inicial (Producto Nuevo)',
+            p_related_invoice: productData.related_invoice || 'Stock Inicial (Producto Nuevo)',
         });
 
         if (error) {
@@ -131,17 +132,24 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
                 throw new Error(uploadResult.error);
             }
             finalImageUrl = uploadResult.data; 
-        } else if (productData.url_imagen === null) {
+            
+            if (oldImageUrl && oldImageUrl !== finalImageUrl) {
+                const oldImageFileName = oldImageUrl.split('/').pop();
+                if (oldImageFileName) {
+                    await supabase.storage.from('facturapro-files').remove([`product-images/${oldImageFileName}`]);
+                }
+            }
+
+        } else if (productData.url_imagen === '') {
+             if (oldImageUrl) {
+                const oldImageFileName = oldImageUrl.split('/').pop();
+                if (oldImageFileName) {
+                    await supabase.storage.from('facturapro-files').remove([`product-images/${oldImageFileName}`]);
+                }
+            }
             finalImageUrl = null;
         }
 
-        if (oldImageUrl && oldImageUrl !== finalImageUrl) {
-            const oldImageFileName = oldImageUrl.split('/').pop();
-            if (oldImageFileName) {
-                await supabase.storage.from('facturapro-files').remove([`product-images/${oldImageFileName}`]);
-            }
-        }
-        
         const updateData: { [key: string]: any } = {
             code: productData.code,
             description: productData.description,
@@ -282,7 +290,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                     igv_type: product.tipo_afectacion_igv, category: product.categoria,
                     costo_unitario: product.costo_unitario_sin_igv, box_units: product.unidades_2,
                     box_price: product.precio_2, tienda_id: tienda_id, unit_cod: product.unidad_medida || 'NIU',
-                    url_imagen: null
+                    url_imagen: product.url_imagen || null,
                 });
                 if (updateResult.error) throw new Error(updateResult.error);
                 
@@ -299,7 +307,8 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                     box_units: product.unidades_2, box_price: product.precio_2,
                     tienda_id: tienda_id, stock_inicial: product.stock,
                     unit_cod: product.unidad_medida || 'NIU', 
-                    url_imagen: null
+                    url_imagen: product.url_imagen || null,
+                    related_invoice: product.factura_serie_correlativo
                 });
                 
                 if (createResult.error) throw new Error(createResult.error);
