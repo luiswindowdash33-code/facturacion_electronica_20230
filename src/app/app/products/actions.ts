@@ -140,7 +140,7 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
                 }
             }
 
-        } else if (productData.url_imagen === '') {
+        } else if (productData.url_imagen === null) {
              if (oldImageUrl) {
                 const oldImageFileName = oldImageUrl.split('/').pop();
                 if (oldImageFileName) {
@@ -288,9 +288,12 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                 const updateResult = await updateProduct(existingProduct.id, {
                     code: finalCode, description: product.descripcion, price: product.precio_venta,
                     igv_type: product.tipo_afectacion_igv, category: product.categoria,
-                    costo_unitario: product.costo_unitario_sin_igv, box_units: product.unidades_2,
-                    box_price: product.precio_2, tienda_id: tienda_id, unit_cod: product.unidad_medida || 'NIU',
-                    url_imagen: product.url_imagen || null,
+                    costo_unitario: product.costo_unitario_sin_igv, 
+                    box_units: product.unidades_2 || null,
+                    box_price: product.precio_2 || null, 
+                    tienda_id: tienda_id, 
+                    unit_cod: product.unidad_medida || 'NIU',
+                    url_imagen: null, // url_imagen no se maneja en carga masiva
                 });
                 if (updateResult.error) throw new Error(updateResult.error);
                 
@@ -304,10 +307,11 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                     code: finalCode, description: product.descripcion, price: product.precio_venta,
                     igv_type: product.tipo_afectacion_igv || 'Gravado - Operación Onerosa',
                     category: product.categoria, costo_unitario: product.costo_unitario_sin_igv,
-                    box_units: product.unidades_2, box_price: product.precio_2,
+                    box_units: product.unidades_2 || null, 
+                    box_price: product.precio_2 || null,
                     tienda_id: tienda_id, stock_inicial: product.stock,
                     unit_cod: product.unidad_medida || 'NIU', 
-                    url_imagen: product.url_imagen || null,
+                    url_imagen: null, // url_imagen no se maneja en carga masiva
                     related_invoice: product.factura_serie_correlativo
                 });
                 
@@ -328,7 +332,6 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
 export async function uploadProductImage(fileDataUrl: string, fileName: string): Promise<{ data?: string, error?: string }> {
     const supabase = createSupabaseServerClient(true);
     
-    // Extraer la extensión del tipo MIME si está disponible, si no, usar la del nombre de archivo.
     const mimeTypeMatch = fileDataUrl.match(/^data:(image\/[a-z]+);base64,/);
     const fileExt = mimeTypeMatch ? mimeTypeMatch[1].split('/')[1] : (fileName.split('.').pop() || 'png');
     
