@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -18,7 +19,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { sunatUnits } from '@/lib/constants';
-import { getNextProductCode, uploadProductImage, ProductPayload } from '@/app/app/products/actions';
+import { getNextProductCode, ProductPayload } from '@/app/app/products/actions';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 
@@ -73,15 +74,15 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isProductCreated, setIsProductCreated] = useState(!isCreating);
     const [isLoadingCode, setIsLoadingCode] = useState(isCreating);
-    const [isUploading, setIsUploading] = useState(false);
-    const [imageFile, setImageFile] = useState<File | null>(null);
     const [previewUrl, setPreviewUrl] = useState<string | null>(product?.url_imagen || null);
+    const [newDataUrl, setNewDataUrl] = useState<string | null>(null);
     
     const [formData, setFormData] = useState(() => getInitialFormData(product, currentUser));
 
      useEffect(() => {
         setFormData(getInitialFormData(product, currentUser));
         setPreviewUrl(product?.url_imagen || null);
+        setNewDataUrl(null);
         setIsProductCreated(!isCreating);
     }, [product, isCreating, currentUser]);
 
@@ -110,17 +111,18 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0];
       if (!file) return;
-      setImageFile(file);
       const reader = new FileReader();
       reader.onloadend = () => {
-        setPreviewUrl(reader.result as string);
+        const dataUrl = reader.result as string;
+        setPreviewUrl(dataUrl);
+        setNewDataUrl(dataUrl);
       }
       reader.readAsDataURL(file);
     };
 
     const handleRemoveImage = () => {
-        setImageFile(null);
         setPreviewUrl(null);
+        setNewDataUrl(''); // Use empty string to signal removal
     };
 
 
@@ -191,31 +193,9 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
     const handleFormSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsSubmitting(true);
-        let finalImageUrl: string | undefined = product?.url_imagen || undefined;
 
         try {
-            // Si hay un nuevo archivo seleccionado para subir
-            if (imageFile) {
-                setIsUploading(true);
-                const fileDataUrl = await new Promise<string>((resolve, reject) => {
-                    const reader = new FileReader();
-                    reader.onload = () => resolve(reader.result as string);
-                    reader.onerror = reject;
-                    reader.readAsDataURL(imageFile);
-                });
-                
-                const uploadResult = await uploadProductImage(fileDataUrl, imageFile.name);
-                if (uploadResult.error) throw new Error(uploadResult.error);
-                
-                finalImageUrl = uploadResult.data!;
-                setIsUploading(false);
-            } 
-            // Si no hay archivo nuevo, pero se ha quitado la vista previa (se eliminó la imagen)
-            else if (!previewUrl && product?.url_imagen) {
-                finalImageUrl = ''; // Enviar string vacío para borrar
-            }
-
-            const finalTiendaId = currentUser?.role === 'Administrador' 
+             const finalTiendaId = currentUser?.role === 'Administrador' 
                 ? formData.tienda_id 
                 : String(currentUser?.tienda_id || '');
 
@@ -234,10 +214,16 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 category: formData.category || null,
                 costo_unitario: formData.costo_unitario ? parseFloat(formData.costo_unitario) : null,
                 tienda_id: Number(finalTiendaId),
-                url_imagen: finalImageUrl,
+                url_imagen: previewUrl, // Usar la URL de vista previa actual (puede ser la original o null)
+                new_image_data_url: newDataUrl, // Enviar los datos de la nueva imagen si hay una
                 stock_inicial: isCreating ? (formData.stock_inicial ? parseInt(formData.stock_inicial, 10) : 0) : undefined,
             };
             
+            // Si el usuario borró la imagen, new_image_data_url será ''
+            if (newDataUrl === '') {
+                payload.url_imagen = '';
+            }
+
             const success = await onSave(payload, isCreating && !isProductCreated);
 
             if (isCreating && success) {
@@ -247,7 +233,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                     tienda_id: prev.tienda_id,
                     code: 'Cargando...',
                 }));
-                setImageFile(null);
+                setNewDataUrl(null);
                 setPreviewUrl(null);
                 
                 const result = await getNextProductCode();
@@ -257,7 +243,6 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
              toast({ variant: 'destructive', title: 'Error en el proceso', description: error.message });
         } finally {
             setIsSubmitting(false);
-            setIsUploading(false);
         }
     };
 
@@ -330,7 +315,7 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                                     Elegir archivo
                                 </Button>
                             </div>
-                            <Input id="file-upload" type="file" className="hidden" accept="image/png, image/jpeg" onChange={handleFileChange} disabled={isUploading || isSubmitting}/>
+                            <Input id="file-upload" type="file" className="hidden" accept="image/png, image/jpeg" onChange={handleFileChange} disabled={isSubmitting}/>
                         </Label>
                     )}
                 </div>

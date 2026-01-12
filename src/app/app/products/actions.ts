@@ -18,6 +18,7 @@ export type ProductPayload = {
     url_imagen?: string | null;
     box_units?: number | null;
     box_price?: number | null;
+    new_image_data_url?: string | null;
 };
 
 export type ProductPackagePayload = {
@@ -101,8 +102,19 @@ export async function createManualProduct(productData: ProductPayload) {
 
 
 export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     try {
+        let finalImageUrl = productData.url_imagen;
+
+        // Lógica de subida de imagen: solo si se proporciona una nueva imagen
+        if (productData.new_image_data_url) {
+            const uploadResult = await uploadProductImage(productData.new_image_data_url, `${productData.code || 'product'}-${Date.now()}`);
+            if (uploadResult.error) {
+                throw new Error(uploadResult.error);
+            }
+            finalImageUrl = uploadResult.data;
+        }
+
         const updateData: { [key: string]: any } = {
             code: productData.code,
             description: productData.description,
@@ -114,11 +126,8 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
             unit_cod: productData.unit_cod,
             box_units: productData.box_units,
             box_price: productData.box_price,
+            url_imagen: finalImageUrl,
         };
-
-        if (productData.url_imagen !== undefined) {
-            updateData.url_imagen = productData.url_imagen;
-        }
 
         const { error } = await supabase
             .from('products')
@@ -280,7 +289,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
 
 export async function uploadProductImage(fileDataUrl: string, fileName: string): Promise<{ data?: string, error?: string }> {
     const supabase = createSupabaseServerClient(true);
-    const fileExt = fileName.split('.').pop();
+    const fileExt = fileName.split('.').pop() || 'png';
     const newFileName = `${Date.now()}.${fileExt}`;
     const filePath = `product-images/${newFileName}`;
     
@@ -295,7 +304,7 @@ export async function uploadProductImage(fileDataUrl: string, fileName: string):
         const { error: uploadError } = await supabase.storage
             .from('facturapro-files')
             .upload(filePath, buffer, {
-                contentType: `image/${fileExt || 'png'}`
+                contentType: `image/${fileExt}`
             });
 
         if (uploadError) {
