@@ -30,7 +30,7 @@ type ProductExcelRow = {
   tipo_afectacion_igv: string;
   tienda_id: number;
   categoria?: string;
-  costo_unitario?: number;
+  costo_unitario_sin_igv?: number;
   stock?: number;
   unidades_2?: number;
   precio_2?: number;
@@ -52,7 +52,7 @@ const headerMapping: { [key: string]: keyof ProductExcelRow } = {
   'fechafactura': 'fecha_factura',
   'codigo': 'codigo',
   'descripcion': 'descripcion',
-  'costounitario': 'costo_unitario',
+  'costounitariosinigv': 'costo_unitario_sin_igv',
   'stock': 'stock',
   'stockinicial': 'stock',
   'cantidad': 'stock',
@@ -142,7 +142,7 @@ export default function BulkLoadPage() {
       price: row.precio_venta ? Number(row.precio_venta) : null,
       igv_type: row.tipo_afectacion_igv ? String(row.tipo_afectacion_igv) : 'Gravado - Operación Onerosa',
       category: row.categoria ? String(row.categoria) : null,
-      costo_unitario: row.costo_unitario ? Number(row.costo_unitario) : null,
+      costo_unitario: row.costo_unitario_sin_igv ? Number(row.costo_unitario_sin_igv) : null,
       stock_change: row.stock ? Number(row.stock) : 0,
       box_units: row.unidades_2 ? Number(row.unidades_2) : null,
       box_price: row.precio_2 ? Number(row.precio_2) : null,
@@ -193,11 +193,13 @@ export default function BulkLoadPage() {
                 codigo: "P001",
                 descripcion: "Producto de Ejemplo 1",
                 stock: 10,
-                costo_unitario: 80.00,
+                costo_unitario_sin_igv: 80.00,
                 precio_venta: 120.50,
                 afectacion_igv: "Gravado - Operación Onerosa",
                 categoria: "Ejemplo",
                 tienda_id: 1,
+                unidades_2: 6,
+                precio_2: 700.00
             },
             {
                 factura_serie_correlativo: "F001-12345",
@@ -207,11 +209,13 @@ export default function BulkLoadPage() {
                 codigo: "P002",
                 descripcion: "Producto de Ejemplo 2 (misma factura)",
                 stock: 5,
-                costo_unitario: 150.00,
+                costo_unitario_sin_igv: 150.00,
                 precio_venta: 200.00,
                 afectacion_igv: "Gravado - Operación Onerosa",
                 categoria: "Ejemplo",
                 tienda_id: 1,
+                unidades_2: null,
+                precio_2: null
             }
         ];
         
