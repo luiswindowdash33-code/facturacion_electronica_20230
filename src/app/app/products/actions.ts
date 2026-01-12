@@ -76,6 +76,7 @@ export async function createManualProduct(productData: ProductPayload) {
             finalImageUrl = uploadResult.data;
         }
 
+        // Llamada RPC corregida para coincidir con la firma de la BD del usuario.
         const { error } = await supabase.rpc('create_product_with_stock', {
             p_code: productData.code,
             p_description: productData.description,
@@ -83,13 +84,11 @@ export async function createManualProduct(productData: ProductPayload) {
             p_igv_type: productData.igv_type,
             p_category: productData.category,
             p_costo_unitario: productData.costo_unitario,
+            p_box_units: productData.box_units,
+            p_box_price: productData.box_price,
             p_tienda_id: productData.tienda_id,
             p_stock_inicial: productData.stock_inicial,
-            p_unit_cod: productData.unit_cod,
-            p_box_units: productData.box_units || null,
-            p_box_price: productData.box_price || null,
-            p_url_imagen: finalImageUrl || null,
-            p_related_invoice: productData.related_invoice || 'Stock Inicial (Producto Nuevo)',
+            p_unit_cod: productData.unit_cod
         });
 
         if (error) {
@@ -302,14 +301,18 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                 results.push({ identifier: `Producto: ${product.descripcion}`, status: 'SUCCESS', message: 'Producto actualizado y stock añadido.' });
             } else { 
                 const createResult = await createManualProduct({
-                    code: finalCode, description: product.descripcion, price: product.precio_venta,
+                    code: finalCode, 
+                    description: product.descripcion, 
+                    price: product.precio_venta,
                     igv_type: product.tipo_afectacion_igv || 'Gravado - Operación Onerosa',
-                    category: product.categoria, costo_unitario: product.costo_unitario,
+                    category: product.categoria, 
+                    costo_unitario: product.costo_unitario,
                     box_units: product.unidades_2 || null, 
                     box_price: product.precio_2 || null,
-                    tienda_id: tienda_id, stock_inicial: product.stock,
+                    tienda_id: tienda_id, 
+                    stock_inicial: product.stock,
                     unit_cod: product.unidad_medida || 'NIU', 
-                    url_imagen: null, // No se carga desde excel
+                    url_imagen: null, 
                     related_invoice: product.factura_serie_correlativo
                 });
                 
