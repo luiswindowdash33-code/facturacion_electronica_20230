@@ -83,7 +83,7 @@ export async function createManualProduct(productData: ProductPayload) {
                 price: productData.price,
                 igv_type: productData.igv_type,
                 category: productData.category,
-                costo_unitario: productData.costo_unitario,
+                costo_unitario: 0, // Se crea con costo 0, se actualizará con adjustStock
                 box_units: productData.box_units,
                 box_price: productData.box_price,
                 tienda_id: productData.tienda_id,
@@ -128,7 +128,7 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
     try {
         const { data: existingProduct, error: fetchError } = await supabase
             .from('products')
-            .select('url_imagen, costo_unitario, stock')
+            .select('url_imagen')
             .eq('id', id)
             .single();
 
@@ -233,10 +233,12 @@ export async function adjustStock(productId: number, quantityChange: number, rea
 
         if (quantityChange > 0 && typeof newUnitCost === 'number') {
             if (currentStock > 0) {
+                // LÓGICA CORRECTA DEL PROMEDIO PONDERADO
                 const currentInventoryValue = currentStock * currentCost;
                 const purchaseValue = quantityChange * newUnitCost;
                 finalCost = (currentInventoryValue + purchaseValue) / newTotalStock;
             } else {
+                // Si no hay stock, el nuevo costo es el de la compra actual
                 finalCost = newUnitCost;
             }
         }
@@ -354,7 +356,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                 }
                 results.push({ identifier: `Producto: ${product.descripcion}`, status: 'SUCCESS', message: 'Producto actualizado y stock añadido.' });
             } else { 
-                 const { data: newProduct, error: createError } = await supabase
+                const { data: newProduct, error: createError } = await supabase
                     .from('products')
                     .insert({
                         code: finalCode,
@@ -376,7 +378,6 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                 if (createError) throw new Error(`No se pudo crear el producto ${product.descripcion}: ${createError.message}`);
                 
                 if (newProduct && product.stock && product.stock > 0) {
-                    // La primera vez, el costo ponderado es simplemente el costo de compra.
                     const stockResult = await adjustStock(newProduct.id, product.stock, product.factura_serie_correlativo, product.costo_unitario);
                     if(stockResult.error) throw new Error(`Producto creado, pero falló ajuste de stock: ${stockResult.error}`);
                 }
