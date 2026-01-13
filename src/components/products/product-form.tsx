@@ -344,11 +344,11 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 <Separator className="md:col-span-2 my-2"/>
 
                  <div className="space-y-2">
-                    <Label htmlFor="basePrice">Precio de Venta (Base)</Label>
+                    <Label htmlFor="basePrice">Precio Venta Unitario (Base)</Label>
                     <Input id="basePrice" type="number" step="0.0001" value={formData.basePrice} onChange={(e) => handlePriceChange(e.target.value, 'base')} required />
                 </div>
                  <div className="space-y-2">
-                    <Label htmlFor="price">Precio de Venta (Final)</Label>
+                    <Label htmlFor="price">Precio Venta Unitario (Final)</Label>
                     <Input id="price" type="number" step="0.01" value={formData.price} onChange={(e) => handlePriceChange(e.target.value, 'final')} className="font-bold" />
                 </div>
 

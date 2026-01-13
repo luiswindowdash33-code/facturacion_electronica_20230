@@ -460,11 +460,11 @@ export default function ManualPurchasePage() {
                             <Separator />
                              <div className="grid grid-cols-2 gap-4">
                                <div className="space-y-2">
-                                    <Label>Precio de Venta (Base)</Label>
+                                    <Label>Precio Venta Unitario (Base)</Label>
                                     <Input type="number" value={selectedItem.basePrice} onChange={(e) => handlePriceChange(e.target.value, 'base')} />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label>Precio de Venta (Final)</Label>
+                                    <Label>Precio Venta Unitario (Final)</Label>
                                     <Input type="number" value={selectedItem.price} onChange={(e) => handlePriceChange(e.target.value, 'final')} className="font-bold"/>
                                 </div>
                             </div>
@@ -547,6 +547,3 @@ export default function ManualPurchasePage() {
     </>
   );
 }
-
-
-    
