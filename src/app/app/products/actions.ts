@@ -231,10 +231,10 @@ export async function adjustStock(productId: number, quantityChange: number, rea
 
         let finalAverageCost = currentCost;
         let movementType: string = 'ajuste';
+        const costOfNewItems = newUnitCost ?? 0;
 
-        if (quantityChange > 0) {
-            movementType = reason === 'Stock Inicial' ? 'stock_inicial' : 'compra';
-            const costOfNewItems = newUnitCost ?? 0;
+        if (quantityChange > 0) { // Lógica para compras o ingresos
+            movementType = reason.toUpperCase().includes('F') || reason.toUpperCase().includes('B') ? 'compra' : (reason === 'Stock Inicial' ? 'stock_inicial' : 'ajuste');
 
             if (currentStock > 0) {
                 const currentInventoryValue = currentStock * currentCost;
@@ -509,3 +509,5 @@ export async function getBranchesForForm() {
     return { error: `Error al obtener las tiendas: ${error.message}` };
   }
 }
+
+    
