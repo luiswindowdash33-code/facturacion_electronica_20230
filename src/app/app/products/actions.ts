@@ -19,7 +19,6 @@ export type ProductPayload = {
     box_units?: number | null;
     box_price?: number | null;
     new_image_data_url?: string | null;
-    related_invoice?: string;
 };
 
 export type ProductPackagePayload = {
@@ -85,7 +84,7 @@ export async function createManualProduct(productData: ProductPayload) {
                 price: productData.price,
                 igv_type: productData.igv_type,
                 category: productData.category,
-                costo_unitario: productData.costo_unitario,
+                costo_unitario: productData.costo_unitario, // Costo inicial
                 box_units: productData.box_units,
                 box_price: productData.box_price,
                 tienda_id: productData.tienda_id,
@@ -141,7 +140,6 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
             throw new Error(`No se pudo encontrar el producto para actualizar: ${fetchError.message}`);
         }
         const oldImageUrl = existingProduct?.url_imagen;
-        const oldCost = existingProduct?.costo_unitario;
 
         let finalImageUrl = productData.url_imagen;
         
@@ -188,23 +186,6 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
         if (updateError) {
             throw new Error(`Error al actualizar el producto en BD: ${updateError.message}`);
         }
-        
-        // Si el costo unitario ha cambiado y hay stock, registrar un ajuste para reflejar el cambio de valor.
-        const newCost = productData.costo_unitario;
-        if (typeof newCost === 'number' && newCost !== oldCost && existingProduct.stock && existingProduct.stock > 0) {
-             await supabase
-                .from('inventory_movements')
-                .insert({
-                    product_id: id,
-                    movement_type: 'ajuste',
-                    quantity: 0, // No cambia la cantidad, solo el valor
-                    stock_after_movement: existingProduct.stock,
-                    related_invoice: `Ajuste de costo manual (de ${oldCost} a ${newCost})`,
-                    costo_unitario_al_momento: newCost,
-                    tienda_id: productData.tienda_id
-                });
-        }
-
 
         revalidatePath('/products');
         return { success: true };
@@ -257,13 +238,13 @@ export async function adjustStock(productId: number, quantityChange: number, rea
 
         // 2. Si es una compra (entrada de stock), calcular el costo promedio ponderado
         if (quantityChange > 0 && typeof newUnitCost === 'number') {
-            const currentInventoryValue = currentStock * currentCost;
-            const purchaseValue = quantityChange * newUnitCost;
-            
-            if (newTotalStock > 0) {
+            if (currentStock > 0) {
+                const currentInventoryValue = currentStock * currentCost;
+                const purchaseValue = quantityChange * newUnitCost;
                 finalCost = (currentInventoryValue + purchaseValue) / newTotalStock;
             } else {
-                finalCost = newUnitCost; // Si el stock era 0, el nuevo costo es el de la compra
+                // Si no hay stock, el nuevo costo es simplemente el de la compra actual
+                finalCost = newUnitCost;
             }
         }
         // Para salidas (ventas, ajustes negativos), el costo unitario del producto no cambia en este paso.
@@ -277,7 +258,7 @@ export async function adjustStock(productId: number, quantityChange: number, rea
                 quantity: quantityChange,
                 stock_after_movement: newTotalStock,
                 related_invoice: reason,
-                costo_unitario_al_momento: (quantityChange > 0 && newUnitCost) ? newUnitCost : currentCost, // El costo del movimiento es el de la compra o el que ya tenía
+                costo_unitario_al_momento: (quantityChange > 0 && newUnitCost) ? newUnitCost : currentCost,
                 tienda_id: currentProduct.tienda_id
             });
 
@@ -395,8 +376,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                     tienda_id: tienda_id, 
                     stock_inicial: product.stock,
                     unit_cod: product.unidad_medida || 'NIU', 
-                    url_imagen: null, 
-                    related_invoice: product.factura_serie_correlativo
+                    url_imagen: null,
                 });
                 
                 if (createResult.error) throw new Error(createResult.error);

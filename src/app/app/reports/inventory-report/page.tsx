@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -170,7 +171,7 @@ export default function InventoryReportPage() {
                                     <TableHead className="text-white">CÓDIGO</TableHead>
                                     <TableHead className="text-white">DESCRIPCIÓN</TableHead>
                                     <TableHead className="text-center text-white">STOCK ACTUAL</TableHead>
-                                    <TableHead className="text-right text-white">COSTO UNITARIO</TableHead>
+                                    <TableHead className="text-right text-white">COSTO UNITARIO PONDERADO</TableHead>
                                     <TableHead className="text-right text-white">VALOR TOTAL</TableHead>
                                 </TableRow>
                             </TableHeader>
