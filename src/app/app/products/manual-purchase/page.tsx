@@ -20,6 +20,7 @@ import Image from 'next/image';
 import { sunatUnits } from '@/lib/constants';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
