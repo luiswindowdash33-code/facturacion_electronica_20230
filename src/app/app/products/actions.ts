@@ -83,7 +83,7 @@ export async function createManualProduct(productData: ProductPayload) {
                 price: productData.price,
                 igv_type: productData.igv_type,
                 category: productData.category,
-                costo_unitario: 0, // Se crea con costo 0, se actualizará con adjustStock
+                costo_unitario: 0,
                 box_units: productData.box_units,
                 box_price: productData.box_price,
                 tienda_id: productData.tienda_id,
@@ -166,13 +166,24 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
             price: productData.price,
             igv_type: productData.igv_type,
             category: productData.category,
-            costo_unitario: productData.costo_unitario,
             tienda_id: productData.tienda_id,
             unit_cod: productData.unit_cod,
             box_units: productData.box_units,
             box_price: productData.box_price,
             url_imagen: finalImageUrl,
         };
+        
+        // No actualizamos el costo unitario directamente aquí para forzar el uso de adjustStock
+        if (productData.costo_unitario && existingProduct) {
+             const { data: currentProduct, error: fetchError } = await supabase.from('products').select('stock, costo_unitario').eq('id', id).single();
+             if (fetchError) throw new Error(`No se pudo encontrar el producto: ${fetchError.message}`);
+             
+             if (currentProduct && currentProduct.stock && currentProduct.stock > 0 && productData.costo_unitario !== currentProduct.costo_unitario) {
+                // Si hay stock y el costo cambia, se debe registrar un movimiento de ajuste
+                // Pero esta lógica es compleja y mejor manejarla con adjustStock.
+                // Aquí solo se actualizan los datos maestros. El costo se debe ajustar via compra/ajuste.
+             }
+        }
 
         const { error: updateError } = await supabase
             .from('products')
@@ -222,7 +233,6 @@ export async function adjustStock(productId: number, quantityChange: number, rea
         
         const currentStock = currentProduct.stock || 0;
         const currentCost = currentProduct.costo_unitario || 0;
-        
         const newTotalStock = currentStock + quantityChange;
 
         if (newTotalStock < 0) {
@@ -231,27 +241,27 @@ export async function adjustStock(productId: number, quantityChange: number, rea
 
         let finalCost = currentCost;
 
-        if (quantityChange > 0 && typeof newUnitCost === 'number') {
+        if (quantityChange > 0 && typeof newUnitCost === 'number' && newUnitCost >= 0) {
             if (currentStock > 0) {
-                // LÓGICA CORRECTA DEL PROMEDIO PONDERADO
                 const currentInventoryValue = currentStock * currentCost;
                 const purchaseValue = quantityChange * newUnitCost;
                 finalCost = (currentInventoryValue + purchaseValue) / newTotalStock;
             } else {
-                // Si no hay stock, el nuevo costo es el de la compra actual
                 finalCost = newUnitCost;
             }
         }
+        
+        const costForMovement = (quantityChange > 0 && typeof newUnitCost === 'number') ? newUnitCost : currentCost;
 
         const { error: movementError } = await supabase
             .from('inventory_movements')
             .insert({
                 product_id: productId,
-                movement_type: quantityChange > 0 ? (reason === 'Stock Inicial' ? 'stock_inicial' : 'compra') : (reason.startsWith('Ajuste') ? 'ajuste' : 'venta'),
+                movement_type: quantityChange > 0 ? 'compra' : 'ajuste', // Simplificado
                 quantity: quantityChange,
                 stock_after_movement: newTotalStock,
                 related_invoice: reason,
-                costo_unitario_al_momento: (quantityChange > 0 && newUnitCost) ? newUnitCost : currentCost,
+                costo_unitario_al_momento: costForMovement,
                 tienda_id: currentProduct.tienda_id
             });
 
@@ -341,7 +351,6 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                 const updateResult = await updateProduct(existingProduct.id, {
                     code: finalCode, description: product.descripcion, price: product.precio_venta,
                     igv_type: product.tipo_afectacion_igv, category: product.categoria,
-                    costo_unitario: product.costo_unitario, 
                     box_units: product.unidades_2 || null,
                     box_price: product.precio_2 || null, 
                     tienda_id: tienda_id, 
@@ -364,11 +373,11 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                         price: product.precio_venta,
                         igv_type: product.tipo_afectacion_igv || 'Gravado - Operación Onerosa',
                         category: product.categoria,
-                        costo_unitario: 0, // Se crea con costo 0, se actualizará con adjustStock
+                        costo_unitario: 0,
                         box_units: product.unidades_2 || null,
                         box_price: product.precio_2 || null,
                         tienda_id: tienda_id,
-                        stock: 0, // Se crea con stock 0
+                        stock: 0,
                         unit_cod: product.unidad_medida || 'NIU',
                         url_imagen: null,
                     })
