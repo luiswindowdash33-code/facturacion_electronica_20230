@@ -21,11 +21,16 @@ import { sunatUnits } from '@/lib/constants';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { getProducts } from '../queries';
+import type { Product } from '../page';
+import { ProductPackagesModal } from '@/components/products/product-packages-modal';
+
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 interface CompraDetalleItem {
   id: string; // ID temporal para el estado
+  db_id: number | null; // ID real de la base de datos si el producto existe
   // Datos de la compra (izquierda)
   descripcion: string;
   cantidad: number;
@@ -63,9 +68,15 @@ export default function ManualPurchasePage() {
   });
 
   const [detalleItems, setDetalleItems] = useState<CompraDetalleItem[]>([]);
+  
+  const [isPackagesModalOpen, setIsPackagesModalOpen] = useState(false);
+  const [productForPackageManager, setProductForPackageManager] = useState<Product | null>(null);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
+
 
   useEffect(() => {
     async function loadInitialData() {
+        setIsLoading(true);
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         if (storedUser) {
             const user = JSON.parse(storedUser);
@@ -75,11 +86,22 @@ export default function ManualPurchasePage() {
             }
         }
         
-        const { data, error } = await supabaseClient.from('empresas').select('*');
-        if (error) {
-            toast({ variant: 'destructive', title: 'Error', description: 'No se pudieron cargar las tiendas.' });
-        } else {
-            setBranches(data || []);
+        try {
+            const [branchesResult, productsResult] = await Promise.all([
+                supabaseClient.from('empresas').select('*'),
+                getProducts()
+            ]);
+
+            if (branchesResult.error) throw new Error('No se pudieron cargar las tiendas.');
+            if (productsResult.error) throw new Error('No se pudieron cargar los productos.');
+
+            setBranches(branchesResult.data || []);
+            setAllProducts((productsResult.data as Product[]) || []);
+
+        } catch(e: any) {
+            toast({ variant: 'destructive', title: 'Error de Carga', description: e.message });
+        } finally {
+            setIsLoading(false);
         }
     }
     loadInitialData();
@@ -104,6 +126,7 @@ export default function ManualPurchasePage() {
     
     setDetalleItems(prev => [...prev, {
       id: tempId,
+      db_id: null,
       descripcion: '',
       cantidad: 1,
       costo_unitario: 0,
@@ -240,7 +263,6 @@ export default function ManualPurchasePage() {
         unidades_2: item.box_units,
         precio_2: item.box_price,
         unidad_medida: item.unit_cod,
-        // No se puede manejar la imagen en bulk-upsert, sería una mejora futura.
       }));
 
       const result = await bulkUpsertProducts([compraData], detalleData);
@@ -249,7 +271,10 @@ export default function ManualPurchasePage() {
         toast({ variant: 'destructive', title: 'Error en la Carga', description: result.error });
       } else {
         toast({ title: 'Éxito', description: 'La compra ha sido registrada correctamente.' });
-        // Reset form
+        
+        const productsResult = await getProducts();
+        if(productsResult.data) setAllProducts(productsResult.data as Product[]);
+
         setHeaderData({
           proveedor_ruc: '', proveedor_razon_social: '', factura_serie: '',
           factura_correlativo: '', fecha_factura: new Date().toISOString().split('T')[0],
@@ -260,6 +285,18 @@ export default function ManualPurchasePage() {
       }
       setIsSubmitting(false);
   };
+
+  const handleOpenPackageManager = () => {
+    if (!selectedItem || !selectedItem.db_id) return;
+    const fullProduct = allProducts.find(p => p.id === selectedItem.db_id);
+    if (fullProduct) {
+        setProductForPackageManager(fullProduct);
+        setIsPackagesModalOpen(true);
+    } else {
+        toast({ variant: 'destructive', title: 'Error', description: 'No se encontró el producto completo para gestionar paquetes.' });
+    }
+  }
+
   
   const isFormValid = useMemo(() => {
     return (
@@ -274,6 +311,7 @@ export default function ManualPurchasePage() {
 
 
   return (
+    <>
     <div className="flex flex-col gap-6 p-4 md:p-8">
         <header>
             <Breadcrumb>
@@ -430,7 +468,7 @@ export default function ManualPurchasePage() {
                                     <Input type="number" value={selectedItem.price} onChange={(e) => handlePriceChange(e.target.value, 'final')} className="font-bold"/>
                                 </div>
                             </div>
-                             <div className="space-y-2">
+                            <div className="space-y-2">
                                 <Label>Imagen del Producto</Label>
                                  {selectedItem.url_imagen ? (
                                     <div className="relative w-40 h-40 mx-auto rounded-lg overflow-hidden border">
@@ -443,6 +481,31 @@ export default function ManualPurchasePage() {
                                         <Input id="file-upload" type="file" className="hidden" accept="image/png, image/jpeg" onChange={handleFileChange}/>
                                     </Label>
                                 )}
+                            </div>
+                             <Separator className="my-2"/>
+                            <div className="md:col-span-2">
+                                <TooltipProvider>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <div className="w-full">
+                                                <Button 
+                                                    type="button" 
+                                                    className="w-full bg-blue-600 hover:bg-blue-700 text-white" 
+                                                    onClick={handleOpenPackageManager}
+                                                    disabled={selectedItem.isNew}
+                                                >
+                                                    <PackagePlus className="mr-2 h-4 w-4" />
+                                                    Gestionar Paquetes de Venta
+                                                </Button>
+                                            </div>
+                                        </TooltipTrigger>
+                                        {selectedItem.isNew && (
+                                            <TooltipContent>
+                                                <p>Guarde la compra primero para poder añadir paquetes a este nuevo producto.</p>
+                                            </TooltipContent>
+                                        )}
+                                    </Tooltip>
+                                </TooltipProvider>
                             </div>
                         </CardContent>
                         </>
@@ -470,5 +533,20 @@ export default function ManualPurchasePage() {
             </Button>
         </div>
     </div>
+    {productForPackageManager && (
+        <ProductPackagesModal
+            isOpen={isPackagesModalOpen}
+            onClose={() => setIsPackagesModalOpen(false)}
+            product={productForPackageManager}
+            onPackagesUpdate={async () => {
+                const result = await getProducts();
+                if(result.data) setAllProducts(result.data as Product[]);
+            }}
+        />
+    )}
+    </>
   );
 }
+
+
+    
