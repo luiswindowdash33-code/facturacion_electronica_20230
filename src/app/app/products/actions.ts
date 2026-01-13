@@ -75,7 +75,6 @@ export async function createManualProduct(productData: ProductPayload) {
             finalImageUrl = uploadResult.data;
         }
 
-        // Primero, crear el producto con stock 0
         const { data: newProduct, error: createError } = await supabase
             .from('products')
             .insert({
@@ -84,11 +83,11 @@ export async function createManualProduct(productData: ProductPayload) {
                 price: productData.price,
                 igv_type: productData.igv_type,
                 category: productData.category,
-                costo_unitario: productData.costo_unitario, // Costo inicial
+                costo_unitario: productData.costo_unitario,
                 box_units: productData.box_units,
                 box_price: productData.box_price,
                 tienda_id: productData.tienda_id,
-                stock: 0, // Inicia en 0
+                stock: 0, 
                 unit_cod: productData.unit_cod,
                 url_imagen: finalImageUrl
             })
@@ -102,17 +101,14 @@ export async function createManualProduct(productData: ProductPayload) {
             throw new Error(`Error en la base de datos al crear: ${createError.message}`);
         }
 
-        // Si se especificó un stock inicial, registrarlo como una "compra" inicial
         if (newProduct && productData.stock_inicial && productData.stock_inicial > 0) {
             const stockResult = await adjustStock(
                 newProduct.id,
                 productData.stock_inicial,
                 'Stock Inicial',
-                productData.costo_unitario // El costo de esta primera "compra" es el costo inicial
+                productData.costo_unitario
             );
             if (stockResult.error) {
-                // Si el ajuste de stock falla, idealmente se debería revertir la creación del producto
-                // Por simplicidad, solo notificamos el error.
                 return { error: `Producto creado, pero falló el registro de stock inicial: ${stockResult.error}` };
             }
         }
@@ -216,7 +212,6 @@ export async function adjustStock(productId: number, quantityChange: number, rea
     const supabase = createSupabaseServerClient(true);
     
     try {
-        // 1. Obtener el estado actual del producto
         const { data: currentProduct, error: fetchError } = await supabase
             .from('products')
             .select('stock, costo_unitario, tienda_id')
@@ -236,20 +231,16 @@ export async function adjustStock(productId: number, quantityChange: number, rea
 
         let finalCost = currentCost;
 
-        // 2. Si es una compra (entrada de stock), calcular el costo promedio ponderado
         if (quantityChange > 0 && typeof newUnitCost === 'number') {
             if (currentStock > 0) {
                 const currentInventoryValue = currentStock * currentCost;
                 const purchaseValue = quantityChange * newUnitCost;
                 finalCost = (currentInventoryValue + purchaseValue) / newTotalStock;
             } else {
-                // Si no hay stock, el nuevo costo es simplemente el de la compra actual
                 finalCost = newUnitCost;
             }
         }
-        // Para salidas (ventas, ajustes negativos), el costo unitario del producto no cambia en este paso.
 
-        // 3. Insertar el movimiento en el Kardex
         const { error: movementError } = await supabase
             .from('inventory_movements')
             .insert({
@@ -264,7 +255,6 @@ export async function adjustStock(productId: number, quantityChange: number, rea
 
         if (movementError) throw new Error(`Error al registrar el movimiento: ${movementError.message}`);
 
-        // 4. Actualizar la tabla de productos con el nuevo stock y el nuevo costo promedio ponderado
         const { error: updateError } = await supabase
             .from('products')
             .update({
@@ -354,7 +344,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                     box_price: product.precio_2 || null, 
                     tienda_id: tienda_id, 
                     unit_cod: product.unidad_medida || 'NIU',
-                    url_imagen: null, // No se carga desde excel
+                    url_imagen: null,
                 });
                 if (updateResult.error) throw new Error(updateResult.error);
                 
@@ -364,22 +354,32 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                 }
                 results.push({ identifier: `Producto: ${product.descripcion}`, status: 'SUCCESS', message: 'Producto actualizado y stock añadido.' });
             } else { 
-                const createResult = await createManualProduct({
-                    code: finalCode, 
-                    description: product.descripcion, 
-                    price: product.precio_venta,
-                    igv_type: product.tipo_afectacion_igv || 'Gravado - Operación Onerosa',
-                    category: product.categoria, 
-                    costo_unitario: product.costo_unitario,
-                    box_units: product.unidades_2 || null, 
-                    box_price: product.precio_2 || null,
-                    tienda_id: tienda_id, 
-                    stock_inicial: product.stock,
-                    unit_cod: product.unidad_medida || 'NIU', 
-                    url_imagen: null,
-                });
+                const { data: newProduct, error: createError } = await supabase
+                    .from('products')
+                    .insert({
+                        code: finalCode,
+                        description: product.descripcion,
+                        price: product.precio_venta,
+                        igv_type: product.tipo_afectacion_igv || 'Gravado - Operación Onerosa',
+                        category: product.categoria,
+                        costo_unitario: product.costo_unitario,
+                        box_units: product.unidades_2 || null,
+                        box_price: product.precio_2 || null,
+                        tienda_id: tienda_id,
+                        stock: 0, // Crear con stock 0
+                        unit_cod: product.unidad_medida || 'NIU',
+                        url_imagen: null,
+                    })
+                    .select('id')
+                    .single();
+
+                if (createError) throw new Error(`No se pudo crear el producto ${product.descripcion}: ${createError.message}`);
                 
-                if (createResult.error) throw new Error(createResult.error);
+                if (newProduct && product.stock && product.stock > 0) {
+                    const stockResult = await adjustStock(newProduct.id, product.stock, product.factura_serie_correlativo, product.costo_unitario);
+                    if(stockResult.error) throw new Error(`Producto creado, pero falló ajuste de stock: ${stockResult.error}`);
+                }
+                
                 results.push({ identifier: `Producto: ${product.descripcion}`, status: 'SUCCESS', message: 'Producto nuevo creado y stock añadido.' });
             }
         } catch (e: any) {
