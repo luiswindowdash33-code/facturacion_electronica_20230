@@ -83,7 +83,7 @@ export async function createManualProduct(productData: ProductPayload) {
                 price: productData.price,
                 igv_type: productData.igv_type,
                 category: productData.category,
-                costo_unitario: 0,
+                costo_unitario: 0, 
                 box_units: productData.box_units,
                 box_price: productData.box_price,
                 tienda_id: productData.tienda_id,
@@ -217,7 +217,9 @@ export async function adjustStock(productId: number, quantityChange: number, rea
             .eq('id', productId)
             .single();
 
-        if (fetchError) throw new Error(`No se pudo encontrar el producto: ${fetchError.message}`);
+        if (fetchError || !currentProduct) {
+            throw new Error(`No se pudo encontrar el producto con ID ${productId}: ${fetchError?.message}`);
+        }
         
         const currentStock = currentProduct.stock || 0;
         const currentCost = currentProduct.costo_unitario || 0;
@@ -227,19 +229,19 @@ export async function adjustStock(productId: number, quantityChange: number, rea
             throw new Error('El stock no puede ser negativo.');
         }
 
-        let finalCost = currentCost;
+        let finalAverageCost = currentCost;
         let movementType: string = 'ajuste';
 
-        if (quantityChange > 0) { // Lógica para compras/ingresos
-             movementType = reason === 'Stock Inicial' ? 'stock_inicial' : 'compra';
-             const costOfNewItems = newUnitCost ?? 0;
+        if (quantityChange > 0) {
+            movementType = reason === 'Stock Inicial' ? 'stock_inicial' : 'compra';
+            const costOfNewItems = newUnitCost ?? 0;
 
             if (currentStock > 0) {
                 const currentInventoryValue = currentStock * currentCost;
                 const newItemsValue = quantityChange * costOfNewItems;
-                finalCost = (currentInventoryValue + newItemsValue) / newTotalStock;
+                finalAverageCost = (currentInventoryValue + newItemsValue) / newTotalStock;
             } else {
-                finalCost = costOfNewItems;
+                finalAverageCost = costOfNewItems;
             }
         }
         
@@ -257,20 +259,25 @@ export async function adjustStock(productId: number, quantityChange: number, rea
                 tienda_id: currentProduct.tienda_id
             });
 
-        if (movementError) throw new Error(`Error al registrar el movimiento: ${movementError.message}`);
+        if (movementError) {
+             throw new Error(`Error al registrar el movimiento: ${movementError.message}`);
+        }
 
         const { error: updateError } = await supabase
             .from('products')
             .update({
                 stock: newTotalStock,
-                costo_unitario: finalCost
+                costo_unitario: finalAverageCost
             })
             .eq('id', productId);
         
-        if (updateError) throw new Error(`Error al actualizar el producto: ${updateError.message}`);
+        if (updateError) {
+            throw new Error(`Error al actualizar el producto: ${updateError.message}`);
+        }
         
         revalidatePath('/products');
         revalidatePath('/reports/inventory-movements');
+        revalidatePath('/reports/inventory-report');
         return { success: true };
 
     } catch (error: any) {
