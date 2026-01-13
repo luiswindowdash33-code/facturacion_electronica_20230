@@ -128,15 +128,15 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
     try {
         const { data: existingProduct, error: fetchError } = await supabase
             .from('products')
-            .select('url_imagen')
+            .select('url_imagen, stock, costo_unitario')
             .eq('id', id)
             .single();
 
         if (fetchError) {
             throw new Error(`No se pudo encontrar el producto para actualizar: ${fetchError.message}`);
         }
+        
         const oldImageUrl = existingProduct?.url_imagen;
-
         let finalImageUrl = productData.url_imagen;
         
         if (productData.new_image_data_url) {
@@ -173,18 +173,6 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
             url_imagen: finalImageUrl,
         };
         
-        // No actualizamos el costo unitario directamente aquí para forzar el uso de adjustStock
-        if (productData.costo_unitario && existingProduct) {
-             const { data: currentProduct, error: fetchError } = await supabase.from('products').select('stock, costo_unitario').eq('id', id).single();
-             if (fetchError) throw new Error(`No se pudo encontrar el producto: ${fetchError.message}`);
-             
-             if (currentProduct && currentProduct.stock && currentProduct.stock > 0 && productData.costo_unitario !== currentProduct.costo_unitario) {
-                // Si hay stock y el costo cambia, se debe registrar un movimiento de ajuste
-                // Pero esta lógica es compleja y mejor manejarla con adjustStock.
-                // Aquí solo se actualizan los datos maestros. El costo se debe ajustar via compra/ajuste.
-             }
-        }
-
         const { error: updateError } = await supabase
             .from('products')
             .update(updateData)
@@ -240,14 +228,18 @@ export async function adjustStock(productId: number, quantityChange: number, rea
         }
 
         let finalCost = currentCost;
+        let movementType: string = 'ajuste';
 
-        if (quantityChange > 0 && typeof newUnitCost === 'number' && newUnitCost >= 0) {
+        if (quantityChange > 0) { // Lógica para compras/ingresos
+             movementType = reason === 'Stock Inicial' ? 'stock_inicial' : 'compra';
+             const costOfNewItems = newUnitCost ?? 0;
+
             if (currentStock > 0) {
                 const currentInventoryValue = currentStock * currentCost;
-                const purchaseValue = quantityChange * newUnitCost;
-                finalCost = (currentInventoryValue + purchaseValue) / newTotalStock;
+                const newItemsValue = quantityChange * costOfNewItems;
+                finalCost = (currentInventoryValue + newItemsValue) / newTotalStock;
             } else {
-                finalCost = newUnitCost;
+                finalCost = costOfNewItems;
             }
         }
         
@@ -257,7 +249,7 @@ export async function adjustStock(productId: number, quantityChange: number, rea
             .from('inventory_movements')
             .insert({
                 product_id: productId,
-                movement_type: quantityChange > 0 ? 'compra' : 'ajuste', // Simplificado
+                movement_type: movementType,
                 quantity: quantityChange,
                 stock_after_movement: newTotalStock,
                 related_invoice: reason,

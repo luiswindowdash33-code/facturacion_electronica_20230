@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { supabaseClient } from '@/lib/supabaseClient';
-import type { Branch } from '@/app/app/empresas/page';
+import type { Branch } from '@/app/app/empresas/sucursales/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
