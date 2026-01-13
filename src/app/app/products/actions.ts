@@ -354,7 +354,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                 }
                 results.push({ identifier: `Producto: ${product.descripcion}`, status: 'SUCCESS', message: 'Producto actualizado y stock añadido.' });
             } else { 
-                const { data: newProduct, error: createError } = await supabase
+                 const { data: newProduct, error: createError } = await supabase
                     .from('products')
                     .insert({
                         code: finalCode,
@@ -362,11 +362,11 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                         price: product.precio_venta,
                         igv_type: product.tipo_afectacion_igv || 'Gravado - Operación Onerosa',
                         category: product.categoria,
-                        costo_unitario: product.costo_unitario,
+                        costo_unitario: 0, // Se crea con costo 0, se actualizará con adjustStock
                         box_units: product.unidades_2 || null,
                         box_price: product.precio_2 || null,
                         tienda_id: tienda_id,
-                        stock: 0, // Crear con stock 0
+                        stock: 0, // Se crea con stock 0
                         unit_cod: product.unidad_medida || 'NIU',
                         url_imagen: null,
                     })
@@ -376,6 +376,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
                 if (createError) throw new Error(`No se pudo crear el producto ${product.descripcion}: ${createError.message}`);
                 
                 if (newProduct && product.stock && product.stock > 0) {
+                    // La primera vez, el costo ponderado es simplemente el costo de compra.
                     const stockResult = await adjustStock(newProduct.id, product.stock, product.factura_serie_correlativo, product.costo_unitario);
                     if(stockResult.error) throw new Error(`Producto creado, pero falló ajuste de stock: ${stockResult.error}`);
                 }
