@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -10,7 +9,7 @@ import { DialogFooter } from "../ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Separator } from '../ui/separator';
 import type { Product } from '@/app/(app)/products/page';
-import type { Branch } from '@/app/(app)/empresas/page';
+import type { Branch } from '@/app/(app)/empresas/sucursales/page';
 import { Loader2, PackagePlus, UploadCloud, X } from 'lucide-react';
 import {
   Tooltip,
@@ -345,11 +344,11 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                 <Separator className="md:col-span-2 my-2"/>
 
                  <div className="space-y-2">
-                    <Label htmlFor="basePrice">Precio Base (Sin IGV)</Label>
+                    <Label htmlFor="basePrice">Precio de Venta (Base)</Label>
                     <Input id="basePrice" type="number" step="0.0001" value={formData.basePrice} onChange={(e) => handlePriceChange(e.target.value, 'base')} required />
                 </div>
                  <div className="space-y-2">
-                    <Label htmlFor="price">Precio Final (Con IGV)</Label>
+                    <Label htmlFor="price">Precio de Venta (Final)</Label>
                     <Input id="price" type="number" step="0.01" value={formData.price} onChange={(e) => handlePriceChange(e.target.value, 'final')} className="font-bold" />
                 </div>
 

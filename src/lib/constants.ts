@@ -18,6 +18,7 @@ import {
   TrendingUp,
   Settings,
   MonitorSmartphone,
+  ShoppingCart,
 } from 'lucide-react';
 
 export type SubNavLink = {
@@ -58,7 +59,16 @@ export const NAV_LINKS: NavLink[] = [
       { href: '/app/reports/inventory-report', label: 'Inventario Valorizado', icon: Warehouse },
     ]
   },
-  { href: '/app/products', label: 'Productos', icon: Box },
+  { 
+    href: '/app/products', 
+    label: 'Productos', 
+    icon: Box,
+    subLinks: [
+      { href: '/app/products', label: 'Catálogo', icon: Box },
+      { href: '/app/products/manual-purchase', label: 'Registrar Compra', icon: ShoppingCart },
+      { href: '/app/products/bulk-load', label: 'Carga Masiva', icon: Upload },
+    ]
+  },
   { href: '/app/clients', label: 'Clientes', icon: Users },
   { 
     href: '/app/empresas', 

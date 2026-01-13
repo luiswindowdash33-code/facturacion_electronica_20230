@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
@@ -14,6 +15,10 @@ export type ProductPayload = {
     costo_unitario?: number | null;
     tienda_id?: number | null;
     stock_inicial?: number | null;
+    url_imagen?: string | null;
+    box_units?: number | null;
+    box_price?: number | null;
+    new_image_data_url?: string | null;
 };
 
 export type ProductPackagePayload = {
@@ -25,32 +30,91 @@ export type ProductPackagePayload = {
 };
 
 
-export async function createManualProduct(productData: ProductPayload) {
+export async function getNextProductCode() {
     const supabase = createSupabaseServerClient();
     try {
-        const { error } = await supabase.rpc('create_product_with_stock', {
-            p_code: productData.code,
-            p_description: productData.description,
-            p_price: productData.price,
-            p_igv_type: productData.igv_type,
-            p_category: productData.category,
-            p_costo_unitario: productData.costo_unitario,
-            p_tienda_id: productData.tienda_id,
-            p_stock_inicial: productData.stock_inicial,
-            p_unit_cod: productData.unit_cod,
-            p_box_units: null, // Campo obsoleto
-            p_box_price: null, // Campo obsoleto
-        });
+        const { data: allProducts, error: fetchError } = await supabase
+            .from('products')
+            .select('code');
 
-        if (error) {
-            console.error('Error al llamar a RPC create_product_with_stock:', error);
-            if (error.message.includes('duplicate key value violates unique constraint')) {
-                return { error: `El producto con el código '${productData.code}' ya existe en esta tienda.` };
-            }
-            throw new Error(`Error en la base de datos: ${error.message}`);
+        if (fetchError) {
+            throw new Error(`Error de base de datos: ${fetchError.message}`);
         }
 
+        if (!allProducts || allProducts.length === 0) {
+            return { data: 'P001', error: null };
+        }
+
+        const codeNumbers = allProducts
+            .map(product => {
+                const match = product.code.match(/^P(\d+)$/);
+                return match ? parseInt(match[1], 10) : 0;
+            })
+            .filter(num => num > 0);
+
+        const lastNumber = codeNumbers.length > 0 ? Math.max(...codeNumbers) : 0;
+        const nextNumber = lastNumber + 1;
+        const nextCode = `P${String(nextNumber).padStart(3, '0')}`;
+        
+        return { data: nextCode, error: null };
+
+    } catch (error: any) {
+        console.error('Error fetching next product code:', error);
+        return { data: null, error: `No se pudo generar el código de producto: ${error.message}` };
+    }
+}
+
+
+export async function createManualProduct(productData: ProductPayload) {
+    const supabase = createSupabaseServerClient(true);
+    try {
+        let finalImageUrl = productData.url_imagen;
+        if (productData.new_image_data_url) {
+            const uploadResult = await uploadProductImage(productData.new_image_data_url, `${productData.code || 'product'}-${Date.now()}`);
+            if (uploadResult.error) throw new Error(uploadResult.error);
+            finalImageUrl = uploadResult.data;
+        }
+
+        const { data: newProduct, error: createError } = await supabase
+            .from('products')
+            .insert({
+                code: productData.code,
+                description: productData.description,
+                price: productData.price,
+                igv_type: productData.igv_type,
+                category: productData.category,
+                costo_unitario: 0, 
+                box_units: productData.box_units,
+                box_price: productData.box_price,
+                tienda_id: productData.tienda_id,
+                stock: 0, 
+                unit_cod: productData.unit_cod,
+                url_imagen: finalImageUrl
+            })
+            .select('id')
+            .single();
+
+        if (createError) {
+             if (createError.message.includes('duplicate key value violates unique constraint')) {
+                return { error: `El producto con el código '${productData.code}' ya existe en esta tienda.` };
+            }
+            throw new Error(`Error en la base de datos al crear: ${createError.message}`);
+        }
+
+        if (newProduct && productData.stock_inicial && productData.stock_inicial > 0) {
+            const stockResult = await adjustStock(
+                newProduct.id,
+                productData.stock_inicial,
+                'Stock Inicial',
+                productData.costo_unitario
+            );
+            if (stockResult.error) {
+                return { error: `Producto creado, pero falló el registro de stock inicial: ${stockResult.error}` };
+            }
+        }
+        
         revalidatePath('/products');
+        revalidatePath('/app/products/manual-purchase');
         return { success: true };
 
     } catch (error: any) {
@@ -60,26 +124,61 @@ export async function createManualProduct(productData: ProductPayload) {
 }
 
 
-export async function updateProduct(id: number, productData: Partial<ProductPayload & { box_units: number | null, box_price: number | null }>) {
-    const supabase = createSupabaseServerClient();
+export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
+    const supabase = createSupabaseServerClient(true);
     try {
-        const { error } = await supabase.rpc('update_product', {
-            p_id: id,
-            p_code: productData.code,
-            p_description: productData.description,
-            p_price: productData.price,
-            p_igv_type: productData.igv_type,
-            p_category: productData.category,
-            p_costo_unitario: productData.costo_unitario,
-            p_tienda_id: productData.tienda_id,
-            p_unit_cod: productData.unit_cod,
-            p_box_units: productData.box_units, 
-            p_box_price: productData.box_price,
-        });
+        const { data: existingProduct, error: fetchError } = await supabase
+            .from('products')
+            .select('url_imagen, stock, costo_unitario')
+            .eq('id', id)
+            .single();
 
-        if (error) {
-            console.error('Error en RPC update_product:', error);
-            throw new Error(error.message);
+        if (fetchError) {
+            throw new Error(`No se pudo encontrar el producto para actualizar: ${fetchError.message}`);
+        }
+        
+        const oldImageUrl = existingProduct?.url_imagen;
+        let finalImageUrl = productData.url_imagen;
+        
+        if (productData.new_image_data_url) {
+            const uploadResult = await uploadProductImage(productData.new_image_data_url, `${productData.code || 'product'}-${Date.now()}`);
+            if (uploadResult.error) throw new Error(uploadResult.error);
+            finalImageUrl = uploadResult.data; 
+            
+            if (oldImageUrl && oldImageUrl !== finalImageUrl) {
+                const oldImageFileName = oldImageUrl.split('/').pop();
+                if (oldImageFileName) {
+                    await supabase.storage.from('facturapro-files').remove([`product-images/${oldImageFileName}`]);
+                }
+            }
+        } else if (productData.url_imagen === null && oldImageUrl) {
+             const oldImageFileName = oldImageUrl.split('/').pop();
+             if (oldImageFileName) {
+                await supabase.storage.from('facturapro-files').remove([`product-images/${oldImageFileName}`]);
+             }
+             finalImageUrl = null;
+        }
+
+        const updateData: { [key: string]: any } = {
+            code: productData.code,
+            description: productData.description,
+            price: productData.price,
+            igv_type: productData.igv_type,
+            category: productData.category,
+            tienda_id: productData.tienda_id,
+            unit_cod: productData.unit_cod,
+            box_units: productData.box_units,
+            box_price: productData.box_price,
+            url_imagen: finalImageUrl,
+        };
+        
+        const { error: updateError } = await supabase
+            .from('products')
+            .update(updateData)
+            .eq('id', id);
+
+        if (updateError) {
+            throw new Error(`Error al actualizar el producto en BD: ${updateError.message}`);
         }
 
         revalidatePath('/products');
@@ -89,6 +188,7 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
         return { error: `Error al actualizar el producto: ${error.message}` };
     }
 }
+
 
 export async function deleteProduct(id: number) {
     const supabase = createSupabaseServerClient();
@@ -107,104 +207,193 @@ export async function deleteProduct(id: number) {
 }
 
 export async function adjustStock(productId: number, quantityChange: number, reason: string, newUnitCost?: number | null) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
+    
     try {
-        const { error } = await supabase.rpc('adjust_product_stock', {
-            p_product_id: productId,
-            p_quantity_change: quantityChange,
-            p_reason: reason,
-            p_new_unit_cost: newUnitCost
-        });
+        const { data: currentProduct, error: fetchError } = await supabase
+            .from('products')
+            .select('stock, costo_unitario, tienda_id')
+            .eq('id', productId)
+            .single();
 
-        if (error) {
-            console.error('Error en RPC adjust_product_stock:', error);
-            throw new Error(error.message);
+        if (fetchError || !currentProduct) {
+            throw new Error(`No se pudo encontrar el producto con ID ${productId}: ${fetchError?.message}`);
+        }
+        
+        const currentStock = currentProduct.stock || 0;
+        const currentCost = currentProduct.costo_unitario || 0;
+        const newTotalStock = currentStock + quantityChange;
+
+        if (newTotalStock < 0) {
+            throw new Error('El stock no puede ser negativo.');
         }
 
+        let finalAverageCost = currentCost;
+        let movementType: string = 'ajuste';
+        const costOfNewItems = newUnitCost ?? 0;
+
+        if (quantityChange > 0) { // Lógica para compras o ingresos
+            movementType = reason.toUpperCase().includes('F') || reason.toUpperCase().includes('B') ? 'compra' : (reason === 'Stock Inicial' ? 'stock_inicial' : 'ajuste');
+
+            if (currentStock > 0) {
+                const currentInventoryValue = currentStock * currentCost;
+                const newItemsValue = quantityChange * costOfNewItems;
+                finalAverageCost = (currentInventoryValue + newItemsValue) / newTotalStock;
+            } else {
+                finalAverageCost = costOfNewItems;
+            }
+        }
+        
+        const costForMovement = (quantityChange > 0 && typeof newUnitCost === 'number') ? newUnitCost : currentCost;
+
+        const { error: movementError } = await supabase
+            .from('inventory_movements')
+            .insert({
+                product_id: productId,
+                movement_type: movementType,
+                quantity: quantityChange,
+                stock_after_movement: newTotalStock,
+                related_invoice: reason,
+                costo_unitario_al_momento: costForMovement,
+                tienda_id: currentProduct.tienda_id
+            });
+
+        if (movementError) {
+             throw new Error(`Error al registrar el movimiento: ${movementError.message}`);
+        }
+
+        const { error: updateError } = await supabase
+            .from('products')
+            .update({
+                stock: newTotalStock,
+                costo_unitario: finalAverageCost
+            })
+            .eq('id', productId);
+        
+        if (updateError) {
+            throw new Error(`Error al actualizar el producto: ${updateError.message}`);
+        }
+        
         revalidatePath('/products');
         revalidatePath('/reports/inventory-movements');
+        revalidatePath('/reports/inventory-report');
         return { success: true };
 
     } catch (error: any) {
+        console.error('Error en adjustStock:', error.message);
         return { error: `Error al ajustar el stock: ${error.message}` };
     }
 }
 
-export async function bulkUpsertProducts(products: any[]) {
-    const supabase = createSupabaseServerClient();
+
+export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
+    const supabase = createSupabaseServerClient(true);
     const results = [];
+    let lastGeneratedCodeNum = -1;
 
-    for (const product of products) {
+    for (const compra of compras) {
         try {
-            // Intentamos crear el producto.
-            const { error: createError } = await supabase.rpc('create_product_with_stock', {
-                p_code: product.code,
-                p_description: product.description,
-                p_price: product.price,
-                p_igv_type: product.igv_type,
-                p_category: product.category,
-                p_costo_unitario: product.costo_unitario,
-                p_box_units: product.box_units,
-                p_box_price: product.box_price,
-                p_tienda_id: product.tienda_id,
-                p_stock_inicial: product.stock_change,
-                p_unit_cod: product.unit_cod || 'NIU'
-            });
+            const { data, error } = await supabase
+                .from('facturacion_compras')
+                .upsert({
+                    serie_correlativo: compra.factura_serie_correlativo,
+                    proveedor_ruc: compra.proveedor_ruc,
+                    proveedor_razon_social: compra.proveedor_razon_social,
+                    fecha_emision: compra.fecha_factura,
+                    subtotal: compra.subtotal,
+                    igv: compra.igv,
+                    total: compra.total,
+                    tienda_id: compra.tienda_id
+                }, { onConflict: 'serie_correlativo' })
+                .select()
+                .single();
 
-            if (createError) {
-                // Si el producto ya existe (llave duplicada), intentamos actualizarlo.
-                if (createError.message.includes('duplicate key value violates unique constraint')) {
-                    // Primero, obtenemos el ID del producto existente.
-                    const { data: existingProduct, error: findError } = await supabase
-                        .from('products')
-                        .select('id')
-                        .eq('code', product.code)
-                        .eq('tienda_id', product.tienda_id)
-                        .single();
-                    
-                    if (findError || !existingProduct) {
-                         throw new Error(`No se pudo encontrar el producto existente con código ${product.code} para actualizarlo.`);
-                    }
-                    
-                    // Actualizamos el producto (sin stock).
-                    const { error: updateError } = await supabase.rpc('update_product', {
-                        p_id: existingProduct.id,
-                        p_code: product.code,
-                        p_description: product.description,
-                        p_price: product.price,
-                        p_igv_type: product.igv_type,
-                        p_category: product.category,
-                        p_costo_unitario: product.costo_unitario,
-                        p_box_units: product.box_units,
-                        p_box_price: product.box_price,
-                        p_tienda_id: product.tienda_id,
-                        p_unit_cod: product.unit_cod || 'NIU'
-                    });
+            if (error) throw error;
+            results.push({ identifier: compra.factura_serie_correlativo, status: 'SUCCESS', message: 'Cabecera de compra registrada/actualizada.' });
 
-                    if (updateError) throw updateError;
-                    
-                    // Y si hay un cambio de stock, lo ajustamos por separado.
-                    if (product.stock_change && product.stock_change !== 0) {
-                        const { error: stockError } = await supabase.rpc('adjust_product_stock', {
-                            p_product_id: existingProduct.id,
-                            p_quantity_change: product.stock_change,
-                            p_reason: 'Ajuste por carga masiva',
-                            p_new_unit_cost: product.costo_unitario
-                        });
-                        if (stockError) throw stockError;
-                    }
+        } catch (e: any) {
+            console.error(`Error procesando la compra ${compra.factura_serie_correlativo}:`, e);
+            results.push({ identifier: compra.factura_serie_correlativo, status: 'ERROR', message: `Error en cabecera: ${e.message}` });
+        }
+    }
 
-                    results.push({ upserted_code: product.code, status: 'UPDATED', message: 'Producto actualizado y stock ajustado.' });
+    for (const product of detalle) {
+        try {
+            let existingProduct: { id: number; code: string; } | null = null;
+            let finalCode = product.codigo ? String(product.codigo).trim() : '';
 
+            const tienda_id = product.tienda_id;
+            if(!tienda_id) throw new Error(`El producto ${product.descripcion} no tiene un ID de tienda asignado.`);
+
+            if (!finalCode) {
+                const { data: foundByDesc, error: findByDescError } = await supabase.from('products').select('id, code').eq('description', product.descripcion).eq('tienda_id', tienda_id).single();
+                if (findByDescError && findByDescError.code !== 'PGRST116') throw findByDescError;
+                if (foundByDesc) {
+                    existingProduct = foundByDesc;
+                    finalCode = foundByDesc.code;
                 } else {
-                    throw createError; // Otro tipo de error en la creación
+                    if (lastGeneratedCodeNum === -1) {
+                        const { data: nextCodeData } = await getNextProductCode();
+                        if (!nextCodeData) throw new Error('No se pudo generar un nuevo código de producto.');
+                        lastGeneratedCodeNum = parseInt(nextCodeData.replace('P', ''), 10);
+                    } else { lastGeneratedCodeNum++; }
+                    finalCode = `P${String(lastGeneratedCodeNum).padStart(3, '0')}`;
                 }
             } else {
-                 results.push({ upserted_code: product.code, status: 'CREATED', message: 'Producto creado exitosamente.' });
+                 const { data: foundByCode, error: findByCodeError } = await supabase.from('products').select('id, code').eq('code', finalCode).eq('tienda_id', tienda_id).single();
+                 if (findByCodeError && findByCodeError.code !== 'PGRST116') throw findByCodeError;
+                 existingProduct = foundByCode;
+            }
+
+            if (existingProduct) { 
+                const updateResult = await updateProduct(existingProduct.id, {
+                    code: finalCode, description: product.descripcion, price: product.precio_venta,
+                    igv_type: product.tipo_afectacion_igv, category: product.categoria,
+                    box_units: product.unidades_2 || null,
+                    box_price: product.precio_2 || null, 
+                    tienda_id: tienda_id, 
+                    unit_cod: product.unidad_medida || 'NIU',
+                    url_imagen: null,
+                });
+                if (updateResult.error) throw new Error(updateResult.error);
+                
+                if (product.stock && product.stock > 0) {
+                    const stockResult = await adjustStock(existingProduct.id, product.stock, product.factura_serie_correlativo, product.costo_unitario);
+                    if (stockResult.error) throw new Error(stockResult.error);
+                }
+                results.push({ identifier: `Producto: ${product.descripcion}`, status: 'SUCCESS', message: 'Producto actualizado y stock añadido.' });
+            } else { 
+                const { data: newProduct, error: createError } = await supabase
+                    .from('products')
+                    .insert({
+                        code: finalCode,
+                        description: product.descripcion,
+                        price: product.precio_venta,
+                        igv_type: product.tipo_afectacion_igv || 'Gravado - Operación Onerosa',
+                        category: product.categoria,
+                        costo_unitario: 0,
+                        box_units: product.unidades_2 || null,
+                        box_price: product.precio_2 || null,
+                        tienda_id: tienda_id,
+                        stock: 0,
+                        unit_cod: product.unidad_medida || 'NIU',
+                        url_imagen: null,
+                    })
+                    .select('id')
+                    .single();
+
+                if (createError) throw new Error(`No se pudo crear el producto ${product.descripcion}: ${createError.message}`);
+                
+                if (newProduct && product.stock && product.stock > 0) {
+                    const stockResult = await adjustStock(newProduct.id, product.stock, product.factura_serie_correlativo, product.costo_unitario);
+                    if(stockResult.error) throw new Error(`Producto creado, pero falló ajuste de stock: ${stockResult.error}`);
+                }
+                
+                results.push({ identifier: `Producto: ${product.descripcion}`, status: 'SUCCESS', message: 'Producto nuevo creado y stock añadido.' });
             }
         } catch (e: any) {
-            console.error(`Error procesando el producto ${product.code}:`, e);
-            results.push({ upserted_code: product.code, status: 'ERROR', message: e.message });
+            console.error(`Error procesando el detalle de producto ${product.descripcion}:`, e);
+            results.push({ identifier: `Producto: ${product.descripcion}`, status: 'ERROR', message: e.message });
         }
     }
 
@@ -212,6 +401,46 @@ export async function bulkUpsertProducts(products: any[]) {
     revalidatePath('/reports/inventory-movements');
     return { data: results, error: null };
 }
+
+export async function uploadProductImage(fileDataUrl: string, fileName: string): Promise<{ data?: string, error?: string }> {
+    const supabase = createSupabaseServerClient(true);
+    
+    const mimeTypeMatch = fileDataUrl.match(/^data:(image\/[a-z]+);base64,/);
+    const fileExt = mimeTypeMatch ? mimeTypeMatch[1].split('/')[1] : (fileName.split('.').pop() || 'png');
+    
+    const newFileName = `${Date.now()}.${fileExt}`;
+    const filePath = `product-images/${newFileName}`;
+    
+    const base64String = fileDataUrl.split(',')[1];
+    if (!base64String) {
+        return { error: 'Formato de imagen no válido (no es data URL base64).' };
+    }
+
+    try {
+        const buffer = Buffer.from(base64String, 'base64');
+
+        const { error: uploadError } = await supabase.storage
+            .from('facturapro-files')
+            .upload(filePath, buffer, {
+                contentType: `image/${fileExt}`
+            });
+
+        if (uploadError) {
+            throw uploadError;
+        }
+        
+        const { data } = supabase.storage
+            .from('facturapro-files')
+            .getPublicUrl(filePath);
+
+        return { data: data.publicUrl };
+
+    } catch (error: any) {
+        console.error('Error al subir la imagen:', error);
+        return { error: `No se pudo subir la imagen: ${error.message}` };
+    }
+}
+
 
 // --- START: Funciones para Paquetes de Productos ---
 
