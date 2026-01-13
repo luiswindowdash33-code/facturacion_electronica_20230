@@ -234,10 +234,6 @@ export async function deleteProduct(id: number) {
 export async function adjustStock(productId: number, quantityChange: number, reason: string, newUnitCost?: number | null) {
     const supabase = createSupabaseServerClient(true);
     
-    // Iniciar transacción
-    const { data: trx, error: trxError } = await supabase.rpc('get_new_trx');
-    if (trxError) return { error: `No se pudo iniciar la transacción: ${trxError.message}` };
-    
     try {
         // 1. Obtener el estado actual del producto
         const { data: currentProduct, error: fetchError } = await supabase
