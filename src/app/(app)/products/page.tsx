@@ -300,14 +300,14 @@ export default function ProductsPage() {
             </div>
             <div className="flex gap-2 w-full md:w-auto">
                 <Button variant="outline" asChild className="w-full">
-                  <Link href="/app/products/bulk-load">
+                  <Link href="/app/products/manual-purchase">
                     <Upload className="h-4 w-4 mr-2"/>
-                    Carga Masiva
+                    Registrar Compra
                   </Link>
                 </Button>
                 <Button onClick={handleCreate} className="w-full">
                     <PlusCircle className="h-4 w-4 mr-2"/>
-                    Registrar Compra
+                    Nuevo Producto
                 </Button>
             </div>
           </div>
@@ -514,9 +514,9 @@ export default function ProductsPage() {
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{isCreating ? 'Registrar Nuevo Producto en Compra' : 'Editar Producto'}</DialogTitle>
+            <DialogTitle>{isCreating ? 'Nuevo Producto' : 'Editar Producto'}</DialogTitle>
             <DialogDescription>
-                {isCreating ? 'Añade un nuevo producto y su stock inicial de compra.' : 'Modifica la información del producto seleccionado.'}
+                {isCreating ? 'Añade un nuevo producto y su stock inicial.' : 'Modifica la información del producto seleccionado.'}
             </DialogDescription>
           </DialogHeader>
           <ProductForm

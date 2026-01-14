@@ -114,7 +114,6 @@ export async function createManualProduct(productData: ProductPayload) {
         }
         
         revalidatePath('/products');
-        revalidatePath('/app/products/manual-purchase');
         return { success: true };
 
     } catch (error: any) {

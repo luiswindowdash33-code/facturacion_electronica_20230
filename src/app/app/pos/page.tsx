@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X, Trash2, Code, MessageSquareWarning, ShieldCheck, FileWarning, CalendarIcon, Archive } from 'lucide-react';
@@ -309,7 +310,7 @@ export default function POSPage() {
   
   useEffect(() => {
     if (docType !== 'nota-credito' && selectedBranchId && allBranches.length > 0) {
-      fetchCorrelative(selectedBranchId, docType);
+      fetchCorrelative(selectedBranchId, docType as 'factura' | 'boleta');
     }
   }, [docType, selectedBranchId, allBranches.length, fetchCorrelative]);
   
