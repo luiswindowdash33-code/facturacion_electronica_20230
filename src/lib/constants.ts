@@ -19,6 +19,7 @@ import {
   Settings,
   MonitorSmartphone,
   ShoppingCart,
+  Receipt,
 } from 'lucide-react';
 
 export type SubNavLink = {
@@ -54,6 +55,7 @@ export const NAV_LINKS: NavLink[] = [
     label: 'Reportes', 
     icon: AreaChart,
     subLinks: [
+      { href: '/app/reports/taxes', label: 'Reporte de Impuestos', icon: Receipt },
       { href: '/app/reports/cash-report', label: 'Reporte de Caja', icon: DollarSign },
       { href: '/app/reports/inventory-movements', label: 'Kardex de Inventario', icon: History },
       { href: '/app/reports/inventory-report', label: 'Inventario Valorizado', icon: Warehouse },
@@ -99,3 +101,4 @@ export const sunatUnits = [
     { code: "DZN", description: "Docena", abbreviation: "DOC" },
     { code: "MIL", description: "Millar", abbreviation: "MILL" }
 ];
+
