@@ -7,13 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Search, Loader2, AlertTriangle, Receipt, FileText, ShoppingBag, ArrowRight } from "lucide-react";
+import { Search, Loader2, AlertTriangle, Receipt, FileText, ShoppingBag, ArrowRight, UploadCloud, FileUp, CalendarDays } from "lucide-react";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getTaxReport } from './actions';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 
 interface ReportData {
     summary: {
@@ -31,6 +34,7 @@ const years = Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - i);
 const months = Array.from({ length: 12 }, (_, i) => ({ value: i + 1, label: format(new Date(0, i), 'MMMM', { locale: es }) }));
 
 export default function TaxesReportPage() {
+    const { toast } = useToast();
     const [reportData, setReportData] = useState<ReportData | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -38,6 +42,9 @@ export default function TaxesReportPage() {
     const [selectedYear, setSelectedYear] = useState<string>(String(new Date().getFullYear()));
     const [selectedMonth, setSelectedMonth] = useState<string>(String(new Date().getMonth() + 1));
     
+    const [cronogramaFile, setCronogramaFile] = useState<File | null>(null);
+    const [isUploadingCronograma, setIsUploadingCronograma] = useState(false);
+
     const handleGenerateReport = async () => {
         setIsLoading(true);
         setError(null);
@@ -54,6 +61,56 @@ export default function TaxesReportPage() {
         } finally {
             setIsLoading(false);
         }
+    };
+
+    const handleUploadCronograma = async () => {
+        if (!cronogramaFile) {
+        toast({ variant: 'destructive', title: 'Error', description: 'No ha seleccionado ningún archivo PDF.' });
+        return;
+        }
+        setIsUploadingCronograma(true);
+        
+        const webhookUrl = process.env.NEXT_PUBLIC_N8N_CRONOGRAMA_WEBHOOK_URL;
+        if (!webhookUrl) {
+        toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La URL del webhook de n8n no está configurada.' });
+        setIsUploadingCronograma(false);
+        return;
+        }
+
+        const reader = new FileReader();
+        reader.readAsDataURL(cronogramaFile);
+        reader.onload = async () => {
+        const base64File = reader.result as string;
+
+        try {
+            const response = await fetch(webhookUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                file: {
+                data: base64File,
+                fileName: cronogramaFile.name,
+                mimeType: cronogramaFile.type,
+                }
+            }),
+            });
+
+            if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.message || `Error del webhook: ${response.statusText}`);
+            }
+            
+            toast({ title: 'Éxito', description: 'El cronograma ha sido enviado para su procesamiento. Los datos se actualizarán en breve.' });
+            setCronogramaFile(null);
+
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error al Enviar', description: `No se pudo enviar el archivo a n8n: ${error.message}` });
+        } finally {
+            setIsUploadingCronograma(false);
+        }
+        };
     };
     
     const formatCurrency = (amount: number) => `S/ ${amount.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -96,6 +153,30 @@ export default function TaxesReportPage() {
                             Generar Reporte
                         </Button>
                     </div>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-primary"/> Cronograma de Vencimientos</CardTitle>
+                    <CardDescription>Importe el cronograma de pagos de SUNAT en formato PDF para obtener recordatorios automáticos.</CardDescription>
+                </CardHeader>
+                <CardContent className="grid sm:grid-cols-2 gap-4 items-end">
+                    <div className="space-y-2">
+                        <Label>Archivo de Cronograma (.pdf)</Label>
+                         <div className="flex items-center gap-2">
+                            <Label htmlFor="cronograma-file" className="flex items-center gap-2 h-10 px-4 py-2 bg-secondary text-secondary-foreground rounded-md cursor-pointer hover:bg-secondary/80">
+                                <UploadCloud className="h-4 w-4"/>
+                                <span>Seleccionar PDF</span>
+                            </Label>
+                            <Input id="cronograma-file" type="file" accept=".pdf" onChange={(e) => setCronogramaFile(e.target.files?.[0] || null)} className="hidden"/>
+                            {cronogramaFile && <span className="text-sm text-muted-foreground truncate">{cronogramaFile.name}</span>}
+                        </div>
+                    </div>
+                    <Button onClick={handleUploadCronograma} disabled={!cronogramaFile || isUploadingCronograma}>
+                        {isUploadingCronograma ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <FileUp className="mr-2 h-4 w-4" />}
+                        Importar Cronograma
+                    </Button>
                 </CardContent>
             </Card>
 

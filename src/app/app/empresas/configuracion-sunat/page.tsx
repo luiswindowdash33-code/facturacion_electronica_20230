@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { UploadCloud, KeyRound, User, Building, FileUp, Image as ImageIcon, Server, Save, Loader2, AlertTriangle, Fingerprint, CalendarDays } from 'lucide-react';
+import { UploadCloud, KeyRound, User, Building, FileUp, Image as ImageIcon, Server, Save, Loader2, AlertTriangle, Fingerprint } from 'lucide-react';
 import Image from 'next/image';
 import { getSunatConfig, saveSunatConfig } from './actions';
 
@@ -33,10 +33,6 @@ export default function SunatConfigPage() {
     logo_base64: '',
     certificate_pem: '',
   });
-  
-  const [cronogramaFile, setCronogramaFile] = useState<File | null>(null);
-  const [isUploadingCronograma, setIsUploadingCronograma] = useState(false);
-
 
   useEffect(() => {
     setIsClient(true);
@@ -62,18 +58,9 @@ export default function SunatConfigPage() {
     loadConfig();
   }, [toast]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, field: 'pfx' | 'logo' | 'cronograma') => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, field: 'pfx' | 'logo') => {
     const file = e.target.files?.[0];
     if (!file) return;
-
-    if (field === 'cronograma') {
-      if (file.type === 'application/pdf') {
-        setCronogramaFile(file);
-      } else {
-        toast({ variant: 'destructive', title: 'Error', description: 'Por favor, seleccione un archivo PDF.' });
-      }
-      return;
-    }
 
     const reader = new FileReader();
     reader.onload = (event) => {
@@ -151,57 +138,6 @@ export default function SunatConfigPage() {
         toast({ variant: 'destructive', title: 'Error de Procesamiento', description: errorMessage });
     }
   };
-  
-    const handleUploadCronograma = async () => {
-    if (!cronogramaFile) {
-      toast({ variant: 'destructive', title: 'Error', description: 'No ha seleccionado ningún archivo PDF.' });
-      return;
-    }
-    setIsUploadingCronograma(true);
-    
-    const webhookUrl = process.env.NEXT_PUBLIC_N8N_CRONOGRAMA_WEBHOOK_URL;
-    if (!webhookUrl) {
-      toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La URL del webhook de n8n no está configurada.' });
-      setIsUploadingCronograma(false);
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.readAsDataURL(cronogramaFile);
-    reader.onload = async () => {
-      const base64File = reader.result as string;
-
-      try {
-        const response = await fetch(webhookUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            // n8n espera un objeto con 'data' y 'binary' para archivos
-            file: {
-              data: base64File,
-              fileName: cronogramaFile.name,
-              mimeType: cronogramaFile.type,
-            }
-          }),
-        });
-
-        if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.message || `Error del webhook: ${response.statusText}`);
-        }
-        
-        toast({ title: 'Éxito', description: 'El cronograma ha sido enviado a n8n para su procesamiento. Los datos se actualizarán en breve.' });
-        setCronogramaFile(null);
-
-      } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Error al Enviar', description: `No se pudo enviar el archivo a n8n: ${error.message}` });
-      } finally {
-        setIsUploadingCronograma(false);
-      }
-    };
-  };
 
   const handleSave = async () => {
     setLoading(true);
@@ -271,31 +207,6 @@ export default function SunatConfigPage() {
                     </div>
                 </CardContent>
             </Card>
-            
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-primary"/> Cronograma de Vencimientos</CardTitle>
-                    <CardDescription>Importe el cronograma de pagos de SUNAT en formato PDF para obtener recordatorios automáticos.</CardDescription>
-                </CardHeader>
-                <CardContent className="grid sm:grid-cols-2 gap-4 items-end">
-                    <div className="space-y-2">
-                        <Label>Archivo de Cronograma (.pdf)</Label>
-                         <div className="flex items-center gap-2">
-                            <Label htmlFor="cronograma-file" className="flex items-center gap-2 h-10 px-4 py-2 bg-secondary text-secondary-foreground rounded-md cursor-pointer hover:bg-secondary/80">
-                                <UploadCloud className="h-4 w-4"/>
-                                <span>Seleccionar PDF</span>
-                            </Label>
-                            <Input id="cronograma-file" type="file" accept=".pdf" onChange={(e) => handleFileChange(e, 'cronograma')} className="hidden"/>
-                            {cronogramaFile && <span className="text-sm text-muted-foreground truncate">{cronogramaFile.name}</span>}
-                        </div>
-                    </div>
-                    <Button onClick={handleUploadCronograma} disabled={!cronogramaFile || isUploadingCronograma}>
-                        {isUploadingCronograma ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <FileUp className="mr-2 h-4 w-4" />}
-                        Importar Cronograma
-                    </Button>
-                </CardContent>
-            </Card>
-
 
             <Card>
                 <CardHeader>
