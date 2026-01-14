@@ -22,7 +22,7 @@ import { sunatUnits } from '@/lib/constants';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { getProducts } from '../queries';
+import { getProducts } from '@/app/app/products/queries';
 import type { Product } from '../page';
 import { ProductPackagesModal } from '@/components/products/product-packages-modal';
 
@@ -548,3 +548,4 @@ export default function ManualPurchasePage() {
     </>
   );
 }
+

@@ -18,13 +18,13 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { InvoiceItem } from '@/components/invoices/invoice-items-table';
-import { getProducts } from '@/app/(app)/products/queries';
-import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, getInvoiceDetails, registerCreditNotePayment } from '@/app/(app)/invoices/actions';
-import { createClient as createClientAction, findClientByDoc, queryRucDni, updateClient, getNextClientCode } from '@/app/(app)/clients/actions';
-import { getSunatConfig } from '@/app/(app)/empresas/configuracion-sunat/actions';
+import { getProducts } from '@/app/app/products/queries';
+import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, getInvoiceDetails, registerCreditNotePayment } from '@/app/app/invoices/actions';
+import { createClient as createClientAction, findClientByDoc, queryRucDni, updateClient, getNextClientCode } from '@/app/app/clients/actions';
+import { getSunatConfig } from '@/app/app/empresas/configuracion-sunat/actions';
 import { supabaseClient } from '@/lib/supabaseClient';
-import type { Product, ProductPackage } from '@/app/(app)/products/page';
-import type { Client } from '@/app/(app)/clients/page';
+import type { Product, ProductPackage } from '@/app/app/products/page';
+import type { Client } from '@/app/app/clients/page';
 import { useToast } from '@/hooks/use-toast';
 import { format, formatInTimeZone } from 'date-fns-tz';
 import { es } from "date-fns/locale";
@@ -293,7 +293,7 @@ export default function POSPage() {
                 }
                 
                 const productsResult = await getProducts();
-                if(productsResult.error) throw new Error(productsResult.error);
+                if(productsResult.error) throw new Error(productsResult.error as string);
                 setAllProducts(productsResult.data || []);
 
             } catch (e: any) {
