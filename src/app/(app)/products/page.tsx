@@ -300,9 +300,9 @@ export default function ProductsPage() {
             </div>
             <div className="flex gap-2 w-full md:w-auto">
                 <Button variant="outline" asChild className="w-full">
-                  <Link href="/app/products/manual-purchase">
+                  <Link href="/app/products/bulk-load">
                     <Upload className="h-4 w-4 mr-2"/>
-                    Registrar Compra
+                    Carga Masiva
                   </Link>
                 </Button>
                 <Button onClick={handleCreate} className="w-full">
