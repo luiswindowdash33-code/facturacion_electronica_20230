@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Search, Loader2, AlertTriangle, Receipt, FileText, ShoppingBag, ArrowRight, UploadCloud, FileUp, CalendarDays } from "lucide-react";
+import { Search, Loader2, AlertTriangle, Receipt, FileText, ShoppingBag, ArrowRight, UploadCloud, FileUp, CalendarDays, Settings } from "lucide-react";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -30,6 +30,7 @@ interface ReportData {
         purchases: any[];
     };
     dueDate: string | null;
+    rucMissing: boolean;
 }
 
 const years = Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - i);
@@ -205,6 +206,24 @@ export default function TaxesReportPage() {
                             <CardDescription>Cálculo de IGV basado en los registros de {months.find(m => m.value.toString() === selectedMonth)?.label} {selectedYear}.</CardDescription>
                         </CardHeader>
                         <CardContent>
+                            {reportData.rucMissing && (
+                                <Alert variant="destructive" className="mb-4">
+                                    <Settings className="h-4 w-4" />
+                                    <AlertTitle>Falta el RUC de su Empresa</AlertTitle>
+                                    <AlertDescription>
+                                        Para poder determinar su fecha de vencimiento, por favor ingrese el RUC en la sección de <Link href="/app/empresas/configuracion-sunat" className="font-bold underline hover:text-destructive">Configuración de SUNAT</Link> y vuelva a generar el reporte.
+                                    </AlertDescription>
+                                </Alert>
+                            )}
+                            {reportData.dueDate && (
+                                <Alert variant="default" className="mb-4 bg-sky-50 border-sky-200 dark:bg-sky-900/30 dark:border-sky-700">
+                                    <CalendarDays className="h-5 w-5 text-sky-600 dark:text-sky-400" />
+                                    <AlertTitle className="text-sky-900 dark:text-sky-200">Fecha de Vencimiento de Declaración</AlertTitle>
+                                    <AlertDescription className="text-sky-800 dark:text-sky-300">
+                                        Para el período de <strong>{months.find(m => m.value.toString() === selectedMonth)?.label} {selectedYear}</strong>, su fecha límite de pago es el <strong>{format(new Date(reportData.dueDate + 'T00:00:00'), "dd 'de' MMMM 'de' yyyy", { locale: es })}</strong>.
+                                    </AlertDescription>
+                                </Alert>
+                            )}
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                 <SummaryBox title="Total Ventas (Débito Fiscal)" base={reportData.summary.sales.base} igv={reportData.summary.sales.igv} total={reportData.summary.sales.total} icon={FileText} color="blue" />
                                 <div className="flex items-center justify-center text-4xl text-muted-foreground font-light">-</div>
@@ -219,16 +238,6 @@ export default function TaxesReportPage() {
                             </div>
                         </CardContent>
                     </Card>
-                    
-                    {reportData.dueDate && (
-                        <Alert variant="default" className="bg-sky-50 border-sky-200 dark:bg-sky-900/30 dark:border-sky-700">
-                            <CalendarDays className="h-5 w-5 text-sky-600 dark:text-sky-400" />
-                            <AlertTitle className="text-sky-900 dark:text-sky-200">Fecha de Vencimiento de Declaración</AlertTitle>
-                            <AlertDescription className="text-sky-800 dark:text-sky-300">
-                                Para el período de <strong>{months.find(m => m.value.toString() === selectedMonth)?.label} {selectedYear}</strong>, su fecha límite de pago es el <strong>{format(new Date(reportData.dueDate + 'T00:00:00'), "dd 'de' MMMM 'de' yyyy", { locale: es })}</strong>.
-                            </AlertDescription>
-                        </Alert>
-                    )}
 
                     <ReportDetailTable title="Detalle de Ventas" data={reportData.details.sales} clientOrProvider="Cliente" />
                     <ReportDetailTable title="Detalle de Compras" data={reportData.details.purchases} clientOrProvider="Proveedor" />

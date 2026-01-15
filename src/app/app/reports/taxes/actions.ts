@@ -78,21 +78,31 @@ export async function getTaxReport(year: number, month: number) {
         
         // 4. NUEVA LÓGICA: Obtener fecha de vencimiento
         let dueDate: string | null = null;
+        let rucMissing = false;
         const { data: configData } = await supabase.from('sunat_config').select('ruc').single();
         
-        if (configData?.ruc) {
+        if (!configData?.ruc) {
+            rucMissing = true;
+        } else {
             const lastDigit = configData.ruc.slice(-1);
-            const periodoTributario = format(new Date(year, month - 1), 'MMM-yyyy', { locale: es }).toUpperCase();
+            const targetMonthStr = format(new Date(year, month - 1), 'MMM', { locale: es }).replace('.', '').toLowerCase();
 
             const { data: vencimientos } = await supabase
                 .from('sunat_vencimientos')
-                .select('ultimo_digito_ruc, fecha_vencimiento')
-                .eq('periodo_tributario', periodoTributario);
+                .select('periodo_tributario, ultimo_digito_ruc, fecha_vencimiento')
+                .like('periodo_tributario', `%-${year}`);
             
             if (vencimientos) {
-                const dueDateRow = vencimientos.find(v => v.ultimo_digito_ruc && v.ultimo_digito_ruc.includes(lastDigit));
-                if (dueDateRow) {
-                    dueDate = dueDateRow.fecha_vencimiento;
+                const periodRow = vencimientos.find(v => v.periodo_tributario.toLowerCase().startsWith(targetMonthStr));
+                if (periodRow) {
+                    const dueDateRow = vencimientos.find(v => 
+                        v.periodo_tributario.toLowerCase().startsWith(targetMonthStr) &&
+                        v.ultimo_digito_ruc && 
+                        v.ultimo_digito_ruc.includes(lastDigit)
+                    );
+                    if (dueDateRow) {
+                        dueDate = dueDateRow.fecha_vencimiento;
+                    }
                 }
             }
         }
@@ -109,6 +119,7 @@ export async function getTaxReport(year: number, month: number) {
                 purchases: purchasesDetails,
             },
             dueDate: dueDate,
+            rucMissing: rucMissing,
         };
 
     } catch (error: any) {
