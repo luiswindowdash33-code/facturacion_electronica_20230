@@ -217,10 +217,10 @@ export default function TaxesReportPage() {
                                 </Alert>
                             )}
                             {reportData.dueDate && !reportData.rucMissing && (
-                                <Alert variant="default" className="mb-4 bg-primary text-primary-foreground border-none shadow-lg">
-                                    <CalendarDays className="h-5 w-5 text-primary-foreground" />
-                                    <AlertTitle className="text-lg font-bold text-primary-foreground">Fecha de Vencimiento de Declaración</AlertTitle>
-                                    <AlertDescription className="text-base text-primary-foreground/90">
+                                <Alert variant="default" className="mb-4 bg-slate-900 text-white border-slate-700 shadow-lg">
+                                    <CalendarDays className="h-5 w-5 text-white" />
+                                    <AlertTitle className="text-lg font-bold text-white">Fecha de Vencimiento de Declaración</AlertTitle>
+                                    <AlertDescription className="text-base text-slate-200">
                                         Para el período de <strong>{months.find(m => m.value.toString() === selectedMonth)?.label} {selectedYear}</strong>, su fecha límite de pago es el <strong>{format(new Date(reportData.dueDate + 'T00:00:00'), "dd 'de' MMMM 'de' yyyy", { locale: es })}</strong>.
                                     </AlertDescription>
                                 </Alert>
@@ -341,3 +341,5 @@ function ReportDetailTable({ title, data, clientOrProvider }: { title: string, d
         </Card>
     )
 }
+
+    
