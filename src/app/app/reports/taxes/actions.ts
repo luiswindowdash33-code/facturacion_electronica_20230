@@ -86,10 +86,10 @@ export async function getTaxReport(year: number, month: number) {
         } else {
             const lastDigit = configData.ruc.slice(-1);
             
+            // Se obtienen todos los vencimientos para filtrar en código y ser más flexible
             const { data: vencimientos } = await supabase
                 .from('sunat_vencimientos')
-                .select('periodo_tributario, ultimo_digito_ruc, fecha_vencimiento')
-                .like('periodo_tributario', `%-${year}`);
+                .select('periodo_tributario, ultimo_digito_ruc, fecha_vencimiento');
             
             if (vencimientos) {
                 const targetMonthStr = format(new Date(year, month - 1), 'MMMM', { locale: es }).toLowerCase();
@@ -98,10 +98,11 @@ export async function getTaxReport(year: number, month: number) {
                     const periodoLower = v.periodo_tributario?.toLowerCase() || '';
                     const rucDigitsText = v.ultimo_digito_ruc || '';
                     
+                    const yearMatch = periodoLower.includes(String(year));
                     const monthMatch = periodoLower.includes(targetMonthStr);
                     const digitMatch = rucDigitsText.includes(lastDigit);
 
-                    return monthMatch && digitMatch;
+                    return yearMatch && monthMatch && digitMatch;
                 });
                 
                 if (dueDateRow) {

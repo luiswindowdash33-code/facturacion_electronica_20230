@@ -224,6 +224,15 @@ export default function TaxesReportPage() {
                                     </AlertDescription>
                                 </Alert>
                             )}
+                             {!reportData.dueDate && !reportData.rucMissing && (
+                                 <Alert variant="default" className="mb-4 bg-amber-50 border-amber-200 dark:bg-amber-900/30 dark:border-amber-700">
+                                    <CalendarDays className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                                    <AlertTitle className="text-amber-900 dark:text-amber-200">Fecha de Vencimiento no Encontrada</AlertTitle>
+                                    <AlertDescription className="text-amber-800 dark:text-amber-300">
+                                       No se encontró una fecha en el cronograma para el período seleccionado. Por favor, asegúrese de haber importado el PDF correcto.
+                                    </AlertDescription>
+                                </Alert>
+                            )}
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                 <SummaryBox title="Total Ventas (Débito Fiscal)" base={reportData.summary.sales.base} igv={reportData.summary.sales.igv} total={reportData.summary.sales.total} icon={FileText} color="blue" />
                                 <div className="flex items-center justify-center text-4xl text-muted-foreground font-light">-</div>
