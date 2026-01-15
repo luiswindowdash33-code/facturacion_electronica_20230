@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -219,8 +220,8 @@ export default function TaxesReportPage() {
                             {reportData.dueDate && !reportData.rucMissing && (
                                 <Alert variant="default" className="mb-4 bg-slate-900 text-white border-slate-700 shadow-lg">
                                     <CalendarDays className="h-5 w-5 text-white" />
-                                    <AlertTitle className="text-lg font-bold text-white">Fecha de Vencimiento de Declaración</AlertTitle>
-                                    <AlertDescription className="text-base text-slate-200">
+                                    <AlertTitle className="text-xl font-bold text-white">Fecha de Vencimiento de Declaración</AlertTitle>
+                                    <AlertDescription className="text-lg text-slate-200">
                                         Para el período de <strong>{months.find(m => m.value.toString() === selectedMonth)?.label} {selectedYear}</strong>, su fecha límite de pago es el <strong>{format(new Date(reportData.dueDate + 'T00:00:00'), "dd 'de' MMMM 'de' yyyy", { locale: es })}</strong>.
                                     </AlertDescription>
                                 </Alert>
@@ -269,20 +270,29 @@ export default function TaxesReportPage() {
 function SummaryBox({ title, base, igv, total, icon: Icon, color }: { title: string, base: number, igv: number, total: number, icon: React.ElementType, color: 'blue' | 'green' }) {
     const formatCurrency = (amount: number) => `S/ ${amount.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const colorClasses = {
-        blue: { text: 'text-blue-600', border: 'border-blue-200', bg: 'bg-blue-50' },
-        green: { text: 'text-green-600', border: 'border-green-200', bg: 'bg-green-50' },
+        blue: { text: 'text-blue-600 dark:text-blue-400', border: 'border-blue-200 dark:border-blue-800/50', bg: 'bg-blue-50 dark:bg-blue-950' },
+        green: { text: 'text-green-600 dark:text-green-400', border: 'border-green-200 dark:border-green-800/50', bg: 'bg-green-50 dark:bg-green-950' },
     }
     
     return (
         <div className={cn("p-4 rounded-lg border", colorClasses[color].border, colorClasses[color].bg)}>
             <div className="flex items-center gap-3 mb-3">
                 <Icon className={cn("h-6 w-6", colorClasses[color].text)} />
-                <h3 className="font-semibold text-lg">{title}</h3>
+                <h3 className="font-semibold text-lg text-foreground">{title}</h3>
             </div>
             <div className="space-y-1 text-sm">
-                <div className="flex justify-between"><span>Base Imponible:</span><span>{formatCurrency(base)}</span></div>
-                <div className="flex justify-between font-bold"><span>IGV (18%):</span><span className={colorClasses[color].text}>{formatCurrency(igv)}</span></div>
-                <div className="flex justify-between border-t mt-1 pt-1 font-semibold"><span>Total:</span><span>{formatCurrency(total)}</span></div>
+                <div className="flex justify-between text-muted-foreground">
+                    <span>Base Imponible:</span>
+                    <span className="text-foreground font-medium">{formatCurrency(base)}</span>
+                </div>
+                <div className="flex justify-between font-bold">
+                    <span>IGV (18%):</span>
+                    <span className={colorClasses[color].text}>{formatCurrency(igv)}</span>
+                </div>
+                <div className="flex justify-between border-t border-border mt-1 pt-1 font-semibold">
+                    <span>Total:</span>
+                    <span className="text-foreground">{formatCurrency(total)}</span>
+                </div>
             </div>
         </div>
     )
@@ -315,7 +325,7 @@ function ReportDetailTable({ title, data, clientOrProvider }: { title: string, d
                         {data.length === 0 ? (
                             <TableRow><TableCell colSpan={7} className="h-24 text-center">No hay registros para este período.</TableCell></TableRow>
                         ) : data.map((item, index) => (
-                             <TableRow key={index} className={cn(item.total < 0 && 'text-red-600 bg-red-50')}>
+                             <TableRow key={index} className={cn(item.total < 0 && 'text-red-600 bg-red-50 dark:bg-red-900/20 dark:text-red-300 dark:hover:bg-red-900/30')}>
                                 <TableCell>{formatDate(item.date)}</TableCell>
                                 <TableCell>{item.type}</TableCell>
                                 <TableCell>{item.document}</TableCell>
