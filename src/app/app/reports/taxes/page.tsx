@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 interface ReportData {
     summary: {
@@ -28,6 +29,7 @@ interface ReportData {
         sales: any[];
         purchases: any[];
     };
+    dueDate: string | null;
 }
 
 const years = Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - i);
@@ -208,15 +210,25 @@ export default function TaxesReportPage() {
                                 <div className="flex items-center justify-center text-4xl text-muted-foreground font-light">-</div>
                                 <SummaryBox title="Total Compras (Crédito Fiscal)" base={reportData.summary.purchases.base} igv={reportData.summary.purchases.igv} total={reportData.summary.purchases.total} icon={ShoppingBag} color="green" />
                             </div>
-                            <div className="mt-6 border-t pt-6 flex items-center justify-center gap-4 text-center">
-                                <ArrowRight className="h-8 w-8 text-muted-foreground hidden md:block"/>
-                                <Card className="p-6 bg-primary/10 border-primary">
+                            <div className="mt-6 border-t pt-6 flex flex-col items-center justify-center gap-4 text-center">
+                                <ArrowRight className="h-8 w-8 text-muted-foreground hidden md:block rotate-90 md:rotate-0"/>
+                                <Card className="p-6 bg-primary/10 border-primary w-full max-w-md">
                                     <h3 className="text-lg font-semibold text-primary">IGV a Pagar a SUNAT</h3>
                                     <p className="text-4xl font-bold text-primary mt-2">{formatCurrency(reportData.summary.igvToPay)}</p>
                                 </Card>
                             </div>
                         </CardContent>
                     </Card>
+                    
+                    {reportData.dueDate && (
+                        <Alert variant="default" className="bg-sky-50 border-sky-200 dark:bg-sky-900/30 dark:border-sky-700">
+                            <CalendarDays className="h-5 w-5 text-sky-600 dark:text-sky-400" />
+                            <AlertTitle className="text-sky-900 dark:text-sky-200">Fecha de Vencimiento de Declaración</AlertTitle>
+                            <AlertDescription className="text-sky-800 dark:text-sky-300">
+                                Para el período de <strong>{months.find(m => m.value.toString() === selectedMonth)?.label} {selectedYear}</strong>, su fecha límite de pago es el <strong>{format(new Date(reportData.dueDate + 'T00:00:00'), "dd 'de' MMMM 'de' yyyy", { locale: es })}</strong>.
+                            </AlertDescription>
+                        </Alert>
+                    )}
 
                     <ReportDetailTable title="Detalle de Ventas" data={reportData.details.sales} clientOrProvider="Cliente" />
                     <ReportDetailTable title="Detalle de Compras" data={reportData.details.purchases} clientOrProvider="Proveedor" />

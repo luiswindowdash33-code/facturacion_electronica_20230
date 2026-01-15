@@ -2,7 +2,8 @@
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
-import { startOfMonth, endOfMonth } from 'date-fns';
+import { startOfMonth, endOfMonth, format } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 export async function getTaxReport(year: number, month: number) {
     const supabase = createSupabaseServerClient();
@@ -35,6 +36,7 @@ export async function getTaxReport(year: number, month: number) {
             throw new Error(`Error al obtener compras: ${purchasesError.message}`);
         }
         
+        // 3. Lógica de cálculo de impuestos (sin cambios)
         let salesBase = 0, salesIgv = 0, salesTotal = 0;
         const salesDetails = [];
 
@@ -74,6 +76,28 @@ export async function getTaxReport(year: number, month: number) {
         
         const igvToPay = salesIgv - purchasesIgv;
         
+        // 4. NUEVA LÓGICA: Obtener fecha de vencimiento
+        let dueDate: string | null = null;
+        const { data: configData } = await supabase.from('sunat_config').select('ruc').single();
+        
+        if (configData?.ruc) {
+            const lastDigit = configData.ruc.slice(-1);
+            const periodoTributario = format(new Date(year, month - 1), 'MMM-yyyy', { locale: es }).toUpperCase();
+
+            const { data: vencimientos } = await supabase
+                .from('sunat_vencimientos')
+                .select('ultimo_digito_ruc, fecha_vencimiento')
+                .eq('periodo_tributario', periodoTributario);
+            
+            if (vencimientos) {
+                const dueDateRow = vencimientos.find(v => v.ultimo_digito_ruc && v.ultimo_digito_ruc.includes(lastDigit));
+                if (dueDateRow) {
+                    dueDate = dueDateRow.fecha_vencimiento;
+                }
+            }
+        }
+
+        // 5. Devolver todos los datos juntos
         return {
             summary: {
                 sales: { base: salesBase, igv: salesIgv, total: salesTotal },
@@ -83,7 +107,8 @@ export async function getTaxReport(year: number, month: number) {
             details: {
                 sales: salesDetails,
                 purchases: purchasesDetails,
-            }
+            },
+            dueDate: dueDate,
         };
 
     } catch (error: any) {
