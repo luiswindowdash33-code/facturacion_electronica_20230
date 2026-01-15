@@ -10,12 +10,6 @@ export async function getTaxReport(year: number, month: number) {
     const startDate = startOfMonth(new Date(year, month - 1));
     const endDate = endOfMonth(new Date(year, month - 1));
 
-    // Array de meses en español para búsqueda robusta
-    const spanishMonths = [
-        'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 
-        'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
-    ];
-
     try {
         // 1. Obtener Ventas y Notas de Crédito
         const { data: salesAndCreditNotes, error: salesError } = await supabase
@@ -88,23 +82,26 @@ export async function getTaxReport(year: number, month: number) {
         } else {
             const lastDigit = configData.ruc.slice(-1);
             
+            // Crear el formato 'Mes-Año' (ej: 'Dic-2025') para la búsqueda
+            const monthAbbreviation = format(startDate, 'MMM', { locale: es });
+            const formattedMonth = (monthAbbreviation.charAt(0).toUpperCase() + monthAbbreviation.slice(1)).replace('.', '');
+            const targetPeriodo = `${formattedMonth}-${year}`;
+
             const { data: vencimientos } = await supabase
                 .from('sunat_vencimientos')
                 .select('periodo_tributario, ultimo_digito_ruc, fecha_vencimiento');
             
             if (vencimientos && vencimientos.length > 0) {
                 hasVencimientosData = true;
-                const targetMonthStr = spanishMonths[month - 1];
-                
+
                 const dueDateRow = vencimientos.find(v => {
                     const periodoLower = v.periodo_tributario?.toLowerCase() || '';
                     const rucDigitsText = v.ultimo_digito_ruc || '';
                     
-                    const yearMatch = periodoLower.includes(String(year));
-                    const monthMatch = periodoLower.includes(targetMonthStr);
+                    const periodMatch = periodoLower === targetPeriodo.toLowerCase();
                     const digitMatch = rucDigitsText.includes(lastDigit);
 
-                    return yearMatch && monthMatch && digitMatch;
+                    return periodMatch && digitMatch;
                 });
                 
                 if (dueDateRow) {
