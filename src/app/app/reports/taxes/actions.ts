@@ -85,24 +85,27 @@ export async function getTaxReport(year: number, month: number) {
             rucMissing = true;
         } else {
             const lastDigit = configData.ruc.slice(-1);
-            const targetMonthStr = format(new Date(year, month - 1), 'MMM', { locale: es }).replace('.', '').toLowerCase();
-
+            
             const { data: vencimientos } = await supabase
                 .from('sunat_vencimientos')
                 .select('periodo_tributario, ultimo_digito_ruc, fecha_vencimiento')
                 .like('periodo_tributario', `%-${year}`);
             
             if (vencimientos) {
-                const periodRow = vencimientos.find(v => v.periodo_tributario.toLowerCase().startsWith(targetMonthStr));
-                if (periodRow) {
-                    const dueDateRow = vencimientos.find(v => 
-                        v.periodo_tributario.toLowerCase().startsWith(targetMonthStr) &&
-                        v.ultimo_digito_ruc && 
-                        v.ultimo_digito_ruc.includes(lastDigit)
-                    );
-                    if (dueDateRow) {
-                        dueDate = dueDateRow.fecha_vencimiento;
-                    }
+                const targetMonthStr = format(new Date(year, month - 1), 'MMMM', { locale: es }).toLowerCase();
+                
+                const dueDateRow = vencimientos.find(v => {
+                    const periodoLower = v.periodo_tributario?.toLowerCase() || '';
+                    const rucDigitsText = v.ultimo_digito_ruc || '';
+                    
+                    const monthMatch = periodoLower.includes(targetMonthStr);
+                    const digitMatch = rucDigitsText.includes(lastDigit);
+
+                    return monthMatch && digitMatch;
+                });
+                
+                if (dueDateRow) {
+                    dueDate = dueDateRow.fecha_vencimiento;
                 }
             }
         }
