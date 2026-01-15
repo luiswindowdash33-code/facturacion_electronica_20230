@@ -10,33 +10,33 @@ export async function getTaxReport(year: number, month: number) {
     const startDate = startOfMonth(new Date(year, month - 1));
     const endDate = endOfMonth(new Date(year, month - 1));
 
+    // Array de meses en español para búsqueda robusta
+    const spanishMonths = [
+        'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 
+        'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
+    ];
+
     try {
-        // 1. Obtener Ventas y Notas de Crédito de FACTURACION_SUNAT
+        // 1. Obtener Ventas y Notas de Crédito
         const { data: salesAndCreditNotes, error: salesError } = await supabase
             .from('FACTURACION_SUNAT')
             .select('serie_correlativo, fecha_emision, cliente_nombre, subtotal, igv, total, tipo_comprobante')
             .gte('fecha_emision', startDate.toISOString())
             .lte('fecha_emision', endDate.toISOString())
-            .in('tipo_comprobante', ['01', '03', '07']); // 01: Factura, 03: Boleta, 07: Nota de Crédito
+            .in('tipo_comprobante', ['01', '03', '07']);
 
-        if (salesError) {
-            console.error('Error fetching sales:', salesError);
-            throw new Error(`Error al obtener ventas: ${salesError.message}`);
-        }
+        if (salesError) throw new Error(`Error al obtener ventas: ${salesError.message}`);
 
-        // 2. Obtener Compras de facturacion_compras
+        // 2. Obtener Compras
         const { data: purchases, error: purchasesError } = await supabase
             .from('facturacion_compras')
             .select('serie_correlativo, fecha_emision, proveedor_razon_social, subtotal, igv, total')
             .gte('fecha_emision', startDate.toISOString())
             .lte('fecha_emision', endDate.toISOString());
 
-        if (purchasesError) {
-            console.error('Error fetching purchases:', purchasesError);
-            throw new Error(`Error al obtener compras: ${purchasesError.message}`);
-        }
+        if (purchasesError) throw new Error(`Error al obtener compras: ${purchasesError.message}`);
         
-        // 3. Lógica de cálculo de impuestos (sin cambios)
+        // 3. Lógica de cálculo de impuestos
         let salesBase = 0, salesIgv = 0, salesTotal = 0;
         const salesDetails = [];
 
@@ -76,9 +76,11 @@ export async function getTaxReport(year: number, month: number) {
         
         const igvToPay = salesIgv - purchasesIgv;
         
-        // 4. NUEVA LÓGICA: Obtener fecha de vencimiento
+        // 4. Lógica MEJORADA para obtener fecha de vencimiento
         let dueDate: string | null = null;
         let rucMissing = false;
+        let hasVencimientosData = false;
+        
         const { data: configData } = await supabase.from('sunat_config').select('ruc').single();
         
         if (!configData?.ruc) {
@@ -86,13 +88,13 @@ export async function getTaxReport(year: number, month: number) {
         } else {
             const lastDigit = configData.ruc.slice(-1);
             
-            // Se obtienen todos los vencimientos para filtrar en código y ser más flexible
             const { data: vencimientos } = await supabase
                 .from('sunat_vencimientos')
                 .select('periodo_tributario, ultimo_digito_ruc, fecha_vencimiento');
             
-            if (vencimientos) {
-                const targetMonthStr = format(new Date(year, month - 1), 'MMMM', { locale: es }).toLowerCase();
+            if (vencimientos && vencimientos.length > 0) {
+                hasVencimientosData = true;
+                const targetMonthStr = spanishMonths[month - 1];
                 
                 const dueDateRow = vencimientos.find(v => {
                     const periodoLower = v.periodo_tributario?.toLowerCase() || '';
@@ -124,6 +126,7 @@ export async function getTaxReport(year: number, month: number) {
             },
             dueDate: dueDate,
             rucMissing: rucMissing,
+            hasVencimientosData: hasVencimientosData,
         };
 
     } catch (error: any) {

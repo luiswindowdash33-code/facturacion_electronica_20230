@@ -31,6 +31,7 @@ interface ReportData {
     };
     dueDate: string | null;
     rucMissing: boolean;
+    hasVencimientosData: boolean;
 }
 
 const years = Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - i);
@@ -215,7 +216,7 @@ export default function TaxesReportPage() {
                                     </AlertDescription>
                                 </Alert>
                             )}
-                            {reportData.dueDate && (
+                            {reportData.dueDate && !reportData.rucMissing && (
                                 <Alert variant="default" className="mb-4 bg-sky-50 border-sky-200 dark:bg-sky-900/30 dark:border-sky-700">
                                     <CalendarDays className="h-5 w-5 text-sky-600 dark:text-sky-400" />
                                     <AlertTitle className="text-sky-900 dark:text-sky-200">Fecha de Vencimiento de Declaración</AlertTitle>
@@ -224,12 +225,21 @@ export default function TaxesReportPage() {
                                     </AlertDescription>
                                 </Alert>
                             )}
-                             {!reportData.dueDate && !reportData.rucMissing && (
+                             {!reportData.dueDate && !reportData.rucMissing && reportData.hasVencimientosData && (
                                  <Alert variant="default" className="mb-4 bg-amber-50 border-amber-200 dark:bg-amber-900/30 dark:border-amber-700">
                                     <CalendarDays className="h-5 w-5 text-amber-600 dark:text-amber-400" />
                                     <AlertTitle className="text-amber-900 dark:text-amber-200">Fecha de Vencimiento no Encontrada</AlertTitle>
                                     <AlertDescription className="text-amber-800 dark:text-amber-300">
-                                       No se encontró una fecha en el cronograma para el período seleccionado. Por favor, asegúrese de haber importado el PDF correcto.
+                                       No se encontró una fecha en el cronograma para el período y RUC seleccionados.
+                                    </AlertDescription>
+                                </Alert>
+                            )}
+                            {!reportData.hasVencimientosData && !reportData.rucMissing && (
+                                <Alert variant="default" className="mb-4 bg-amber-50 border-amber-200 dark:bg-amber-900/30 dark:border-amber-700">
+                                    <CalendarDays className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                                    <AlertTitle className="text-amber-900 dark:text-amber-200">Cronograma de Vencimientos Vacío</AlertTitle>
+                                    <AlertDescription className="text-amber-800 dark:text-amber-300">
+                                        No hay datos en la tabla de vencimientos. Por favor, importe el PDF del cronograma de SUNAT para ver las fechas límite.
                                     </AlertDescription>
                                 </Alert>
                             )}
