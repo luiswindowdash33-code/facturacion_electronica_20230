@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { PlusCircle, FilePenLine, Trash2, Loader2, PackageSearch, AlertTriangle, SlidersHorizontal, Upload, ArrowDown, ChevronDown, ArrowUpDown } from "lucide-react";
+import { FilePenLine, Trash2, Loader2, PackageSearch, AlertTriangle, SlidersHorizontal, ArrowDown, ChevronDown, ArrowUpDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { createManualProduct, updateProduct, deleteProduct, getBranchesForForm, ProductPayload, adjustStock } from "./actions";
 import { getProducts } from "./queries";
@@ -298,18 +298,6 @@ export default function ProductsPage() {
               <h1 className="text-3xl font-bold tracking-tight">Catálogo de Productos</h1>
               <p className="text-muted-foreground">Gestiona todos tus productos, precios y stock.</p>
             </div>
-            <div className="flex gap-2 w-full md:w-auto">
-                <Button variant="outline" asChild className="w-full">
-                  <Link href="/app/products/bulk-load">
-                    <Upload className="h-4 w-4 mr-2"/>
-                    Carga Masiva
-                  </Link>
-                </Button>
-                <Button onClick={handleCreate} className="w-full">
-                    <PlusCircle className="h-4 w-4 mr-2"/>
-                    Nuevo Producto
-                </Button>
-            </div>
           </div>
         </header>
         
@@ -407,7 +395,7 @@ export default function ProductsPage() {
                          <div className="flex flex-col items-center gap-2">
                             <PackageSearch className="h-8 w-8 text-muted-foreground"/>
                             <p className="font-semibold">{searchTerm ? 'No se encontraron productos' : 'No hay productos registrados'}</p>
-                            <p className="text-muted-foreground text-sm">{searchTerm ? 'Pruebe con otros criterios de búsqueda.' : "Haga clic en 'Nuevo Producto' para empezar."}</p>
+                            <p className="text-muted-foreground text-sm">{searchTerm ? 'Pruebe con otros criterios de búsqueda.' : 'Añada productos usando la opción "Registrar Compra".'}</p>
                         </div>
                       </TableCell>
                     </TableRow>
