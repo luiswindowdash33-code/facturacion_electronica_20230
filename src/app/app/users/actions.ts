@@ -3,6 +3,9 @@
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
+import bcrypt from 'bcrypt';
+
+const SALT_ROUNDS = 10;
 
 export async function checkIfUsersExist() {
   const supabase = createSupabaseServerClient();
@@ -28,10 +31,12 @@ export async function checkIfUsersExist() {
 export async function createUser(userData: any) {
   const supabase = createSupabaseServerClient();
   try {
+    const hashedPassword = await bcrypt.hash(userData.password, SALT_ROUNDS);
+
     const { error } = await supabase.rpc('create_user_with_store', {
         p_name: userData.name,
         p_username: userData.username,
-        p_password: userData.password,
+        p_password: hashedPassword,
         p_role: userData.role,
         p_tienda_id: userData.tienda_id
     });
@@ -53,13 +58,17 @@ export async function updateUser(id: number, userData: any) {
   const supabase = createSupabaseServerClient();
   try {
     const hasPassword = userData.password && userData.password.trim() !== '';
+    let hashedPassword = null;
+    if (hasPassword) {
+        hashedPassword = await bcrypt.hash(userData.password, SALT_ROUNDS);
+    }
 
     const { error } = await supabase.rpc('update_user', {
       p_user_id: id,
       p_name: userData.name,
       p_username: userData.username,
       p_role: userData.role,
-      p_password: hasPassword ? userData.password : null,
+      p_password: hashedPassword,
       p_tienda_id: userData.tienda_id
     });
 
@@ -99,7 +108,6 @@ export async function deleteUser(id: number) {
 export async function loginUser(username: string, password_plain: string) {
     const supabase = createSupabaseServerClient();
     try {
-        // Find the user by username first
         const { data: user, error: findError } = await supabase
             .from('users')
             .select('*')
@@ -111,7 +119,9 @@ export async function loginUser(username: string, password_plain: string) {
             return { data: null, error: 'Credenciales inválidas.' };
         }
         
-        if (user.password !== password_plain) {
+        const passwordMatch = await bcrypt.compare(password_plain, user.password);
+
+        if (!passwordMatch) {
             return { data: null, error: 'Credenciales inválidas.' };
         }
 
@@ -124,7 +134,6 @@ export async function loginUser(username: string, password_plain: string) {
                 .single();
             if (branchError) {
                 console.error('Error fetching branch for user:', branchError);
-                // Non-fatal, proceed without branch info
             } else {
                 branchData = branch;
             }
