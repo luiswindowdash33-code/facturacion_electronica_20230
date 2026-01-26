@@ -29,7 +29,7 @@ export async function checkIfUsersExist() {
 }
 
 export async function createUser(userData: any) {
-  const supabase = createSupabaseServerClient();
+  const supabase = createSupabaseServerClient(true);
   try {
     const hashedPassword = await bcrypt.hash(userData.password, SALT_ROUNDS);
 
@@ -55,11 +55,10 @@ export async function createUser(userData: any) {
 }
 
 export async function updateUser(id: number, userData: any) {
-  const supabase = createSupabaseServerClient();
+  const supabase = createSupabaseServerClient(true);
   try {
-    const hasPassword = userData.password && userData.password.trim() !== '';
     let hashedPassword = null;
-    if (hasPassword) {
+    if (userData.password && userData.password.trim() !== '') {
         hashedPassword = await bcrypt.hash(userData.password, SALT_ROUNDS);
     }
 
@@ -86,7 +85,7 @@ export async function updateUser(id: number, userData: any) {
 }
 
 export async function deleteUser(id: number) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     try {
         const { error } = await supabase.rpc('delete_user', {
             p_user_id: id
@@ -106,7 +105,7 @@ export async function deleteUser(id: number) {
 }
 
 export async function loginUser(username: string, password_plain: string) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true); // Usar clave de servicio para poder actualizar la contraseña
     try {
         const { data: user, error: findError } = await supabase
             .from('users')
@@ -119,10 +118,34 @@ export async function loginUser(username: string, password_plain: string) {
             return { data: null, error: 'Credenciales inválidas.' };
         }
         
-        const passwordMatch = await bcrypt.compare(password_plain, user.password);
+        // La contraseña en la BD puede ser un hash o texto plano.
+        const isHashed = user.password.startsWith('$2');
+        let passwordMatch = false;
+
+        if (isHashed) {
+            // Si es un hash, lo comparamos con bcrypt.
+            passwordMatch = await bcrypt.compare(password_plain, user.password);
+        } else {
+            // Si no, lo comparamos como texto plano (caso antiguo/inseguro).
+            passwordMatch = (password_plain === user.password);
+        }
 
         if (!passwordMatch) {
             return { data: null, error: 'Credenciales inválidas.' };
+        }
+
+        // Si el login fue exitoso Y la contraseña era de texto plano, la actualizamos a un hash.
+        if (!isHashed) {
+            const hashedPassword = await bcrypt.hash(password_plain, SALT_ROUNDS);
+            const { error: updateError } = await supabase
+                .from('users')
+                .update({ password: hashedPassword })
+                .eq('id', user.id);
+            
+            if (updateError) {
+                // Si falla la actualización, no bloqueamos el login, pero sí lo informamos en consola.
+                console.error('Error al migrar la contraseña a hash:', updateError);
+            }
         }
 
         let branchData = null;
