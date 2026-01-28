@@ -22,13 +22,25 @@ export default function LoginPage() {
   const [isCheckingUsers, setIsCheckingUsers] = useState(true);
   const [noUsersExist, setNoUsersExist] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [checkError, setCheckError] = useState<string | null>(null);
 
   useEffect(() => {
     async function checkFirstRun() {
         setIsCheckingUsers(true);
-        const result = await checkIfUsersExist();
-        setNoUsersExist(!result.data);
-        setIsCheckingUsers(false);
+        setCheckError(null);
+        try {
+            const result = await checkIfUsersExist();
+            if (result.error) {
+                setCheckError(result.error);
+                setNoUsersExist(false);
+            } else {
+                setNoUsersExist(!result.data);
+            }
+        } catch (e: any) {
+            setCheckError(e.message || 'Error inesperado al contactar con la base de datos.');
+        } finally {
+            setIsCheckingUsers(false);
+        }
     }
     checkFirstRun();
   }, []);
@@ -121,6 +133,12 @@ export default function LoginPage() {
                     />
                     </div>
                 </>
+            )}
+            {checkError && (
+              <div className="flex items-center gap-2 text-sm text-destructive bg-red-50 border border-red-200 p-3 rounded-md">
+                <AlertTriangle className="h-4 w-4" />
+                <span>{checkError}</span>
+              </div>
             )}
             {error && (
               <div className="flex items-center gap-2 text-sm text-destructive">
