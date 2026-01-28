@@ -3,9 +3,6 @@
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
-import bcrypt from 'bcrypt';
-
-const SALT_ROUNDS = 10;
 
 export async function checkIfUsersExist() {
   const supabase = createSupabaseServerClient();
@@ -31,12 +28,10 @@ export async function checkIfUsersExist() {
 export async function createUser(userData: any) {
   const supabase = createSupabaseServerClient(true);
   try {
-    const hashedPassword = await bcrypt.hash(userData.password, SALT_ROUNDS);
-
     const { error } = await supabase.rpc('create_user_with_store', {
         p_name: userData.name,
         p_username: userData.username,
-        p_password: hashedPassword,
+        p_password: userData.password, // Contraseña en texto plano
         p_role: userData.role,
         p_tienda_id: userData.tienda_id
     });
@@ -57,17 +52,15 @@ export async function createUser(userData: any) {
 export async function updateUser(id: number, userData: any) {
   const supabase = createSupabaseServerClient(true);
   try {
-    let hashedPassword = null;
-    if (userData.password && userData.password.trim() !== '') {
-        hashedPassword = await bcrypt.hash(userData.password, SALT_ROUNDS);
-    }
+    // Si se proporciona una nueva contraseña, la usamos. Si no, no la actualizamos.
+    const passwordToUpdate = (userData.password && userData.password.trim() !== '') ? userData.password : null;
 
     const { error } = await supabase.rpc('update_user', {
       p_user_id: id,
       p_name: userData.name,
       p_username: userData.username,
       p_role: userData.role,
-      p_password: hashedPassword,
+      p_password: passwordToUpdate, // Contraseña en texto plano o null
       p_tienda_id: userData.tienda_id
     });
 
@@ -105,7 +98,7 @@ export async function deleteUser(id: number) {
 }
 
 export async function loginUser(username: string, password_plain: string) {
-    const supabase = createSupabaseServerClient(true); // Usar clave de servicio para poder actualizar la contraseña
+    const supabase = createSupabaseServerClient();
     try {
         const { data: user, error: findError } = await supabase
             .from('users')
@@ -118,34 +111,9 @@ export async function loginUser(username: string, password_plain: string) {
             return { data: null, error: 'Credenciales inválidas.' };
         }
         
-        // La contraseña en la BD puede ser un hash o texto plano.
-        const isHashed = user.password.startsWith('$2');
-        let passwordMatch = false;
-
-        if (isHashed) {
-            // Si es un hash, lo comparamos con bcrypt.
-            passwordMatch = await bcrypt.compare(password_plain, user.password);
-        } else {
-            // Si no, lo comparamos como texto plano (caso antiguo/inseguro).
-            passwordMatch = (password_plain === user.password);
-        }
-
-        if (!passwordMatch) {
+        // Comparación directa de contraseñas en texto plano
+        if (password_plain !== user.password) {
             return { data: null, error: 'Credenciales inválidas.' };
-        }
-
-        // Si el login fue exitoso Y la contraseña era de texto plano, la actualizamos a un hash.
-        if (!isHashed) {
-            const hashedPassword = await bcrypt.hash(password_plain, SALT_ROUNDS);
-            const { error: updateError } = await supabase
-                .from('users')
-                .update({ password: hashedPassword })
-                .eq('id', user.id);
-            
-            if (updateError) {
-                // Si falla la actualización, no bloqueamos el login, pero sí lo informamos en consola.
-                console.error('Error al migrar la contraseña a hash:', updateError);
-            }
         }
 
         let branchData = null;
