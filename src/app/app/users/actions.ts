@@ -5,7 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
 
 // Esta variable determina el modo de operación.
-// Si NO hay SERVICE_ROLE_KEY, estamos en modo "VPS" (sin roles en la DB).
+// Si NO hay SUPABASE_SERVICE_ROLE_KEY, estamos en modo "VPS" (sin roles en la DB).
 const isVpsMode = !process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 export async function checkIfUsersExist() {
@@ -132,7 +132,7 @@ export async function loginUser(username: string, password_plain: string) {
         // Lógica para adaptar el rol del usuario
         let finalUserObject = { ...user };
         if (isVpsMode) {
-            // Si estamos en modo VPS (sin role_key), forzamos el rol a Administrador.
+            // Si estamos en modo VPS, forzamos el rol a Administrador.
             (finalUserObject as any).role = 'Administrador';
         }
 

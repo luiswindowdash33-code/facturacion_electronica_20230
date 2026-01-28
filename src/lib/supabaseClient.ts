@@ -16,7 +16,7 @@ export const supabaseClient = createClient(supabaseUrl, supabaseAnonKey);
 /**
  * Crea un cliente de Supabase para usar en el lado del servidor.
  * Este cliente puede, opcionalmente, usar la clave de servicio para saltarse las políticas de RLS.
- * @param useServiceKey - Si es true, intentará usar la clave de servicio.
+ * @param useServiceKey - Si es true, intentará usar la clave de servicio si está disponible.
  * @returns Un cliente de Supabase.
  */
 export function createSupabaseServerClient(useServiceKey = false) {
