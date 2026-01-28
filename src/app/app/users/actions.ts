@@ -4,6 +4,10 @@
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
 
+// Esta variable determina el modo de operación.
+// Si NO hay SERVICE_ROLE_KEY, estamos en modo "VPS" (sin roles en la DB).
+const isVpsMode = !process.env.SUPABASE_SERVICE_ROLE_KEY;
+
 export async function checkIfUsersExist() {
   const supabase = createSupabaseServerClient();
   try {
@@ -13,7 +17,6 @@ export async function checkIfUsersExist() {
 
     if (error) {
       console.error('Error counting users:', error);
-      // En caso de duda, asumimos que los usuarios existen para no bloquear la app.
       return { data: true };
     }
     
@@ -21,20 +24,26 @@ export async function checkIfUsersExist() {
 
   } catch (error: any) {
     console.error('Catch block error in checkIfUsersExist:', error);
-    return { data: true }; // Medida de seguridad
+    return { data: true };
   }
 }
 
 export async function createUser(userData: any) {
   const supabase = createSupabaseServerClient(true);
   try {
-    const { error } = await supabase.rpc('create_user_with_store', {
+    const rpcPayload: any = {
         p_name: userData.name,
         p_username: userData.username,
-        p_password: userData.password, // Contraseña en texto plano
-        p_role: userData.role,
+        p_password: userData.password,
         p_tienda_id: userData.tienda_id
-    });
+    };
+    
+    // Solo añadimos el rol al payload si NO estamos en modo VPS
+    if (!isVpsMode) {
+        rpcPayload.p_role = userData.role;
+    }
+
+    const { error } = await supabase.rpc('create_user_with_store', rpcPayload);
 
     if (error) {
       console.error("Error creating user via RPC:", error);
@@ -52,17 +61,22 @@ export async function createUser(userData: any) {
 export async function updateUser(id: number, userData: any) {
   const supabase = createSupabaseServerClient(true);
   try {
-    // Si se proporciona una nueva contraseña, la usamos. Si no, no la actualizamos.
     const passwordToUpdate = (userData.password && userData.password.trim() !== '') ? userData.password : null;
 
-    const { error } = await supabase.rpc('update_user', {
+    const rpcPayload: any = {
       p_user_id: id,
       p_name: userData.name,
       p_username: userData.username,
-      p_role: userData.role,
-      p_password: passwordToUpdate, // Contraseña en texto plano o null
+      p_password: passwordToUpdate,
       p_tienda_id: userData.tienda_id
-    });
+    };
+
+    // Solo añadimos el rol al payload si NO estamos en modo VPS
+    if (!isVpsMode) {
+      rpcPayload.p_role = userData.role;
+    }
+
+    const { error } = await supabase.rpc('update_user', rpcPayload);
 
     if (error) {
       console.error("Error updating user via RPC:", error);
@@ -111,17 +125,23 @@ export async function loginUser(username: string, password_plain: string) {
             return { data: null, error: 'Credenciales inválidas.' };
         }
         
-        // Comparación directa de contraseñas en texto plano
         if (password_plain !== user.password) {
             return { data: null, error: 'Credenciales inválidas.' };
         }
+        
+        // Lógica para adaptar el rol del usuario
+        let finalUserObject = { ...user };
+        if (isVpsMode) {
+            // Si estamos en modo VPS (sin role_key), forzamos el rol a Administrador.
+            (finalUserObject as any).role = 'Administrador';
+        }
 
         let branchData = null;
-        if (user.tienda_id) {
+        if (finalUserObject.tienda_id) {
             const { data: branch, error: branchError } = await supabase
                 .from('empresas')
                 .select('id, name, serie_prefijo')
-                .eq('id', user.tienda_id)
+                .eq('id', finalUserObject.tienda_id)
                 .single();
             if (branchError) {
                 console.error('Error fetching branch for user:', branchError);
@@ -130,7 +150,7 @@ export async function loginUser(username: string, password_plain: string) {
             }
         }
         
-        const { password, ...userWithoutPassword } = user;
+        const { password, ...userWithoutPassword } = finalUserObject;
 
         const resultData = {
             ...userWithoutPassword,
