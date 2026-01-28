@@ -1,3 +1,4 @@
+
 'use client';
 import { AppSidebar } from '@/components/app-sidebar';
 import { usePathname, useRouter } from 'next/navigation';
@@ -87,18 +88,24 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       }
 
     } else {
-      router.push('/login');
+      // Allow access to the user creation page even if not logged in
+      if (pathname !== '/app/users') {
+        router.push('/login');
+      }
     }
-  }, [router]);
+  }, [router, pathname]);
 
   const isAdminPage = ['/app/users', '/app/empresas', '/app/empresas/sucursales', '/app/empresas/configuracion-sunat'].includes(pathname);
-  const hasAccess = currentUser?.role === 'Administrador' || !isAdminPage;
+  
+  // If a user is logged in, check their role. If not, allow access only if it's the user creation page.
+  const hasAccess = currentUser ? (currentUser.role === 'Administrador' || !isAdminPage) : pathname === '/app/users';
 
   if (!isClient) {
     return null;
   }
   
-  if (!currentUser) {
+  // Don't render anything if we are redirecting, unless it's the user creation page.
+  if (!currentUser && pathname !== '/app/users') {
     return null;
   }
   
@@ -126,3 +133,4 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
+    
