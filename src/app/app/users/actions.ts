@@ -5,37 +5,45 @@ import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
 
 // Esta variable determina el modo de operación.
-// Si NO hay SUPABASE_SERVICE_ROLE_KEY, estamos en modo "local" (sin permisos de admin en la DB).
+// Si hay SUPABASE_SERVICE_ROLE_KEY, estamos en modo "VPS".
 const isVpsMode = !!process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 export async function getUsersAndBranches() {
-    const supabase = createSupabaseServerClient(true); // Intenta usar la clave de servicio
+    // Usamos la clave de servicio si está disponible, para tener permisos de administrador.
+    const supabase = createSupabaseServerClient(true);
 
-    const usersPromise = supabase.from('users').select('*').order('id');
-    const branchesPromise = supabase.from('empresas').select('*');
+    try {
+        const usersPromise = supabase.from('users').select('*').order('id');
+        const branchesPromise = supabase.from('empresas').select('*');
 
-    const [usersResult, branchesResult] = await Promise.all([usersPromise, branchesPromise]);
+        const [usersResult, branchesResult] = await Promise.all([usersPromise, branchesPromise]);
 
-    if (usersResult.error) {
-        return { data: null, error: `Al obtener usuarios: ${usersResult.error.message}` };
-    }
-    if (branchesResult.error) {
-        return { data: null, error: `Al obtener sucursales: ${branchesResult.error.message}` };
-    }
-
-    // Si estamos en modo VPS, asignamos el rol de Administrador a todos los usuarios para la UI.
-    const finalUsers = usersResult.data.map(user => {
-        if (isVpsMode) {
-            return { ...user, role: 'Administrador' };
+        if (usersResult.error) {
+            throw new Error(`Al obtener usuarios: ${usersResult.error.message}`);
         }
-        return user;
-    });
+        if (branchesResult.error) {
+            throw new Error(`Al obtener sucursales: ${branchesResult.error.message}`);
+        }
 
-    return { 
-        data: { users: finalUsers, branches: branchesResult.data }, 
-        error: null 
-    };
+        // Si estamos en modo VPS, asignamos el rol de Administrador a todos los usuarios para la UI.
+        const finalUsers = usersResult.data.map(user => {
+            if (isVpsMode) {
+                return { ...user, role: 'Administrador' };
+            }
+            return user;
+        });
+
+        return { 
+            data: { users: finalUsers, branches: branchesResult.data }, 
+            error: null 
+        };
+
+    } catch (error: any) {
+        console.error("Error en getUsersAndBranches:", error);
+        return { data: null, error: error.message };
+    }
 }
+
 
 export async function checkIfUsersExist() {
   const supabase = createSupabaseServerClient();
