@@ -22,13 +22,25 @@ export default function LoginPage() {
   const [isCheckingUsers, setIsCheckingUsers] = useState(true);
   const [noUsersExist, setNoUsersExist] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [checkError, setCheckError] = useState<string | null>(null);
 
   useEffect(() => {
     async function checkFirstRun() {
         setIsCheckingUsers(true);
-        const result = await checkIfUsersExist();
-        setNoUsersExist(!result.data);
-        setIsCheckingUsers(false);
+        setCheckError(null);
+        try {
+            const result = await checkIfUsersExist();
+            if (result.error) {
+                setCheckError(result.error);
+                setNoUsersExist(false);
+            } else {
+                setNoUsersExist(!result.data);
+            }
+        } catch (e: any) {
+            setCheckError(e.message || 'Error inesperado al contactar con la base de datos.');
+        } finally {
+            setIsCheckingUsers(false);
+        }
     }
     checkFirstRun();
   }, []);
@@ -85,9 +97,11 @@ export default function LoginPage() {
             </div>
             <CardTitle className="text-2xl">{noUsersExist ? 'Bienvenido' : 'Iniciar Sesión'}</CardTitle>
             <CardDescription>
-              {noUsersExist 
-                ? 'No se encontraron usuarios. Ingrese para configurar la cuenta de administrador.' 
-                : 'Ingrese sus credenciales para acceder al sistema.'
+              {checkError
+                ? 'No se pudo conectar a la base de datos.'
+                : noUsersExist 
+                  ? 'No se encontraron usuarios. Ingrese para configurar la cuenta de administrador.' 
+                  : 'Ingrese sus credenciales para acceder al sistema.'
               }
             </CardDescription>
           </CardHeader>
@@ -108,6 +122,7 @@ export default function LoginPage() {
                         required
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
+                        disabled={!!checkError}
                     />
                     </div>
                     <div className="space-y-2">
@@ -118,9 +133,16 @@ export default function LoginPage() {
                         required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
+                        disabled={!!checkError}
                     />
                     </div>
                 </>
+            )}
+            {checkError && (
+              <div className="flex items-center gap-2 text-sm text-destructive bg-red-50 border border-red-200 p-3 rounded-md">
+                <AlertTriangle className="h-4 w-4" />
+                <span>{checkError}</span>
+              </div>
             )}
             {error && (
               <div className="flex items-center gap-2 text-sm text-destructive">
@@ -130,13 +152,13 @@ export default function LoginPage() {
             )}
           </CardContent>
           <CardFooter>
-            {noUsersExist ? (
+            {noUsersExist && !checkError ? (
                 <Button className="w-full" type="button" onClick={handleSetup}>
                     <UserPlus className="mr-2 h-4 w-4" />
                     Configurar Administrador
                 </Button>
             ) : (
-                <Button className="w-full" type="submit" disabled={isLoading}>
+                <Button className="w-full" type="submit" disabled={isLoading || !!checkError}>
                     {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Ingresar
                 </Button>

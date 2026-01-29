@@ -4,20 +4,37 @@
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
 
-export async function getUsers() {
-    const supabase = createSupabaseServerClient();
-    try {
-        const { data, error } = await supabase
-            .from('users')
-            .select('*, empresas (id, name)')
-            .order('id');
-        
-        if (error) throw error;
-        return { data };
-    } catch (error: any) {
-        console.error("Error fetching users:", error);
-        return { error: `Error al obtener usuarios: ${error.message}` };
+// Esta variable determina el modo de operación.
+// Si NO hay SUPABASE_SERVICE_ROLE_KEY, estamos en modo "local" (sin permisos de admin en la DB).
+const isVpsMode = !!process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+export async function getUsersAndBranches() {
+    const supabase = createSupabaseServerClient(true); // Intenta usar la clave de servicio
+
+    const usersPromise = supabase.from('users').select('*').order('id');
+    const branchesPromise = supabase.from('empresas').select('*');
+
+    const [usersResult, branchesResult] = await Promise.all([usersPromise, branchesPromise]);
+
+    if (usersResult.error) {
+        return { data: null, error: `Al obtener usuarios: ${usersResult.error.message}` };
     }
+    if (branchesResult.error) {
+        return { data: null, error: `Al obtener sucursales: ${branchesResult.error.message}` };
+    }
+
+    // Si estamos en modo VPS, asignamos el rol de Administrador a todos los usuarios para la UI.
+    const finalUsers = usersResult.data.map(user => {
+        if (isVpsMode) {
+            return { ...user, role: 'Administrador' };
+        }
+        return user;
+    });
+
+    return { 
+        data: { users: finalUsers, branches: branchesResult.data }, 
+        error: null 
+    };
 }
 
 export async function checkIfUsersExist() {
@@ -29,35 +46,39 @@ export async function checkIfUsersExist() {
 
     if (error) {
       console.error('Error counting users:', error);
-      // En caso de duda, asumimos que los usuarios existen para no bloquear la app.
-      return { data: true };
+      return { data: null, error: `No se pudo verificar la tabla de usuarios: ${error.message}` };
     }
     
-    return { data: (count || 0) > 0 };
+    return { data: (count || 0) > 0, error: null };
 
   } catch (error: any) {
     console.error('Catch block error in checkIfUsersExist:', error);
-    return { data: true }; // Medida de seguridad
+    return { data: null, error: error.message };
   }
 }
 
 export async function createUser(userData: any) {
   const supabase = createSupabaseServerClient(true);
   try {
-    const { error } = await supabase.rpc('create_user_with_store', {
+    const rpcPayload: any = {
         p_name: userData.name,
         p_username: userData.username,
-        p_password: userData.password, // Contraseña en texto plano
-        p_role: userData.role,
+        p_password: userData.password,
         p_tienda_id: userData.tienda_id
-    });
+    };
+    
+    if (!isVpsMode) {
+        rpcPayload.p_role = userData.role;
+    }
+
+    const { error } = await supabase.rpc('create_user_with_store', rpcPayload);
 
     if (error) {
       console.error("Error creating user via RPC:", error);
       throw new Error(`Error en la base de datos: ${error.message}`);
     }
 
-    revalidatePath('/users');
+    revalidatePath('/app/users');
     return { success: true };
 
   } catch (error: any) {
@@ -68,24 +89,28 @@ export async function createUser(userData: any) {
 export async function updateUser(id: number, userData: any) {
   const supabase = createSupabaseServerClient(true);
   try {
-    // Si se proporciona una nueva contraseña, la usamos. Si no, no la actualizamos.
     const passwordToUpdate = (userData.password && userData.password.trim() !== '') ? userData.password : null;
 
-    const { error } = await supabase.rpc('update_user', {
+    const rpcPayload: any = {
       p_user_id: id,
       p_name: userData.name,
       p_username: userData.username,
-      p_role: userData.role,
-      p_password: passwordToUpdate, // Contraseña en texto plano o null
+      p_password: passwordToUpdate,
       p_tienda_id: userData.tienda_id
-    });
+    };
+
+    if (!isVpsMode) {
+      rpcPayload.p_role = userData.role;
+    }
+
+    const { error } = await supabase.rpc('update_user', rpcPayload);
 
     if (error) {
       console.error("Error updating user via RPC:", error);
       throw new Error(`Error en la base de datos: ${error.message}`);
     }
     
-    revalidatePath('/users');
+    revalidatePath('/app/users');
     return { success: true };
 
   } catch (error: any) {
@@ -127,17 +152,21 @@ export async function loginUser(username: string, password_plain: string) {
             return { data: null, error: 'Credenciales inválidas.' };
         }
         
-        // Comparación directa de contraseñas en texto plano
         if (password_plain !== user.password) {
             return { data: null, error: 'Credenciales inválidas.' };
         }
+        
+        let finalUserObject = { ...user };
+        if (isVpsMode) {
+            (finalUserObject as any).role = 'Administrador';
+        }
 
         let branchData = null;
-        if (user.tienda_id) {
+        if (finalUserObject.tienda_id) {
             const { data: branch, error: branchError } = await supabase
                 .from('empresas')
                 .select('id, name, serie_prefijo')
-                .eq('id', user.tienda_id)
+                .eq('id', finalUserObject.tienda_id)
                 .single();
             if (branchError) {
                 console.error('Error fetching branch for user:', branchError);
@@ -146,7 +175,7 @@ export async function loginUser(username: string, password_plain: string) {
             }
         }
         
-        const { password, ...userWithoutPassword } = user;
+        const { password, ...userWithoutPassword } = finalUserObject;
 
         const resultData = {
             ...userWithoutPassword,
