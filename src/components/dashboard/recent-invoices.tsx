@@ -17,6 +17,7 @@ import { TicketDialog } from '@/components/invoices/ticket-dialog';
 import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import { cn } from '@/lib/utils';
 import { getSunatConfig } from '@/app/app/empresas/configuracion-sunat/actions';
+import { getRecentInvoices } from '@/app/app/dashboard/actions';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -71,29 +72,14 @@ export function RecentInvoices() {
             branchPrefix = user.empresas.serie_prefijo;
           }
         }
-
-        let query = supabaseClient
-          .from('FACTURACION_SUNAT')
-          .select('id, fecha_emision, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante')
-          .order('fecha_emision', { ascending: false })
-          .limit(10);
         
-        if (branchPrefix) {
-            const facturaPrefix = `F${branchPrefix}`;
-            const boletaPrefix = `B${branchPrefix}`;
-            const ncFacturaPrefix = `FF${branchPrefix}`;
-            const ncBoletaPrefix = `BB${branchPrefix}`;
-            query = query.or(`serie_correlativo.ilike.${facturaPrefix}%,serie_correlativo.ilike.${boletaPrefix}%,serie_correlativo.ilike.${ncFacturaPrefix}%,serie_correlativo.ilike.${ncBoletaPrefix}%`);
-        }
+        const result = await getRecentInvoices(branchPrefix);
 
-        const { data, error: supabaseError } = await query;
-
-        if (supabaseError) {
-          console.error('Supabase error:', supabaseError);
-          setError(`Error: ${supabaseError.message}. Revisa los permisos (RLS) de la tabla.`);
-          setInvoices([]);
+        if (result.error) {
+            setError(`Error: ${result.error}`);
+            setInvoices([]);
         } else {
-          setInvoices(data || []);
+          setInvoices(result.data || []);
         }
 
       } catch (e: any) {
@@ -191,7 +177,7 @@ export function RecentInvoices() {
         <CardHeader className="bg-slate-900 text-white">
           <CardTitle>Comprobantes Recientes</CardTitle>
           <CardDescription className="text-slate-300">
-            Un resumen de tus facturas y boletas más recientes desde Supabase.
+            Un resumen de tus facturas y boletas más recientes.
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0">

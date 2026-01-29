@@ -4,6 +4,22 @@
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
 
+export async function getUsers() {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { data, error } = await supabase
+            .from('users')
+            .select('*, empresas (id, name)')
+            .order('id');
+        
+        if (error) throw error;
+        return { data };
+    } catch (error: any) {
+        console.error("Error fetching users:", error);
+        return { error: `Error al obtener usuarios: ${error.message}` };
+    }
+}
+
 export async function checkIfUsersExist() {
   const supabase = createSupabaseServerClient();
   try {

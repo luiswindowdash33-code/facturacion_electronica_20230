@@ -12,9 +12,8 @@ import { FilePenLine, Loader2, Trash2, AlertTriangle, PlusCircle, Users } from "
 import { UserForm } from "@/components/users/user-form";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { supabaseClient } from "@/lib/supabaseClient";
-import { createUser, updateUser, deleteUser as deleteUserAction } from "./actions";
-import type { Branch } from "../empresas/page";
+import { createUser, updateUser, deleteUser as deleteUserAction, getUsers } from "./actions";
+import type { Branch } from "../empresas/sucursales/page";
 import { cn } from "@/lib/utils";
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -33,25 +32,18 @@ export default function UsersPage() {
     setLoading(true);
     setError(null);
     try {
-      const userPromise = supabaseClient.from('users').select('*').order('id');
-      const branchPromise = supabaseClient.from('empresas').select('*');
-
-      const [userResult, branchResult] = await Promise.all([userPromise, branchPromise]);
-
-      if (userResult.error) throw new Error(`Usuarios: ${userResult.error.message}`);
-      if (branchResult.error) throw new Error(`Sucursales: ${branchResult.error.message}`);
+      const userResult = await getUsers();
+      if (userResult.error) throw new Error(userResult.error);
       
-      const branchesData = branchResult.data || [];
-      const usersData = (userResult.data || []).map(user => {
-          const branch = branchesData.find(b => b.id === user.tienda_id);
-          return {
-              ...user,
-              empresas: branch ? { id: branch.id, name: branch.name } : null
-          };
-      });
+      const usersData = userResult.data || [];
+      const uniqueBranchIds = [...new Set(usersData.map(u => u.tienda_id).filter(Boolean))];
+      
+      // En un escenario ideal, esto también sería una acción de servidor
+      const { data: branchesData, error: branchError } = await getUsers();
+      if (branchError) throw new Error(`Sucursales: ${branchError.message}`);
 
       setUsers(usersData);
-      setBranches(branchesData);
+      setBranches(branchesData as unknown as Branch[]);
 
     } catch (error: any) {
         setError(`No se pudieron cargar los datos: ${error.message}`);

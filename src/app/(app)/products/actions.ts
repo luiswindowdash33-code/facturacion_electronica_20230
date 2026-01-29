@@ -1,5 +1,4 @@
 
-
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
@@ -150,12 +149,14 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
                     await supabase.storage.from('facturapro-files').remove([`product-images/${oldImageFileName}`]);
                 }
             }
-        } else if (productData.url_imagen === null && oldImageUrl) {
-             const oldImageFileName = oldImageUrl.split('/').pop();
-             if (oldImageFileName) {
-                await supabase.storage.from('facturapro-files').remove([`product-images/${oldImageFileName}`]);
-             }
-             finalImageUrl = null;
+        } else if (productData.url_imagen === null) {
+             if (oldImageUrl) {
+                const oldImageFileName = oldImageUrl.split('/').pop();
+                if (oldImageFileName) {
+                    await supabase.storage.from('facturapro-files').remove([`product-images/${oldImageFileName}`]);
+                }
+            }
+            finalImageUrl = null;
         }
 
         const updateData: { [key: string]: any } = {
@@ -190,7 +191,7 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
 
 
 export async function deleteProduct(id: number) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     try {
         const { error } = await supabase.rpc('delete_product', { p_id: id });
         if (error) {
@@ -322,7 +323,7 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
             let finalCode = product.codigo ? String(product.codigo).trim() : '';
 
             const tienda_id = product.tienda_id;
-            if(!tienda_id) throw new Error(`El producto ${product.descripcion} no tiene un ID de tienda asignado.`);
+            if(!tienda_id) throw new Error(`El producto ${product.descripcion} no tiene un ID de tienda asignado en el Excel.`);
 
             if (!finalCode) {
                 const { data: foundByDesc, error: findByDescError } = await supabase.from('products').select('id, code').eq('description', product.descripcion).eq('tienda_id', tienda_id).single();
@@ -459,7 +460,7 @@ export async function getProductPackages(productId: number) {
 }
 
 export async function upsertProductPackage(packageData: ProductPackagePayload) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     try {
         const { error } = await supabase.rpc('upsert_product_package', {
             p_id: packageData.id || null,
@@ -478,7 +479,7 @@ export async function upsertProductPackage(packageData: ProductPackagePayload) {
 }
 
 export async function deleteProductPackage(packageId: number) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     try {
         const { error } = await supabase.rpc('delete_product_package', { p_package_id: packageId });
         if (error) throw error;

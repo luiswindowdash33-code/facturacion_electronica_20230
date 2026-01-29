@@ -2,22 +2,46 @@
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
-import { formatInTimeZone } from 'date-fns-tz';
 import { startOfDay, endOfDay } from 'date-fns';
 
 const TIME_ZONE = 'America/Lima';
 
 const getPeruvianTodayRange = () => {
     const now = new Date();
-    // Obtener la fecha en la zona horaria de Perú
     const zonedNow = new Date(now.toLocaleString('en-US', { timeZone: TIME_ZONE }));
     
-    // Obtener el inicio y fin del día en la zona horaria de Perú
     const start = startOfDay(zonedNow);
     const end = endOfDay(zonedNow);
 
     return { start, end };
 };
+
+export async function getRecentInvoices(branchPrefix?: string) {
+    const supabase = createSupabaseServerClient();
+    try {
+        let query = supabase
+          .from('FACTURACION_SUNAT')
+          .select('id, fecha_emision, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante')
+          .order('fecha_emision', { ascending: false })
+          .limit(10);
+        
+        if (branchPrefix) {
+            const facturaPrefix = `F${branchPrefix}`;
+            const boletaPrefix = `B${branchPrefix}`;
+            const ncFacturaPrefix = `FF${branchPrefix}`;
+            const ncBoletaPrefix = `BB${branchPrefix}`;
+            query = query.or(`serie_correlativo.ilike.${facturaPrefix}%,serie_correlativo.ilike.${boletaPrefix}%,serie_correlativo.ilike.${ncFacturaPrefix}%,serie_correlativo.ilike.${ncBoletaPrefix}%`);
+        }
+
+        const { data, error } = await query;
+        if (error) throw error;
+        return { data };
+    } catch (e: any) {
+        console.error('Error en getRecentInvoices:', e.message);
+        return { error: `Error de Conexión: ${e.message}` };
+    }
+}
+
 
 export async function getDashboardStats(tienda_id?: number) {
   try {
