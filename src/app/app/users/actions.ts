@@ -1,4 +1,3 @@
-
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
@@ -72,7 +71,7 @@ export async function createUser(userData: any) {
         p_name: userData.name,
         p_username: userData.username,
         p_password: userData.password,
-        p_tienda_id: userData.tienda_id
+        p_tienda_id: userData.tienda_id // CORREGIDO: p_tienda_id con "i"
     };
     
     if (!isVpsMode) {
@@ -104,7 +103,7 @@ export async function updateUser(id: number, userData: any) {
       p_name: userData.name,
       p_username: userData.username,
       p_password: passwordToUpdate,
-      p_tienda_id: userData.tienda_id
+      p_tienda_id: userData.tienda_id // CORREGIDO: p_tienda_id con "i"
     };
 
     if (!isVpsMode) {
