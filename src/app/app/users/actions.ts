@@ -43,7 +43,6 @@ export async function getUsersAndBranches() {
     }
 }
 
-
 export async function checkIfUsersExist() {
   const supabase = createSupabaseServerClient();
   try {
@@ -67,16 +66,14 @@ export async function checkIfUsersExist() {
 export async function createUser(userData: any) {
   const supabase = createSupabaseServerClient(true);
   try {
+    // Siempre enviamos los 5 parámetros que espera la función SQL
     const rpcPayload: any = {
         p_name: userData.name,
         p_username: userData.username,
         p_password: userData.password,
-        p_tienda_id: userData.tienda_id // CORREGIDO: p_tienda_id con "i"
+        p_tienda_id: userData.tienda_id, // "i" correcta
+        p_role: isVpsMode ? 'Administrador' : userData.role // Siempre enviamos el rol
     };
-    
-    if (!isVpsMode) {
-        rpcPayload.p_role = userData.role;
-    }
 
     const { error } = await supabase.rpc('create_user_with_store', rpcPayload);
 
@@ -103,12 +100,9 @@ export async function updateUser(id: number, userData: any) {
       p_name: userData.name,
       p_username: userData.username,
       p_password: passwordToUpdate,
-      p_tienda_id: userData.tienda_id // CORREGIDO: p_tienda_id con "i"
+      p_tienda_id: userData.tienda_id,
+      p_role: isVpsMode ? 'Administrador' : userData.role
     };
-
-    if (!isVpsMode) {
-      rpcPayload.p_role = userData.role;
-    }
 
     const { error } = await supabase.rpc('update_user', rpcPayload);
 
