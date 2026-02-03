@@ -60,6 +60,12 @@ const nextConfig: NextConfig = {
         hostname: 'einnova.com',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'supabase.spacexred33.site',
+        port: '',
+        pathname: '/**',
       }
     ],
   },
