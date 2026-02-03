@@ -168,30 +168,17 @@ export default function ConsultasPage() {
         } else { // CDR
             const content = data.sunat_cdr_zip_base64;
             if (typeof content !== 'string' || !content) {
-                toast({ variant: 'destructive', title: 'Error de Descarga', description: 'El contenido del CDR (zip) no está disponible.' });
+                toast({ variant: 'destructive', title: 'Error de Descarga', description: 'El contenido del CDR no está disponible.' });
                 return;
             }
 
-            // LIMPIEZA DE BASE64 PARA CDR
-            // Si el contenido tiene un prefijo "data:application/zip;base64,", lo quitamos.
-            const base64Clean = content.includes(',') ? content.split(',')[1] : content;
-            
-            // Eliminamos espacios en blanco o saltos de línea que puedan corromper atob
-            const sanitizedBase64 = base64Clean.trim().replace(/\s/g, '');
-
-            try {
-                const byteCharacters = atob(sanitizedBase64);
-                const byteNumbers = new Array(byteCharacters.length);
-                for (let i = 0; i < byteCharacters.length; i++) {
-                    byteNumbers[i] = byteCharacters.charCodeAt(i);
-                }
-                const byteArray = new Uint8Array(byteNumbers);
-                const zipBlob = new Blob([byteArray], { type: 'application/zip' });
-                saveAs(zipBlob, `CDR-${baseFileName}.zip`);
-            } catch (atobError) {
-                console.error("Error decodificando Base64 con atob:", atobError);
-                throw new Error("El archivo CDR guardado no es un Base64 válido.");
-            }
+            // TRATAR COMO TEXTO PLANO XML (IGUAL QUE EL REQUEST)
+            const xmlBlob = new Blob([content], { type: 'application/xml;charset=utf-8' });
+            const zip = new JSZip();
+            // Los CDR de SUNAT usualmente se nombran con R- al principio
+            zip.file(`R-${baseFileName}.xml`, xmlBlob);
+            const zipBlob = await zip.generateAsync({ type: 'blob' });
+            saveAs(zipBlob, `CDR-${baseFileName}.zip`);
         }
 
     } catch (error: any) {
