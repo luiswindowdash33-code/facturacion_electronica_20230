@@ -7,11 +7,11 @@ if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error("ERROR: Faltan variables de Supabase (URL y ANON_KEY). Revisa tu archivo .env");
 }
 
-// Lógica de Schema Mejorada:
+// Lógica de Schema:
 // 1. Intenta leer la variable de entorno NEXT_PUBLIC_SUPABASE_SCHEMA.
 // 2. Si no existe, y detectamos que estamos en el VPS (hay Role Key), usamos 'rosales'.
 // 3. Por defecto, usa 'public'.
-const getEffectiveSchema = () => {
+export const getEffectiveSchema = () => {
   const schemaFromEnv = process.env.NEXT_PUBLIC_SUPABASE_SCHEMA;
   const isVps = !!process.env.SUPABASE_SERVICE_ROLE_KEY;
 
@@ -22,14 +22,12 @@ const getEffectiveSchema = () => {
 
 const activeSchema = getEffectiveSchema();
 
-// CLIENTE PARA EL NAVEGADOR (El "Salón")
-// Seguro para usar en componentes 'use client'. Usa la llave pública (Anon).
+// CLIENTE PARA EL NAVEGADOR (Con bloqueo de Schema para Tablas)
 export const supabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
   db: { schema: activeSchema }
 });
 
-// FUNCIÓN PARA CREAR CLIENTE EN EL SERVIDOR (La "Cocina")
-// Se usa en Server Actions. Puede usar la llave de servicio (Role Key) para tener más permisos.
+// CLIENTE PARA EL SERVIDOR (Para Server Actions)
 export function createSupabaseServerClient(useServiceKey = false) {
   const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   
@@ -43,5 +41,20 @@ export function createSupabaseServerClient(useServiceKey = false) {
       persistSession: false
     },
     db: { schema: activeSchema }
+  });
+}
+
+// CLIENTE EXCLUSIVO PARA STORAGE (Sin bloqueo de Schema)
+// Esto permite que el Storage funcione siempre, sin importar en qué schema estemos.
+export function createSupabaseStorageServerClient() {
+  const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const activeKey = supabaseServiceRoleKey || supabaseAnonKey;
+
+  return createClient(supabaseUrl, activeKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false
+    }
+    // NOTA: No incluimos 'db: { schema }' para que pueda ver el sistema de Storage global.
   });
 }

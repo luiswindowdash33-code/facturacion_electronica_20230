@@ -1,8 +1,6 @@
-
-
 'use server';
 
-import { createSupabaseServerClient } from "@/lib/supabaseClient";
+import { createSupabaseServerClient, createSupabaseStorageServerClient, getEffectiveSchema } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
 
 export type ProductPayload = {
@@ -125,6 +123,9 @@ export async function createManualProduct(productData: ProductPayload) {
 
 export async function updateProduct(id: number, productData: Partial<ProductPayload>) {
     const supabase = createSupabaseServerClient(true);
+    const storageClient = createSupabaseStorageServerClient();
+    const schema = getEffectiveSchema();
+
     try {
         const { data: existingProduct, error: fetchError } = await supabase
             .from('products')
@@ -147,14 +148,14 @@ export async function updateProduct(id: number, productData: Partial<ProductPayl
             if (oldImageUrl && oldImageUrl !== finalImageUrl) {
                 const oldImageFileName = oldImageUrl.split('/').pop();
                 if (oldImageFileName) {
-                    await supabase.storage.from('facturapro-files').remove([`product-images/${oldImageFileName}`]);
+                    await storageClient.storage.from('facturapro-files').remove([`${schema}/product-images/${oldImageFileName}`]);
                 }
             }
         } else if (productData.url_imagen === null) {
              if (oldImageUrl) {
                 const oldImageFileName = oldImageUrl.split('/').pop();
                 if (oldImageFileName) {
-                    await supabase.storage.from('facturapro-files').remove([`product-images/${oldImageFileName}`]);
+                    await storageClient.storage.from('facturapro-files').remove([`${schema}/product-images/${oldImageFileName}`]);
                 }
             }
             finalImageUrl = null;
@@ -404,13 +405,14 @@ export async function bulkUpsertProducts(compras: any[], detalle: any[]) {
 }
 
 export async function uploadProductImage(fileDataUrl: string, fileName: string): Promise<{ data?: string, error?: string }> {
-    const supabase = createSupabaseServerClient(true);
+    const storageClient = createSupabaseStorageServerClient();
+    const schema = getEffectiveSchema();
     
     const mimeTypeMatch = fileDataUrl.match(/^data:(image\/[a-z]+);base64,/);
     const fileExt = mimeTypeMatch ? mimeTypeMatch[1].split('/')[1] : (fileName.split('.').pop() || 'png');
     
     const newFileName = `${Date.now()}.${fileExt}`;
-    const filePath = `product-images/${newFileName}`;
+    const filePath = `${schema}/product-images/${newFileName}`;
     
     const base64String = fileDataUrl.split(',')[1];
     if (!base64String) {
@@ -420,7 +422,7 @@ export async function uploadProductImage(fileDataUrl: string, fileName: string):
     try {
         const buffer = Buffer.from(base64String, 'base64');
 
-        const { error: uploadError } = await supabase.storage
+        const { error: uploadError } = await storageClient.storage
             .from('facturapro-files')
             .upload(filePath, buffer, {
                 contentType: `image/${fileExt}`
@@ -430,7 +432,7 @@ export async function uploadProductImage(fileDataUrl: string, fileName: string):
             throw uploadError;
         }
         
-        const { data } = supabase.storage
+        const { data } = storageClient.storage
             .from('facturapro-files')
             .getPublicUrl(filePath);
 
@@ -509,5 +511,3 @@ export async function getBranchesForForm() {
     return { error: `Error al obtener las tiendas: ${error.message}` };
   }
 }
-
-    
