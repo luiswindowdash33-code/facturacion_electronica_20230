@@ -206,40 +206,40 @@ export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange
           const igvProducto = subtotalProducto * 0.18;
 
           flatData.push({
-            "FECHA": inv.fecha_emision.split('T')[0],
-            "TIPO": docType,
-            "DOCUMENTO": inv.serie_correlativo,
-            "RUC/DNI": inv.Ruc,
-            "CLIENTE": inv.cliente_nombre,
+            "Fecha": inv.fecha_emision.split('T')[0],
+            "Tipo": docType,
+            "Documento": inv.serie_correlativo,
+            "Ruc/dni": inv.Ruc,
+            "Cliente": inv.cliente_nombre,
             // Solo poblamos los montos de cabecera en la primera fila del comprobante
-            "sub_doc": index === 0 ? inv.subtotal : null,
-            "igv_doc": index === 0 ? inv.igv : null,
+            "Sub_doc": index === 0 ? inv.subtotal : null,
+            "Igv_doc": index === 0 ? inv.igv : null,
             "Total_doc": index === 0 ? inv.total : null,
-            "COD. PRODUCTO": item.codigo_producto,
-            "DESCRIPCION PRODUCTO": item.descripcion_producto,
-            "CANTIDAD": item.cantidad,
-            "V. UNITARIO": item.valor_unitario,
+            "Cod. producto": item.codigo_producto,
+            "Descripcion producto": item.descripcion_producto,
+            "Cantidad": item.cantidad,
+            "V. unitario": item.valor_unitario,
             "Sub_prod": subtotalProducto,
-            "igv_pro": igvProducto,
+            "Igv_pro": igvProducto,
             "Total_pro": item.total_linea
           });
         });
       } else {
         flatData.push({
-            "FECHA": inv.fecha_emision.split('T')[0],
-            "TIPO": docType,
-            "DOCUMENTO": inv.serie_correlativo,
-            "RUC/DNI": inv.Ruc,
-            "CLIENTE": inv.cliente_nombre,
-            "sub_doc": inv.subtotal,
-            "igv_doc": inv.igv,
+            "Fecha": inv.fecha_emision.split('T')[0],
+            "Tipo": docType,
+            "Documento": inv.serie_correlativo,
+            "Ruc/dni": inv.Ruc,
+            "Cliente": inv.cliente_nombre,
+            "Sub_doc": inv.subtotal,
+            "Igv_doc": inv.igv,
             "Total_doc": inv.total,
-            "COD. PRODUCTO": "-",
-            "DESCRIPCION PRODUCTO": "-",
-            "CANTIDAD": 0,
-            "V. UNITARIO": 0,
+            "Cod. producto": "-",
+            "Descripcion producto": "-",
+            "Cantidad": 0,
+            "V. unitario": 0,
             "Sub_prod": 0,
-            "igv_pro": 0,
+            "Igv_pro": 0,
             "Total_pro": 0
         });
       }
@@ -435,4 +435,3 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         return { error: `Error al obtener documento afectado: ${error.message}` };
     }
 }
-    
