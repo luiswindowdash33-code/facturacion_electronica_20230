@@ -144,11 +144,14 @@ export default function ConsultasPage() {
         const workbook = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(workbook, worksheet, "Detalle Comprobantes");
         
-        // Estilos básicos de columnas
+        // Estilos básicos de columnas (se agregaron 2 columnas nuevas)
         const wscols = [
-            {wch: 12}, {wch: 10}, {wch: 15}, {wch: 15}, {wch: 40}, 
-            {wch: 15}, {wch: 15}, {wch: 15}, {wch: 15}, {wch: 40},
-            {wch: 10}, {wch: 12}, {wch: 15}
+            {wch: 12}, {wch: 10}, {wch: 15}, {wch: 15}, {wch: 40}, // A-E
+            {wch: 15}, {wch: 15}, {wch: 15}, // F-H
+            {wch: 15}, {wch: 40}, // I-J
+            {wch: 10}, {wch: 12}, // K-L
+            {wch: 15}, {wch: 15}, // SUBTOTAL PROD, IGV PROD (M-N)
+            {wch: 15} // TOTAL LINEA (O)
         ];
         worksheet['!cols'] = wscols;
 

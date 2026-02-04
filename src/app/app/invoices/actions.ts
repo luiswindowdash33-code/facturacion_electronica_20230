@@ -194,7 +194,7 @@ export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange
 
     if (detError) throw detError;
 
-    // Aplanar los datos para el Excel con Lógica de Primera Fila
+    // Aplanar los datos para el Excel con Lógica de Primera Fila y Cálculos de Ítem
     const flatData: any[] = [];
     invoices.forEach((inv: any) => {
       const docType = inv.tipo_comprobante === '01' ? 'Factura' : (inv.tipo_comprobante === '03' ? 'Boleta' : 'N. Crédito');
@@ -202,6 +202,9 @@ export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange
       
       if (invDetails.length > 0) {
         invDetails.forEach((item: any, index: number) => {
+          const subtotalProducto = (item.valor_unitario || 0) * (item.cantidad || 0);
+          const igvProducto = subtotalProducto * 0.18;
+
           flatData.push({
             "FECHA": inv.fecha_emision.split('T')[0],
             "TIPO": docType,
@@ -216,6 +219,8 @@ export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange
             "DESCRIPCION PRODUCTO": item.descripcion_producto,
             "CANTIDAD": item.cantidad,
             "V. UNITARIO": item.valor_unitario,
+            "SUBTOTAL PRODUCTO": subtotalProducto,
+            "IGV PRODUCTO": igvProducto,
             "TOTAL LINEA": item.total_linea
           });
         });
@@ -233,6 +238,8 @@ export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange
             "DESCRIPCION PRODUCTO": "-",
             "CANTIDAD": 0,
             "V. UNITARIO": 0,
+            "SUBTOTAL PRODUCTO": 0,
+            "IGV PRODUCTO": 0,
             "TOTAL LINEA": 0
         });
       }
