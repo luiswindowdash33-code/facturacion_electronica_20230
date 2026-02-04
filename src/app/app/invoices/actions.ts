@@ -194,23 +194,24 @@ export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange
 
     if (detError) throw detError;
 
-    // Aplanar los datos para el Excel
+    // Aplanar los datos para el Excel con Lógica de Primera Fila
     const flatData: any[] = [];
     invoices.forEach((inv: any) => {
       const docType = inv.tipo_comprobante === '01' ? 'Factura' : (inv.tipo_comprobante === '03' ? 'Boleta' : 'N. Crédito');
       const invDetails = details?.filter(d => d.serie_correlativo_factura === inv.serie_correlativo) || [];
       
       if (invDetails.length > 0) {
-        invDetails.forEach((item: any) => {
+        invDetails.forEach((item: any, index: number) => {
           flatData.push({
             "FECHA": inv.fecha_emision.split('T')[0],
             "TIPO": docType,
             "DOCUMENTO": inv.serie_correlativo,
             "RUC/DNI": inv.Ruc,
             "CLIENTE": inv.cliente_nombre,
-            "SUBTOTAL CABECERA": inv.subtotal,
-            "IGV CABECERA": inv.igv,
-            "TOTAL CABECERA": inv.total,
+            // Solo poblamos los montos de cabecera en la primera fila del comprobante
+            "SUBTOTAL CABECERA": index === 0 ? inv.subtotal : null,
+            "IGV CABECERA": index === 0 ? inv.igv : null,
+            "TOTAL CABECERA": index === 0 ? inv.total : null,
             "COD. PRODUCTO": item.codigo_producto,
             "DESCRIPCION PRODUCTO": item.descripcion_producto,
             "CANTIDAD": item.cantidad,
