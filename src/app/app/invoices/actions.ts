@@ -212,16 +212,16 @@ export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange
             "RUC/DNI": inv.Ruc,
             "CLIENTE": inv.cliente_nombre,
             // Solo poblamos los montos de cabecera en la primera fila del comprobante
-            "SUBTOTAL CABECERA": index === 0 ? inv.subtotal : null,
-            "IGV CABECERA": index === 0 ? inv.igv : null,
-            "TOTAL CABECERA": index === 0 ? inv.total : null,
+            "sub_doc": index === 0 ? inv.subtotal : null,
+            "igv_doc": index === 0 ? inv.igv : null,
+            "Total_doc": index === 0 ? inv.total : null,
             "COD. PRODUCTO": item.codigo_producto,
             "DESCRIPCION PRODUCTO": item.descripcion_producto,
             "CANTIDAD": item.cantidad,
             "V. UNITARIO": item.valor_unitario,
-            "SUBTOTAL PRODUCTO": subtotalProducto,
-            "IGV PRODUCTO": igvProducto,
-            "TOTAL LINEA": item.total_linea
+            "Sub_prod": subtotalProducto,
+            "igv_pro": igvProducto,
+            "Total_pro": item.total_linea
           });
         });
       } else {
@@ -231,16 +231,16 @@ export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange
             "DOCUMENTO": inv.serie_correlativo,
             "RUC/DNI": inv.Ruc,
             "CLIENTE": inv.cliente_nombre,
-            "SUBTOTAL CABECERA": inv.subtotal,
-            "IGV CABECERA": inv.igv,
-            "TOTAL CABECERA": inv.total,
+            "sub_doc": inv.subtotal,
+            "igv_doc": inv.igv,
+            "Total_doc": inv.total,
             "COD. PRODUCTO": "-",
             "DESCRIPCION PRODUCTO": "-",
             "CANTIDAD": 0,
             "V. UNITARIO": 0,
-            "SUBTOTAL PRODUCTO": 0,
-            "IGV PRODUCTO": 0,
-            "TOTAL LINEA": 0
+            "Sub_prod": 0,
+            "igv_pro": 0,
+            "Total_pro": 0
         });
       }
     });
