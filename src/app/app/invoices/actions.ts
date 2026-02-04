@@ -1,5 +1,3 @@
-
-
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
@@ -166,6 +164,82 @@ export async function findInvoices({ ruc, serieCorrelativo, dateRange }: { ruc?:
     return { data };
   } catch (error: any) {
     console.error('Error in findInvoices:', error);
+    return { error: `Ocurrió un error en el servidor: ${error.message}` };
+  }
+}
+
+export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange }: { ruc?: string; serieCorrelativo?: string, dateRange?: { from?: Date, to?: Date } }) {
+  const supabase = createSupabaseServerClient();
+  try {
+    let query = supabase
+      .from('FACTURACION_SUNAT')
+      .select('id, fecha_emision, Ruc, cliente_nombre, serie_correlativo, total, subtotal, igv, tipo_comprobante')
+      .order('fecha_emision', { ascending: false });
+
+    if (ruc) query = query.eq('Ruc', ruc);
+    if (serieCorrelativo) query = query.eq('serie_correlativo', serieCorrelativo);
+    if (dateRange?.from) query = query.gte('fecha_emision', startOfDay(dateRange.from).toISOString());
+    if (dateRange?.to) query = query.lte('fecha_emision', endOfDay(dateRange.to).toISOString());
+
+    const { data: invoices, error: invError } = await query;
+    if (invError) throw invError;
+    
+    if (!invoices || invoices.length === 0) return { data: [] };
+
+    const serials = invoices.map(i => i.serie_correlativo);
+    const { data: details, error: detError } = await supabase
+        .from('DETALLE_PRODUCTOS')
+        .select('*')
+        .in('serie_correlativo_factura', serials);
+
+    if (detError) throw detError;
+
+    // Aplanar los datos para el Excel
+    const flatData: any[] = [];
+    invoices.forEach((inv: any) => {
+      const docType = inv.tipo_comprobante === '01' ? 'Factura' : (inv.tipo_comprobante === '03' ? 'Boleta' : 'N. Crédito');
+      const invDetails = details?.filter(d => d.serie_correlativo_factura === inv.serie_correlativo) || [];
+      
+      if (invDetails.length > 0) {
+        invDetails.forEach((item: any) => {
+          flatData.push({
+            "FECHA": inv.fecha_emision.split('T')[0],
+            "TIPO": docType,
+            "DOCUMENTO": inv.serie_correlativo,
+            "RUC/DNI": inv.Ruc,
+            "CLIENTE": inv.cliente_nombre,
+            "SUBTOTAL CABECERA": inv.subtotal,
+            "IGV CABECERA": inv.igv,
+            "TOTAL CABECERA": inv.total,
+            "COD. PRODUCTO": item.codigo_producto,
+            "DESCRIPCION PRODUCTO": item.descripcion_producto,
+            "CANTIDAD": item.cantidad,
+            "V. UNITARIO": item.valor_unitario,
+            "TOTAL LINEA": item.total_linea
+          });
+        });
+      } else {
+        flatData.push({
+            "FECHA": inv.fecha_emision.split('T')[0],
+            "TIPO": docType,
+            "DOCUMENTO": inv.serie_correlativo,
+            "RUC/DNI": inv.Ruc,
+            "CLIENTE": inv.cliente_nombre,
+            "SUBTOTAL CABECERA": inv.subtotal,
+            "IGV CABECERA": inv.igv,
+            "TOTAL CABECERA": inv.total,
+            "COD. PRODUCTO": "-",
+            "DESCRIPCION PRODUCTO": "-",
+            "CANTIDAD": 0,
+            "V. UNITARIO": 0,
+            "TOTAL LINEA": 0
+        });
+      }
+    });
+
+    return { data: flatData };
+  } catch (error: any) {
+    console.error('Error in findInvoicesWithDetails:', error);
     return { error: `Ocurrió un error en el servidor: ${error.message}` };
   }
 }

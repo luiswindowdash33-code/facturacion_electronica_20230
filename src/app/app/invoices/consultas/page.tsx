@@ -8,8 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Search, Loader2, AlertTriangle, Download, FileText, CheckCircle, AlertCircle, Printer, Receipt, CalendarIcon, X } from "lucide-react";
-import { findInvoices } from '../actions';
+import { Search, Loader2, AlertTriangle, Download, FileText, CheckCircle, AlertCircle, Printer, Receipt, CalendarIcon, X, FileDown } from "lucide-react";
+import { findInvoices, findInvoicesWithDetails } from '../actions';
 import { useToast } from '@/hooks/use-toast';
 import { format, formatInTimeZone } from 'date-fns-tz';
 import { es } from 'date-fns/locale';
@@ -24,6 +24,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils';
 import { Calendar } from '@/components/ui/calendar';
 import type { DateRange } from "react-day-picker";
+import * as XLSX from 'xlsx';
 
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -64,6 +65,7 @@ export default function ConsultasPage() {
   const [date, setDate] = useState<DateRange | undefined>();
   const [results, setResults] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
   
@@ -120,6 +122,44 @@ export default function ConsultasPage() {
     }
 
     setIsLoading(false);
+  };
+
+  const handleExportExcel = async () => {
+    if (!ruc && !serieCorrelativo && !date) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Por favor, aplique filtros antes de exportar.' });
+        return;
+    }
+
+    setIsExporting(true);
+    try {
+        const { data, error: fetchError } = await findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange: date });
+        
+        if (fetchError) throw new Error(fetchError);
+        if (!data || data.length === 0) {
+            toast({ variant: 'destructive', title: 'Sin datos', description: 'No hay registros detallados para los filtros seleccionados.' });
+            return;
+        }
+
+        const worksheet = XLSX.utils.json_to_sheet(data);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Detalle Comprobantes");
+        
+        // Estilos básicos de columnas
+        const wscols = [
+            {wch: 12}, {wch: 10}, {wch: 15}, {wch: 15}, {wch: 40}, 
+            {wch: 15}, {wch: 15}, {wch: 15}, {wch: 15}, {wch: 40},
+            {wch: 10}, {wch: 12}, {wch: 15}
+        ];
+        worksheet['!cols'] = wscols;
+
+        XLSX.writeFile(workbook, `Detalle_Ventas_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+        toast({ title: 'Éxito', description: 'Reporte Excel generado correctamente.' });
+
+    } catch (e: any) {
+        toast({ variant: 'destructive', title: 'Error al Exportar', description: e.message });
+    } finally {
+        setIsExporting(false);
+    }
   };
 
   const handleClear = () => {
@@ -287,6 +327,10 @@ export default function ConsultasPage() {
                 <Button onClick={handleSearch} disabled={isLoading} className="flex-shrink-0">
                   {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                   Buscar
+                </Button>
+                <Button variant="secondary" onClick={handleExportExcel} disabled={isLoading || isExporting} className="flex-shrink-0">
+                  {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
+                  Excel Detallado
                 </Button>
                 <Button variant="destructive" onClick={handleClear} disabled={isLoading} className="flex-shrink-0">
                   <X className="mr-2 h-4 w-4" />
