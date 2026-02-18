@@ -3,12 +3,7 @@
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
 
-// Esta variable determina el modo de operación.
-// Si hay SUPABASE_SERVICE_ROLE_KEY, estamos en modo "VPS".
-const isVpsMode = !!process.env.SUPABASE_SERVICE_ROLE_KEY;
-
 export async function getUsersAndBranches() {
-    // Usamos la clave de servicio si está disponible, para tener permisos de administrador.
     const supabase = createSupabaseServerClient(true);
 
     try {
@@ -24,16 +19,8 @@ export async function getUsersAndBranches() {
             throw new Error(`Al obtener sucursales: ${branchesResult.error.message}`);
         }
 
-        // Si estamos en modo VPS, asignamos el rol de Administrador a todos los usuarios para la UI.
-        const finalUsers = usersResult.data.map(user => {
-            if (isVpsMode) {
-                return { ...user, role: 'Administrador' };
-            }
-            return user;
-        });
-
         return { 
-            data: { users: finalUsers, branches: branchesResult.data }, 
+            data: { users: usersResult.data, branches: branchesResult.data }, 
             error: null 
         };
 
@@ -66,13 +53,12 @@ export async function checkIfUsersExist() {
 export async function createUser(userData: any) {
   const supabase = createSupabaseServerClient(true);
   try {
-    // Siempre enviamos los 5 parámetros que espera la función SQL
     const rpcPayload: any = {
         p_name: userData.name,
         p_username: userData.username,
         p_password: userData.password,
-        p_tienda_id: userData.tienda_id, // "i" correcta
-        p_role: isVpsMode ? 'Administrador' : userData.role // Siempre enviamos el rol
+        p_tienda_id: userData.tienda_id,
+        p_role: userData.role 
     };
 
     const { error } = await supabase.rpc('create_user_with_store', rpcPayload);
@@ -101,7 +87,7 @@ export async function updateUser(id: number, userData: any) {
       p_username: userData.username,
       p_password: passwordToUpdate,
       p_tienda_id: userData.tienda_id,
-      p_role: isVpsMode ? 'Administrador' : userData.role
+      p_role: userData.role
     };
 
     const { error } = await supabase.rpc('update_user', rpcPayload);
@@ -149,7 +135,6 @@ export async function loginUser(username: string, password_plain: string) {
             .single();
 
         if (findError || !user) {
-            console.error('Login user not found error:', findError);
             return { data: null, error: 'Credenciales inválidas.' };
         }
         
@@ -157,33 +142,27 @@ export async function loginUser(username: string, password_plain: string) {
             return { data: null, error: 'Credenciales inválidas.' };
         }
         
-        let finalUserObject = { ...user };
-        if (isVpsMode) {
-            (finalUserObject as any).role = 'Administrador';
-        }
-
         let branchData = null;
-        if (finalUserObject.tienda_id) {
+        if (user.tienda_id) {
             const { data: branch, error: branchError } = await supabase
                 .from('empresas')
                 .select('id, name, serie_prefijo')
-                .eq('id', finalUserObject.tienda_id)
+                .eq('id', user.tienda_id)
                 .single();
-            if (branchError) {
-                console.error('Error fetching branch for user:', branchError);
-            } else {
+            if (!branchError) {
                 branchData = branch;
             }
         }
         
-        const { password, ...userWithoutPassword } = finalUserObject;
+        const { password, ...userWithoutPassword } = user;
 
-        const resultData = {
-            ...userWithoutPassword,
-            empresas: branchData
+        return { 
+            data: {
+                ...userWithoutPassword,
+                empresas: branchData
+            }, 
+            error: null 
         };
-
-        return { data: resultData, error: null };
 
     } catch (error: any) {
         console.error('Catch block error during login:', error);
