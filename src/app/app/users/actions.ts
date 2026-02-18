@@ -128,17 +128,21 @@ export async function deleteUser(id: number) {
 export async function loginUser(username: string, password_plain: string) {
     const supabase = createSupabaseServerClient();
     try {
-        const { data: user, error: findError } = await supabase
+        // Buscamos todos los usuarios con ese nombre en lugar de pedir uno solo estrictamente
+        // Esto evita el error cuando hay duplicados en la base de datos
+        const { data: users, error: findError } = await supabase
             .from('users')
             .select('*')
-            .eq('username', username)
-            .single();
+            .eq('username', username);
 
-        if (findError || !user) {
+        if (findError || !users || users.length === 0) {
             return { data: null, error: 'Credenciales inválidas.' };
         }
         
-        if (password_plain !== user.password) {
+        // Tomamos el primer usuario encontrado que coincida con la contraseña
+        const user = users.find(u => u.password === password_plain);
+        
+        if (!user) {
             return { data: null, error: 'Credenciales inválidas.' };
         }
         
