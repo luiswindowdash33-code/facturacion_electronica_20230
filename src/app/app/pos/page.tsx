@@ -293,7 +293,6 @@ export default function POSPage() {
                     tiendaIdToFetch = user.tienda_id;
                 }
                 
-                // Filtramos productos por tienda en el servidor desde el inicio
                 const productsResult = await getProducts(tiendaIdToFetch);
                 if(productsResult.error) throw new Error(productsResult.error);
                 setAllProducts(productsResult.data || []);
@@ -456,8 +455,7 @@ export default function POSPage() {
 
     setIsSearchingClient(true);
     try {
-      const tiendaId = userData?.role === 'Colaborador' ? userData.tienda_id : (selectedBranchId ? Number(selectedBranchId) : undefined);
-      const localResult = await findClientByDoc(num_doc, tiendaId);
+      const localResult = await findClientByDoc(num_doc);
       if (localResult.data) {
         setClientForModal(localResult.data);
       } else {
@@ -494,15 +492,14 @@ export default function POSPage() {
         toast({variant: 'destructive', title: 'Error', description: 'El ubigeo es requerido. Por favor seleccione departamento, provincia y distrito.'});
         return;
     }
-    const tiendaId = userData?.role === 'Colaborador' ? userData.tienda_id : (selectedBranchId ? Number(selectedBranchId) : null);
-    const existing = await findClientByDoc(clientData.num_doc, tiendaId || undefined);
-    const result = existing.data?.id ? await updateClient(existing.data.id, { ...clientData, tienda_id: tiendaId }) : await createClientAction({ ...clientData, tienda_id: tiendaId });
+    const existing = await findClientByDoc(clientData.num_doc);
+    const result = existing.data?.id ? await updateClient(existing.data.id, clientData) : await createClientAction(clientData);
 
     if (result.error) { toast({variant: 'destructive', title: 'Error', description: `No se pudo guardar: ${result.error}`}) }
     else {
         toast({title: 'Éxito', description: `Cliente guardado.`});
         setIsClientModalOpen(false);
-        const newClient = await findClientByDoc(clientData.num_doc, tiendaId || undefined);
+        const newClient = await findClientByDoc(clientData.num_doc);
         if (newClient.data) setCurrentClient(newClient.data);
     }
   };

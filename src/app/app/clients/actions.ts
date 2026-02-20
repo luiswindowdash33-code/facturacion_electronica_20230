@@ -4,19 +4,13 @@
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
 
-export async function getClients(tienda_id?: number) {
+export async function getClients() {
     const supabase = createSupabaseServerClient();
     try {
-        let query = supabase
+        const { data, error } = await supabase
             .from('clients')
             .select('*')
             .order('id', { ascending: false });
-
-        if (tienda_id) {
-            query = query.eq('tienda_id', tienda_id);
-        }
-
-        const { data, error } = await query;
 
         if (error) {
             console.error('Error fetching clients from Supabase:', error);
@@ -67,19 +61,21 @@ export async function getNextClientCode() {
 export async function createClient(clientData: any) {
     const supabase = createSupabaseServerClient();
     try {
-        const { error } = await supabase.rpc('create_client', {
-            p_code: clientData.code,
-            p_num_doc: clientData.num_doc,
-            p_name: clientData.name,
-            p_email: clientData.email,
-            p_phone: clientData.phone,
-            p_address: clientData.address,
-            p_ubigeo: clientData.ubigeo,
-            p_tienda_id: clientData.tienda_id, // Aseguramos que la tienda se guarde
-        });
+        // Usamos insert directo para evitar problemas con parámetros de RPC inexistentes
+        const { error } = await supabase
+            .from('clients')
+            .insert({
+                code: clientData.code,
+                num_doc: clientData.num_doc,
+                name: clientData.name,
+                email: clientData.email,
+                phone: clientData.phone,
+                address: clientData.address,
+                ubigeo: clientData.ubigeo
+            });
         
         if (error) {
-             if (error.message.includes('ya existe')) {
+             if (error.message.includes('duplicate key')) {
                 return { error: `El cliente con el documento '${clientData.num_doc}' ya está registrado.` };
             }
             throw error;
@@ -88,7 +84,7 @@ export async function createClient(clientData: any) {
         return { success: true };
 
     } catch (error: any) {
-        console.error('Error creating client via RPC:', error);
+        console.error('Error creating client:', error);
         return { error: `Error al crear el cliente: ${error.message}` };
     }
 }
@@ -96,24 +92,25 @@ export async function createClient(clientData: any) {
 export async function updateClient(id: number, clientData: any) {
     const supabase = createSupabaseServerClient();
     try {
-        const { error } = await supabase.rpc('update_client', {
-            p_id: id,
-            p_code: clientData.code,
-            p_num_doc: clientData.num_doc,
-            p_name: clientData.name,
-            p_email: clientData.email,
-            p_phone: clientData.phone,
-            p_address: clientData.address,
-            p_ubigeo: clientData.ubigeo,
-            p_tienda_id: clientData.tienda_id,
-        });
+        const { error } = await supabase
+            .from('clients')
+            .update({
+                code: clientData.code,
+                num_doc: clientData.num_doc,
+                name: clientData.name,
+                email: clientData.email,
+                phone: clientData.phone,
+                address: clientData.address,
+                ubigeo: clientData.ubigeo
+            })
+            .eq('id', id);
 
         if (error) throw error;
         revalidatePath('/clients');
         return { success: true };
 
     } catch (error: any) {
-        console.error('Error updating client via RPC:', error);
+        console.error('Error updating client:', error);
         return { error: `Error al actualizar el cliente: ${error.message}` };
     }
 }
@@ -121,31 +118,26 @@ export async function updateClient(id: number, clientData: any) {
 export async function deleteClient(id: number) {
     const supabase = createSupabaseServerClient();
     try {
-        const { error } = await supabase.rpc('delete_client', { p_id: id });
+        const { error } = await supabase.from('clients').delete().eq('id', id);
         if (error) throw error;
         revalidatePath('/clients');
         return { success: true };
     } catch (error: any) {
-        console.error('Error deleting client via RPC:', error);
+        console.error('Error deleting client:', error);
         return { error: `Error al eliminar el cliente: ${error.message}` };
     }
 }
 
-export async function findClientByDoc(numDoc: string, tienda_id?: number) {
+export async function findClientByDoc(numDoc: string) {
     const supabase = createSupabaseServerClient();
     try {
         if (!numDoc) return { data: null, error: 'Se requiere un número de documento.' };
 
-        let query = supabase
+        const { data: localData, error: localError } = await supabase
             .from('clients')
             .select('id, code, name, num_doc, address, ubigeo')
-            .eq('num_doc', numDoc);
-        
-        if (tienda_id) {
-            query = query.eq('tienda_id', tienda_id);
-        }
-
-        const { data: localData, error: localError } = await query.maybeSingle();
+            .eq('num_doc', numDoc)
+            .maybeSingle();
 
         if (localError) {
             console.error('Supabase error finding client:', localError);

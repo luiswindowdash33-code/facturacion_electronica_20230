@@ -27,7 +27,6 @@ export type Client = {
   phone: string | null;
   address: string | null;
   ubigeo: string | null;
-  tienda_id: number | null;
 };
 
 export default function ClientsPage() {
@@ -54,13 +53,10 @@ export default function ClientsPage() {
   }, []);
 
   const refreshClients = async () => {
-    if (!currentUser) return;
     setLoading(true);
     setError(null);
     try {
-      // Si es colaborador, solo pedimos los clientes de su tienda
-      const tiendaId = currentUser.role === 'Colaborador' ? currentUser.tienda_id : undefined;
-      const { data, error: fetchError } = await getClients(tiendaId);
+      const { data, error: fetchError } = await getClients();
       if (fetchError) {
         throw new Error(fetchError);
       }
@@ -74,10 +70,8 @@ export default function ClientsPage() {
   };
 
   useEffect(() => {
-    if (currentUser) {
-        refreshClients();
-    }
-  }, [currentUser]);
+    refreshClients();
+  }, []);
 
   const handleCreate = () => {
     setSelectedClient(null);
@@ -92,12 +86,8 @@ export default function ClientsPage() {
   };
   
   const handleSave = async (formData: Partial<Client>) => {
-    // Aseguramos que el cliente tenga el ID de tienda al guardar
-    const tiendaId = currentUser?.role === 'Colaborador' ? currentUser.tienda_id : (formData.tienda_id || null);
-    const dataWithTienda = { ...formData, tienda_id: tiendaId };
-
     const action = isCreating ? createClient : (data: any) => updateClient(selectedClient!.id, data);
-    const result = await action(dataWithTienda);
+    const result = await action(formData);
     
     if (result.error) {
       toast({ variant: 'destructive', title: `Error al ${isCreating ? 'crear' : 'actualizar'}`, description: result.error });
@@ -136,7 +126,7 @@ export default function ClientsPage() {
 
   const totalPages = Math.ceil(filteredClients.length / itemsPerPage);
   
-  const searchColumnLabels: Record<keyof Omit<Client, 'id' | 'tienda_id'>, string> = {
+  const searchColumnLabels: Record<keyof Omit<Client, 'id'>, string> = {
     name: 'Nombre',
     num_doc: 'Num. Documento',
     code: 'Código',
@@ -146,7 +136,7 @@ export default function ClientsPage() {
     ubigeo: 'Ubigeo'
   }
 
-  const handleSearchColumnChange = (column: keyof Omit<Client, 'id' | 'tienda_id'>) => {
+  const handleSearchColumnChange = (column: keyof Omit<Client, 'id'>) => {
     setSearchColumn(column as any);
     setSearchTerm('');
   };
@@ -169,7 +159,7 @@ export default function ClientsPage() {
           <div className="flex items-start justify-between mt-4">
             <div>
               <h1 className="text-3xl font-bold tracking-tight">Clientes</h1>
-              <p className="text-muted-foreground">Gestiona tu base de datos de clientes.</p>
+              <p className="text-muted-foreground">Gestiona tu base de datos global de clientes.</p>
             </div>
             <Button onClick={handleCreate}>
               <PlusCircle className="h-4 w-4 mr-2"/>
