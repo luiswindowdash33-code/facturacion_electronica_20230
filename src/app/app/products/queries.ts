@@ -3,12 +3,11 @@
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 
-// Obtener todos los productos (seguro para el cliente)
-export async function getProducts() {
-    // Usa el cliente por defecto (anon key), seguro para llamar desde el cliente.
+// Obtener productos filtrados por tienda (opcional para administradores)
+export async function getProducts(tienda_id?: number) {
     const supabase = createSupabaseServerClient(); 
     try {
-        const { data, error } = await supabase
+        let query = supabase
             .from('products')
             .select(`
                 id,
@@ -39,6 +38,13 @@ export async function getProducts() {
             .not('description', 'like', '[INACTIVO]%')
             .order('id', { ascending: false });
 
+        // Si se proporciona una tienda, filtramos estrictamente por ella
+        if (tienda_id) {
+            query = query.eq('tienda_id', tienda_id);
+        }
+
+        const { data, error } = await query;
+
         if (error) {
             console.error('Error fetching products:', error);
             throw new Error(`Error al obtener los productos: ${error.message}`);
@@ -46,7 +52,6 @@ export async function getProducts() {
         
         return { data: data || [], error: null };
     } catch (error: any) {
-        // Este error se mostrará si algo falla en el servidor de forma inesperada.
         return { data: [], error: `Ocurrió un error inesperado en el servidor.` };
     }
 }

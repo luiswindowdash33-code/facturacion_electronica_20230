@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -17,6 +18,7 @@ interface ProductSelectionModalProps {
   isOpen: boolean;
   onClose: () => void;
   onProductSelect: (product: Product, type: 'unit' | ProductPackage | 'box') => void;
+  tiendaId?: number; // Nueva prop para filtrar por tienda
 }
 
 interface ProductWithBoxPrice extends Product {
@@ -24,7 +26,7 @@ interface ProductWithBoxPrice extends Product {
     box_price: number | null;
 }
 
-export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: ProductSelectionModalProps) {
+export function ProductSelectionModal({ isOpen, onClose, onProductSelect, tiendaId }: ProductSelectionModalProps) {
   const { toast } = useToast();
   const [products, setProducts] = useState<ProductWithBoxPrice[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,7 +40,8 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
         setSelectedProduct(null);
         setSearchTerm('');
         try {
-          const result = await getProducts();
+          // Usamos el tiendaId pasado por prop para filtrar desde el servidor
+          const result = await getProducts(tiendaId);
           if (result.error) throw new Error(result.error);
           setProducts((result.data as ProductWithBoxPrice[]) || []);
         } catch (error: any) {
@@ -49,7 +52,7 @@ export function ProductSelectionModal({ isOpen, onClose, onProductSelect }: Prod
       };
       fetchProducts();
     }
-  }, [isOpen, toast]);
+  }, [isOpen, toast, tiendaId]);
 
   const filteredProducts = useMemo(() => {
     if (!searchTerm) return products;

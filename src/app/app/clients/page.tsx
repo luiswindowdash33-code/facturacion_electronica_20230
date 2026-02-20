@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from "react";
@@ -15,6 +16,8 @@ import { createClient, updateClient, deleteClient, getClients } from "./actions"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext } from "@/components/ui/pagination";
 
+const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
+
 export type Client = {
   id: number;
   code: string;
@@ -24,6 +27,7 @@ export type Client = {
   phone: string | null;
   address: string | null;
   ubigeo: string | null;
+  tienda_id: number | null;
 };
 
 export default function ClientsPage() {
@@ -40,12 +44,23 @@ export default function ClientsPage() {
 
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [currentUser, setCurrentUser] = useState<any>(null);
+
+  useEffect(() => {
+    const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+    if (storedUser) {
+        setCurrentUser(JSON.parse(storedUser));
+    }
+  }, []);
 
   const refreshClients = async () => {
+    if (!currentUser) return;
     setLoading(true);
     setError(null);
     try {
-      const { data, error: fetchError } = await getClients();
+      // Si es colaborador, solo pedimos los clientes de su tienda
+      const tiendaId = currentUser.role === 'Colaborador' ? currentUser.tienda_id : undefined;
+      const { data, error: fetchError } = await getClients(tiendaId);
       if (fetchError) {
         throw new Error(fetchError);
       }
@@ -59,8 +74,10 @@ export default function ClientsPage() {
   };
 
   useEffect(() => {
-    refreshClients();
-  }, []);
+    if (currentUser) {
+        refreshClients();
+    }
+  }, [currentUser]);
 
   const handleCreate = () => {
     setSelectedClient(null);
@@ -75,8 +92,12 @@ export default function ClientsPage() {
   };
   
   const handleSave = async (formData: Partial<Client>) => {
+    // Aseguramos que el cliente tenga el ID de tienda al guardar
+    const tiendaId = currentUser?.role === 'Colaborador' ? currentUser.tienda_id : (formData.tienda_id || null);
+    const dataWithTienda = { ...formData, tienda_id: tiendaId };
+
     const action = isCreating ? createClient : (data: any) => updateClient(selectedClient!.id, data);
-    const result = await action(formData);
+    const result = await action(dataWithTienda);
     
     if (result.error) {
       toast({ variant: 'destructive', title: `Error al ${isCreating ? 'crear' : 'actualizar'}`, description: result.error });
@@ -115,7 +136,7 @@ export default function ClientsPage() {
 
   const totalPages = Math.ceil(filteredClients.length / itemsPerPage);
   
-  const searchColumnLabels: Record<keyof Omit<Client, 'id'>, string> = {
+  const searchColumnLabels: Record<keyof Omit<Client, 'id' | 'tienda_id'>, string> = {
     name: 'Nombre',
     num_doc: 'Num. Documento',
     code: 'Código',
@@ -125,8 +146,8 @@ export default function ClientsPage() {
     ubigeo: 'Ubigeo'
   }
 
-  const handleSearchColumnChange = (column: keyof Omit<Client, 'id'>) => {
-    setSearchColumn(column);
+  const handleSearchColumnChange = (column: keyof Omit<Client, 'id' | 'tienda_id'>) => {
+    setSearchColumn(column as any);
     setSearchTerm('');
   };
 
@@ -162,7 +183,7 @@ export default function ClientsPage() {
             <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
               <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto">
                 <Input 
-                  placeholder={`Buscar por ${searchColumnLabels[searchColumn]}...`}
+                  placeholder={`Buscar por ${searchColumnLabels[searchColumn as keyof typeof searchColumnLabels]}...`}
                   className="w-full sm:max-w-xs"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
@@ -170,7 +191,7 @@ export default function ClientsPage() {
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="outline" className="w-full sm:w-auto justify-between">
-                      <span>{searchColumnLabels[searchColumn]}</span>
+                      <span>{searchColumnLabels[searchColumn as keyof typeof searchColumnLabels]}</span>
                       <ChevronDown className="ml-2 h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>

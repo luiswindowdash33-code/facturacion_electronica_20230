@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -373,7 +374,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
     setIsSearchingClient(true);
     try {
-      const localResult = await findClientByDoc(num_doc);
+      const tiendaId = userData?.role === 'Colaborador' ? userData.tienda_id : (selectedBranchId ? Number(selectedBranchId) : undefined);
+      const localResult = await findClientByDoc(num_doc, tiendaId);
       if (localResult.data) {
         setClientForModal(localResult.data);
       } else {
@@ -419,12 +421,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         return;
     }
 
-
-    const existingClientResult = await findClientByDoc(clientData.num_doc);
+    const tiendaId = userData?.role === 'Colaborador' ? userData.tienda_id : (selectedBranchId ? Number(selectedBranchId) : null);
+    const existingClientResult = await findClientByDoc(clientData.num_doc, tiendaId || undefined);
     let result;
 
     if (existingClientResult.data?.id) {
-        result = await updateClient(existingClientResult.data.id, clientData);
+        result = await updateClient(existingClientResult.data.id, { ...clientData, tienda_id: tiendaId });
          if (result.error) {
             toast({variant: 'destructive', title: 'Error al Actualizar', description: `No se pudo actualizar el cliente: ${result.error}`})
         } else {
@@ -434,13 +436,13 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             setClientForModal(null);
         }
     } else {
-        result = await createClientAction(clientData);
+        result = await createClientAction({ ...clientData, tienda_id: tiendaId });
         if (result.error) {
             toast({variant: 'destructive', title: 'Error al Crear', description: `No se pudo guardar el cliente: ${result.error}`})
         } else {
             toast({title: 'Éxito', description: `Cliente creado y guardado correctamente.`})
             setIsClientModalOpen(false);
-            const newClient = await findClientByDoc(clientData.num_doc);
+            const newClient = await findClientByDoc(clientData.num_doc, tiendaId || undefined);
             if (newClient.data) {
                 setCurrentClient(newClient.data);
             }
@@ -900,7 +902,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           />
         </DialogContent>
       </Dialog>
-      <ProductSelectionModal isOpen={isProductModalOpen} onClose={() => setIsProductModalOpen(false)} onProductSelect={handleProductSelect} />
+      <ProductSelectionModal 
+        isOpen={isProductModalOpen} 
+        onClose={() => setIsProductModalOpen(false)} 
+        onProductSelect={handleProductSelect}
+        tiendaId={userData?.role === 'Colaborador' ? userData.tienda_id : (selectedBranchId ? Number(selectedBranchId) : undefined)}
+      />
       
       {confirmationData && (
         <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); setIsConfirmationModalOpen(isOpen);}}>
@@ -928,15 +935,15 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 {processingStatus === 'error' && renderErrorDetails()}
             </div>
             <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
-                 {processingStatus === 'success' && (
+                {processingStatus === 'success' && (
                     <>
                         <Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button>
                         <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button>
                     </>
-                 )}
-                 {processingStatus === 'error' && (
-                     <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar Envío</Button>
-                 )}
+                )}
+                {processingStatus === 'error' && (
+                    <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar Envío</Button>
+                )}
                 <Button onClick={handleFullReset} variant="outline" className="w-full">Finalizar y Crear Otro</Button>
             </DialogFooter>
           </DialogContent>

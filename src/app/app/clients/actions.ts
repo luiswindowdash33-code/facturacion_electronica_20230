@@ -1,15 +1,22 @@
+
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
 
-export async function getClients() {
+export async function getClients(tienda_id?: number) {
     const supabase = createSupabaseServerClient();
     try {
-        const { data, error } = await supabase
+        let query = supabase
             .from('clients')
             .select('*')
             .order('id', { ascending: false });
+
+        if (tienda_id) {
+            query = query.eq('tienda_id', tienda_id);
+        }
+
+        const { data, error } = await query;
 
         if (error) {
             console.error('Error fetching clients from Supabase:', error);
@@ -68,6 +75,7 @@ export async function createClient(clientData: any) {
             p_phone: clientData.phone,
             p_address: clientData.address,
             p_ubigeo: clientData.ubigeo,
+            p_tienda_id: clientData.tienda_id, // Aseguramos que la tienda se guarde
         });
         
         if (error) {
@@ -97,6 +105,7 @@ export async function updateClient(id: number, clientData: any) {
             p_phone: clientData.phone,
             p_address: clientData.address,
             p_ubigeo: clientData.ubigeo,
+            p_tienda_id: clientData.tienda_id,
         });
 
         if (error) throw error;
@@ -122,18 +131,23 @@ export async function deleteClient(id: number) {
     }
 }
 
-export async function findClientByDoc(numDoc: string) {
+export async function findClientByDoc(numDoc: string, tienda_id?: number) {
     const supabase = createSupabaseServerClient();
     try {
         if (!numDoc) return { data: null, error: 'Se requiere un número de documento.' };
 
-        const { data: localData, error: localError } = await supabase
+        let query = supabase
             .from('clients')
             .select('id, code, name, num_doc, address, ubigeo')
-            .eq('num_doc', numDoc)
-            .single();
+            .eq('num_doc', numDoc);
+        
+        if (tienda_id) {
+            query = query.eq('tienda_id', tienda_id);
+        }
 
-        if (localError && localError.code !== 'PGRST116') { // PGRST116 = no rows found
+        const { data: localData, error: localError } = await query.maybeSingle();
+
+        if (localError) {
             console.error('Supabase error finding client:', localError);
             throw new Error(localError.message);
         }

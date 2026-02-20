@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, useMemo } from "react";
@@ -104,18 +103,23 @@ export default function ProductsPage() {
   useEffect(() => {
     const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
     if (storedUser) {
-        setCurrentUser(JSON.parse(storedUser));
+        const user = JSON.parse(storedUser);
+        setCurrentUser(user);
     }
   }, []);
 
   const refreshData = async (showLoadingIndicator = true) => {
+    if (!currentUser) return;
     if (showLoadingIndicator) {
       setLoading(true);
     }
     setError(null);
     try {
+      // Filtrar por tienda en el servidor si es colaborador
+      const tiendaId = currentUser.role === 'Colaborador' ? currentUser.tienda_id : undefined;
+      
       const [productsResult, branchesResult] = await Promise.all([
-        getProducts(),
+        getProducts(tiendaId),
         getBranchesForForm()
       ]);
       
@@ -135,8 +139,10 @@ export default function ProductsPage() {
   };
 
   useEffect(() => {
-    refreshData();
-  }, []);
+    if (currentUser) {
+        refreshData();
+    }
+  }, [currentUser]);
 
   const handleCreate = () => {
     setSelectedProduct(null);
@@ -239,6 +245,7 @@ export default function ProductsPage() {
     setCurrentPage(1);
     let filtered = [...allProducts];
 
+    // Doble verificación de seguridad en el cliente
     if (currentUser?.role !== 'Administrador') {
       filtered = filtered.filter(p => p.tienda_id === currentUser.tienda_id);
     }
