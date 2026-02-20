@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -288,7 +286,7 @@ export default function CreditNotePage() {
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
-        const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+        const branchId = userData?.role === 'Administrador' ? selectedBranchId : String(userData?.tienda_id || '');
         const isReimbursementValid = motive === '01' || (motive !== '01' && !!reimbursementMethod);
 
         if (!affectedInvoice || !motive || !isReimbursementValid || !userData || !branchId || !creditNoteCorrelativo) {
@@ -413,7 +411,7 @@ export default function CreditNotePage() {
             const successResult = await checkForSuccess(lastSubmittedInvoice.serie_correlativo);
             if (successResult.data?.sunat_success === true) {
                 clearInterval(intervalId);
-                const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+                const branchId = userData?.role === 'Administrador' ? selectedBranchId : String(userData?.tienda_id || '');
                 await updateCorrelative(tipoDocCod, creditNoteSeriePrefix, branchId);
                 
                 if (motive !== '01') {
@@ -750,4 +748,3 @@ export default function CreditNotePage() {
       </div>
     );
 }
-

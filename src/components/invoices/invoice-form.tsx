@@ -262,7 +262,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const successResult = await checkForSuccess(lastSubmittedInvoice.serie_correlativo);
         if (successResult.data?.sunat_success === true) {
             clearInterval(intervalId);
-            const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+            const branchId = userData?.role === 'Administrador' ? selectedBranchId : String(userData?.tienda_id || '');
             await updateCorrelative(tipoDocCod, seriePrefix, branchId);
             setProcessingStatus('success');
             setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
@@ -481,7 +481,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+    const branchId = userData?.role === 'Administrador' ? selectedBranchId : String(userData?.tienda_id || '');
     if (!correlative || !serie || !seriePrefix || !branchId) {
         toast({ variant: "destructive", title: "Error", description: "El correlativo o la tienda no se han cargado. Por favor, seleccione una tienda o recargue la página." });
         return;
