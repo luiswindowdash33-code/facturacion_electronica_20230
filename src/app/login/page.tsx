@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -7,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Gem, Loader2, AlertTriangle, UserPlus, User, Lock, HelpCircle } from 'lucide-react';
+import { Gem, Loader2, AlertTriangle, UserPlus, User, Lock, HelpCircle, FileText } from 'lucide-react';
 import { loginUser, checkIfUsersExist } from '@/app/app/users/actions';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
@@ -116,8 +115,8 @@ export default function LoginPage() {
         />
         <div className="absolute inset-0 bg-gradient-to-b from-indigo-900/80 via-purple-900/70 to-transparent" />
         
-        <div className="relative z-10 max-w-3xl space-y-4 -mt-24">
-          <p className="text-white/80 font-bold tracking-widest text-sm uppercase">¡Bienvenido!</p>
+        <div className="relative z-10 max-w-3xl space-y-4 -mt-32">
+          <p className="text-white font-black tracking-widest text-3xl md:text-4xl uppercase mb-2">¡Bienvenido!</p>
           <div className="flex flex-col items-center gap-2">
             <div className="bg-white/20 p-3 rounded-2xl backdrop-blur-md mb-2">
               <FileText className="h-10 w-10 text-white" />
@@ -143,7 +142,7 @@ export default function LoginPage() {
           </svg>
         </div>
 
-        <div className="absolute -top-32 w-full max-w-md px-4">
+        <div className="absolute -top-24 w-full max-w-md px-4">
           <Card className="shadow-2xl border-none shadow-black/20">
             <form onSubmit={handleLogin}>
               <CardContent className="p-8 space-y-8">
@@ -233,27 +232,4 @@ export default function LoginPage() {
       </div>
     </div>
   );
-}
-
-function FileText(props: any) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-      <path d="M10 9H8" />
-      <path d="M16 13H8" />
-      <path d="M16 17H8" />
-    </svg>
-  )
 }
