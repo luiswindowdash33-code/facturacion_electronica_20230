@@ -105,7 +105,7 @@ export default function LoginPage() {
       </header>
 
       {/* Hero Section */}
-      <div className="h-[55vh] w-full relative flex flex-col items-center justify-center text-center px-4 overflow-hidden">
+      <div className="h-[60vh] w-full relative flex flex-col items-center justify-center text-center px-4 overflow-hidden">
         <Image
           src={placeholders.loginBackground.url}
           alt={placeholders.loginBackground.alt}
@@ -116,13 +116,13 @@ export default function LoginPage() {
         />
         <div className="absolute inset-0 bg-gradient-to-b from-indigo-900/80 via-purple-900/70 to-transparent" />
         
-        <div className="relative z-10 max-w-3xl space-y-4">
+        <div className="relative z-10 max-w-3xl space-y-4 -mt-24">
           <p className="text-white/80 font-bold tracking-widest text-sm uppercase">¡Bienvenido!</p>
           <div className="flex flex-col items-center gap-2">
             <div className="bg-white/20 p-3 rounded-2xl backdrop-blur-md mb-2">
               <FileText className="h-10 w-10 text-white" />
             </div>
-            <h1 className="text-white font-black text-4xl md:text-6xl tracking-tighter">
+            <h1 className="text-white font-black text-4xl md:text-6xl tracking-tighter uppercase">
               SISTEMA DE FACTURACIÓN
             </h1>
           </div>
