@@ -121,7 +121,7 @@ export default function LoginPage() {
             <div className="bg-white/20 p-3 rounded-2xl backdrop-blur-md mb-2">
               <FileText className="h-10 w-10 text-white" />
             </div>
-            <h1 className="text-white font-black text-4xl md:text-6xl tracking-tighter uppercase">
+            <h1 className="text-white font-black text-3xl md:text-5xl tracking-tighter uppercase">
               SISTEMA DE FACTURACIÓN
             </h1>
           </div>
@@ -222,7 +222,7 @@ export default function LoginPage() {
                     type="submit" 
                     disabled={isLoading || !!checkError}
                   >
-                    {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : 'Ingresar'}
+                    {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Ingresar'}
                   </Button>
                 )}
               </CardContent>
