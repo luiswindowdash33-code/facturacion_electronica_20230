@@ -115,13 +115,13 @@ export default function LoginPage() {
         />
         <div className="absolute inset-0 bg-gradient-to-b from-indigo-900/80 via-purple-900/70 to-transparent" />
         
-        <div className="relative z-10 max-w-3xl space-y-4 -mt-32">
-          <p className="text-white font-black tracking-widest text-3xl md:text-4xl uppercase mb-2">¡Bienvenido!</p>
+        <div className="relative z-10 max-w-3xl space-y-4 -mt-40">
+          <p className="text-white font-black tracking-widest text-4xl md:text-5xl uppercase mb-2">¡BIENVENIDO!</p>
           <div className="flex flex-col items-center gap-2">
             <div className="bg-white/20 p-3 rounded-2xl backdrop-blur-md mb-2">
               <FileText className="h-10 w-10 text-white" />
             </div>
-            <h1 className="text-white font-black text-3xl md:text-5xl tracking-tighter uppercase">
+            <h1 className="text-white font-black text-3xl md:text-4xl tracking-tighter uppercase">
               SISTEMA DE FACTURACIÓN
             </h1>
           </div>
@@ -142,7 +142,7 @@ export default function LoginPage() {
           </svg>
         </div>
 
-        <div className="absolute -top-24 w-full max-w-md px-4">
+        <div className="absolute -top-48 w-full max-w-md px-4">
           <Card className="shadow-2xl border-none shadow-black/20">
             <form onSubmit={handleLogin}>
               <CardContent className="p-8 space-y-8">
