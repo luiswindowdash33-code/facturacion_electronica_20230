@@ -142,7 +142,7 @@ export default function LoginPage() {
           </svg>
         </div>
 
-        <div className="absolute -top-48 w-full max-w-md px-4">
+        <div className="absolute -top-32 w-full max-w-md px-4">
           <Card className="shadow-2xl border-none shadow-black/20">
             <form onSubmit={handleLogin}>
               <CardContent className="p-8 space-y-8">
