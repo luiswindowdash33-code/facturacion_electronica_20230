@@ -1,46 +1,127 @@
-
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
-import { startOfMonth, endOfMonth, format } from 'date-fns';
+import { startOfMonth, endOfMonth, format, subMonths } from 'date-fns';
 import { es } from 'date-fns/locale';
+import * as cheerio from 'cheerio';
+
+/**
+ * Convierte el texto de fecha de SUNAT (ej: "16 Feb") a formato YYYY-MM-DD
+ */
+function parseSunatDate(dateText: string, periodYear: number, periodMonthName: string): string | null {
+    if (!dateText || dateText.length < 3) return null;
+    const cleanDate = dateText.replace(/[*]/g, '').replace(/\s+/g, ' ').trim();
+    try {
+        const monthsMap: { [key: string]: string } = {
+            'ene': '01', 'feb': '02', 'mar': '03', 'abr': '04', 'may': '05', 'jun': '06',
+            'jul': '07', 'ago': '08', 'set': '09', 'sep': '09', 'oct': '10', 'nov': '11', 'dic': '12'
+        };
+        const parts = cleanDate.split(' ');
+        if (parts.length < 2) return null;
+        const day = parts[0].padStart(2, '0');
+        const monthPart = parts[1].substring(0, 3).toLowerCase();
+        const month = monthsMap[monthPart];
+        if (!month) return null;
+        let targetYear = periodYear;
+        if (periodMonthName.toLowerCase().includes('dic') && month === '01') {
+            targetYear = periodYear + 1;
+        }
+        return `${targetYear}-${month}-${day}`;
+    } catch (e) {
+        return null;
+    }
+}
+
+/**
+ * Server Action para sincronizar el cronograma de un año específico desde la web de SUNAT
+ */
+export async function syncSunatScheduleByYear(year: number) {
+    const supabase = createSupabaseServerClient(true);
+    try {
+        const url = `https://www.sunat.gob.pe/orientacion/cronogramas/${year}/cObligacionMensual${year}.html`;
+        const response = await fetch(url, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+            cache: 'no-store'
+        });
+        if (!response.ok) throw new Error(`SUNAT no disponible (${response.status})`);
+
+        const html = await response.text();
+        const $ = cheerio.load(html);
+        const rowsToInsert: any[] = [];
+        const monthKeys = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
+
+        $('table').each((_, table) => {
+            $(table).find('tr').each((__, tr) => {
+                const cells = $(tr).find('td').map((___, td) => $(td).text().trim()).get();
+                if (cells.length >= 8) {
+                    const firstCell = cells[0].toLowerCase();
+                    const isMonthRow = monthKeys.some(m => firstCell.includes(m));
+                    if (isMonthRow) {
+                        const monthAbbr = firstCell.substring(0, 3);
+                        const formattedPeriodo = monthAbbr.charAt(0).toUpperCase() + monthAbbr.slice(1).replace('.', '') + "-" + year;
+                        const mapping = [
+                            { digito: "0", idx: 1 }, { digito: "1", idx: 2 }, { digito: "2,3", idx: 3 },
+                            { digito: "4,5", idx: 4 }, { digito: "6,7", idx: 5 }, { digito: "8,9", idx: 6 },
+                            { digito: "Buenos Contribuyentes", idx: 7 }
+                        ];
+                        mapping.forEach(m => {
+                            const fecha = parseSunatDate(cells[m.idx], year, firstCell);
+                            if (fecha) {
+                                rowsToInsert.push({
+                                    periodo_tributario: formattedPeriodo,
+                                    ultimo_digito_ruc: m.digito,
+                                    fecha_vencimiento: fecha
+                                });
+                            }
+                        });
+                    }
+                }
+            });
+        });
+
+        if (rowsToInsert.length === 0) throw new Error("No se encontraron tablas de vencimiento.");
+
+        const periods = [...new Set(rowsToInsert.map(r => r.periodo_tributario))];
+        const { error: deleteError } = await supabase.from('sunat_vencimientos').delete().in('periodo_tributario', periods);
+        if (deleteError) throw deleteError;
+
+        const { error: insertError } = await supabase.from('sunat_vencimientos').insert(rowsToInsert);
+        if (insertError) throw insertError;
+
+        return { success: true, count: rowsToInsert.length };
+    } catch (e: any) {
+        return { error: e.message };
+    }
+}
 
 export async function getTaxReport(year: number, month: number) {
     const supabase = createSupabaseServerClient();
-    const startDate = startOfMonth(new Date(year, month - 1));
-    const endDate = endOfMonth(new Date(year, month - 1));
+    const targetDate = new Date(year, month - 1);
+    const startDate = startOfMonth(targetDate);
+    const endDate = endOfMonth(targetDate);
 
     try {
-        // 1. Obtener Ventas y Notas de Crédito
-        const { data: salesAndCreditNotes, error: salesError } = await supabase
+        const { data: sales } = await supabase
             .from('FACTURACION_SUNAT')
-            .select('serie_correlativo, fecha_emision, cliente_nombre, subtotal, igv, total, tipo_comprobante')
+            .select('*')
             .gte('fecha_emision', startDate.toISOString())
             .lte('fecha_emision', endDate.toISOString())
             .in('tipo_comprobante', ['01', '03', '07']);
 
-        if (salesError) throw new Error(`Error al obtener ventas: ${salesError.message}`);
-
-        // 2. Obtener Compras
-        const { data: purchases, error: purchasesError } = await supabase
+        const { data: purchases } = await supabase
             .from('facturacion_compras')
-            .select('serie_correlativo, fecha_emision, proveedor_razon_social, subtotal, igv, total')
+            .select('*')
             .gte('fecha_emision', startDate.toISOString())
             .lte('fecha_emision', endDate.toISOString());
 
-        if (purchasesError) throw new Error(`Error al obtener compras: ${purchasesError.message}`);
-        
-        // 3. Lógica de cálculo de impuestos
+        // Cálculos
         let salesBase = 0, salesIgv = 0, salesTotal = 0;
-        const salesDetails = [];
-
-        for (const doc of salesAndCreditNotes || []) {
+        const salesDetails = (sales || []).map(doc => {
             const factor = doc.tipo_comprobante === '07' ? -1 : 1;
             salesBase += (doc.subtotal || 0) * factor;
             salesIgv += (doc.igv || 0) * factor;
             salesTotal += (doc.total || 0) * factor;
-
-            salesDetails.push({
+            return {
                 date: doc.fecha_emision,
                 type: doc.tipo_comprobante === '01' ? 'Factura' : (doc.tipo_comprobante === '03' ? 'Boleta' : 'N.Crédito'),
                 document: doc.serie_correlativo,
@@ -48,15 +129,14 @@ export async function getTaxReport(year: number, month: number) {
                 base: (doc.subtotal || 0) * factor,
                 igv: (doc.igv || 0) * factor,
                 total: (doc.total || 0) * factor,
-            });
-        }
-        
+            };
+        });
+
         let purchasesBase = 0, purchasesIgv = 0, purchasesTotal = 0;
         const purchasesDetails = (purchases || []).map(doc => {
             purchasesBase += doc.subtotal || 0;
             purchasesIgv += doc.igv || 0;
             purchasesTotal += doc.total || 0;
-            
             return {
                 date: doc.fecha_emision,
                 type: 'Factura',
@@ -67,67 +147,56 @@ export async function getTaxReport(year: number, month: number) {
                 total: doc.total || 0,
             };
         });
-        
-        const igvToPay = salesIgv - purchasesIgv;
-        
-        // 4. Lógica MEJORADA para obtener fecha de vencimiento
+
+        // Lógica de Vencimientos
         let dueDate: string | null = null;
+        let prevDueDate: string | null = null;
         let rucMissing = false;
         let hasVencimientosData = false;
-        
-        const { data: configData } = await supabase.from('sunat_config').select('ruc').single();
-        
-        if (!configData?.ruc) {
+
+        const { data: config } = await supabase.from('sunat_config').select('ruc').single();
+        if (!config?.ruc) {
             rucMissing = true;
         } else {
-            const lastDigit = configData.ruc.slice(-1);
-            
-            // Crear el formato 'Mes-Año' (ej: 'Dic-2025') para la búsqueda
-            const monthAbbreviation = format(startDate, 'MMM', { locale: es });
-            const formattedMonth = (monthAbbreviation.charAt(0).toUpperCase() + monthAbbreviation.slice(1)).replace('.', '');
-            const targetPeriodo = `${formattedMonth}-${year}`;
+            const lastDigit = config.ruc.slice(-1);
+            const formatPeriodo = (date: Date) => {
+                const abbr = format(date, 'MMM', { locale: es });
+                return (abbr.charAt(0).toUpperCase() + abbr.slice(1)).replace('.', '') + "-" + date.getFullYear();
+            };
+
+            const currentPeriod = formatPeriodo(startDate);
+            const prevPeriod = formatPeriodo(startOfMonth(subMonths(startDate, 1)));
 
             const { data: vencimientos } = await supabase
                 .from('sunat_vencimientos')
-                .select('periodo_tributario, ultimo_digito_ruc, fecha_vencimiento');
-            
+                .select('*')
+                .in('periodo_tributario', [currentPeriod, prevPeriod]);
+
             if (vencimientos && vencimientos.length > 0) {
-                hasVencimientosData = true;
-
-                const dueDateRow = vencimientos.find(v => {
-                    const periodoLower = v.periodo_tributario?.toLowerCase() || '';
-                    const rucDigitsText = v.ultimo_digito_ruc || '';
-                    
-                    const periodMatch = periodoLower === targetPeriodo.toLowerCase();
-                    const digitMatch = rucDigitsText.includes(lastDigit);
-
-                    return periodMatch && digitMatch;
-                });
+                const current = vencimientos.find(v => v.periodo_tributario === currentPeriod && v.ultimo_digito_ruc.includes(lastDigit));
+                const prev = vencimientos.find(v => v.periodo_tributario === prevPeriod && v.ultimo_digito_ruc.includes(lastDigit));
                 
-                if (dueDateRow) {
-                    dueDate = dueDateRow.fecha_vencimiento;
+                if (current) {
+                    dueDate = current.fecha_vencimiento;
+                    hasVencimientosData = true;
                 }
+                if (prev) prevDueDate = prev.fecha_vencimiento;
             }
         }
 
-        // 5. Devolver todos los datos juntos
         return {
             summary: {
                 sales: { base: salesBase, igv: salesIgv, total: salesTotal },
                 purchases: { base: purchasesBase, igv: purchasesIgv, total: purchasesTotal },
-                igvToPay: igvToPay,
+                igvToPay: salesIgv - purchasesIgv,
             },
-            details: {
-                sales: salesDetails,
-                purchases: purchasesDetails,
-            },
-            dueDate: dueDate,
-            rucMissing: rucMissing,
-            hasVencimientosData: hasVencimientosData,
+            details: { sales: salesDetails, purchases: purchasesDetails },
+            dueDate,
+            prevDueDate,
+            rucMissing,
+            hasVencimientosData,
         };
-
     } catch (error: any) {
-        console.error('Error in getTaxReport:', error);
-        return { error: `Ocurrió un error en el servidor: ${error.message}` };
+        return { error: error.message };
     }
 }
