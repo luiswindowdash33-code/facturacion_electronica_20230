@@ -1,12 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Search, Loader2, AlertTriangle, Receipt, ShoppingBag, CalendarDays, Settings, RefreshCw, CheckCircle2, TrendingUp, AlertCircle, Clock } from "lucide-react";
+import { Search, Loader2, AlertTriangle, Receipt, ShoppingBag, CalendarDays, Settings, RefreshCw, CheckCircle2, TrendingUp, AlertCircle, Clock, ChevronDown } from "lucide-react";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -16,6 +16,7 @@ import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext } from "@/components/ui/pagination";
 
 interface ReportData {
     summary: {
@@ -63,7 +64,6 @@ export default function TaxesReportPage() {
     const handleSyncCronograma = async () => {
         setIsSyncing(true);
         try {
-            // Sincroniza dinámicamente según el año que el usuario tiene seleccionado en el filtro
             const result = await syncSunatScheduleByYear(parseInt(selectedYear));
             if (result.error) {
                 toast({ variant: 'destructive', title: 'Error de Sincronización', description: result.error });
@@ -138,7 +138,6 @@ export default function TaxesReportPage() {
             {reportData && !isLoading && (
                 <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
                     
-                    {/* 1. SECCIÓN DE VENCIMIENTOS */}
                     <section className="space-y-3">
                         <h2 className="text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 px-1">1. Cronograma de Vencimientos</h2>
 
@@ -162,7 +161,6 @@ export default function TaxesReportPage() {
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {/* CARD VENCIMIENTO ACTUAL */}
                                 <Card className={cn(
                                     "border shadow-md transition-all duration-300",
                                     isDatePast(reportData.dueDate)
@@ -186,7 +184,6 @@ export default function TaxesReportPage() {
                                     </CardContent>
                                 </Card>
 
-                                {/* CARD VENCIMIENTO ANTERIOR */}
                                 <Card className={cn(
                                     "border shadow-md transition-all duration-300",
                                     isDatePast(reportData.prevDueDate)
@@ -209,7 +206,6 @@ export default function TaxesReportPage() {
                         )}
                     </section>
 
-                    {/* 2. SECCIÓN DE RESUMEN TRIBUTARIO */}
                     <section className="space-y-3">
                         <h2 className="text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 px-1">2. Resumen Tributario Mensual</h2>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
@@ -234,7 +230,6 @@ export default function TaxesReportPage() {
                         </div>
                     </section>
 
-                    {/* 3. TABLAS DETALLADAS */}
                     <div className="space-y-8">
                         <ReportDetailTable title="Desglose de Ventas y Notas de Crédito" data={reportData.details.sales} clientOrProvider="Cliente" />
                         <ReportDetailTable title="Desglose de Facturas de Compra" data={reportData.details.purchases} clientOrProvider="Proveedor" />
@@ -266,32 +261,41 @@ function SummaryBox({ title, base, igv, total, icon: Icon, color }: { title: str
 }
 
 function ReportDetailTable({ title, data, clientOrProvider }: { title: string, data: any[], clientOrProvider: 'Cliente' | 'Proveedor' }) {
-     const totalBase = data.reduce((sum, item) => sum + item.base, 0);
-     const totalIgv = data.reduce((sum, item) => sum + item.igv, 0);
-     const totalTotal = data.reduce((sum, item) => sum + item.total, 0);
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 20;
+
+    const totalBase = data.reduce((sum, item) => sum + item.base, 0);
+    const totalIgv = data.reduce((sum, item) => sum + item.igv, 0);
+    const totalTotal = data.reduce((sum, item) => sum + item.total, 0);
+
+    const totalPages = Math.ceil(data.length / itemsPerPage);
+    const paginatedData = useMemo(() => {
+        const start = (currentPage - 1) * itemsPerPage;
+        return data.slice(start, start + itemsPerPage);
+    }, [data, currentPage]);
     
     return (
         <div className="space-y-3">
-            <h3 className="text-sm font-bold text-slate-700 px-1">{title}</h3>
+            <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 px-1">{title}</h3>
             <Card className="overflow-hidden border shadow-sm">
                 <div className="overflow-x-auto">
                     <Table>
                         <TableHeader>
-                            <TableRow className="bg-slate-50 dark:bg-slate-900/50">
-                                <TableHead className="h-9 text-[10px] font-bold uppercase">Fecha</TableHead>
-                                <TableHead className="h-9 text-[10px] font-bold uppercase">Tipo</TableHead>
-                                <TableHead className="h-9 text-[10px] font-bold uppercase">Documento</TableHead>
-                                <TableHead className="h-9 text-[10px] font-bold uppercase">{clientOrProvider}</TableHead>
-                                <TableHead className="h-9 text-right text-[10px] font-bold uppercase">Base Imp.</TableHead>
-                                <TableHead className="h-9 text-right text-[10px] font-bold uppercase text-primary">IGV</TableHead>
-                                <TableHead className="h-9 text-right text-[10px] font-bold uppercase">Total</TableHead>
+                            <TableRow className="bg-slate-900 hover:bg-slate-800">
+                                <TableHead className="text-white h-10 text-[10px] font-bold uppercase">Fecha</TableHead>
+                                <TableHead className="text-white h-10 text-[10px] font-bold uppercase">Tipo</TableHead>
+                                <TableHead className="text-white h-10 text-[10px] font-bold uppercase">Documento</TableHead>
+                                <TableHead className="text-white h-10 text-[10px] font-bold uppercase">{clientOrProvider}</TableHead>
+                                <TableHead className="text-white h-10 text-right text-[10px] font-bold uppercase">Base Imp.</TableHead>
+                                <TableHead className="text-white h-10 text-right text-[10px] font-bold uppercase">IGV</TableHead>
+                                <TableHead className="text-white h-10 text-right text-[10px] font-bold uppercase">Total</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {data.length === 0 ? (
                                 <TableRow><TableCell colSpan={7} className="h-24 text-center text-slate-400 text-xs italic">No se registraron movimientos.</TableCell></TableRow>
-                            ) : data.map((item, index) => (
-                                 <TableRow key={index} className={cn("hover:bg-slate-50/50", item.total < 0 && 'text-red-600 bg-red-50/30')}>
+                            ) : paginatedData.map((item, index) => (
+                                 <TableRow key={index} className={cn("hover:bg-slate-50 dark:hover:bg-slate-800/50", item.total < 0 && 'text-red-600 bg-red-50/30')}>
                                     <TableCell className="py-2 text-xs">{format(new Date(item.date), 'dd/MM/yy')}</TableCell>
                                     <TableCell className="py-2 text-[10px] font-semibold uppercase">{item.type}</TableCell>
                                     <TableCell className="py-2 text-xs font-mono">{item.document}</TableCell>
@@ -303,9 +307,9 @@ function ReportDetailTable({ title, data, clientOrProvider }: { title: string, d
                             ))}
                         </TableBody>
                          {data.length > 0 && (
-                            <TableFooter className="bg-slate-50 border-t-2">
+                            <TableFooter className="bg-slate-50 dark:bg-slate-900/50 border-t-2">
                                 <TableRow>
-                                    <TableCell colSpan={4} className="h-10 text-right text-[10px] font-black uppercase">Totales</TableCell>
+                                    <TableCell colSpan={4} className="h-10 text-right text-[10px] font-black uppercase">Totales del Mes</TableCell>
                                     <TableCell className="h-10 text-right text-xs font-bold tabular-nums">{totalBase.toLocaleString('es-PE', { minimumFractionDigits: 2 })}</TableCell>
                                     <TableCell className="h-10 text-right text-xs font-black text-primary tabular-nums">{totalIgv.toLocaleString('es-PE', { minimumFractionDigits: 2 })}</TableCell>
                                     <TableCell className="h-10 text-right text-xs font-black tabular-nums">{totalTotal.toLocaleString('es-PE', { minimumFractionDigits: 2 })}</TableCell>
@@ -314,6 +318,31 @@ function ReportDetailTable({ title, data, clientOrProvider }: { title: string, d
                         )}
                     </Table>
                 </div>
+                {totalPages > 1 && (
+                    <div className="flex items-center justify-between p-4 border-t bg-slate-50/50 dark:bg-slate-900/20">
+                        <div className="text-xs text-muted-foreground">
+                            Página {currentPage} de {totalPages} ({data.length} registros)
+                        </div>
+                        <Pagination className="w-auto mx-0">
+                            <PaginationContent>
+                                <PaginationItem>
+                                    <PaginationPrevious 
+                                        href="#" 
+                                        onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.max(1, p - 1)); }}
+                                        className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''}
+                                    />
+                                </PaginationItem>
+                                <PaginationItem>
+                                    <PaginationNext 
+                                        href="#" 
+                                        onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.min(totalPages, p + 1)); }}
+                                        className={currentPage === totalPages ? 'pointer-events-none opacity-50' : ''}
+                                    />
+                                </PaginationItem>
+                            </PaginationContent>
+                        </Pagination>
+                    </div>
+                )}
             </Card>
         </div>
     );
