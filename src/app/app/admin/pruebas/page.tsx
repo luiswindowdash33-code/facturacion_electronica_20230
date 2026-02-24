@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Loader2, Globe, AlertTriangle, CheckCircle, Table as TableIcon, CalendarDays } from 'lucide-react';
+import { Loader2, Globe, AlertTriangle, CheckCircle, Table as TableIcon, CalendarDays, Info } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { scrapeSunatSchedule } from './actions';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -17,7 +17,7 @@ export default function PruebasPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [scrapedData, setScrapedData] = useState<any[] | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [testYear, setTestYear] = useState<string>("2025");
+    const [testYear, setTestYear] = useState<string>("2026");
 
     const handleTestScraping = async () => {
         setIsLoading(true);
@@ -54,7 +54,7 @@ export default function PruebasPage() {
                     </BreadcrumbList>
                 </Breadcrumb>
                 <h1 className="text-3xl font-bold tracking-tight mt-4 text-indigo-600">Laboratorio de Pruebas</h1>
-                <p className="text-muted-foreground">Área para probar nuevas funciones dinámicas sin afectar la base de datos real.</p>
+                <p className="text-muted-foreground">Área para probar la extracción dinámica del cronograma SUNAT.</p>
             </header>
 
             <div className="grid grid-cols-1 gap-6">
@@ -62,10 +62,10 @@ export default function PruebasPage() {
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2 text-indigo-700">
                             <Globe className="h-5 w-5" />
-                            Scraping Dinámico: Cronograma SUNAT
+                            Scraping Dinámico: Cronograma SUNAT {testYear}
                         </CardTitle>
                         <CardDescription>
-                            El sistema intentará conectarse a la página oficial de la SUNAT para leer la tabla de obligaciones del año seleccionado.
+                            El sistema se conectará a la nueva URL de la SUNAT para 2026 para extraer las fechas de vencimiento automáticamente.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6">
@@ -102,7 +102,7 @@ export default function PruebasPage() {
                             <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
                                 <p className="font-bold flex items-center gap-2 mb-1"><AlertTriangle className="h-4 w-4"/> Error de Acceso</p>
                                 <p className="text-sm">{error}</p>
-                                <p className="text-xs mt-2 opacity-80 italic">Tip: Prueba seleccionando el año 2025, ya que el 2026 podría no existir aún en los servidores de SUNAT.</p>
+                                <p className="text-xs mt-2 opacity-80 italic">Tip: Hemos actualizado la URL para el 2026. Asegúrese de tener conexión a internet estable.</p>
                             </div>
                         )}
 
@@ -112,7 +112,7 @@ export default function PruebasPage() {
                                     <div className="p-4 border-b bg-slate-50 font-bold flex items-center justify-between">
                                         <div className="flex items-center gap-2 text-indigo-600">
                                             <TableIcon className="h-5 w-5" />
-                                            Datos Detectados en la Web
+                                            Datos Detectados en la Web Oficial
                                         </div>
                                         <Badge variant="secondary">{scrapedData.length} filas encontradas</Badge>
                                     </div>
@@ -146,7 +146,7 @@ export default function PruebasPage() {
                                 <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-3">
                                     <Info className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
                                     <p className="text-amber-800 text-sm">
-                                        <strong>¿Qué significa esto?</strong> Si ves los meses y las fechas arriba, el robot ya sabe leer la web. El siguiente paso es programar que guarde esta información automáticamente en tu tabla <code>sunat_vencimientos</code>.
+                                        <strong>¡Éxito!</strong> El robot ha logrado leer la nueva página de la SUNAT para el 2026. Arriba puedes ver cómo ha organizado los datos de los meses y días. El siguiente paso es procesar esta información para guardarla en tu base de datos de Supabase.
                                     </p>
                                 </div>
                             </div>

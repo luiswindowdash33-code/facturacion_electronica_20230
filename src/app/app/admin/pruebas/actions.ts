@@ -8,9 +8,13 @@ import * as cheerio from 'cheerio';
  */
 export async function scrapeSunatSchedule(year: number) {
     try {
-        // La URL oficial suele tener este formato. 
-        // Nota: Si la SUNAT cambia la estructura del enlace, este robot fallará y habrá que actualizarlo.
-        const url = `https://orientacion.sunat.gob.pe/cronograma-de-obligaciones-mensuales-ejercicio-${year}`;
+        // La URL varía según el año. Para 2026 el usuario nos proporcionó la URL directa.
+        let url = `https://orientacion.sunat.gob.pe/cronograma-de-obligaciones-mensuales-ejercicio-${year}`;
+        
+        if (year === 2026) {
+            // URL específica proporcionada por el usuario para 2026
+            url = `https://www.sunat.gob.pe/orientacion/cronogramas/2026/cObligacionMensual2026.html`;
+        }
         
         const response = await fetch(url, {
             headers: {
@@ -23,9 +27,9 @@ export async function scrapeSunatSchedule(year: number) {
 
         if (!response.ok) {
             if (response.status === 404) {
-                throw new Error(`El cronograma para el año ${year} aún no ha sido publicado por SUNAT o la página ha cambiado de dirección.`);
+                throw new Error(`El cronograma para el año ${year} no se encuentra en la URL esperada. Verifique si la SUNAT ha cambiado la dirección.`);
             }
-            throw new Error(`No se pudo acceder a la web de SUNAT: ${response.statusText}`);
+            throw new Error(`No se pudo acceder a la web de SUNAT (${response.status}): ${response.statusText}`);
         }
 
         const html = await response.text();
@@ -33,18 +37,22 @@ export async function scrapeSunatSchedule(year: number) {
         
         const results: any[] = [];
         
-        // SUNAT suele usar tablas para los cronogramas.
         // Buscamos todas las tablas y filtramos las que parezcan de vencimientos
         $('table').each((i, table) => {
             const tableText = $(table).text().toLowerCase();
             
             // Verificamos si la tabla contiene palabras clave de vencimientos
-            if (tableText.includes('buenos contribuyentes') || tableText.includes('último dígito') || tableText.includes('fecha de vencimiento')) {
+            // Ampliamos los términos de búsqueda para el formato 2026
+            if (tableText.includes('buenos contribuyentes') || 
+                tableText.includes('último dígito') || 
+                tableText.includes('fecha de vencimiento') ||
+                tableText.includes('periodo tributario')) {
+                
                 $(table).find('tr').each((k, tr) => {
                     const cells = $(tr).find('td, th').map((l, td) => $(td).text().trim().replace(/\s+/g, ' ')).get();
                     
-                    // Solo guardamos filas que tengan datos (más de 2 celdas)
-                    if (cells.length > 2) {
+                    // Guardamos filas que tengan datos (más de una celda con contenido)
+                    if (cells.length >= 2 && cells.some(c => c.length > 0)) {
                         results.push({
                             fila: results.length + 1,
                             datos: cells
@@ -55,7 +63,7 @@ export async function scrapeSunatSchedule(year: number) {
         });
 
         if (results.length === 0) {
-            return { error: 'Se accedió a la página pero no se logró identificar la tabla de vencimientos. Es posible que el diseño visual haya cambiado.' };
+            return { error: 'Se accedió a la página pero no se logró identificar la tabla de vencimientos. Es posible que el diseño visual de la SUNAT sea diferente para este año.' };
         }
 
         return { data: results };
