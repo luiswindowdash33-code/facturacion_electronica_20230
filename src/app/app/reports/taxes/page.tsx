@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Search, Loader2, AlertTriangle, Receipt, FileText, ShoppingBag, ArrowRight, CalendarDays, Settings, RefreshCw, CheckCircle2, TrendingUp, TrendingDown, Calculator } from "lucide-react";
+import { Search, Loader2, AlertTriangle, Receipt, FileText, ShoppingBag, ArrowRight, CalendarDays, Settings, RefreshCw, CheckCircle2, TrendingUp, TrendingDown, Calculator, AlertCircle, Clock } from "lucide-react";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -78,6 +78,14 @@ export default function TaxesReportPage() {
     };
     
     const formatCurrency = (amount: number) => `S/ ${amount.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+    const isDatePast = (dateStr: string | null) => {
+        if (!dateStr) return false;
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const dueDate = new Date(dateStr + 'T00:00:00');
+        return dueDate < today;
+    };
 
     return (
         <div className="flex flex-col gap-6 p-4 md:p-8 max-w-7xl mx-auto w-full">
@@ -158,29 +166,59 @@ export default function TaxesReportPage() {
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <Card className="border-none shadow-sm bg-indigo-50/50 dark:bg-slate-800/40">
+                                {/* CARD: VENCIMIENTO ACTUAL */}
+                                <Card className={cn(
+                                    "border shadow-sm transition-all duration-300",
+                                    isDatePast(reportData.dueDate)
+                                        ? "bg-rose-50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900"
+                                        : "bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900"
+                                )}>
                                     <CardContent className="p-4 flex items-center justify-between">
                                         <div className="space-y-0.5">
-                                            <p className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase">Vencimiento Periodo Actual</p>
-                                            <p className="text-xl font-black text-slate-900 dark:text-slate-100">
+                                            <p className={cn(
+                                                "text-[10px] font-black uppercase tracking-widest",
+                                                isDatePast(reportData.dueDate) ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
+                                            )}>Vencimiento Periodo Actual</p>
+                                            <p className={cn(
+                                                "text-2xl font-black tabular-nums",
+                                                isDatePast(reportData.dueDate) ? "text-rose-700 dark:text-rose-300" : "text-emerald-700 dark:text-emerald-300"
+                                            )}>
                                                 {format(new Date(reportData.dueDate + 'T00:00:00'), "dd MMM yyyy", { locale: es })}
                                             </p>
                                         </div>
-                                        <div className="h-10 w-10 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg flex items-center justify-center">
-                                            <CalendarDays className="h-5 w-5 text-indigo-600" />
+                                        <div className={cn(
+                                            "h-12 w-12 rounded-xl flex items-center justify-center shadow-inner",
+                                            isDatePast(reportData.dueDate) ? "bg-rose-100 dark:bg-rose-900/40" : "bg-emerald-100 dark:bg-emerald-900/40"
+                                        )}>
+                                            {isDatePast(reportData.dueDate) ? (
+                                                <AlertCircle className="h-6 w-6 text-rose-600" />
+                                            ) : (
+                                                <CalendarDays className="h-6 w-6 text-emerald-600" />
+                                            )}
                                         </div>
                                     </CardContent>
                                 </Card>
 
-                                <Card className="border-none shadow-sm bg-slate-100/50 dark:bg-slate-800/20 opacity-80">
+                                {/* CARD: VENCIMIENTO ANTERIOR */}
+                                <Card className={cn(
+                                    "border shadow-sm transition-all duration-300 opacity-90",
+                                    isDatePast(reportData.prevDueDate)
+                                        ? "bg-rose-50 dark:bg-rose-950/10 border-rose-100 dark:border-rose-900/50"
+                                        : "bg-emerald-50 dark:bg-emerald-950/10 border-emerald-100 dark:border-emerald-900/50"
+                                )}>
                                     <CardContent className="p-4 flex items-center justify-between">
                                         <div className="space-y-0.5">
-                                            <p className="text-[10px] font-bold text-slate-500 uppercase">Vencimiento Mes Anterior</p>
-                                            <p className="text-lg font-bold text-slate-600 dark:text-slate-400">
+                                            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-tight">Vencimiento Mes Anterior</p>
+                                            <p className={cn(
+                                                "text-xl font-bold tabular-nums",
+                                                isDatePast(reportData.prevDueDate) ? "text-rose-600/80 dark:text-rose-400/80" : "text-emerald-600/80 dark:text-emerald-400/80"
+                                            )}>
                                                 {reportData.prevDueDate ? format(new Date(reportData.prevDueDate + 'T00:00:00'), "dd MMM yyyy", { locale: es }) : "No registrado"}
                                             </p>
                                         </div>
-                                        <CheckCircle2 className="h-5 w-5 text-slate-300" />
+                                        <div className="h-10 w-10 bg-white/50 dark:bg-slate-800/50 rounded-full flex items-center justify-center">
+                                            <Clock className="h-5 w-5 text-slate-400" />
+                                        </div>
                                     </CardContent>
                                 </Card>
                             </div>
