@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Loader2, Globe, AlertTriangle, DatabaseZap, RefreshCw, Table as TableIcon, CheckCircle2, Fingerprint, CalendarDays, Search } from 'lucide-react';
+import { Loader2, Globe, AlertTriangle, DatabaseZap, RefreshCw, Table as TableIcon, CheckCircle2, Fingerprint, CalendarDays, Search, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { scrapeSunatSchedule, syncSunatSchedule, getCompanyDueDates } from './actions';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -259,10 +259,10 @@ export default function PruebasPage() {
 
                                 {(!myDueDates.current.fecha || !myDueDates.previous.fecha) && (
                                     <Alert variant="default" className="bg-amber-50 border-amber-200">
-                                        <CalendarDays className="h-4 w-4 text-amber-600" />
-                                        <AlertTitle className="text-amber-800 font-bold">Datos Faltantes en Supabase</AlertTitle>
-                                        <AlertDescription className="text-amber-700 text-sm">
-                                            No se han cargado todos los meses en tu base de datos. Por favor, usa el <strong>Robot de Extracción</strong> a la izquierda para sincronizar el cronograma completo.
+                                        <AlertCircle className="h-4 w-4 text-amber-600" />
+                                        <AlertTitle className="text-amber-800 font-bold uppercase">Atención</AlertTitle>
+                                        <AlertDescription className="text-amber-700 text-sm font-bold">
+                                            cargar datos de cronogroma de vencimeintos
                                         </AlertDescription>
                                     </Alert>
                                 )}
