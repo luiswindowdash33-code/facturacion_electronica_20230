@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Loader2, Globe, AlertTriangle, DatabaseZap, RefreshCw, Table as TableIcon, CheckCircle2, Info } from 'lucide-react';
+import { Loader2, Globe, AlertTriangle, DatabaseZap, RefreshCw, Table as TableIcon, CheckCircle2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { scrapeSunatSchedule, syncSunatSchedule } from './actions';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -36,7 +36,7 @@ export default function PruebasPage() {
                 toast({ variant: 'destructive', title: 'Error de Lectura', description: result.error });
             } else {
                 setScrapedData(result.data || []);
-                toast({ title: 'Datos Limpios', description: `Se detectaron ${result.data?.length} periodos tributarios correctamente.` });
+                toast({ title: 'Éxito', description: `Se detectaron ${result.data?.length} meses del cronograma.` });
             }
         } catch (e: any) {
             setError(e.message);
@@ -87,7 +87,7 @@ export default function PruebasPage() {
                             Extracción Directa desde sunat.gob.pe
                         </CardTitle>
                         <CardDescription>
-                            El robot buscará la tabla oficial del año {testYear} y formateará las fechas para tu sistema.
+                            El robot buscará la tabla oficial del año {testYear} y la convertirá al formato de tu base de datos.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6 pt-6">
@@ -175,7 +175,7 @@ export default function PruebasPage() {
                                     <CheckCircle2 className="h-4 w-4 text-blue-600" />
                                     <AlertTitle className="text-blue-800 font-bold">Verificación de Calidad</AlertTitle>
                                     <AlertDescription className="text-blue-700">
-                                        Los datos han sido limpiados y convertidos. Si las fechas en la columna derecha coinciden con el cronograma oficial, presiona el botón <strong>"Guardar en Supabase"</strong> para terminar.
+                                        Los datos han sido convertidos exactamente al formato de tu tabla de Supabase. Si las fechas son correctas, presiona <strong>"Guardar en Supabase"</strong> para actualizar tu sistema.
                                     </AlertDescription>
                                 </Alert>
                             </div>

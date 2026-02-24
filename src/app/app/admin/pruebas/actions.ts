@@ -9,21 +9,21 @@ import { createSupabaseServerClient } from "@/lib/supabaseClient";
 function parseSunatDate(dateText: string, periodYear: number, periodMonthName: string): string | null {
     if (!dateText || dateText.length < 3) return null;
     
-    // Limpiar el texto de caracteres invisibles o extraños
-    const cleanDate = dateText.replace(/[^a-zA-Z0-9 ]/g, '').trim();
+    // Limpiar el texto de caracteres invisibles, saltos de línea o asteriscos
+    const cleanDate = dateText.replace(/[*]/g, '').replace(/\s+/g, ' ').trim();
     
     try {
         const monthsMap: { [key: string]: string } = {
-            'Ene': '01', 'Feb': '02', 'Mar': '03', 'Abr': '04', 'May': '05', 'Jun': '06',
-            'Jul': '07', 'Ago': '08', 'Set': '09', 'Oct': '10', 'Nov': '11', 'Dic': '12'
+            'ene': '01', 'feb': '02', 'mar': '03', 'abr': '04', 'may': '05', 'jun': '06',
+            'jul': '07', 'ago': '08', 'set': '09', 'sep': '09', 'oct': '10', 'nov': '11', 'dic': '12'
         };
 
         const parts = cleanDate.split(' ');
         if (parts.length < 2) return null;
 
         const day = parts[0].padStart(2, '0');
-        const monthAbbr = parts[1].substring(0, 3);
-        const month = monthsMap[monthAbbr];
+        const monthPart = parts[1].substring(0, 3).toLowerCase();
+        const month = monthsMap[monthPart];
 
         if (!month) return null;
 
@@ -57,51 +57,50 @@ export async function scrapeSunatSchedule(year: number) {
         const $ = cheerio.load(html);
         
         const structuredResults: any[] = [];
-        const monthAbbrs = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic'];
+        const monthKeys = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
 
-        // Buscamos la tabla que contiene los vencimientos
+        // Buscamos todas las tablas y analizamos sus filas
         $('table').each((_, table) => {
-            const rows = $(table).find('tr');
-            if (rows.length < 10) return; // Ignorar tablas pequeñas que no son el cronograma
-
-            rows.each((__, tr) => {
+            $(table).find('tr').each((__, tr) => {
                 const cells = $(tr).find('td').map((___, td) => $(td).text().trim()).get();
                 
-                // Una fila válida del cronograma debe tener al menos 8 celdas y empezar con un mes válido
-                const firstCell = cells[0] || '';
-                const isMonthRow = monthAbbrs.some(abbr => firstCell.startsWith(abbr));
+                if (cells.length >= 8) {
+                    const firstCell = cells[0].toLowerCase();
+                    const isMonthRow = monthKeys.some(m => firstCell.includes(m));
 
-                if (cells.length >= 8 && isMonthRow) {
-                    const periodo = firstCell;
-                    
-                    // Mapeo oficial de columnas SUNAT
-                    const mapping = [
-                        { digito: "0", idx: 1 },
-                        { digito: "1", idx: 2 },
-                        { digito: "2,3", idx: 3 },
-                        { digito: "4,5", idx: 4 },
-                        { digito: "6,7", idx: 5 },
-                        { digito: "8,9", idx: 6 },
-                        { digito: "Buenos Contribuyentes", idx: 7 }
-                    ];
+                    if (isMonthRow) {
+                        // Limpiar el nombre del periodo (ej: "ENERO 2026" -> "Ene-2026")
+                        const monthAbbr = firstCell.substring(0, 3);
+                        const formattedPeriodo = monthAbbr.charAt(0).toUpperCase() + monthAbbr.slice(1) + "-" + year;
+                        
+                        const mapping = [
+                            { digito: "0", idx: 1 },
+                            { digito: "1", idx: 2 },
+                            { digito: "2,3", idx: 3 },
+                            { digito: "4,5", idx: 4 },
+                            { digito: "6,7", idx: 5 },
+                            { digito: "8,9", idx: 6 },
+                            { digito: "Buenos Contribuyentes", idx: 7 }
+                        ];
 
-                    const vencimientos = mapping.map(m => ({
-                        ultimo_digito_ruc: m.digito,
-                        fecha_vencimiento: parseSunatDate(cells[m.idx], year, periodo)
-                    })).filter(v => v.fecha_vencimiento !== null);
+                        const vencimientos = mapping.map(m => ({
+                            ultimo_digito_ruc: m.digito,
+                            fecha_vencimiento: parseSunatDate(cells[m.idx], year, firstCell)
+                        })).filter(v => v.fecha_vencimiento !== null);
 
-                    if (vencimientos.length > 0) {
-                        structuredResults.push({
-                            periodo_tributario: periodo,
-                            vencimientos: vencimientos
-                        });
+                        if (vencimientos.length > 0) {
+                            structuredResults.push({
+                                periodo_tributario: formattedPeriodo,
+                                vencimientos: vencimientos
+                            });
+                        }
                     }
                 }
             });
         });
 
         if (structuredResults.length === 0) {
-            throw new Error('No se encontró la tabla de vencimientos. Verifique si SUNAT cambió la URL o el diseño.');
+            throw new Error('No se pudo leer la tabla. SUNAT podría haber bloqueado la conexión o cambiado el diseño.');
         }
 
         return { data: structuredResults };
@@ -132,7 +131,7 @@ export async function syncSunatSchedule(data: any[]) {
 
         if (rowsToInsert.length === 0) throw new Error("No hay datos válidos para procesar.");
 
-        // Extraer periodos únicos para limpiar antes de insertar (evita duplicados)
+        // Limpiar los periodos que vamos a insertar para evitar duplicados
         const periods = [...new Set(rowsToInsert.map(r => r.periodo_tributario))];
         
         const { error: deleteError } = await supabase
