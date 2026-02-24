@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Search, Loader2, AlertTriangle, Receipt, ShoppingBag, CalendarDays, Settings, RefreshCw, CheckCircle2, TrendingUp, AlertCircle, Clock, ChevronDown } from "lucide-react";
+import { Search, Loader2, AlertTriangle, Receipt, ShoppingBag, CalendarDays, Settings, RefreshCw, CheckCircle2, TrendingUp, AlertCircle, Clock, ChevronDown, ArrowUpDown } from "lucide-react";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -262,7 +262,39 @@ function SummaryBox({ title, base, igv, total, icon: Icon, color }: { title: str
 
 function ReportDetailTable({ title, data, clientOrProvider }: { title: string, data: any[], clientOrProvider: 'Cliente' | 'Proveedor' }) {
     const [currentPage, setCurrentPage] = useState(1);
+    const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' } | null>(null);
     const itemsPerPage = 20;
+
+    const handleSort = (key: string) => {
+        let direction: 'asc' | 'desc' = 'asc';
+        if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
+            direction = 'desc';
+        }
+        setSortConfig({ key, direction });
+    };
+
+    const sortedData = useMemo(() => {
+        if (!sortConfig) return data;
+        const sorted = [...data];
+        const { key, direction } = sortConfig;
+
+        sorted.sort((a, b) => {
+            const aValue = a[key];
+            const bValue = b[key];
+
+            if (typeof aValue === 'number' && typeof bValue === 'number') {
+                return direction === 'asc' ? aValue - bValue : bValue - aValue;
+            }
+
+            const aStr = String(aValue).toLowerCase();
+            const bStr = String(bValue).toLowerCase();
+
+            if (aStr < bStr) return direction === 'asc' ? -1 : 1;
+            if (aStr > bStr) return direction === 'asc' ? 1 : -1;
+            return 0;
+        });
+        return sorted;
+    }, [data, sortConfig]);
 
     const totalBase = data.reduce((sum, item) => sum + item.base, 0);
     const totalIgv = data.reduce((sum, item) => sum + item.igv, 0);
@@ -271,9 +303,11 @@ function ReportDetailTable({ title, data, clientOrProvider }: { title: string, d
     const totalPages = Math.ceil(data.length / itemsPerPage);
     const paginatedData = useMemo(() => {
         const start = (currentPage - 1) * itemsPerPage;
-        return data.slice(start, start + itemsPerPage);
-    }, [data, currentPage]);
+        return sortedData.slice(start, start + itemsPerPage);
+    }, [sortedData, currentPage]);
     
+    const clientKey = clientOrProvider.toLowerCase();
+
     return (
         <div className="space-y-3">
             <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 px-1">{title}</h3>
@@ -284,11 +318,23 @@ function ReportDetailTable({ title, data, clientOrProvider }: { title: string, d
                             <TableRow className="bg-slate-900 hover:bg-slate-800">
                                 <TableHead className="text-white h-10 text-[10px] font-bold uppercase">Fecha</TableHead>
                                 <TableHead className="text-white h-10 text-[10px] font-bold uppercase">Tipo</TableHead>
-                                <TableHead className="text-white h-10 text-[10px] font-bold uppercase">Documento</TableHead>
-                                <TableHead className="text-white h-10 text-[10px] font-bold uppercase">{clientOrProvider}</TableHead>
+                                <TableHead className="text-white h-10 text-[10px] font-bold uppercase p-0">
+                                    <Button variant="ghost" onClick={() => handleSort('document')} className="text-white hover:bg-slate-700 h-10 w-full justify-start text-[10px] font-bold uppercase px-4">
+                                        Documento <ArrowUpDown className="ml-2 h-3 w-3"/>
+                                    </Button>
+                                </TableHead>
+                                <TableHead className="text-white h-10 text-[10px] font-bold uppercase p-0">
+                                    <Button variant="ghost" onClick={() => handleSort(clientKey)} className="text-white hover:bg-slate-700 h-10 w-full justify-start text-[10px] font-bold uppercase px-4">
+                                        {clientOrProvider} <ArrowUpDown className="ml-2 h-3 w-3"/>
+                                    </Button>
+                                </TableHead>
                                 <TableHead className="text-white h-10 text-right text-[10px] font-bold uppercase">Base Imp.</TableHead>
                                 <TableHead className="text-white h-10 text-right text-[10px] font-bold uppercase">IGV</TableHead>
-                                <TableHead className="text-white h-10 text-right text-[10px] font-bold uppercase">Total</TableHead>
+                                <TableHead className="text-white h-10 text-right text-[10px] font-bold uppercase p-0">
+                                    <Button variant="ghost" onClick={() => handleSort('total')} className="text-white hover:bg-slate-700 h-10 w-full justify-end text-[10px] font-bold uppercase px-4">
+                                        Total <ArrowUpDown className="ml-2 h-3 w-3"/>
+                                    </Button>
+                                </TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -299,7 +345,7 @@ function ReportDetailTable({ title, data, clientOrProvider }: { title: string, d
                                     <TableCell className="py-2 text-xs">{format(new Date(item.date), 'dd/MM/yy')}</TableCell>
                                     <TableCell className="py-2 text-[10px] font-semibold uppercase">{item.type}</TableCell>
                                     <TableCell className="py-2 text-xs font-mono">{item.document}</TableCell>
-                                    <TableCell className="py-2 text-xs max-w-[180px] truncate font-medium">{item[clientOrProvider.toLowerCase()]}</TableCell>
+                                    <TableCell className="py-2 text-xs max-w-[180px] truncate font-medium">{item[clientKey]}</TableCell>
                                     <TableCell className="py-2 text-right text-xs tabular-nums">{item.base.toLocaleString('es-PE', { minimumFractionDigits: 2 })}</TableCell>
                                     <TableCell className="py-2 text-right text-xs font-bold text-primary tabular-nums">{item.igv.toLocaleString('es-PE', { minimumFractionDigits: 2 })}</TableCell>
                                     <TableCell className="py-2 text-right text-xs font-bold tabular-nums">{item.total.toLocaleString('es-PE', { minimumFractionDigits: 2 })}</TableCell>
@@ -319,7 +365,6 @@ function ReportDetailTable({ title, data, clientOrProvider }: { title: string, d
                     </Table>
                 </div>
                 
-                {/* BARRA DE PAGINACIÓN ESTILO CATÁLOGO */}
                 <div className="flex flex-col sm:flex-row items-center justify-between p-4 border-t bg-slate-50/50 dark:bg-slate-900/20 gap-4">
                     <div className="text-xs text-muted-foreground font-medium">
                         Página {currentPage} de {Math.max(1, totalPages)}. (Total: {data.length} registros)
