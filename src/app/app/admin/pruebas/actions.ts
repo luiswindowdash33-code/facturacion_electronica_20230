@@ -2,6 +2,8 @@
 
 import * as cheerio from 'cheerio';
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 /**
  * Convierte el texto de fecha de SUNAT (ej: "16 Feb") a formato YYYY-MM-DD
@@ -9,7 +11,6 @@ import { createSupabaseServerClient } from "@/lib/supabaseClient";
 function parseSunatDate(dateText: string, periodYear: number, periodMonthName: string): string | null {
     if (!dateText || dateText.length < 3) return null;
     
-    // Limpiar el texto de caracteres invisibles, saltos de línea o asteriscos
     const cleanDate = dateText.replace(/[*]/g, '').replace(/\s+/g, ' ').trim();
     
     try {
@@ -27,8 +28,8 @@ function parseSunatDate(dateText: string, periodYear: number, periodMonthName: s
 
         if (!month) return null;
 
-        // Inteligencia de Año: Si el periodo es Diciembre y el vencimiento es en Enero, es el año siguiente
         let targetYear = periodYear;
+        // Si el periodo es Diciembre y el vencimiento es en Enero, es el año siguiente
         if (periodMonthName.toLowerCase().includes('dic') && month === '01') {
             targetYear = periodYear + 1;
         }
@@ -59,7 +60,6 @@ export async function scrapeSunatSchedule(year: number) {
         const structuredResults: any[] = [];
         const monthKeys = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
 
-        // Buscamos todas las tablas y analizamos sus filas
         $('table').each((_, table) => {
             $(table).find('tr').each((__, tr) => {
                 const cells = $(tr).find('td').map((___, td) => $(td).text().trim()).get();
@@ -69,7 +69,6 @@ export async function scrapeSunatSchedule(year: number) {
                     const isMonthRow = monthKeys.some(m => firstCell.includes(m));
 
                     if (isMonthRow) {
-                        // Limpiar el nombre del periodo (ej: "ENERO 2026" -> "Ene-2026")
                         const monthAbbr = firstCell.substring(0, 3);
                         const formattedPeriodo = monthAbbr.charAt(0).toUpperCase() + monthAbbr.slice(1) + "-" + year;
                         
@@ -100,7 +99,7 @@ export async function scrapeSunatSchedule(year: number) {
         });
 
         if (structuredResults.length === 0) {
-            throw new Error('No se pudo leer la tabla. SUNAT podría haber bloqueado la conexión o cambiado el diseño.');
+            throw new Error('No se pudo leer la tabla. La web de SUNAT podría estar usando un formato diferente.');
         }
 
         return { data: structuredResults };
@@ -131,7 +130,6 @@ export async function syncSunatSchedule(data: any[]) {
 
         if (rowsToInsert.length === 0) throw new Error("No hay datos válidos para procesar.");
 
-        // Limpiar los periodos que vamos a insertar para evitar duplicados
         const periods = [...new Set(rowsToInsert.map(r => r.periodo_tributario))];
         
         const { error: deleteError } = await supabase
@@ -152,5 +150,68 @@ export async function syncSunatSchedule(data: any[]) {
     } catch (error: any) {
         console.error("Sync error:", error);
         return { error: error.message };
+    }
+}
+
+/**
+ * Obtiene los vencimientos específicos de la empresa según su RUC
+ */
+export async function getCompanyDueDates(year: number, month: number) {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { data: config } = await supabase.from('sunat_config').select('ruc').single();
+        if (!config?.ruc) return { error: 'RUC de empresa no configurado.' };
+        
+        const lastDigit = config.ruc.slice(-1);
+        
+        const formatPeriodo = (y: number, m: number) => {
+            const date = new Date(y, m - 1);
+            const monthAbbr = format(date, 'MMM', { locale: es });
+            return (monthAbbr.charAt(0).toUpperCase() + monthAbbr.slice(1)).replace('.', '') + "-" + y;
+        };
+
+        const currentPeriod = formatPeriodo(year, month);
+        
+        let prevMonth = month - 1;
+        let prevYear = year;
+        if (prevMonth === 0) {
+            prevMonth = 12;
+            prevYear = year - 1;
+        }
+        const previousPeriod = formatPeriodo(prevYear, prevMonth);
+
+        const { data: vencimientos, error: vError } = await supabase
+            .from('sunat_vencimientos')
+            .select('*')
+            .in('periodo_tributario', [currentPeriod, previousPeriod]);
+
+        if (vError) throw vError;
+
+        const currentDue = vencimientos?.find(v => 
+            v.periodo_tributario?.toLowerCase() === currentPeriod.toLowerCase() && 
+            v.ultimo_digito_ruc.includes(lastDigit)
+        );
+        
+        const previousDue = vencimientos?.find(v => 
+            v.periodo_tributario?.toLowerCase() === previousPeriod.toLowerCase() && 
+            v.ultimo_digito_ruc.includes(lastDigit)
+        );
+
+        return {
+            data: {
+                ruc: config.ruc,
+                lastDigit,
+                current: {
+                    periodo: currentPeriod,
+                    fecha: currentDue?.fecha_vencimiento || null
+                },
+                previous: {
+                    periodo: previousPeriod,
+                    fecha: previousDue?.fecha_vencimiento || null
+                }
+            }
+        };
+    } catch (e: any) {
+        return { error: e.message };
     }
 }
