@@ -7,25 +7,36 @@ import * as cheerio from 'cheerio';
 
 /**
  * Convierte el texto de fecha de SUNAT (ej: "16 Feb") a formato YYYY-MM-DD
+ * Maneja dinámicamente el cambio de año (ej: vencimientos de Dic 2026 que caen en Ene 2027)
  */
 function parseSunatDate(dateText: string, periodYear: number, periodMonthName: string): string | null {
     if (!dateText || dateText.length < 3) return null;
-    const cleanDate = dateText.replace(/[*]/g, '').replace(/\s+/g, ' ').trim();
+    
+    // Limpieza de caracteres especiales que SUNAT suele poner (asteriscos, puntos, espacios)
+    const cleanDate = dateText.replace(/[*.]/g, '').replace(/\s+/g, ' ').trim();
+    
     try {
         const monthsMap: { [key: string]: string } = {
             'ene': '01', 'feb': '02', 'mar': '03', 'abr': '04', 'may': '05', 'jun': '06',
             'jul': '07', 'ago': '08', 'set': '09', 'sep': '09', 'oct': '10', 'nov': '11', 'dic': '12'
         };
+
         const parts = cleanDate.split(' ');
         if (parts.length < 2) return null;
+
         const day = parts[0].padStart(2, '0');
         const monthPart = parts[1].substring(0, 3).toLowerCase();
         const month = monthsMap[monthPart];
+
         if (!month) return null;
+
         let targetYear = periodYear;
+        // LÓGICA DINÁMICA: Si el periodo que estamos leyendo es Diciembre 
+        // pero la fecha de vencimiento dice Enero (01), significa que es el año siguiente.
         if (periodMonthName.toLowerCase().includes('dic') && month === '01') {
             targetYear = periodYear + 1;
         }
+
         return `${targetYear}-${month}-${day}`;
     } catch (e) {
         return null;
@@ -33,37 +44,52 @@ function parseSunatDate(dateText: string, periodYear: number, periodMonthName: s
 }
 
 /**
- * Sincroniza el cronograma desde SUNAT
+ * Sincroniza el cronograma desde la web oficial de SUNAT de forma dinámica según el año.
  */
 export async function syncSunatScheduleByYear(year: number) {
     const supabase = createSupabaseServerClient(true);
     try {
+        // CONSTRUCCIÓN DINÁMICA DE LA URL SEGÚN EL AÑO FILTRADO
         const url = `https://www.sunat.gob.pe/orientacion/cronogramas/${year}/cObligacionMensual${year}.html`;
+        
         const response = await fetch(url, {
             headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
             cache: 'no-store'
         });
-        if (!response.ok) throw new Error(`SUNAT no disponible (${response.status})`);
+        
+        if (!response.ok) throw new Error(`La web de SUNAT para el año ${year} no está disponible o la URL ha cambiado.`);
 
         const html = await response.text();
         const $ = cheerio.load(html);
         const rowsToInsert: any[] = [];
         const monthKeys = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
 
+        // Analizamos las tablas de la página
         $('table').each((_, table) => {
             $(table).find('tr').each((__, tr) => {
                 const cells = $(tr).find('td').map((___, td) => $(td).text().trim()).get();
+                
+                // Buscamos la estructura de la matriz oficial (8 columnas)
                 if (cells.length >= 8) {
                     const firstCell = cells[0].toLowerCase();
                     const isMonthRow = monthKeys.some(m => firstCell.includes(m));
+
                     if (isMonthRow) {
                         const monthAbbr = firstCell.substring(0, 3);
+                        // Formateamos el periodo tributario como está en tu Supabase: Ene-2026
                         const formattedPeriodo = monthAbbr.charAt(0).toUpperCase() + monthAbbr.slice(1).replace('.', '') + "-" + year;
+                        
+                        // Mapeo de columnas a dígitos del RUC
                         const mapping = [
-                            { digito: "0", idx: 1 }, { digito: "1", idx: 2 }, { digito: "2,3", idx: 3 },
-                            { digito: "4,5", idx: 4 }, { digito: "6,7", idx: 5 }, { digito: "8,9", idx: 6 },
+                            { digito: "0", idx: 1 },
+                            { digito: "1", idx: 2 },
+                            { digito: "2,3", idx: 3 },
+                            { digito: "4,5", idx: 4 },
+                            { digito: "6,7", idx: 5 },
+                            { digito: "8,9", idx: 6 },
                             { digito: "Buenos Contribuyentes", idx: 7 }
                         ];
+
                         mapping.forEach(m => {
                             const fecha = parseSunatDate(cells[m.idx], year, firstCell);
                             if (fecha) {
@@ -79,15 +105,21 @@ export async function syncSunatScheduleByYear(year: number) {
             });
         });
 
-        if (rowsToInsert.length === 0) throw new Error("No se encontraron tablas de vencimiento.");
+        if (rowsToInsert.length === 0) {
+            throw new Error("No se pudo extraer la información. Es posible que SUNAT haya cambiado el diseño de su página.");
+        }
 
-        const periods = [...new Set(rowsToInsert.map(r => r.periodo_tributario))];
-        await supabase.from('sunat_vencimientos').delete().in('periodo_tributario', periods);
+        // LIMPIEZA: Borramos los datos del año seleccionado antes de insertar los nuevos
+        const periodsToDelete = [...new Set(rowsToInsert.map(r => r.periodo_tributario))];
+        await supabase.from('sunat_vencimientos').delete().in('periodo_tributario', periodsToDelete);
+
+        // INSERCIÓN: Guardamos todo el cronograma limpio
         const { error: insertError } = await supabase.from('sunat_vencimientos').insert(rowsToInsert);
         if (insertError) throw insertError;
 
         return { success: true, count: rowsToInsert.length };
     } catch (e: any) {
+        console.error("Error en sincronización dinámica:", e.message);
         return { error: e.message };
     }
 }
@@ -122,7 +154,7 @@ export async function getTaxReport(year: number, month: number) {
                 date: doc.fecha_emision,
                 type: doc.tipo_comprobante === '01' ? 'Factura' : (doc.tipo_comprobante === '03' ? 'Boleta' : 'N.Crédito'),
                 document: doc.serie_correlativo,
-                cliente: doc.cliente_nombre, // Corregido: cliente en lugar de client
+                cliente: doc.cliente_nombre,
                 base: (doc.subtotal || 0) * factor,
                 igv: (doc.igv || 0) * factor,
                 total: (doc.total || 0) * factor,
@@ -138,7 +170,7 @@ export async function getTaxReport(year: number, month: number) {
                 date: doc.fecha_emision,
                 type: 'Factura',
                 document: doc.serie_correlativo,
-                proveedor: doc.proveedor_razon_social, // Corregido: proveedor en lugar de provider
+                proveedor: doc.proveedor_razon_social,
                 base: doc.subtotal || 0,
                 igv: doc.igv || 0,
                 total: doc.total || 0,

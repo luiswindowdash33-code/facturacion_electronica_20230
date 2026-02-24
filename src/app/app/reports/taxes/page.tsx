@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Search, Loader2, AlertTriangle, Receipt, ShoppingBag, CalendarDays, Settings, RefreshCw, CheckCircle2, TrendingUp, Calculator, AlertCircle, Clock } from "lucide-react";
+import { Search, Loader2, AlertTriangle, Receipt, ShoppingBag, CalendarDays, Settings, RefreshCw, CheckCircle2, TrendingUp, AlertCircle, Clock } from "lucide-react";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -63,15 +63,16 @@ export default function TaxesReportPage() {
     const handleSyncCronograma = async () => {
         setIsSyncing(true);
         try {
+            // Sincroniza dinámicamente según el año que el usuario tiene seleccionado en el filtro
             const result = await syncSunatScheduleByYear(parseInt(selectedYear));
             if (result.error) {
-                toast({ variant: 'destructive', title: 'Error de Robot', description: result.error });
+                toast({ variant: 'destructive', title: 'Error de Sincronización', description: result.error });
             } else {
-                toast({ title: '¡Éxito!', description: `Cronograma ${selectedYear} actualizado.` });
+                toast({ title: '¡Éxito!', description: `El cronograma de SUNAT para el año ${selectedYear} ha sido actualizado correctamente.` });
                 await handleGenerateReport();
             }
         } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Error', description: e.message });
+            toast({ variant: 'destructive', title: 'Error Inesperado', description: e.message });
         } finally {
             setIsSyncing(false);
         }
@@ -145,7 +146,7 @@ export default function TaxesReportPage() {
                             <Alert variant="destructive" className="bg-red-50 dark:bg-red-950/20 border-red-200 dark:border-red-900">
                                 <Settings className="h-4 w-4" />
                                 <AlertDescription className="text-xs">
-                                    RUC no configurado. Ingréselo en <Link href="/app/empresas/configuracion-sunat" className="font-bold underline">Configuración SUNAT</Link>.
+                                    RUC no configurado. Ingréselo en <Link href="/app/empresas/configuracion-sunat" className="font-bold underline">Configuración SUNAT</Link> para ver sus fechas exactas.
                                 </AlertDescription>
                             </Alert>
                         ) : !reportData.hasVencimientosData ? (
@@ -154,9 +155,9 @@ export default function TaxesReportPage() {
                                     <AlertTriangle className="h-5 w-5 text-amber-600" />
                                     <p className="text-sm font-bold text-amber-800 dark:text-amber-200 uppercase">cargar datos de cronogroma de vencimeintos</p>
                                 </div>
-                                <Button onClick={handleSyncCronograma} disabled={isSyncing} variant="outline" size="sm" className="border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-300 font-bold">
+                                <Button onClick={handleSyncCronograma} disabled={isSyncing} variant="default" size="sm" className="bg-primary hover:bg-primary/90 text-white font-bold shadow-md">
                                     {isSyncing ? <Loader2 className="h-3 w-3 animate-spin mr-2" /> : <RefreshCw className="h-3 w-3 mr-2" />}
-                                    Actualizar de SUNAT
+                                    Actualizar Cronograma {selectedYear}
                                 </Button>
                             </div>
                         ) : (
@@ -165,8 +166,8 @@ export default function TaxesReportPage() {
                                 <Card className={cn(
                                     "border shadow-md transition-all duration-300",
                                     isDatePast(reportData.dueDate)
-                                        ? "bg-red-600 dark:bg-red-700 border-red-700" 
-                                        : "bg-green-600 dark:bg-green-700 border-green-700"
+                                        ? "bg-red-600 border-red-700" 
+                                        : "bg-green-600 border-green-700"
                                 )}>
                                     <CardContent className="p-4 flex items-center justify-between">
                                         <div className="space-y-0.5 text-white">
@@ -189,8 +190,8 @@ export default function TaxesReportPage() {
                                 <Card className={cn(
                                     "border shadow-md transition-all duration-300",
                                     isDatePast(reportData.prevDueDate)
-                                        ? "bg-red-500/90 dark:bg-red-800/90 border-red-600" 
-                                        : "bg-green-500/90 dark:bg-green-800/90 border-green-600"
+                                        ? "bg-red-500 border-red-600" 
+                                        : "bg-green-500 border-green-600"
                                 )}>
                                     <CardContent className="p-4 flex items-center justify-between">
                                         <div className="space-y-0.5 text-white">
@@ -210,17 +211,17 @@ export default function TaxesReportPage() {
 
                     {/* 2. SECCIÓN DE RESUMEN TRIBUTARIO */}
                     <section className="space-y-3">
-                        <h2 className="text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 px-1">2. Resumen Tributario</h2>
+                        <h2 className="text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 px-1">2. Resumen Tributario Mensual</h2>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
-                            <SummaryBox title="Ventas (DÉBITO)" base={reportData.summary.sales.base} igv={reportData.summary.sales.igv} total={reportData.summary.sales.total} icon={TrendingUp} color="blue" />
-                            <SummaryBox title="Compras (CRÉDITO)" base={reportData.summary.purchases.base} igv={reportData.summary.purchases.igv} total={reportData.summary.purchases.total} icon={ShoppingBag} color="green" />
+                            <SummaryBox title="Ventas (DÉBITO FISCAL)" base={reportData.summary.sales.base} igv={reportData.summary.sales.igv} total={reportData.summary.sales.total} icon={TrendingUp} color="blue" />
+                            <SummaryBox title="Compras (CRÉDITO FISCAL)" base={reportData.summary.purchases.base} igv={reportData.summary.purchases.igv} total={reportData.summary.purchases.total} icon={ShoppingBag} color="green" />
                             
                             <Card className={cn(
                                 "w-full border-2 shadow-lg overflow-hidden",
                                 reportData.summary.igvToPay > 0 ? "border-primary bg-primary/5 dark:bg-primary/10" : "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20"
                             )}>
                                 <div className={cn("px-4 py-2 text-center text-[10px] font-black uppercase text-white", reportData.summary.igvToPay > 0 ? "bg-primary" : "bg-emerald-500")}>
-                                    Liquidación Estimada
+                                    Liquidación de Impuestos
                                 </div>
                                 <CardContent className="p-6 text-center space-y-2">
                                     <h3 className="text-xs font-bold text-slate-500 uppercase">IGV ESTIMADO A PAGAR</h3>
