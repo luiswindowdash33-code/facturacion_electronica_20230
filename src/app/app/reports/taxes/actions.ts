@@ -33,7 +33,7 @@ function parseSunatDate(dateText: string, periodYear: number, periodMonthName: s
 }
 
 /**
- * Server Action para sincronizar el cronograma de un año específico desde la web de SUNAT
+ * Sincroniza el cronograma desde SUNAT
  */
 export async function syncSunatScheduleByYear(year: number) {
     const supabase = createSupabaseServerClient(true);
@@ -82,9 +82,7 @@ export async function syncSunatScheduleByYear(year: number) {
         if (rowsToInsert.length === 0) throw new Error("No se encontraron tablas de vencimiento.");
 
         const periods = [...new Set(rowsToInsert.map(r => r.periodo_tributario))];
-        const { error: deleteError } = await supabase.from('sunat_vencimientos').delete().in('periodo_tributario', periods);
-        if (deleteError) throw deleteError;
-
+        await supabase.from('sunat_vencimientos').delete().in('periodo_tributario', periods);
         const { error: insertError } = await supabase.from('sunat_vencimientos').insert(rowsToInsert);
         if (insertError) throw insertError;
 
@@ -114,7 +112,6 @@ export async function getTaxReport(year: number, month: number) {
             .gte('fecha_emision', startDate.toISOString())
             .lte('fecha_emision', endDate.toISOString());
 
-        // Cálculos
         let salesBase = 0, salesIgv = 0, salesTotal = 0;
         const salesDetails = (sales || []).map(doc => {
             const factor = doc.tipo_comprobante === '07' ? -1 : 1;
@@ -125,7 +122,7 @@ export async function getTaxReport(year: number, month: number) {
                 date: doc.fecha_emision,
                 type: doc.tipo_comprobante === '01' ? 'Factura' : (doc.tipo_comprobante === '03' ? 'Boleta' : 'N.Crédito'),
                 document: doc.serie_correlativo,
-                client: doc.cliente_nombre,
+                cliente: doc.cliente_nombre, // Corregido: cliente en lugar de client
                 base: (doc.subtotal || 0) * factor,
                 igv: (doc.igv || 0) * factor,
                 total: (doc.total || 0) * factor,
@@ -141,14 +138,13 @@ export async function getTaxReport(year: number, month: number) {
                 date: doc.fecha_emision,
                 type: 'Factura',
                 document: doc.serie_correlativo,
-                provider: doc.proveedor_razon_social,
+                proveedor: doc.proveedor_razon_social, // Corregido: proveedor en lugar de provider
                 base: doc.subtotal || 0,
                 igv: doc.igv || 0,
                 total: doc.total || 0,
             };
         });
 
-        // Lógica de Vencimientos
         let dueDate: string | null = null;
         let prevDueDate: string | null = null;
         let rucMissing = false;
