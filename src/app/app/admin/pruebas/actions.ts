@@ -2,74 +2,157 @@
 'use server';
 
 import * as cheerio from 'cheerio';
+import { createSupabaseServerClient } from "@/lib/supabaseClient";
+import { format, parse, addYears, setYear } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 /**
- * Intenta leer el cronograma de vencimientos desde la web de SUNAT.
+ * Procesa el texto de fecha de SUNAT (ej: "16 Feb") y lo convierte a YYYY-MM-DD
+ */
+function parseSunatDate(dateText: string, periodYear: number, periodMonthName: string): string | null {
+    if (!dateText || dateText.length < 3) return null;
+    
+    // Limpiar el texto
+    const cleanDate = dateText.replace(/[^a-zA-Z0-9 ]/g, '').trim();
+    
+    try {
+        // Mapeo de meses de la SUNAT
+        const monthsMap: { [key: string]: string } = {
+            'Ene': '01', 'Feb': '02', 'Mar': '03', 'Abr': '04', 'May': '05', 'Jun': '06',
+            'Jul': '07', 'Ago': '08', 'Set': '09', 'Oct': '10', 'Nov': '11', 'Dic': '12'
+        };
+
+        const parts = cleanDate.split(' ');
+        if (parts.length < 2) return null;
+
+        const day = parts[0].padStart(2, '0');
+        const monthAbbr = parts[1].substring(0, 3);
+        const month = monthsMap[monthAbbr];
+
+        if (!month) return null;
+
+        // Lógica de año: Si el periodo es Diciembre y la fecha es Enero, es el año siguiente.
+        let targetYear = periodYear;
+        if (periodMonthName.toLowerCase().includes('dic') && month === '01') {
+            targetYear = periodYear + 1;
+        }
+
+        return `${targetYear}-${month}-${day}`;
+    } catch (e) {
+        return null;
+    }
+}
+
+/**
+ * Scrapea y ESTRUCTURA el cronograma de SUNAT.
  */
 export async function scrapeSunatSchedule(year: number) {
     try {
-        // La URL varía según el año. Para 2026 el usuario nos proporcionó la URL directa.
-        let url = `https://orientacion.sunat.gob.pe/cronograma-de-obligaciones-mensuales-ejercicio-${year}`;
-        
-        if (year === 2026) {
-            // URL específica proporcionada por el usuario para 2026
-            url = `https://www.sunat.gob.pe/orientacion/cronogramas/2026/cObligacionMensual2026.html`;
-        }
+        const url = `https://www.sunat.gob.pe/orientacion/cronogramas/${year}/cObligacionMensual${year}.html`;
         
         const response = await fetch(url, {
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
-                'Accept-Language': 'es-ES,es;q=0.9',
-            },
+            headers: { 'User-Agent': 'Mozilla/5.0' },
             cache: 'no-store'
         });
 
-        if (!response.ok) {
-            if (response.status === 404) {
-                throw new Error(`El cronograma para el año ${year} no se encuentra en la URL esperada. Verifique si la SUNAT ha cambiado la dirección.`);
-            }
-            throw new Error(`No se pudo acceder a la web de SUNAT (${response.status}): ${response.statusText}`);
-        }
+        if (!response.ok) throw new Error(`No se pudo acceder a SUNAT (Error ${response.status})`);
 
         const html = await response.text();
         const $ = cheerio.load(html);
         
-        const results: any[] = [];
+        const structuredResults: any[] = [];
         
-        // Buscamos todas las tablas y filtramos las que parezcan de vencimientos
+        // La tabla principal de la SUNAT suele ser la que tiene más filas y celdas
         $('table').each((i, table) => {
-            const tableText = $(table).text().toLowerCase();
-            
-            // Verificamos si la tabla contiene palabras clave de vencimientos
-            // Ampliamos los términos de búsqueda para el formato 2026
-            if (tableText.includes('buenos contribuyentes') || 
-                tableText.includes('último dígito') || 
-                tableText.includes('fecha de vencimiento') ||
-                tableText.includes('periodo tributario')) {
+            const rows = $(table).find('tr');
+            if (rows.length < 10) return; // Ignorar tablas pequeñas
+
+            rows.each((k, tr) => {
+                const cells = $(tr).find('td').map((l, td) => $(td).text().trim()).get();
                 
-                $(table).find('tr').each((k, tr) => {
-                    const cells = $(tr).find('td, th').map((l, td) => $(td).text().trim().replace(/\s+/g, ' ')).get();
+                // Buscamos filas que empiecen con un mes (Ene, Feb, etc.)
+                if (cells.length >= 8 && /^[A-Z][a-z]{2}/.test(cells[0])) {
+                    const periodo = cells[0]; // Ej: "Ene-2026" o "Enero"
                     
-                    // Guardamos filas que tengan datos (más de una celda con contenido)
-                    if (cells.length >= 2 && cells.some(c => c.length > 0)) {
-                        results.push({
-                            fila: results.length + 1,
-                            datos: cells
+                    // Mapeamos cada columna a los dígitos del RUC según la estructura oficial
+                    const digitMapping = [
+                        { digitos: "0", fecha: cells[1] },
+                        { digitos: "1", fecha: cells[2] },
+                        { digitos: "2,3", fecha: cells[3] },
+                        { digitos: "4,5", fecha: cells[4] },
+                        { digitos: "6,7", fecha: cells[5] },
+                        { digitos: "8,9", fecha: cells[6] },
+                        { digitos: "Buenos Contribuyentes", fecha: cells[7] }
+                    ];
+
+                    // Formateamos las fechas a YYYY-MM-DD
+                    const cleanVencimientos = digitMapping.map(v => ({
+                        ultimo_digito_ruc: v.digitos,
+                        fecha_vencimiento: parseSunatDate(v.fecha, year, periodo)
+                    })).filter(v => v.fecha_vencimiento !== null);
+
+                    if (cleanVencimientos.length > 0) {
+                        structuredResults.push({
+                            periodo_tributario: periodo,
+                            vencimientos: cleanVencimientos
                         });
                     }
-                });
-            }
+                }
+            });
         });
 
-        if (results.length === 0) {
-            return { error: 'Se accedió a la página pero no se logró identificar la tabla de vencimientos. Es posible que el diseño visual de la SUNAT sea diferente para este año.' };
+        if (structuredResults.length === 0) {
+            return { error: 'No se pudo estructurar la tabla. Verifique si SUNAT cambió el diseño.' };
         }
 
-        return { data: results };
+        return { data: structuredResults };
 
     } catch (error: any) {
-        console.error('Error en Scraping:', error);
-        return { error: error.message || 'Error desconocido durante la extracción.' };
+        return { error: error.message };
+    }
+}
+
+/**
+ * Guarda los datos scrapeados en la tabla sunat_vencimientos de Supabase.
+ */
+export async function syncSunatSchedule(data: any[]) {
+    const supabase = createSupabaseServerClient(true);
+    
+    try {
+        // 1. Aplanar los datos para insertar fila por fila
+        const rowsToInsert: any[] = [];
+        data.forEach(item => {
+            item.vencimientos.forEach((v: any) => {
+                rowsToInsert.push({
+                    periodo_tributario: item.periodo_tributario,
+                    ultimo_digito_ruc: v.ultimo_digito_ruc,
+                    fecha_vencimiento: v.fecha_vencimiento
+                });
+            });
+        });
+
+        if (rowsToInsert.length === 0) throw new Error("No hay datos válidos para sincronizar.");
+
+        // 2. Limpiar datos existentes del mismo año para evitar duplicados
+        // Extraemos los periodos únicos (ej: "Ene-2026")
+        const periods = [...new Set(rowsToInsert.map(r => r.periodo_tributario))];
+        
+        await supabase
+            .from('sunat_vencimientos')
+            .delete()
+            .in('periodo_tributario', periods);
+
+        // 3. Insertar los nuevos datos
+        const { error } = await supabase
+            .from('sunat_vencimientos')
+            .insert(rowsToInsert);
+
+        if (error) throw error;
+
+        return { success: true, count: rowsToInsert.length };
+
+    } catch (error: any) {
+        console.error("Error en sincronización:", error);
+        return { error: error.message };
     }
 }

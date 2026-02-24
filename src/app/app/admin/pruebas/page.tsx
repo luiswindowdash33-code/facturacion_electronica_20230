@@ -5,16 +5,18 @@ import { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Loader2, Globe, AlertTriangle, CheckCircle, Table as TableIcon, CalendarDays, Info } from 'lucide-react';
+import { Loader2, Globe, AlertTriangle, CheckCircle, Table as TableIcon, CalendarDays, Info, DatabaseZap, RefreshCw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { scrapeSunatSchedule } from './actions';
+import { scrapeSunatSchedule, syncSunatSchedule } from './actions';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 
 export default function PruebasPage() {
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
+    const [isSyncing, setIsSyncing] = useState(false);
     const [scrapedData, setScrapedData] = useState<any[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [testYear, setTestYear] = useState<string>("2026");
@@ -32,12 +34,30 @@ export default function PruebasPage() {
                 toast({ variant: 'destructive', title: 'Error de Lectura', description: result.error });
             } else {
                 setScrapedData(result.data || []);
-                toast({ title: 'Éxito', description: `Se han extraído ${result.data?.length} filas de la web de SUNAT.` });
+                toast({ title: 'Datos Estructurados', description: `Se han detectado ${result.data?.length} meses del cronograma.` });
             }
         } catch (e: any) {
             setError(e.message);
         } finally {
             setIsLoading(false);
+        }
+    };
+
+    const handleSync = async () => {
+        if (!scrapedData) return;
+        setIsSyncing(true);
+        try {
+            const result = await syncSunatSchedule(scrapedData);
+            if (result.error) {
+                toast({ variant: 'destructive', title: 'Error de Sincronización', description: result.error });
+            } else {
+                toast({ title: '¡Sincronización Exitosa!', description: `Se han guardado ${result.count} fechas de vencimiento en Supabase.` });
+                setScrapedData(null); // Limpiar para indicar fin
+            }
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: 'Error', description: e.message });
+        } finally {
+            setIsSyncing(false);
         }
     };
 
@@ -53,8 +73,8 @@ export default function PruebasPage() {
                         <BreadcrumbItem><BreadcrumbPage>Laboratorio de Pruebas</BreadcrumbPage></BreadcrumbItem>
                     </BreadcrumbList>
                 </Breadcrumb>
-                <h1 className="text-3xl font-bold tracking-tight mt-4 text-indigo-600">Laboratorio de Pruebas</h1>
-                <p className="text-muted-foreground">Área para probar la extracción dinámica del cronograma SUNAT.</p>
+                <h1 className="text-3xl font-bold tracking-tight mt-4 text-indigo-600">Sincronización Dinámica SUNAT</h1>
+                <p className="text-muted-foreground">Extrae el cronograma oficial directamente de la web de SUNAT y actualiza tu base de datos.</p>
             </header>
 
             <div className="grid grid-cols-1 gap-6">
@@ -62,39 +82,39 @@ export default function PruebasPage() {
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2 text-indigo-700">
                             <Globe className="h-5 w-5" />
-                            Scraping Dinámico: Cronograma SUNAT {testYear}
+                            Robot de Extracción: Cronograma {testYear}
                         </CardTitle>
                         <CardDescription>
-                            El sistema se conectará a la nueva URL de la SUNAT para 2026 para extraer las fechas de vencimiento automáticamente.
+                            Este proceso lee la web oficial de SUNAT, limpia los datos y los prepara para tu sistema de reportes.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6">
                         <div className="flex flex-wrap items-end gap-4">
                             <div className="space-y-2">
                                 <label className="text-sm font-semibold text-slate-600 flex items-center gap-2">
-                                    <CalendarDays className="h-4 w-4" /> Año a Consultar
+                                    <CalendarDays className="h-4 w-4" /> Año a Sincronizar
                                 </label>
                                 <Select value={testYear} onValueChange={setTestYear}>
                                     <SelectTrigger className="w-32 bg-white">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="2024">2024</SelectItem>
                                         <SelectItem value="2025">2025</SelectItem>
                                         <SelectItem value="2026">2026</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
                             
-                            <Button onClick={handleTestScraping} disabled={isLoading} className="bg-indigo-600 hover:bg-indigo-700">
-                                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Globe className="mr-2 h-4 w-4" />}
-                                Leer Web SUNAT ({testYear})
+                            <Button onClick={handleTestScraping} disabled={isLoading || isSyncing} className="bg-indigo-600 hover:bg-indigo-700">
+                                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                                1. Pre-visualizar Cronograma
                             </Button>
-                            
+
                             {scrapedData && (
-                                <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 h-10 px-4">
-                                    <CheckCircle className="mr-2 h-4 w-4" /> Conexión Exitosa
-                                </Badge>
+                                <Button onClick={handleSync} disabled={isSyncing} className="bg-green-600 hover:bg-green-700 shadow-lg shadow-green-100">
+                                    {isSyncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <DatabaseZap className="mr-2 h-4 w-4" />}
+                                    2. Guardar en Supabase
+                                </Button>
                             )}
                         </div>
 
@@ -102,7 +122,6 @@ export default function PruebasPage() {
                             <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
                                 <p className="font-bold flex items-center gap-2 mb-1"><AlertTriangle className="h-4 w-4"/> Error de Acceso</p>
                                 <p className="text-sm">{error}</p>
-                                <p className="text-xs mt-2 opacity-80 italic">Tip: Hemos actualizado la URL para el 2026. Asegúrese de tener conexión a internet estable.</p>
                             </div>
                         )}
 
@@ -112,43 +131,50 @@ export default function PruebasPage() {
                                     <div className="p-4 border-b bg-slate-50 font-bold flex items-center justify-between">
                                         <div className="flex items-center gap-2 text-indigo-600">
                                             <TableIcon className="h-5 w-5" />
-                                            Datos Detectados en la Web Oficial
+                                            Vista Previa: Datos Listos para tu Tabla
                                         </div>
-                                        <Badge variant="secondary">{scrapedData.length} filas encontradas</Badge>
+                                        <Badge variant="secondary" className="bg-indigo-100 text-indigo-700 border-indigo-200">
+                                            {scrapedData.length} Meses Detectados
+                                        </Badge>
                                     </div>
                                     <div className="max-h-[500px] overflow-auto">
                                         <Table>
                                             <TableHeader>
                                                 <TableRow className="bg-slate-100">
-                                                    <TableHead className="w-16 font-bold">Fila</TableHead>
-                                                    <TableHead className="font-bold">Contenido de la Fila (Celdas detectadas)</TableHead>
+                                                    <TableHead className="font-bold text-slate-900">Periodo</TableHead>
+                                                    <TableHead className="font-bold text-slate-900">Dígito RUC</TableHead>
+                                                    <TableHead className="font-bold text-slate-900 text-right">Fecha Vencimiento (Formato DB)</TableHead>
                                                 </TableRow>
                                             </TableHeader>
                                             <TableBody>
-                                                {scrapedData.map((row, i) => (
-                                                    <TableRow key={i} className="hover:bg-indigo-50/30">
-                                                        <TableCell className="font-mono text-xs text-muted-foreground border-r">{row.fila}</TableCell>
-                                                        <TableCell className="py-3">
-                                                            <div className="flex flex-wrap gap-2">
-                                                                {row.datos.map((celda: string, j: number) => (
-                                                                    <div key={j} className="px-2 py-1 bg-slate-100 border border-slate-200 rounded text-[11px] font-medium text-slate-700">
-                                                                        {celda}
-                                                                    </div>
-                                                                ))}
-                                                            </div>
-                                                        </TableCell>
-                                                    </TableRow>
+                                                {scrapedData.map((monthData, i) => (
+                                                    <React.Fragment key={i}>
+                                                        {monthData.vencimientos.map((v: any, j: number) => (
+                                                            <TableRow key={`${i}-${j}`} className={cn(j === 0 && "border-t-2 border-slate-200", "hover:bg-slate-50")}>
+                                                                <TableCell className="font-bold text-indigo-600">
+                                                                    {j === 0 ? monthData.periodo_tributario : ""}
+                                                                </TableCell>
+                                                                <TableCell>
+                                                                    <Badge variant="outline" className="bg-slate-50">Dígitos: {v.ultimo_digito_ruc}</Badge>
+                                                                </TableCell>
+                                                                <TableCell className="text-right font-mono font-semibold text-slate-700">
+                                                                    {v.fecha_vencimiento}
+                                                                </TableCell>
+                                                            </TableRow>
+                                                        ))}
+                                                    </React.Fragment>
                                                 ))}
                                             </TableBody>
                                         </Table>
                                     </div>
                                 </div>
-                                <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-3">
-                                    <Info className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
-                                    <p className="text-amber-800 text-sm">
-                                        <strong>¡Éxito!</strong> El robot ha logrado leer la nueva página de la SUNAT para el 2026. Arriba puedes ver cómo ha organizado los datos de los meses y días. El siguiente paso es procesar esta información para guardarla en tu base de datos de Supabase.
-                                    </p>
-                                </div>
+                                <Alert className="bg-amber-50 border-amber-200">
+                                    <Info className="h-4 w-4 text-amber-600" />
+                                    <AlertTitle className="text-amber-800 font-bold">Verificación Requerida</AlertTitle>
+                                    <AlertDescription className="text-amber-700">
+                                        Revisa que las fechas en formato <strong>YYYY-MM-DD</strong> coincidan con los días de la web. Si todo es correcto, presiona el botón verde para actualizar tu base de datos de Supabase.
+                                    </AlertDescription>
+                                </Alert>
                             </div>
                         )}
                     </CardContent>
