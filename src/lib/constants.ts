@@ -20,7 +20,6 @@ import {
   MonitorSmartphone,
   ShoppingCart,
   Receipt,
-  TestTubeDiagonal,
 } from 'lucide-react';
 
 export type SubNavLink = {
@@ -80,7 +79,6 @@ export const NAV_LINKS: NavLink[] = [
     subLinks: [
         { href: '/app/empresas/sucursales', label: 'Sucursales', icon: Briefcase },
         { href: '/app/empresas/configuracion-sunat', label: 'Configuración SUNAT', icon: Settings },
-        { href: '/app/admin/pruebas', label: 'Laboratorio de Pruebas', icon: TestTubeDiagonal },
     ]
   },
   { href: '/app/users', label: 'Usuarios', icon: UserCog },
