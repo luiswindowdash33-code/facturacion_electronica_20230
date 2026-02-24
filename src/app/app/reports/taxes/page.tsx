@@ -318,31 +318,33 @@ function ReportDetailTable({ title, data, clientOrProvider }: { title: string, d
                         )}
                     </Table>
                 </div>
-                {totalPages > 1 && (
-                    <div className="flex items-center justify-between p-4 border-t bg-slate-50/50 dark:bg-slate-900/20">
-                        <div className="text-xs text-muted-foreground">
-                            Página {currentPage} de {totalPages} ({data.length} registros)
-                        </div>
+                
+                {/* BARRA DE PAGINACIÓN ESTILO CATÁLOGO */}
+                <div className="flex flex-col sm:flex-row items-center justify-between p-4 border-t bg-slate-50/50 dark:bg-slate-900/20 gap-4">
+                    <div className="text-xs text-muted-foreground font-medium">
+                        Página {currentPage} de {Math.max(1, totalPages)}. (Total: {data.length} registros)
+                    </div>
+                    {totalPages > 1 && (
                         <Pagination className="w-auto mx-0">
                             <PaginationContent>
                                 <PaginationItem>
                                     <PaginationPrevious 
                                         href="#" 
                                         onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.max(1, p - 1)); }}
-                                        className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''}
+                                        className={cn(currentPage === 1 && "pointer-events-none opacity-50", "h-8 px-2")}
                                     />
                                 </PaginationItem>
                                 <PaginationItem>
                                     <PaginationNext 
                                         href="#" 
                                         onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.min(totalPages, p + 1)); }}
-                                        className={currentPage === totalPages ? 'pointer-events-none opacity-50' : ''}
+                                        className={cn(currentPage === totalPages && "pointer-events-none opacity-50", "h-8 px-2")}
                                     />
                                 </PaginationItem>
                             </PaginationContent>
                         </Pagination>
-                    </div>
-                )}
+                    )}
+                </div>
             </Card>
         </div>
     );
