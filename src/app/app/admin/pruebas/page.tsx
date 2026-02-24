@@ -5,17 +5,19 @@ import { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Loader2, Globe, AlertTriangle, CheckCircle, Table as TableIcon } from 'lucide-react';
+import { Loader2, Globe, AlertTriangle, CheckCircle, Table as TableIcon, CalendarDays } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { scrapeSunatSchedule } from './actions';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function PruebasPage() {
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
     const [scrapedData, setScrapedData] = useState<any[] | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [testYear, setTestYear] = useState<string>("2025");
 
     const handleTestScraping = async () => {
         setIsLoading(true);
@@ -23,8 +25,7 @@ export default function PruebasPage() {
         setScrapedData(null);
 
         try {
-            const currentYear = new Date().getFullYear();
-            const result = await scrapeSunatSchedule(currentYear);
+            const result = await scrapeSunatSchedule(parseInt(testYear));
 
             if (result.error) {
                 setError(result.error);
@@ -53,65 +54,88 @@ export default function PruebasPage() {
                     </BreadcrumbList>
                 </Breadcrumb>
                 <h1 className="text-3xl font-bold tracking-tight mt-4 text-indigo-600">Laboratorio de Pruebas</h1>
-                <p className="text-muted-foreground">Área para probar nuevas funciones dinámicas.</p>
+                <p className="text-muted-foreground">Área para probar nuevas funciones dinámicas sin afectar la base de datos real.</p>
             </header>
 
             <div className="grid grid-cols-1 gap-6">
-                <Card className="border-indigo-200 bg-indigo-50/30">
+                <Card className="border-indigo-200 bg-indigo-50/30 shadow-sm">
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2 text-indigo-700">
                             <Globe className="h-5 w-5" />
                             Scraping Dinámico: Cronograma SUNAT
                         </CardTitle>
                         <CardDescription>
-                            Intenta leer directamente la tabla de obligaciones de la página oficial de SUNAT.
+                            El sistema intentará conectarse a la página oficial de la SUNAT para leer la tabla de obligaciones del año seleccionado.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="flex flex-wrap gap-2">
+                    <CardContent className="space-y-6">
+                        <div className="flex flex-wrap items-end gap-4">
+                            <div className="space-y-2">
+                                <label className="text-sm font-semibold text-slate-600 flex items-center gap-2">
+                                    <CalendarDays className="h-4 w-4" /> Año a Consultar
+                                </label>
+                                <Select value={testYear} onValueChange={setTestYear}>
+                                    <SelectTrigger className="w-32 bg-white">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="2024">2024</SelectItem>
+                                        <SelectItem value="2025">2025</SelectItem>
+                                        <SelectItem value="2026">2026</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            
                             <Button onClick={handleTestScraping} disabled={isLoading} className="bg-indigo-600 hover:bg-indigo-700">
                                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Globe className="mr-2 h-4 w-4" />}
-                                Leer Web SUNAT ({new Date().getFullYear()})
+                                Leer Web SUNAT ({testYear})
                             </Button>
+                            
                             {scrapedData && (
-                                <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-                                    <CheckCircle className="mr-1 h-3 w-3" /> Conexión Lograda
+                                <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 h-10 px-4">
+                                    <CheckCircle className="mr-2 h-4 w-4" /> Conexión Exitosa
                                 </Badge>
                             )}
                         </div>
 
                         {error && (
                             <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
-                                <p className="font-bold flex items-center gap-2"><AlertTriangle className="h-4 w-4"/> Error de Acceso</p>
+                                <p className="font-bold flex items-center gap-2 mb-1"><AlertTriangle className="h-4 w-4"/> Error de Acceso</p>
                                 <p className="text-sm">{error}</p>
+                                <p className="text-xs mt-2 opacity-80 italic">Tip: Prueba seleccionando el año 2025, ya que el 2026 podría no existir aún en los servidores de SUNAT.</p>
                             </div>
                         )}
 
                         {scrapedData && (
-                            <div className="space-y-4">
-                                <div className="border rounded-md bg-white overflow-hidden shadow-sm">
-                                    <div className="p-3 border-b bg-muted/50 font-semibold flex items-center gap-2">
-                                        <TableIcon className="h-4 w-4 text-indigo-600" />
-                                        Datos extraídos de la tabla HTML:
+                            <div className="space-y-4 animate-in fade-in slide-in-from-top-4 duration-500">
+                                <div className="border rounded-xl bg-white overflow-hidden shadow-md">
+                                    <div className="p-4 border-b bg-slate-50 font-bold flex items-center justify-between">
+                                        <div className="flex items-center gap-2 text-indigo-600">
+                                            <TableIcon className="h-5 w-5" />
+                                            Datos Detectados en la Web
+                                        </div>
+                                        <Badge variant="secondary">{scrapedData.length} filas encontradas</Badge>
                                     </div>
-                                    <div className="max-h-96 overflow-auto">
+                                    <div className="max-h-[500px] overflow-auto">
                                         <Table>
                                             <TableHeader>
-                                                <TableRow>
-                                                    <TableHead className="w-16">Fila</TableHead>
-                                                    <TableHead>Contenido Detectado</TableHead>
+                                                <TableRow className="bg-slate-100">
+                                                    <TableHead className="w-16 font-bold">Fila</TableHead>
+                                                    <TableHead className="font-bold">Contenido de la Fila (Celdas detectadas)</TableHead>
                                                 </TableRow>
                                             </TableHeader>
                                             <TableBody>
                                                 {scrapedData.map((row, i) => (
-                                                    <TableRow key={i}>
-                                                        <TableCell className="font-mono text-xs text-muted-foreground">{row.fila}</TableCell>
-                                                        <TableCell className="flex flex-wrap gap-1">
-                                                            {row.datos.map((celda: string, j: number) => (
-                                                                <Badge key={j} variant="secondary" className="font-normal text-[10px] bg-slate-100">
-                                                                    {celda}
-                                                                </Badge>
-                                                            ))}
+                                                    <TableRow key={i} className="hover:bg-indigo-50/30">
+                                                        <TableCell className="font-mono text-xs text-muted-foreground border-r">{row.fila}</TableCell>
+                                                        <TableCell className="py-3">
+                                                            <div className="flex flex-wrap gap-2">
+                                                                {row.datos.map((celda: string, j: number) => (
+                                                                    <div key={j} className="px-2 py-1 bg-slate-100 border border-slate-200 rounded text-[11px] font-medium text-slate-700">
+                                                                        {celda}
+                                                                    </div>
+                                                                ))}
+                                                            </div>
                                                         </TableCell>
                                                     </TableRow>
                                                 ))}
@@ -119,11 +143,12 @@ export default function PruebasPage() {
                                         </Table>
                                     </div>
                                 </div>
-                                <Alert className="bg-amber-50 border-amber-200">
-                                    <AlertDescription className="text-amber-800 text-xs">
-                                        Si la tabla anterior muestra los meses y fechas, significa que el sistema puede automatizar la carga de impuestos sin que tú subas archivos.
-                                    </AlertDescription>
-                                </Alert>
+                                <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-3">
+                                    <Info className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
+                                    <p className="text-amber-800 text-sm">
+                                        <strong>¿Qué significa esto?</strong> Si ves los meses y las fechas arriba, el robot ya sabe leer la web. El siguiente paso es programar que guarde esta información automáticamente en tu tabla <code>sunat_vencimientos</code>.
+                                    </p>
+                                </div>
                             </div>
                         )}
                     </CardContent>
