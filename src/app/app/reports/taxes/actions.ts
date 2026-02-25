@@ -6,50 +6,11 @@ import { es } from 'date-fns/locale';
 import * as cheerio from 'cheerio';
 
 /**
- * Convierte el texto de fecha de SUNAT (ej: "16 Feb") a formato YYYY-MM-DD
- * Maneja dinámicamente el cambio de año (ej: vencimientos de Dic 2026 que caen en Ene 2027)
- */
-function parseSunatDate(dateText: string, periodYear: number, periodMonthName: string): string | null {
-    if (!dateText || dateText.length < 3) return null;
-    
-    // Limpieza de caracteres especiales que SUNAT suele poner (asteriscos, puntos, espacios)
-    const cleanDate = dateText.replace(/[*.]/g, '').replace(/\s+/g, ' ').trim();
-    
-    try {
-        const monthsMap: { [key: string]: string } = {
-            'ene': '01', 'feb': '02', 'mar': '03', 'abr': '04', 'may': '05', 'jun': '06',
-            'jul': '07', 'ago': '08', 'set': '09', 'sep': '09', 'oct': '10', 'nov': '11', 'dic': '12'
-        };
-
-        const parts = cleanDate.split(' ');
-        if (parts.length < 2) return null;
-
-        const day = parts[0].padStart(2, '0');
-        const monthPart = parts[1].substring(0, 3).toLowerCase();
-        const month = monthsMap[monthPart];
-
-        if (!month) return null;
-
-        let targetYear = periodYear;
-        // LÓGICA DINÁMICA: Si el periodo que estamos leyendo es Diciembre 
-        // pero la fecha de vencimiento dice Enero (01), significa que es el año siguiente.
-        if (periodMonthName.toLowerCase().includes('dic') && month === '01') {
-            targetYear = periodYear + 1;
-        }
-
-        return `${targetYear}-${month}-${day}`;
-    } catch (e) {
-        return null;
-    }
-}
-
-/**
  * Sincroniza el cronograma desde la web oficial de SUNAT de forma dinámica según el año.
  */
 export async function syncSunatScheduleByYear(year: number) {
     const supabase = createSupabaseServerClient(true);
     try {
-        // CONSTRUCCIÓN DINÁMICA DE LA URL SEGÚN EL AÑO FILTRADO
         const url = `https://www.sunat.gob.pe/orientacion/cronogramas/${year}/cObligacionMensual${year}.html`;
         
         const response = await fetch(url, {
@@ -57,29 +18,24 @@ export async function syncSunatScheduleByYear(year: number) {
             cache: 'no-store'
         });
         
-        if (!response.ok) throw new Error(`La web de SUNAT para el año ${year} no está disponible o la URL ha cambiado.`);
+        if (!response.ok) throw new Error(`La web de SUNAT para el año ${year} no está disponible.`);
 
         const html = await response.text();
         const $ = cheerio.load(html);
         const rowsToInsert: any[] = [];
         const monthKeys = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
 
-        // Analizamos las tablas de la página
         $('table').each((_, table) => {
             $(table).find('tr').each((__, tr) => {
                 const cells = $(tr).find('td').map((___, td) => $(td).text().trim()).get();
-                
-                // Buscamos la estructura de la matriz oficial (8 columnas)
                 if (cells.length >= 8) {
                     const firstCell = cells[0].toLowerCase();
                     const isMonthRow = monthKeys.some(m => firstCell.includes(m));
 
                     if (isMonthRow) {
                         const monthAbbr = firstCell.substring(0, 3);
-                        // Formateamos el periodo tributario como está en tu Supabase: Ene-2026
                         const formattedPeriodo = monthAbbr.charAt(0).toUpperCase() + monthAbbr.slice(1).replace('.', '') + "-" + year;
                         
-                        // Mapeo de columnas a dígitos del RUC
                         const mapping = [
                             { digito: "0", idx: 1 },
                             { digito: "1", idx: 2 },
@@ -91,13 +47,28 @@ export async function syncSunatScheduleByYear(year: number) {
                         ];
 
                         mapping.forEach(m => {
-                            const fecha = parseSunatDate(cells[m.idx], year, firstCell);
-                            if (fecha) {
-                                rowsToInsert.push({
-                                    periodo_tributario: formattedPeriodo,
-                                    ultimo_digito_ruc: m.digito,
-                                    fecha_vencimiento: fecha
-                                });
+                            const dateText = cells[m.idx];
+                            if (dateText && dateText.length >= 3) {
+                                const cleanDate = dateText.replace(/[*.]/g, '').replace(/\s+/g, ' ').trim();
+                                const parts = cleanDate.split(' ');
+                                if (parts.length >= 2) {
+                                    const day = parts[0].padStart(2, '0');
+                                    const monthsMap: { [key: string]: string } = {
+                                        'ene': '01', 'feb': '02', 'mar': '03', 'abr': '04', 'may': '05', 'jun': '06',
+                                        'jul': '07', 'ago': '08', 'set': '09', 'sep': '09', 'oct': '10', 'nov': '11', 'dic': '12'
+                                    };
+                                    const monthPart = parts[1].substring(0, 3).toLowerCase();
+                                    const monthNum = monthsMap[monthPart];
+                                    if (monthNum) {
+                                        let targetYear = year;
+                                        if (firstCell.includes('dic') && monthNum === '01') targetYear++;
+                                        rowsToInsert.push({
+                                            periodo_tributario: formattedPeriodo,
+                                            ultimo_digito_ruc: m.digito,
+                                            fecha_vencimiento: `${targetYear}-${monthNum}-${day}`
+                                        });
+                                    }
+                                }
                             }
                         });
                     }
@@ -105,23 +76,50 @@ export async function syncSunatScheduleByYear(year: number) {
             });
         });
 
-        if (rowsToInsert.length === 0) {
-            throw new Error("No se pudo extraer la información. Es posible que SUNAT haya cambiado el diseño de su página.");
+        if (rowsToInsert.length > 0) {
+            const periods = [...new Set(rowsToInsert.map(r => r.periodo_tributario))];
+            await supabase.from('sunat_vencimientos').delete().in('periodo_tributario', periods);
+            await supabase.from('sunat_vencimientos').insert(rowsToInsert);
         }
-
-        // LIMPIEZA: Borramos los datos del año seleccionado antes de insertar los nuevos
-        const periodsToDelete = [...new Set(rowsToInsert.map(r => r.periodo_tributario))];
-        await supabase.from('sunat_vencimientos').delete().in('periodo_tributario', periodsToDelete);
-
-        // INSERCIÓN: Guardamos todo el cronograma limpio
-        const { error: insertError } = await supabase.from('sunat_vencimientos').insert(rowsToInsert);
-        if (insertError) throw insertError;
 
         return { success: true, count: rowsToInsert.length };
     } catch (e: any) {
-        console.error("Error en sincronización dinámica:", e.message);
         return { error: e.message };
     }
+}
+
+/**
+ * Helper para obtener el saldo neto de IGV de un mes específico
+ */
+async function getNetIgvForMonth(supabase: any, date: Date) {
+    const start = startOfMonth(date);
+    const end = endOfMonth(date);
+
+    const { data: sales } = await supabase
+        .from('FACTURACION_SUNAT')
+        .select('igv, tipo_comprobante')
+        .gte('fecha_emision', start.toISOString())
+        .lte('fecha_emision', end.toISOString())
+        .in('tipo_comprobante', ['01', '03', '07']);
+
+    const { data: purchases } = await supabase
+        .from('facturacion_compras')
+        .select('igv')
+        .gte('fecha_emision', start.toISOString())
+        .lte('fecha_emision', end.toISOString());
+
+    let sIgv = 0;
+    (sales || []).forEach((s: any) => {
+        const factor = s.tipo_comprobante === '07' ? -1 : 1;
+        sIgv += (s.igv || 0) * factor;
+    });
+
+    let pIgv = 0;
+    (purchases || []).forEach((p: any) => {
+        pIgv += p.igv || 0;
+    });
+
+    return sIgv - pIgv;
 }
 
 export async function getTaxReport(year: number, month: number) {
@@ -131,6 +129,7 @@ export async function getTaxReport(year: number, month: number) {
     const endDate = endOfMonth(targetDate);
 
     try {
+        // 1. Obtener ventas y compras del mes actual
         const { data: sales } = await supabase
             .from('FACTURACION_SUNAT')
             .select('*')
@@ -144,8 +143,14 @@ export async function getTaxReport(year: number, month: number) {
             .gte('fecha_emision', startDate.toISOString())
             .lte('fecha_emision', endDate.toISOString());
 
+        // 2. Calcular Arrastre (Saldo a Favor del mes anterior)
+        // Buscamos si el mes anterior resultó en un saldo a favor (negativo)
+        const prevMonthDate = subMonths(startDate, 1);
+        const prevNetIgv = await getNetIgvForMonth(supabase, prevMonthDate);
+        const carryoverBalance = prevNetIgv < 0 ? Math.abs(prevNetIgv) : 0;
+
         let salesBase = 0, salesIgv = 0, salesTotal = 0;
-        const salesDetails = (sales || []).map(doc => {
+        const salesDetails = (sales || []).map((doc: any) => {
             const factor = doc.tipo_comprobante === '07' ? -1 : 1;
             salesBase += (doc.subtotal || 0) * factor;
             salesIgv += (doc.igv || 0) * factor;
@@ -162,7 +167,7 @@ export async function getTaxReport(year: number, month: number) {
         });
 
         let purchasesBase = 0, purchasesIgv = 0, purchasesTotal = 0;
-        const purchasesDetails = (purchases || []).map(doc => {
+        const purchasesDetails = (purchases || []).map((doc: any) => {
             purchasesBase += doc.subtotal || 0;
             purchasesIgv += doc.igv || 0;
             purchasesTotal += doc.total || 0;
@@ -177,6 +182,7 @@ export async function getTaxReport(year: number, month: number) {
             };
         });
 
+        // 3. Vencimientos
         let dueDate: string | null = null;
         let prevDueDate: string | null = null;
         let rucMissing = false;
@@ -187,23 +193,22 @@ export async function getTaxReport(year: number, month: number) {
             rucMissing = true;
         } else {
             const lastDigit = config.ruc.slice(-1);
-            const formatPeriodo = (date: Date) => {
-                const abbr = format(date, 'MMM', { locale: es });
-                return (abbr.charAt(0).toUpperCase() + abbr.slice(1)).replace('.', '') + "-" + date.getFullYear();
+            const formatPeriodo = (d: Date) => {
+                const abbr = format(d, 'MMM', { locale: es });
+                return (abbr.charAt(0).toUpperCase() + abbr.slice(1)).replace('.', '') + "-" + d.getFullYear();
             };
 
             const currentPeriod = formatPeriodo(startDate);
-            const prevPeriod = formatPeriodo(startOfMonth(subMonths(startDate, 1)));
+            const prevPeriod = formatPeriodo(prevMonthDate);
 
             const { data: vencimientos } = await supabase
                 .from('sunat_vencimientos')
                 .select('*')
                 .in('periodo_tributario', [currentPeriod, prevPeriod]);
 
-            if (vencimientos && vencimientos.length > 0) {
+            if (vencimientos) {
                 const current = vencimientos.find(v => v.periodo_tributario === currentPeriod && v.ultimo_digito_ruc.includes(lastDigit));
                 const prev = vencimientos.find(v => v.periodo_tributario === prevPeriod && v.ultimo_digito_ruc.includes(lastDigit));
-                
                 if (current) {
                     dueDate = current.fecha_vencimiento;
                     hasVencimientosData = true;
@@ -216,7 +221,8 @@ export async function getTaxReport(year: number, month: number) {
             summary: {
                 sales: { base: salesBase, igv: salesIgv, total: salesTotal },
                 purchases: { base: purchasesBase, igv: purchasesIgv, total: purchasesTotal },
-                igvToPay: salesIgv - purchasesIgv,
+                igvToPay: salesIgv - purchasesIgv - carryoverBalance,
+                carryoverBalance
             },
             details: { sales: salesDetails, purchases: purchasesDetails },
             dueDate,
