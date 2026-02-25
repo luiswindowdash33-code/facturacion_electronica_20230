@@ -216,32 +216,33 @@ export default function TaxesReportPage() {
                                 </div>
                                 <CardContent className="p-4 h-[100px] flex items-center">
                                     <div className="grid grid-cols-2 gap-4 w-full items-center">
-                                        {/* Lado Izquierdo: Desglose Informativo */}
+                                        {/* Lado Izquierdo: Desglose Informativo (Filtros Claros) */}
                                         <div className="space-y-2 border-r pr-4 border-slate-100">
                                             <div className="space-y-0.5">
-                                                <p className="text-[9px] font-bold text-slate-400 uppercase leading-none">IGV del Mes</p>
-                                                <p className={cn("text-xs font-bold tabular-nums", reportData.summary.currentMonthIgvResult > 0 ? "text-slate-700" : "text-emerald-600")}>
-                                                    {formatCurrency(Math.abs(reportData.summary.currentMonthIgvResult))}
+                                                <p className="text-[10px] font-black text-slate-700 uppercase leading-none">Arrastre Anterior</p>
+                                                <p className="text-sm font-bold text-blue-600 tabular-nums">
+                                                    {formatCurrency(reportData.summary.carryoverBalance)}
                                                 </p>
                                             </div>
+                                            <Separator className="bg-slate-100" />
                                             <div className="space-y-0.5">
-                                                <p className="text-[9px] font-bold text-slate-400 uppercase leading-none">Arrastre Anterior</p>
-                                                <p className="text-xs font-bold text-blue-600 tabular-nums">
-                                                    {formatCurrency(reportData.summary.carryoverBalance)}
+                                                <p className="text-[10px] font-black text-slate-700 uppercase leading-none">Resultado Final</p>
+                                                <p className={cn("text-sm font-black tabular-nums", (reportData.summary.currentMonthIgvResult - reportData.summary.carryoverBalance) > 0 ? "text-slate-900" : "text-emerald-600")}>
+                                                    {formatCurrency(Math.abs(reportData.summary.currentMonthIgvResult - reportData.summary.carryoverBalance))}
                                                 </p>
                                             </div>
                                         </div>
 
-                                        {/* Lado Derecho: Resultado Final */}
-                                        <div className="text-right">
-                                            <p className="text-[9px] font-bold text-slate-500 uppercase mb-1">
-                                                {reportData.summary.currentMonthIgvResult - reportData.summary.carryoverBalance > 0 
-                                                    ? "MONTO NETO A PAGAR" 
-                                                    : "CREDITO FISCAL TOTAL"}
+                                        {/* Lado Derecho: Monto del Mes (Highlight) */}
+                                        <div className="text-right pl-2">
+                                            <p className="text-[10px] font-black text-slate-700 uppercase mb-1">
+                                                {reportData.summary.currentMonthIgvResult > 0 
+                                                    ? "IGV A PAGAR DEL MES" 
+                                                    : "IGV A FAVOR DEL MES"}
                                             </p>
-                                            <p className={cn("text-xl font-black tabular-nums leading-none tracking-tighter", 
-                                                reportData.summary.currentMonthIgvResult - reportData.summary.carryoverBalance > 0 ? "text-primary" : "text-emerald-600")}>
-                                                {formatCurrency(Math.abs(reportData.summary.currentMonthIgvResult - reportData.summary.carryoverBalance))}
+                                            <p className={cn("text-2xl font-black tabular-nums leading-none tracking-tighter", 
+                                                reportData.summary.currentMonthIgvResult > 0 ? "text-primary" : "text-emerald-600")}>
+                                                {formatCurrency(Math.abs(reportData.summary.currentMonthIgvResult))}
                                             </p>
                                         </div>
                                     </div>
@@ -272,9 +273,9 @@ function SummaryCard({ title, base, igv, total, icon: LucideIcon, color }: { tit
                 <LucideIcon className={cn("h-4 w-4", config[color].text)} />
             </CardHeader>
             <CardContent className="p-4 space-y-3">
-                <div className="flex justify-between items-center"><span className="text-[10px] text-slate-500 font-bold uppercase">Base Imponible</span><span className="text-xs font-mono font-medium">{base.toLocaleString('es-PE', { minimumFractionDigits: 2 })}</span></div>
-                <div className="flex justify-between items-center border-t border-dashed pt-2"><span className="text-[10px] font-bold text-slate-700 uppercase">IGV (18%)</span><span className={cn("text-base font-black tabular-nums leading-none", config[color].text)}>S/ {igv.toLocaleString('es-PE', { minimumFractionDigits: 2 })}</span></div>
-                <div className="flex justify-between items-center pt-1"><span className="text-[9px] font-bold text-slate-400 uppercase">Total Bruto</span><span className="text-[10px] font-bold text-slate-500">{total.toLocaleString('es-PE', { minimumFractionDigits: 2 })}</span></div>
+                <div className="flex justify-between items-center"><span className="text-[10px] text-slate-700 font-black uppercase">Base Imponible</span><span className="text-xs font-mono font-medium">{base.toLocaleString('es-PE', { minimumFractionDigits: 2 })}</span></div>
+                <div className="flex justify-between items-center border-t border-dashed pt-2"><span className="text-[10px] font-black text-slate-700 uppercase">IGV (18%)</span><span className={cn("text-base font-black tabular-nums leading-none", config[color].text)}>S/ {igv.toLocaleString('es-PE', { minimumFractionDigits: 2 })}</span></div>
+                <div className="flex justify-between items-center pt-1"><span className="text-[9px] font-black text-slate-400 uppercase">Total Bruto</span><span className="text-[10px] font-bold text-slate-500">{total.toLocaleString('es-PE', { minimumFractionDigits: 2 })}</span></div>
             </CardContent>
         </Card>
     );
