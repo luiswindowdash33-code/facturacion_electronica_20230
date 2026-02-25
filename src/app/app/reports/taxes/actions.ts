@@ -144,7 +144,6 @@ export async function getTaxReport(year: number, month: number) {
             .lte('fecha_emision', endDate.toISOString());
 
         // 2. Calcular Arrastre (Saldo a Favor del mes anterior)
-        // Buscamos si el mes anterior resultó en un saldo a favor (negativo)
         const prevMonthDate = subMonths(startDate, 1);
         const prevNetIgv = await getNetIgvForMonth(supabase, prevMonthDate);
         const carryoverBalance = prevNetIgv < 0 ? Math.abs(prevNetIgv) : 0;
@@ -181,6 +180,8 @@ export async function getTaxReport(year: number, month: number) {
                 total: doc.total || 0,
             };
         });
+
+        const currentMonthIgvResult = salesIgv - purchasesIgv;
 
         // 3. Vencimientos
         let dueDate: string | null = null;
@@ -221,7 +222,7 @@ export async function getTaxReport(year: number, month: number) {
             summary: {
                 sales: { base: salesBase, igv: salesIgv, total: salesTotal },
                 purchases: { base: purchasesBase, igv: purchasesIgv, total: purchasesTotal },
-                igvToPay: salesIgv - purchasesIgv - carryoverBalance,
+                currentMonthIgvResult,
                 carryoverBalance
             },
             details: { sales: salesDetails, purchases: purchasesDetails },

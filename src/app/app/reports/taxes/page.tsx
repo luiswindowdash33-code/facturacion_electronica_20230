@@ -9,6 +9,7 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
+import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext } from "@/components/ui/pagination";
 import { Loader2, Search, RefreshCw, AlertTriangle, CalendarDays, TrendingUp, ShoppingBag, CheckCircle2, AlertCircle, Clock, ArrowUpDown, Info } from "lucide-react";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -16,13 +17,12 @@ import { getTaxReport, syncSunatScheduleByYear } from './actions';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface ReportData {
     summary: {
         sales: { base: number, igv: number, total: number };
         purchases: { base: number, igv: number, total: number };
-        igvToPay: number;
+        currentMonthIgvResult: number;
         carryoverBalance: number;
     };
     details: {
@@ -206,41 +206,36 @@ export default function TaxesReportPage() {
                             
                             <Card className={cn(
                                 "w-full border-2 shadow-lg overflow-hidden transition-colors duration-500",
-                                reportData.summary.igvToPay > 0 
+                                reportData.summary.currentMonthIgvResult > 0 
                                     ? "border-primary bg-primary/5 dark:bg-primary/10" 
                                     : "border-emerald-500 bg-emerald-50 dark:bg-emerald-900/10"
                             )}>
-                                <div className={cn("px-4 py-2 text-center text-[10px] font-black uppercase text-white", reportData.summary.igvToPay > 0 ? "bg-primary" : "bg-emerald-500")}>
-                                    {reportData.summary.igvToPay > 0 ? "Liquidación de Impuestos" : "Resultado a Favor"}
+                                <div className={cn("px-4 py-2 text-center text-[10px] font-black uppercase text-white", reportData.summary.currentMonthIgvResult > 0 ? "bg-primary" : "bg-emerald-500")}>
+                                    {reportData.summary.currentMonthIgvResult > 0 ? "Liquidación del Mes" : "Crédito Fiscal del Mes"}
                                 </div>
                                 <CardContent className="p-6 space-y-4">
-                                    <div className="space-y-2">
-                                        <div className="flex justify-between text-xs font-medium text-slate-500">
-                                            <span>IGV del Mes (Ventas - Compras)</span>
-                                            <span className="font-bold">{formatCurrency(reportData.summary.sales.igv - reportData.summary.purchases.igv)}</span>
-                                        </div>
-                                        {reportData.summary.carryoverBalance > 0 && (
-                                            <div className="flex justify-between text-xs font-medium text-emerald-600">
-                                                <span className="flex items-center gap-1">Saldo Favor Anterior <Info className="h-3 w-3" /></span>
-                                                <span className="font-bold">-{formatCurrency(reportData.summary.carryoverBalance)}</span>
-                                            </div>
-                                        )}
-                                    </div>
-                                    
-                                    <Separator className="bg-slate-200 dark:bg-slate-700" />
-                                    
                                     <div className="text-center space-y-1">
                                         <h3 className="text-xs font-bold text-slate-500 uppercase">
-                                            {reportData.summary.igvToPay > 0 ? "MONTO FINAL A PAGAR" : "SALDO A FAVOR ACUMULADO"}
+                                            {reportData.summary.currentMonthIgvResult > 0 ? "IGV GENERADO EN EL MES" : "IGV A FAVOR DEL MES"}
                                         </h3>
-                                        <p className={cn("text-3xl font-black tabular-nums", reportData.summary.igvToPay > 0 ? "text-primary" : "text-emerald-600")}>
-                                            {formatCurrency(Math.abs(reportData.summary.igvToPay))}
+                                        <p className={cn("text-3xl font-black tabular-nums", reportData.summary.currentMonthIgvResult > 0 ? "text-primary" : "text-emerald-600")}>
+                                            {formatCurrency(Math.abs(reportData.summary.currentMonthIgvResult))}
                                         </p>
-                                        {reportData.summary.igvToPay <= 0 && (
-                                            <Badge className="bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border-none mt-2">
-                                                <CheckCircle2 className="h-3 w-3 mr-1" /> Crédito Disponible
-                                            </Badge>
-                                        )}
+                                    </div>
+
+                                    <Separator className="bg-slate-200 dark:bg-slate-700" />
+                                    
+                                    <div className="space-y-2">
+                                        <div className="flex justify-between text-[11px] font-medium text-slate-500">
+                                            <span className="flex items-center gap-1">Saldo Favor Período Anterior <Info className="h-3 w-3" /></span>
+                                            <span className="font-bold text-emerald-600">{formatCurrency(reportData.summary.carryoverBalance)}</span>
+                                        </div>
+                                        <div className="flex justify-between text-[11px] font-bold text-slate-700 dark:text-slate-300 border-t border-dashed pt-2">
+                                            <span>Monto Final Resultante:</span>
+                                            <span className={cn(reportData.summary.currentMonthIgvResult - reportData.summary.carryoverBalance > 0 ? "text-primary" : "text-emerald-600")}>
+                                                {formatCurrency(Math.abs(reportData.summary.currentMonthIgvResult - reportData.summary.carryoverBalance))}
+                                            </span>
+                                        </div>
                                     </div>
                                 </CardContent>
                             </Card>
@@ -257,7 +252,7 @@ export default function TaxesReportPage() {
     );
 }
 
-function SummaryCard({ title, base, igv, total, icon: Icon, color }: { title: string, base: number, igv: number, total: number, icon: React.ElementType, color: 'blue' | 'green' }) {
+function SummaryCard({ title, base, igv, total, icon: LucideIcon, color }: { title: string, base: number, igv: number, total: number, icon: React.ElementType, color: 'blue' | 'green' }) {
     const config = {
         blue: { text: 'text-blue-600', bg: 'bg-blue-50/50', border: 'border-blue-100' },
         green: { text: 'text-emerald-600', bg: 'bg-emerald-50/50', border: 'border-emerald-100' },
@@ -266,7 +261,7 @@ function SummaryCard({ title, base, igv, total, icon: Icon, color }: { title: st
         <Card className={cn("border shadow-sm overflow-hidden", config[color].border)}>
             <CardHeader className={cn("px-4 py-3 flex flex-row items-center justify-between space-y-0", config[color].bg)}>
                 <CardTitle className="text-xs font-black uppercase text-slate-700">{title}</CardTitle>
-                <Icon className={cn("h-4 w-4", config[color].text)} />
+                <LucideIcon className={cn("h-4 w-4", config[color].text)} />
             </CardHeader>
             <CardContent className="p-4 space-y-3">
                 <div className="flex justify-between items-center"><span className="text-xs text-slate-500">Base Imponible</span><span className="text-xs font-mono font-medium">{base.toLocaleString('es-PE', { minimumFractionDigits: 2 })}</span></div>
@@ -279,16 +274,26 @@ function SummaryCard({ title, base, igv, total, icon: Icon, color }: { title: st
 
 function DetailsTable({ title, data, label }: { title: string, data: any[], label: string }) {
     const [sortConfig, setSortConfig] = useState<{ key: string, dir: 'asc' | 'desc' } | null>(null);
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 20;
+
     const sortedItems = useMemo(() => {
-        if (!sortConfig) return data;
-        return [...data].sort((a, b) => {
-            const valA = a[sortConfig.key === label ? label.toLowerCase() : sortConfig.key];
-            const valB = b[sortConfig.key === label ? label.toLowerCase() : sortConfig.key];
-            if (valA < valB) return sortConfig.dir === 'asc' ? -1 : 1;
-            if (valA > valB) return sortConfig.dir === 'asc' ? 1 : -1;
-            return 0;
-        });
+        let items = [...data];
+        if (sortConfig) {
+            items.sort((a, b) => {
+                const key = sortConfig.key === label ? label.toLowerCase() : sortConfig.key;
+                const valA = a[key] ?? '';
+                const valB = b[key] ?? '';
+                if (valA < valB) return sortConfig.dir === 'asc' ? -1 : 1;
+                if (valA > valB) return sortConfig.dir === 'asc' ? 1 : -1;
+                return 0;
+            });
+        }
+        return items;
     }, [data, sortConfig, label]);
+
+    const totalPages = Math.ceil(sortedItems.length / itemsPerPage);
+    const paginatedItems = sortedItems.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
     const handleSort = (key: string) => {
         setSortConfig(prev => ({ key, dir: prev?.key === key && prev.dir === 'asc' ? 'desc' : 'asc' }));
@@ -303,7 +308,11 @@ function DetailsTable({ title, data, label }: { title: string, data: any[], labe
                         <TableHeader>
                             <TableRow className="bg-slate-900 hover:bg-slate-800">
                                 <TableHead className="text-white text-[10px] font-bold uppercase">Fecha</TableHead>
-                                <TableHead className="text-white text-[10px] font-bold uppercase">Documento</TableHead>
+                                <TableHead className="text-white p-0">
+                                    <Button variant="ghost" onClick={() => handleSort('document')} className="text-white hover:bg-slate-700 h-10 w-full justify-start text-[10px] font-bold uppercase px-4">
+                                        Documento <ArrowUpDown className="ml-2 h-3 w-3"/>
+                                    </Button>
+                                </TableHead>
                                 <TableHead className="text-white p-0">
                                     <Button variant="ghost" onClick={() => handleSort(label)} className="text-white hover:bg-slate-700 h-10 w-full justify-start text-[10px] font-bold uppercase px-4">
                                         {label} <ArrowUpDown className="ml-2 h-3 w-3"/>
@@ -317,9 +326,9 @@ function DetailsTable({ title, data, label }: { title: string, data: any[], labe
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {sortedItems.length === 0 ? (
+                            {paginatedItems.length === 0 ? (
                                 <TableRow><TableCell colSpan={4} className="h-20 text-center text-slate-400 text-xs italic">Sin registros.</TableCell></TableRow>
-                            ) : sortedItems.map((item, i) => (
+                            ) : paginatedItems.map((item, i) => (
                                 <TableRow key={i} className={cn("hover:bg-slate-50", item.total < 0 && 'bg-red-50/30 text-red-600')}>
                                     <TableCell className="py-2 text-xs">{format(new Date(item.date), 'dd/MM/yy')}</TableCell>
                                     <TableCell className="py-2 text-xs font-mono">{item.document}</TableCell>
@@ -329,6 +338,23 @@ function DetailsTable({ title, data, label }: { title: string, data: any[], labe
                             ))}
                         </TableBody>
                     </Table>
+                </div>
+                <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-900/50 border-t">
+                    <div className="text-xs text-muted-foreground">
+                        Página {currentPage} de {totalPages || 1} (Total: {data.length} registros)
+                    </div>
+                    {totalPages > 1 && (
+                        <Pagination className="w-auto mx-0">
+                            <PaginationContent>
+                                <PaginationItem>
+                                    <PaginationPrevious href="#" onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.max(1, p - 1)); }} className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''} />
+                                </PaginationItem>
+                                <PaginationItem>
+                                    <PaginationNext href="#" onClick={(e) => { e.preventDefault(); setCurrentPage(p => Math.min(totalPages, p + 1)); }} className={currentPage === totalPages ? 'pointer-events-none opacity-50' : ''} />
+                                </PaginationItem>
+                            </PaginationContent>
+                        </Pagination>
+                    )}
                 </div>
             </Card>
         </div>
