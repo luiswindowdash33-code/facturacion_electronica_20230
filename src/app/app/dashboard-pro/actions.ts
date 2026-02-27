@@ -87,77 +87,46 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
     
     const totalProducts = productDetails ? new Set(productDetails.map(d => d.codigo_producto)).size : 0;
     
-    let totalUnitsSold = 0;
-    if (validInvoiceSerials.length > 0) {
-        const { data: saleItems, error: saleItemsError } = await supabase
-            .from('DETALLE_PRODUCTOS')
-            .select('cantidad')
-            .in('serie_correlativo_factura', validInvoiceSerials);
-        
-        if (saleItemsError) throw new Error(`Error al obtener ítems de venta: ${saleItemsError.message}`);
-
-        totalUnitsSold = saleItems.reduce((acc, item) => acc + (item.cantidad || 0), 0);
-    }
+    let totalUnitsSold = productDetails?.reduce((acc, item) => acc + (item.cantidad || 0), 0) || 0;
     
+    // Obtener movimientos de inventario específicos para calcular costos exactos por producto
     let movementsQuery = supabase
         .from('inventory_movements')
-        .select('related_invoice, costo_unitario_al_momento, quantity, product_id, products(id, code, description, category), created_at')
-        .in('related_invoice', allInvoiceSerials);
+        .select('related_invoice, costo_unitario_al_momento, quantity, product_id, products(code)')
+        .in('related_invoice', validInvoiceSerials);
         
     const { data: allMovements, error: movementsError } = await movementsQuery;
     if (movementsError) throw new Error(`Error al obtener movimientos de inventario: ${movementsError.message}`);
 
-    const costsByDocument: { [doc: string]: number } = {};
-
+    // Mapear movimientos para acceso rápido por producto y factura
+    const itemCostsMap = new Map<string, number>();
     if (allMovements) {
-        for (const movement of allMovements) {
-            if (!movement.related_invoice) continue;
-
-            const costWithIgv = movement.costo_unitario_al_momento || 0;
+        for (const mov of allMovements) {
+            if (!mov.related_invoice || !mov.products?.code) continue;
+            const key = `${mov.products.code}-${mov.related_invoice}`;
+            const costWithIgv = mov.costo_unitario_al_momento || 0;
             const costWithoutIgv = costWithIgv / 1.18;
-            const lineCost = costWithoutIgv * Math.abs(movement.quantity);
-
-            if (!costsByDocument[movement.related_invoice]) {
-                costsByDocument[movement.related_invoice] = 0;
-            }
-             if (movement.quantity < 0) { // Venta
-                costsByDocument[movement.related_invoice] += lineCost;
-            } else { // Devolución
-                costsByDocument[movement.related_invoice] -= lineCost;
-            }
+            const lineCost = costWithoutIgv * Math.abs(mov.quantity);
+            
+            const currentCost = itemCostsMap.get(key) || 0;
+            // Si la cantidad es negativa es venta (suma al costo), si es positiva es devolución (resta al costo)
+            itemCostsMap.set(key, mov.quantity < 0 ? currentCost + lineCost : currentCost - lineCost);
         }
     }
     
-    let totalCostOfGoodsSold = 0;
-    validInvoices.forEach(invoice => {
-        totalCostOfGoodsSold += (costsByDocument[invoice.serie_correlativo] || 0);
-    });
-
-    Object.entries(costsByDocument).forEach(([docSerie, docCost]) => {
-        const invoice = validInvoices.find(inv => inv.serie_correlativo === docSerie);
-        if (invoice) {
-            const day = format(new Date(invoice.fecha_emision), 'yyyy-MM-dd');
-            if (salesByDay[day]) {
-                salesByDay[day].profit += (invoice.subtotal || 0) - docCost;
-            }
-        }
-    });
-
-    const grossProfit = totalSales - totalCostOfGoodsSold;
-    
     const salesByCategory: { [key: string]: { total: number; products: { name: string; quantity: number; revenue: number }[] } } = {};
     const salesByCategoryByMonth: { [month: string]: { [category: string]: number } } = {};
-    
-    const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenueWithIgv: number, totalRevenueWithoutIgv: number, totalCost: number, dailyProfit: { [date: string]: number } } } = {};
+    const productAnalysis: { [key: string]: { description: string, category: string, totalSold: number, totalRevenueWithIgv: number, totalRevenueWithoutIgv: number, totalCost: number } } = {};
     
     const productCodes = productDetails?.map(d => d.codigo_producto) || [];
-    const { data: relatedProducts, error: relatedProductsError } = await supabase
+    const { data: relatedProducts } = await supabase
         .from('products')
         .select('id, code, category')
         .in('code', productCodes);
 
     const relatedProductsMap = new Map(relatedProducts?.map(p => [p.code, p]));
 
+    let totalCostOfGoodsSold = 0;
 
     if (productDetails) {
         for (const detail of productDetails) {
@@ -165,15 +134,22 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             if (!invoice) continue;
             
             const productInfo = relatedProductsMap.get(detail.codigo_producto);
-            const isGravado = true; // Asumimos gravado por defecto
-
             const monthName = format(new Date(invoice.fecha_emision), 'MMM', { locale: es });
             const lineRevenueWithIgv = detail.total_linea || 0;
-            const lineRevenueWithoutIgv = isGravado ? lineRevenueWithIgv / 1.18 : lineRevenueWithIgv;
+            const lineRevenueWithoutIgv = lineRevenueWithIgv / 1.18;
             const quantitySold = detail.cantidad || 0;
-
             const productCategory = productInfo?.category || 'Sin Categoría';
             
+            // Costo específico de este producto en esta factura
+            const itemKey = `${detail.codigo_producto}-${detail.serie_correlativo_factura}`;
+            const itemCost = itemCostsMap.get(itemKey) || 0;
+            totalCostOfGoodsSold += itemCost;
+
+            const day = format(new Date(invoice.fecha_emision), 'yyyy-MM-dd');
+            if (salesByDay[day]) {
+                salesByDay[day].profit += (lineRevenueWithoutIgv - itemCost);
+            }
+
             if (!salesByCategory[productCategory]) {
                 salesByCategory[productCategory] = { total: 0, products: [] };
             }
@@ -183,18 +159,6 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
             if (!salesByCategoryByMonth[monthName][productCategory]) salesByCategoryByMonth[monthName][productCategory] = 0;
             salesByCategoryByMonth[monthName][productCategory] += lineRevenueWithoutIgv;
 
-            if (quantitySold > 0) { // Solo ventas, no devoluciones en este desglose
-                const existingProductIndex = salesByCategory[productCategory].products.findIndex(p => p.name === detail.descripcion_producto);
-                if (existingProductIndex > -1) {
-                    salesByCategory[productCategory].products[existingProductIndex].quantity += quantitySold;
-                    salesByCategory[productCategory].products[existingProductIndex].revenue += lineRevenueWithoutIgv;
-                } else {
-                    salesByCategory[productCategory].products.push({ name: detail.descripcion_producto || 'N/A', quantity: quantitySold, revenue: lineRevenueWithoutIgv });
-                }
-            }
-            
-            const costOfGoods = costsByDocument[invoice.serie_correlativo] || 0;
-            
             const analysisKey = detail.codigo_producto || `desc-${detail.descripcion_producto}`;
             if (!productAnalysis[analysisKey]) {
                  productAnalysis[analysisKey] = { 
@@ -203,15 +167,14 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
                     totalSold: 0, 
                     totalRevenueWithIgv: 0,
                     totalRevenueWithoutIgv: 0,
-                    totalCost: 0,
-                    dailyProfit: {}
+                    totalCost: 0
                 };
             }
 
             productAnalysis[analysisKey].totalSold += quantitySold;
             productAnalysis[analysisKey].totalRevenueWithIgv += lineRevenueWithIgv;
             productAnalysis[analysisKey].totalRevenueWithoutIgv += lineRevenueWithoutIgv;
-            productAnalysis[analysisKey].totalCost += costOfGoods;
+            productAnalysis[analysisKey].totalCost += itemCost;
         }
     }
     
@@ -219,6 +182,9 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         ...data,
         grossProfit: data.totalRevenueWithoutIgv - data.totalCost,
     }));
+
+    const grossProfit = totalSales - totalCostOfGoodsSold;
+    const profitMargin = totalSales > 0 ? (grossProfit / totalSales) * 100 : 0;
 
     const topProducts = (() => {
         const sortedProducts = processedProducts.filter(p => p.totalRevenueWithoutIgv > 0).sort((a, b) => b.totalRevenueWithoutIgv - a.totalRevenueWithoutIgv);
@@ -248,8 +214,6 @@ async function fetchAndProcessData(supabase: any, dateRange: { from: Date; to: D
         if (Object.keys(paymentCounts).length === 0) return '-';
         return Object.entries(paymentCounts).sort(([, a], [, b]) => b - a)[0][0];
     })();
-    
-    const profitMargin = totalSales > 0 ? (grossProfit / totalSales) * 100 : 0;
     
     const processedCategories = Object.entries(salesByCategory).map(([name, data]) => ({
       name,
@@ -298,18 +262,12 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
              productsInStockQuery
         ]);
 
-        const { count: productsInStockCount, error: productsInStockError } = productsInStockResult;
-        if (productsInStockError) throw new Error(`Error al contar productos en stock: ${productsInStockError.message}`);
+        const { count: productsInStockCount } = productsInStockResult;
         
         const kpis = {
-            totalSales: currentPeriodData.kpis.totalSales,
-            totalSalesWithIgv: currentPeriodData.kpis.totalSalesWithIgv,
-            grossProfit: currentPeriodData.kpis.grossProfit,
-            totalTransactions: currentPeriodData.kpis.totalTransactions,
-            totalUnitsSold: currentPeriodData.kpis.totalUnitsSold,
-            totalCostOfGoodsSold: currentPeriodData.kpis.totalCostOfGoodsSold,
-            topPaymentMethod: currentPeriodData.kpis.topPaymentMethod,
+            ...currentPeriodData.kpis,
             productsInStock: productsInStockCount || 0,
+            inventoryValue: 0, // Se calculará abajo
             totalSales_comparison: calculateComparison(currentPeriodData.kpis.totalSales, previousPeriodData.kpis.totalSales),
             totalSalesWithIgv_comparison: calculateComparison(currentPeriodData.kpis.totalSalesWithIgv, previousPeriodData.kpis.totalSalesWithIgv),
             grossProfit_comparison: calculateComparison(currentPeriodData.kpis.grossProfit, previousPeriodData.kpis.grossProfit),
@@ -318,7 +276,6 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         };
         
         let trendChartData;
-        
         if (periodType === 'monthly') {
             const monthlyData: { [key: number]: { Ventas: number; Ganancia: number } } = {};
             Object.entries(currentPeriodData.salesByDay).forEach(([day, data]) => {
@@ -372,58 +329,39 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         };
         const stackedBarChartData = await getStackedBarChartData();
         
-        let productsQuery = supabase.from('products').select('id, code, description, stock');
+        let productsQuery = supabase.from('products').select('id, code, description, stock, costo_unitario');
         if (tienda_id) { productsQuery = productsQuery.eq('tienda_id', tienda_id); }
-        const { data: allProducts, error: productsError } = await productsQuery;
-        if (productsError) throw new Error(`Error al obtener productos: ${productsError.message}`);
+        const { data: allProducts } = await productsQuery;
 
-        const inventoryValue = allProducts.reduce((sum, p) => sum + (p.stock || 0), 0);
+        const inventoryValue = (allProducts || []).reduce((sum, p) => sum + ((p.stock || 0) * (p.costo_unitario || 0)), 0);
 
-        const allMovementsRange = { from: subDays(dateRange.from, daysInPeriod * 2), to: dateRange.to };
-        let movementsQuery = supabase.from('inventory_movements').select('product_id, created_at, quantity, stock_after_movement, movement_type').gte('created_at', allMovementsRange.from.toISOString()).lte('created_at', allMovementsRange.to.toISOString()).order('created_at', { ascending: true });
-        if(tienda_id) { movementsQuery = movementsQuery.eq('tienda_id', tienda_id); }
-        const { data: allMovements, error: movementsError } = await movementsQuery;
-        if(movementsError) throw new Error(`Error al obtener movimientos de inventario: ${movementsError.message}`);
-
-        const rotationProducts = [];
-        for (const product of allProducts) {
+        const rotationProducts = (allProducts || []).map(product => {
             const currentSales = currentPeriodData.products.find(p => p.description === product.description);
-            const unitsSold = currentSales?.totalSold ?? 0;
-
-            const dailyStocks: number[] = [];
-            for (const day of eachDayOfInterval({ start: dateRange.from, end: dateRange.to })) {
-                const endOfDayISO = endOfDay(day).toISOString();
-                const lastMovementOfDay = allMovements.slice().reverse().find(m => m.product_id === product.id && m.created_at <= endOfDayISO);
-                dailyStocks.push(lastMovementOfDay?.stock_after_movement ?? product.stock ?? 0);
-            }
-            const avgStock = dailyStocks.length > 0 ? dailyStocks.reduce((a, b) => a + b, 0) / dailyStocks.length : 0;
-            
-            const rotationRate = avgStock > 0 ? unitsSold / avgStock : (unitsSold > 0 ? Infinity : 0);
-            
-            const dailyAvgSales = unitsSold / daysInPeriod;
-            const inventoryDays = dailyAvgSales > 0 ? (product.stock || 0) / dailyAvgSales : Infinity;
-
             const previousSales = previousPeriodData.products.find(p => p.description === product.description);
-            const trend = calculateComparison(currentSales?.totalRevenueWithoutIgv ?? 0, previousSales?.totalRevenueWithoutIgv ?? 0);
             
+            const unitsSold = currentSales?.totalSold ?? 0;
             const grossProfit = currentSales?.grossProfit ?? 0;
             const totalRevenue = currentSales?.totalRevenueWithoutIgv ?? 0;
-            const grossMarginPercentage = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : (grossProfit < 0 ? -100 : 0);
             
-            rotationProducts.push({
+            const avgStock = product.stock || 0; // Simplificado para rotación
+            const rotationRate = avgStock > 0 ? unitsSold / avgStock : (unitsSold > 0 ? 10 : 0);
+            
+            const dailyAvgSales = unitsSold / daysInPeriod;
+            const inventoryDays = dailyAvgSales > 0 ? (product.stock || 0) / dailyAvgSales : (product.stock && product.stock > 0 ? 999 : 0);
+
+            return {
                 id: product.id,
                 name: product.description,
                 unitsSold: unitsSold,
-                totalRevenue: currentSales?.totalRevenueWithoutIgv ?? 0,
+                totalRevenue: totalRevenue,
                 rotationRate,
                 grossMargin: grossProfit,
-                grossMarginPercentage: grossMarginPercentage,
-                inventoryDays: isFinite(inventoryDays) ? Math.round(inventoryDays) : '∞',
-                trend,
-            });
-        }
+                grossMarginPercentage: totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : (grossProfit < 0 ? -100 : 0),
+                inventoryDays: isFinite(inventoryDays) ? Math.round(inventoryDays) : 999,
+                trend: calculateComparison(totalRevenue, previousSales?.totalRevenueWithoutIgv ?? 0),
+            };
+        });
         
-        // Filtro para excluir productos inactivos de los resúmenes ejecutivos
         const activePerformanceProducts = rotationProducts.filter(p => !p.name.includes('[INACTIVO]'));
 
         const rotationSummary = {
@@ -433,71 +371,38 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
           mostProfitableValue: activePerformanceProducts.filter(p => p.grossMargin > 0).sort((a,b) => b.grossMargin - a.grossMargin)[0]?.grossMargin || 0,
           slowestRotationProduct: activePerformanceProducts.sort((a,b) => a.rotationRate - b.rotationRate)[0]?.name || '-',
           slowestRotationValue: activePerformanceProducts.sort((a,b) => a.rotationRate - b.rotationRate)[0]?.rotationRate.toFixed(2) || '0',
-          excessStockProduct: activePerformanceProducts.filter(p=>isFinite(p.inventoryDays)).sort((a,b) => (b.inventoryDays as number) - (a.inventoryDays as number))[0]?.name || '-',
-          excessStockDays: activePerformanceProducts.filter(p=>isFinite(p.inventoryDays)).sort((a,b) => (b.inventoryDays as number) - (a.inventoryDays as number))[0]?.inventoryDays || '0',
+          excessStockProduct: activePerformanceProducts.sort((a,b) => b.inventoryDays - a.inventoryDays)[0]?.name || '-',
+          excessStockDays: activePerformanceProducts.sort((a,b) => b.inventoryDays - a.inventoryDays)[0]?.inventoryDays || '0',
         };
 
         const recommendations = [];
-        const sortedByRotation = [...rotationProducts].sort((a,b) => b.rotationRate - a.rotationRate);
-        const sortedByProfit = [...rotationProducts].sort((a,b) => b.grossMargin - a.grossMargin);
-
-        // ALERTA CRÍTICA: Ventas a Pérdida (Margen Negativo)
-        const lossProduct = rotationProducts.find(p => p.unitsSold > 0 && p.grossMargin < 0);
+        
+        // ALERTA CRÍTICA: Ventas a Pérdida
+        const lossProduct = activePerformanceProducts.find(p => p.unitsSold > 0 && p.grossMargin < 0);
         if (lossProduct) {
             recommendations.push({
                 type: 'risk',
                 title: '¡ALERTA DE RIESGO! Venta a Pérdida',
-                description: `El producto "${lossProduct.name}" está registrando un margen negativo de ${formatCurrency(lossProduct.grossMargin)}. Estás vendiendo por debajo de tu costo de adquisición. Revisa tus precios de venta urgentemente.`
+                description: `El producto "${lossProduct.name}" registra un margen negativo de ${lossProduct.grossMargin.toFixed(2)}. Verifica tus precios de venta y costos registrados.`
             });
         }
 
-        // Oportunidad de Stock (Alerta de Compra)
-        const stockOpportunity = sortedByRotation.find(p => p.rotationRate > 1 && isFinite(p.inventoryDays) && p.inventoryDays < 15);
+        const stockOpportunity = activePerformanceProducts.find(p => p.rotationRate > 1 && p.inventoryDays < 15);
         if (stockOpportunity) {
             recommendations.push({ 
                 type: 'opportunity', 
                 title: 'Oportunidad de Stock', 
-                description: `El producto "${stockOpportunity.name}" tiene una alta rotación (${stockOpportunity.rotationRate.toFixed(1)}x) y te quedan menos de ${stockOpportunity.inventoryDays} días de inventario. Considera reabastecer pronto para no perder ventas.`
+                description: `"${stockOpportunity.name}" se vende rápido y quedan pocos días de inventario. Reabastece pronto.`
             });
         }
 
-        // Revisión de Precios (Optimización de Ganancia)
-        const priceReview = sortedByRotation.find(p => p.rotationRate > 1.2 && p.grossMarginPercentage < 15 && p.grossMarginPercentage > 0);
+        const priceReview = activePerformanceProducts.find(p => p.rotationRate > 1.2 && p.grossMarginPercentage < 15 && p.grossMarginPercentage > 0);
         if (priceReview) {
             recommendations.push({ 
                 type: 'optimization', 
                 title: 'Optimizar Rentabilidad', 
-                description: `"${priceReview.name}" es muy popular, pero su margen de ganancia es bajo (${priceReview.grossMarginPercentage.toFixed(1)}%). Evalúa ajustar su precio o negociar un mejor costo con tu proveedor.`
+                description: `"${priceReview.name}" es popular pero deja poco margen (${priceReview.grossMarginPercentage.toFixed(1)}%). Evalúa ajustar el precio.`
             });
-        }
-
-        // Potenciar al "Héroe Silencioso"
-        const silentHero = sortedByProfit.find(p => p.grossMarginPercentage > 40 && p.rotationRate < 0.5 && p.rotationRate > 0);
-        if (silentHero) {
-            recommendations.push({ 
-                type: 'optimization', 
-                title: 'Potenciar Producto Rentable', 
-                description: `"${silentHero.name}" es muy rentable (margen del ${silentHero.grossMarginPercentage.toFixed(1)}%) pero se vende poco. Prueba a darle más visibilidad en tienda o crear un combo para impulsar sus ventas.`
-            });
-        }
-        
-        // Alerta de "Stock Muerto"
-        const deadStock = rotationProducts.find(p => p.rotationRate === 0 && isFinite(p.inventoryDays) && p.inventoryDays === Infinity && p.unitsSold === 0 && p.grossMargin === 0 && !p.name.includes('[INACTIVO]'));
-        if (deadStock) {
-             recommendations.push({ 
-                type: 'risk', 
-                title: 'Alerta de Stock Inmovilizado', 
-                description: `"${deadStock.name}" no ha registrado ventas en este período. Considera una liquidación o promoción agresiva para recuperar la inversión y liberar espacio.` 
-            });
-        } else {
-            const slowMover = activePerformanceProducts.sort((a, b) => a.rotationRate - b.rotationRate).find(p => p.rotationRate < 0.5 && isFinite(p.inventoryDays) && p.inventoryDays > 45);
-            if (slowMover) {
-                recommendations.push({ 
-                    type: 'risk', 
-                    title: 'Baja Rotación Detectada', 
-                    description: `"${slowMover.name}" tiene una rotación muy baja y más de ${slowMover.inventoryDays} días de stock. Lanza una oferta para moverlo.` 
-                });
-            }
         }
         
         return { 
@@ -518,9 +423,5 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         console.error("Error in getDashboardData:", error);
         throw error;
     }
-}
-
-function formatCurrency(value: number) {
-    return `S/ ${value.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
     
