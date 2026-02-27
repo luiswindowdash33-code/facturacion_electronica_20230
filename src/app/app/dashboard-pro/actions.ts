@@ -1,5 +1,4 @@
 
-
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
@@ -424,20 +423,33 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
             });
         }
         
+        // Filtro para excluir productos inactivos de los resúmenes ejecutivos
+        const activePerformanceProducts = rotationProducts.filter(p => !p.name.includes('[INACTIVO]'));
+
         const rotationSummary = {
-          highestRotationProduct: [...rotationProducts].sort((a,b) => b.rotationRate - a.rotationRate)[0]?.name || '-',
-          highestRotationValue: [...rotationProducts].sort((a,b) => b.rotationRate - a.rotationRate)[0]?.rotationRate.toFixed(2) || '0',
-          mostProfitableProduct: [...rotationProducts].sort((a,b) => b.grossMargin - a.grossMargin)[0]?.name || '-',
-          mostProfitableValue: [...rotationProducts].sort((a,b) => b.grossMargin - a.grossMargin)[0]?.grossMargin || 0,
-          slowestRotationProduct: [...rotationProducts].sort((a,b) => a.rotationRate - b.rotationRate)[0]?.name || '-',
-          slowestRotationValue: [...rotationProducts].sort((a,b) => a.rotationRate - b.rotationRate)[0]?.rotationRate.toFixed(2) || '0',
-          excessStockProduct: [...rotationProducts].filter(p=>isFinite(p.inventoryDays)).sort((a,b) => (b.inventoryDays as number) - (a.inventoryDays as number))[0]?.name || '-',
-          excessStockDays: [...rotationProducts].filter(p=>isFinite(p.inventoryDays)).sort((a,b) => (b.inventoryDays as number) - (a.inventoryDays as number))[0]?.inventoryDays || '0',
+          highestRotationProduct: activePerformanceProducts.sort((a,b) => b.rotationRate - a.rotationRate)[0]?.name || '-',
+          highestRotationValue: activePerformanceProducts.sort((a,b) => b.rotationRate - a.rotationRate)[0]?.rotationRate.toFixed(2) || '0',
+          mostProfitableProduct: activePerformanceProducts.filter(p => p.grossMargin > 0).sort((a,b) => b.grossMargin - a.grossMargin)[0]?.name || '-',
+          mostProfitableValue: activePerformanceProducts.filter(p => p.grossMargin > 0).sort((a,b) => b.grossMargin - a.grossMargin)[0]?.grossMargin || 0,
+          slowestRotationProduct: activePerformanceProducts.sort((a,b) => a.rotationRate - b.rotationRate)[0]?.name || '-',
+          slowestRotationValue: activePerformanceProducts.sort((a,b) => a.rotationRate - b.rotationRate)[0]?.rotationRate.toFixed(2) || '0',
+          excessStockProduct: activePerformanceProducts.filter(p=>isFinite(p.inventoryDays)).sort((a,b) => (b.inventoryDays as number) - (a.inventoryDays as number))[0]?.name || '-',
+          excessStockDays: activePerformanceProducts.filter(p=>isFinite(p.inventoryDays)).sort((a,b) => (b.inventoryDays as number) - (a.inventoryDays as number))[0]?.inventoryDays || '0',
         };
 
         const recommendations = [];
         const sortedByRotation = [...rotationProducts].sort((a,b) => b.rotationRate - a.rotationRate);
         const sortedByProfit = [...rotationProducts].sort((a,b) => b.grossMargin - a.grossMargin);
+
+        // ALERTA CRÍTICA: Ventas a Pérdida (Margen Negativo)
+        const lossProduct = rotationProducts.find(p => p.unitsSold > 0 && p.grossMargin < 0);
+        if (lossProduct) {
+            recommendations.push({
+                type: 'risk',
+                title: '¡ALERTA DE RIESGO! Venta a Pérdida',
+                description: `El producto "${lossProduct.name}" está registrando un margen negativo de ${formatCurrency(lossProduct.grossMargin)}. Estás vendiendo por debajo de tu costo de adquisición. Revisa tus precios de venta urgentemente.`
+            });
+        }
 
         // Oportunidad de Stock (Alerta de Compra)
         const stockOpportunity = sortedByRotation.find(p => p.rotationRate > 1 && isFinite(p.inventoryDays) && p.inventoryDays < 15);
@@ -450,7 +462,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         }
 
         // Revisión de Precios (Optimización de Ganancia)
-        const priceReview = sortedByRotation.find(p => p.rotationRate > 1.2 && p.grossMarginPercentage < 15);
+        const priceReview = sortedByRotation.find(p => p.rotationRate > 1.2 && p.grossMarginPercentage < 15 && p.grossMarginPercentage > 0);
         if (priceReview) {
             recommendations.push({ 
                 type: 'optimization', 
@@ -470,7 +482,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
         }
         
         // Alerta de "Stock Muerto"
-        const deadStock = rotationProducts.find(p => p.rotationRate === 0 && isFinite(p.inventoryDays) && p.inventoryDays === Infinity && p.unitsSold === 0 && p.grossMargin === 0);
+        const deadStock = rotationProducts.find(p => p.rotationRate === 0 && isFinite(p.inventoryDays) && p.inventoryDays === Infinity && p.unitsSold === 0 && p.grossMargin === 0 && !p.name.includes('[INACTIVO]'));
         if (deadStock) {
              recommendations.push({ 
                 type: 'risk', 
@@ -478,8 +490,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
                 description: `"${deadStock.name}" no ha registrado ventas en este período. Considera una liquidación o promoción agresiva para recuperar la inversión y liberar espacio.` 
             });
         } else {
-            // Lógica original si no se encuentra "stock muerto"
-            const slowMover = rotationProducts.sort((a, b) => a.rotationRate - b.rotationRate).find(p => p.rotationRate < 0.5 && isFinite(p.inventoryDays) && p.inventoryDays > 45);
+            const slowMover = activePerformanceProducts.sort((a, b) => a.rotationRate - b.rotationRate).find(p => p.rotationRate < 0.5 && isFinite(p.inventoryDays) && p.inventoryDays > 45);
             if (slowMover) {
                 recommendations.push({ 
                     type: 'risk', 
@@ -509,4 +520,7 @@ export async function getDashboardData(dateRange: { from: Date; to: Date }, peri
     }
 }
 
+function formatCurrency(value: number) {
+    return `S/ ${value.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
     
