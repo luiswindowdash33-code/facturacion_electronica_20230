@@ -38,15 +38,16 @@ export async function checkIfUsersExist() {
       .select('*', { count: 'exact', head: true });
 
     if (error) {
-      console.error('Error counting users:', error);
+      if (error.message.includes('fetch failed')) {
+          return { data: null, error: 'Error de conexión: No se pudo contactar con Supabase. Revisa tu archivo .env y tu internet.' };
+      }
       return { data: null, error: `No se pudo verificar la tabla de usuarios: ${error.message}` };
     }
     
     return { data: (count || 0) > 0, error: null };
 
   } catch (error: any) {
-    console.error('Catch block error in checkIfUsersExist:', error);
-    return { data: null, error: error.message };
+    return { data: null, error: 'Error inesperado al conectar con la base de datos.' };
   }
 }
 
@@ -128,18 +129,22 @@ export async function deleteUser(id: number) {
 export async function loginUser(username: string, password_plain: string) {
     const supabase = createSupabaseServerClient();
     try {
-        // Buscamos todos los usuarios con ese nombre en lugar de pedir uno solo estrictamente
-        // Esto evita el error cuando hay duplicados en la base de datos
         const { data: users, error: findError } = await supabase
             .from('users')
             .select('*')
             .eq('username', username);
 
-        if (findError || !users || users.length === 0) {
+        if (findError) {
+            if (findError.message.includes('fetch failed')) {
+                throw new Error('Error de red: No se pudo conectar con la base de datos.');
+            }
+            throw findError;
+        }
+
+        if (!users || users.length === 0) {
             return { data: null, error: 'Credenciales inválidas.' };
         }
         
-        // Tomamos el primer usuario encontrado que coincida con la contraseña
         const user = users.find(u => u.password === password_plain);
         
         if (!user) {
@@ -169,7 +174,6 @@ export async function loginUser(username: string, password_plain: string) {
         };
 
     } catch (error: any) {
-        console.error('Catch block error during login:', error);
-        return { data: null, error: `Error del servidor: ${error.message}` };
+        return { data: null, error: error.message || 'Error del servidor al intentar iniciar sesión.' };
     }
 }

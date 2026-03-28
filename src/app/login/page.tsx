@@ -32,13 +32,14 @@ export default function LoginPage() {
         try {
             const result = await checkIfUsersExist();
             if (result.error) {
+                // No bloqueamos los inputs, solo mostramos la advertencia
                 setCheckError(result.error);
                 setNoUsersExist(false);
             } else {
                 setNoUsersExist(!result.data);
             }
         } catch (e: any) {
-            setCheckError(e.message || 'Error inesperado al contactar con la base de datos.');
+            setCheckError('No se pudo establecer conexión con el servidor de datos.');
         } finally {
             setIsCheckingUsers(false);
         }
@@ -172,7 +173,6 @@ export default function LoginPage() {
                             required
                             value={username}
                             onChange={(e) => setUsername(e.target.value)}
-                            disabled={!!checkError}
                             className="pl-10 h-12 bg-slate-50 border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 transition-all text-base"
                           />
                         </div>
@@ -188,7 +188,6 @@ export default function LoginPage() {
                             placeholder="Ingrese su contraseña"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            disabled={!!checkError}
                             className="pl-10 h-12 bg-slate-50 border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 transition-all text-base"
                           />
                         </div>
@@ -220,7 +219,7 @@ export default function LoginPage() {
                   <Button 
                     className="w-full h-12 text-lg font-bold bg-indigo-950 hover:bg-slate-900 shadow-xl shadow-slate-200 transition-all active:scale-95" 
                     type="submit" 
-                    disabled={isLoading || !!checkError}
+                    disabled={isLoading}
                   >
                     {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Ingresar'}
                   </Button>
