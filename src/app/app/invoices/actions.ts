@@ -262,10 +262,6 @@ export async function emitInvoiceDirectly(formData: any) {
         const finalPayload = transformInvoiceData(formData);
         const targetUrl = finalPayload.urlsApi.send;
 
-        // Log para auditoría en el servidor
-        console.log("=== JSON FINAL DE SALIDA (DISEÑO SOLICITADO) ===");
-        console.log(JSON.stringify(finalPayload, null, 2));
-
         // 2. Enviar el JSON directamente al servidor PHP
         const response = await fetch(targetUrl, {
             method: 'POST',

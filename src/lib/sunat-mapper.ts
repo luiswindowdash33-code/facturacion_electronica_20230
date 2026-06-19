@@ -1,6 +1,6 @@
 /**
  * @fileOverview Transformador de datos fiel al script JS proporcionado por el usuario.
- * Procesa el JSON del frontend y devuelve la estructura final para las APIs PHP.
+ * Procesa el JSON del frontend y devuelve la estructura final (documentoSunat, urlsApi, pagos).
  */
 
 export function transformInvoiceData(query: any) {
@@ -104,7 +104,7 @@ export function transformInvoiceData(query: any) {
     details.push({
       "codProducto": item.codProducto || `P${(index + 1).toString().padStart(3, '0')}`,
       "unidad": item.unidad || "NIU",
-      "descripcion": item.descripcion || item.description || `Producto ${index + 1}`,
+      "descripcion": item.descripcion || `Producto ${index + 1}`,
       "cantidad": cantidad,
       "mtoValorUnitario": mtoValorUnitario,
       "mtoValorVenta": mtoValorVenta,
@@ -254,9 +254,14 @@ export function transformInvoiceData(query: any) {
     }
   }
 
-  return {
+  const result = {
     documentoSunat: documentoSunat,
     urlsApi: urls,
     pagos: pagosData
   };
+
+  console.log("=== JSON FINAL DE SALIDA (DISEÑO SOLICITADO) ===");
+  console.log(JSON.stringify(result, null, 2));
+
+  return result;
 }
