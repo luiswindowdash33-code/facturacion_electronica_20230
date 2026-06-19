@@ -27,6 +27,7 @@ export type Client = {
   phone: string | null;
   address: string | null;
   ubigeo: string | null;
+  tienda_id: number | null;
 };
 
 export default function ClientsPage() {
@@ -45,18 +46,11 @@ export default function ClientsPage() {
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [currentUser, setCurrentUser] = useState<any>(null);
 
-  useEffect(() => {
-    const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
-    if (storedUser) {
-        setCurrentUser(JSON.parse(storedUser));
-    }
-  }, []);
-
-  const refreshClients = async () => {
+  const refreshClients = async (tiendaId?: number) => {
     setLoading(true);
     setError(null);
     try {
-      const { data, error: fetchError } = await getClients();
+      const { data, error: fetchError } = await getClients(tiendaId);
       if (fetchError) {
         throw new Error(fetchError);
       }
@@ -70,7 +64,16 @@ export default function ClientsPage() {
   };
 
   useEffect(() => {
-    refreshClients();
+    const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
+    if (storedUser) {
+        const user = JSON.parse(storedUser);
+        setCurrentUser(user);
+        // Filtrar por tienda_id si no es administrador global
+        const tiendaId = user.role === 'Administrador' ? undefined : user.tienda_id;
+        refreshClients(tiendaId);
+    } else {
+        refreshClients();
+    }
   }, []);
 
   const handleCreate = () => {
@@ -86,15 +89,19 @@ export default function ClientsPage() {
   };
   
   const handleSave = async (formData: Partial<Client>) => {
+    // Inyectar el ID de la tienda actual al guardar
+    const tiendaId = currentUser?.role === 'Administrador' ? undefined : currentUser?.tienda_id;
+    const finalData = { ...formData, tienda_id: tiendaId };
+
     const action = isCreating ? createClient : (data: any) => updateClient(selectedClient!.id, data);
-    const result = await action(formData);
+    const result = await action(finalData);
     
     if (result.error) {
       toast({ variant: 'destructive', title: `Error al ${isCreating ? 'crear' : 'actualizar'}`, description: result.error });
     } else {
       toast({ title: 'Éxito', description: `Cliente ${isCreating ? 'creado' : 'actualizado'} correctamente.` });
       setIsModalOpen(false);
-      await refreshClients();
+      refreshClients(tiendaId);
     }
   };
 
@@ -104,7 +111,8 @@ export default function ClientsPage() {
       toast({ variant: 'destructive', title: 'Error al Eliminar', description: result.error });
     } else {
       toast({ title: 'Éxito', description: 'Cliente eliminado correctamente.' });
-      await refreshClients();
+      const tiendaId = currentUser?.role === 'Administrador' ? undefined : currentUser?.tienda_id;
+      refreshClients(tiendaId);
     }
   };
 
@@ -133,7 +141,8 @@ export default function ClientsPage() {
     email: 'Correo',
     phone: 'Teléfono',
     address: 'Dirección',
-    ubigeo: 'Ubigeo'
+    ubigeo: 'Ubigeo',
+    tienda_id: 'Tienda'
   }
 
   const handleSearchColumnChange = (column: keyof Omit<Client, 'id'>) => {

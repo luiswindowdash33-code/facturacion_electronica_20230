@@ -1,15 +1,20 @@
+
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
 import { revalidatePath } from "next/cache";
 
-export async function getClients() {
+export async function getClients(tiendaId?: number) {
     const supabase = createSupabaseServerClient();
     try {
-        const { data, error } = await supabase
-            .from('clients')
-            .select('*')
-            .order('id', { ascending: false });
+        let query = supabase.from('clients').select('*');
+        
+        // Filtramos por tienda_id si se proporciona uno
+        if (tiendaId) {
+            query = query.eq('tienda_id', tiendaId);
+        }
+
+        const { data, error } = await query.order('id', { ascending: false });
 
         if (error) {
             console.error('Error fetching clients from Supabase:', error);

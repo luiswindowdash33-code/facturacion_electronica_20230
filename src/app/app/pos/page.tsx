@@ -455,7 +455,8 @@ export default function POSPage() {
 
     setIsSearchingClient(true);
     try {
-      const localResult = await findClientByDoc(num_doc);
+      const tiendaId = userData?.role === 'Administrador' ? (selectedBranchId ? Number(selectedBranchId) : undefined) : userData?.tienda_id;
+      const localResult = await findClientByDoc(num_doc, tiendaId);
       if (localResult.data) {
         setClientForModal(localResult.data);
       } else {
@@ -492,14 +493,19 @@ export default function POSPage() {
         toast({variant: 'destructive', title: 'Error', description: 'El ubigeo es requerido. Por favor seleccione departamento, provincia y distrito.'});
         return;
     }
-    const existing = await findClientByDoc(clientData.num_doc);
-    const result = existing.data?.id ? await updateClient(existing.data.id, clientData) : await createClientAction(clientData);
+    
+    // Inyectar el ID de la tienda actual al guardar desde el POS
+    const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+    const finalData = { ...clientData, tienda_id: branchId ? Number(branchId) : null };
+
+    const existing = await findClientByDoc(clientData.num_doc, branchId ? Number(branchId) : undefined);
+    const result = existing.data?.id ? await updateClient(existing.data.id, finalData) : await createClientAction(finalData);
 
     if (result.error) { toast({variant: 'destructive', title: 'Error', description: `No se pudo guardar: ${result.error}`}) }
     else {
         toast({title: 'Éxito', description: `Cliente guardado.`});
         setIsClientModalOpen(false);
-        const newClient = await findClientByDoc(clientData.num_doc);
+        const newClient = await findClientByDoc(clientData.num_doc, branchId ? Number(branchId) : undefined);
         if (newClient.data) setCurrentClient(newClient.data);
     }
   };
