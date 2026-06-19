@@ -1,4 +1,3 @@
-
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
@@ -9,7 +8,6 @@ export async function getClients(tiendaId?: number) {
     try {
         let query = supabase.from('clients').select('*');
         
-        // Filtramos por tienda_id si se proporciona uno
         if (tiendaId) {
             query = query.eq('tienda_id', tiendaId);
         }

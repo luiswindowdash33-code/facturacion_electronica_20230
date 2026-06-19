@@ -151,13 +151,15 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
     setItems([]); setDate(new Date()); setSelectedPayments(['Efectivo']); setPaymentAmounts({});
     setLastSubmittedInvoice(null); setProcessingStatus('idle'); setConfirmationData(null); setIsGenericClient(false); setLogoForPrint(null);
-    if (selectedBranchId || userData?.tienda_id) fetchCorrelative(userData, selectedBranchId || userData.tienda_id.toString());
+    const branchId = userData?.role === 'Colaborador' ? userData.tienda_id?.toString() : selectedBranchId;
+    if (branchId) fetchCorrelative(userData, branchId);
   }, [userData, selectedBranchId, fetchCorrelative]);
   
   const handleProductSelect = (product: Product, selection: 'unit' | ProductPackage | 'box') => {
     if (processingStatus !== 'idle') handleFullReset();
-    let salePriceWithoutTax: number; let description: string; let isPackage = false; let finalPrice: number;
+    let salePriceWithoutTax: number; let description: string; let isPackage = false;
     const baseUnitIgvType: string = product.igv_type; let unitCode = product.unit_cod || 'NIU';
+    let finalPrice: number;
     if (selection === 'unit') { finalPrice = product.price; description = product.description; }
     else if (selection === 'box') {
         const productWithBox = product as (Product & {box_price: number | null, box_units: number | null});
@@ -245,6 +247,19 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     finally { setIsLoading(false); }
   };
 
+  const handleCloseConfirmationModal = () => {
+    setIsConfirmationModalOpen(false);
+    if(processingStatus !== 'processing') handleFullReset();
+  };
+
+  const handleRetrySubmit = async () => {
+    setIsConfirmationModalOpen(false);
+    setProcessingStatus('idle');
+    setLastSubmittedInvoice(null);
+    setConfirmationData(null);
+    await handleSubmit(new Event('submit') as any);
+  }
+
   const renderErrorDetails = () => {
     const details = confirmationData?.errorDetails;
     if (!details) return <p className="text-muted-foreground">Sin detalles.</p>;
@@ -298,7 +313,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       <ProductSelectionModal isOpen={isProductModalOpen} onClose={() => setIsProductModalOpen(false)} onProductSelect={handleProductSelect} tiendaId={userData?.role === 'Colaborador' ? userData.tienda_id : (selectedBranchId ? Number(selectedBranchId) : undefined)}/>
       {confirmationData && (<Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); }}><DialogContent className="sm:max-w-md"><DialogHeader className="items-center text-center"><div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : 'bg-blue-100' )}>{processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}{processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}{processingStatus === 'error' && <AlertTriangle className="h-8 w-8 text-red-500" />}</div><DialogTitle className="text-xl">{processingStatus === 'processing' ? 'Procesando...' : 'Resultado'}</DialogTitle></DialogHeader>
             <div className="p-4 text-center"><div className="text-muted-foreground mb-4">N° <Badge variant="secondary">{confirmationData.documentNumber}</Badge></div>{processingStatus === 'error' && renderErrorDetails()}</div>
-            <DialogFooter className="flex-col sm:flex-col gap-2">{processingStatus === 'success' && (<><Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Ticket</Button></>)}{processingStatus === 'error' && <Button onClick={() => { setIsConfirmationModalOpen(false); setProcessingStatus('idle'); handleSubmit(new Event('submit') as any); }} className="w-full">Reintentar</Button>}<Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Cerrar</Button></DialogFooter></DialogContent></Dialog>)}
+            <DialogFooter className="flex-col sm:flex-col gap-2">{processingStatus === 'success' && (<><Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Ticket</Button></>)}{processingStatus === 'error' && <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar</Button>}<Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Cerrar</Button></DialogFooter></DialogContent></Dialog>)}
       {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
       {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={logoForPrint} />)}
     </>

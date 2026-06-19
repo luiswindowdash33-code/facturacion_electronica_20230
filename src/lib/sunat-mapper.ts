@@ -257,9 +257,15 @@ export function transformInvoiceData(query: any) {
     }
   }
 
-  return {
+  const resultadoFinal = {
     documentoSunat: documentoSunat,
     urlsApi: urls,
     pagos: pagosData
   };
+
+  // LOGS PARA PRUEBAS (Se verán en la consola)
+  console.log("=== JSON TRANSFORMADO ===");
+  console.log(JSON.stringify(resultadoFinal, null, 2));
+
+  return resultadoFinal;
 }
