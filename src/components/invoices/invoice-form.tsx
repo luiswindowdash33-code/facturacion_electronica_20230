@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -218,6 +217,19 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const handlePaymentAmountChange = (methodId: string, value: string) => setPaymentAmounts(prev => ({ ...prev, [methodId]: value }));
 
+  const handleCloseConfirmationModal = () => {
+    setIsConfirmationModalOpen(false);
+    if(processingStatus !== 'processing') handleFullReset();
+  };
+
+  const handleRetrySubmit = async () => {
+    setIsConfirmationModalOpen(false);
+    setProcessingStatus('idle');
+    setLastSubmittedInvoice(null);
+    setConfirmationData(null);
+    await handleSubmit(new Event('submit') as any);
+  };
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const branchId = userData?.role === 'Administrador' ? selectedBranchId : String(userData?.tienda_id || '');
@@ -267,19 +279,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     finally { setIsLoading(false); }
   };
 
-  const handleCloseConfirmationModal = () => {
-    setIsConfirmationModalOpen(false);
-    if(processingStatus !== 'processing') handleFullReset();
-  };
-
-  const handleRetrySubmit = async () => {
-    setIsConfirmationModalOpen(false);
-    setProcessingStatus('idle');
-    setLastSubmittedInvoice(null);
-    setConfirmationData(null);
-    await handleSubmit(new Event('submit') as any);
-  }
-
   const renderErrorDetails = () => {
     const details = confirmationData?.errorDetails;
     if (!details) return <p className="text-muted-foreground">Sin detalles.</p>;
@@ -321,7 +320,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         </div>
         <div className="space-y-6">
           {userData?.role === 'Administrador' && (<div className="space-y-2"><Label><Store className="h-4 w-4 inline mr-2"/> Tienda</Label><Select value={selectedBranchId} onValueChange={setSelectedBranchId}><SelectTrigger><SelectValue placeholder="Tienda..." /></SelectTrigger><SelectContent>{allBranches.map(b => <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>)}</SelectContent></Select></div>)}
-          <Card><CardHeader><CardTitle>Pago</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-2 gap-2 mt-2">{paymentMethods.map((m) => (<button key={m.id} type="button" onClick={() => handlePaymentMethodToggle(m.id)} className={cn("border rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24", selectedPayments.includes(m.id) ? "border-primary border-4 bg-primary/10" : "border-border")}><div className="relative w-full h-12"><Image src={m.logo} alt={m.label} width={40} height={40} className="object-contain" /></div><span className="text-xs font-semibold">{m.label}</span></button>))}</div><div className="space-y-3">{selectedPayments.map(m => (<div key={m} className="space-y-1"><Label>Monto {m}</Label><Input type="number" step="0.01" value={paymentAmounts[m] || ''} onChange={(e) => handlePaymentAmountChange(m, e.target.value)}/></div>))}</div></CardContent></Card>
+          <Card><CardHeader><CardTitle>Pago</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-2 gap-2 mt-2">{paymentMethods.map((m) => (<button key={m.id} type="button" onClick={() => handlePaymentMethodToggle(m.id)} className={cn("border rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-28 w-full", selectedPayments.includes(m.id) ? "border-primary border-4 bg-primary/10" : "border-border")}><div className="relative w-full h-16"><Image src={m.logo} alt={m.label} fill className="object-contain" /></div><span className="text-xs font-semibold">{m.label}</span></button>))}</div><div className="space-y-3">{selectedPayments.map(m => (<div key={m} className="space-y-1"><Label>Monto {m}</Label><Input type="number" step="0.01" value={paymentAmounts[m] || ''} onChange={(e) => handlePaymentAmountChange(m, e.target.value)}/></div>))}</div></CardContent></Card>
            <Card><CardHeader><CardTitle>Totales</CardTitle></CardHeader><CardContent className="space-y-2">
                   <div className="flex justify-between text-sm text-muted-foreground"><span>IGV (18%):</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
                   <div className="border-t my-2"></div><div className="flex justify-between font-bold text-lg"><span>TOTAL:</span><span>S/ {total.toFixed(2)}</span></div>

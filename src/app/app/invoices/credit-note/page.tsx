@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -6,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, CalendarIcon, Archive, Loader2, CheckCircle, AlertTriangle, FileText, Receipt, Store, Code, MessageSquareWarning, ShieldCheck } from "lucide-react";
+import { Search, CalendarIcon, Archive, Loader2, CheckCircle, AlertTriangle, FileText, Receipt, Store } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { cn, numberToWords } from "@/lib/utils";
@@ -82,6 +81,19 @@ export default function CreditNotePage() {
         return isLoading || processingStatus !== 'idle' || !affectedInvoice || !motive || (motive !== '01' && !reimbursementMethod) || total <= 0;
     }, [isLoading, processingStatus, affectedInvoice, motive, reimbursementMethod, total]);
 
+    const handleCloseConfirmationModal = () => {
+        setIsConfirmationModalOpen(false);
+        if(processingStatus !== 'processing') handleFullReset();
+    };
+
+    const handleRetrySubmit = async () => {
+        setIsConfirmationModalOpen(false);
+        setProcessingStatus('idle');
+        setLastSubmittedInvoice(null);
+        setConfirmationData(null);
+        await handleSubmit(new Event('submit') as any);
+    }
+
     const fetchCorrelative = useCallback(async (user: any, docType: string, branchId: string) => {
         setIsLoadingCorrelative(true); setCreditNoteCorrelativo(null); setCreditNoteSerie(''); setCreditNoteSeriePrefix('');
         const branch = allBranches.find(b => b.id.toString() === branchId);
@@ -145,19 +157,6 @@ export default function CreditNotePage() {
         if (branchId) fetchCorrelative(userData, affectedDocType, branchId);
     }, [userData, affectedDocType, selectedBranchId, fetchCorrelative]);
 
-    const handleCloseConfirmationModal = () => {
-        setIsConfirmationModalOpen(false);
-        if(processingStatus !== 'processing') handleFullReset();
-    };
-
-    const handleRetrySubmit = async () => {
-        setIsConfirmationModalOpen(false);
-        setProcessingStatus('idle');
-        setLastSubmittedInvoice(null);
-        setConfirmationData(null);
-        await handleSubmit(new Event('submit') as any);
-    }
-
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
         const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id?.toString();
@@ -181,11 +180,11 @@ export default function CreditNotePage() {
             tipoDoc: affectedInvoice.header.Ruc === '-' ? '0' : (affectedInvoice.header.Ruc.length === 11 ? '6' : '1'), 
             numDoc: affectedInvoice.header.Ruc, 
             rznSocial: affectedInvoice.header.cliente_nombre, 
-            address: { direccion: '-', ubigueo: affectedInvoice.header.Ruc === '-' ? companyData?.razon_social : affectedInvoice.header.cliente_ubigeo } 
+            address: { direccion: '-', ubigeo: affectedInvoice.header.Ruc === '-' ? companyData?.razon_social : affectedInvoice.header.cliente_ubigeo } 
           },
           company: { 
             ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData?.name, 
-            address: { direccion: companyData?.direccion, ubigueo: companyData?.razon_social } 
+            address: { direccion: companyData?.direccion, ubigeo: companyData?.razon_social } 
           },
           details: itemsToSubmit.map(item => ({ 
             codProducto: item.codigo_producto, 

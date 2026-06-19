@@ -4,7 +4,7 @@
  */
 
 export function transformInvoiceData(query: any) {
-  // --- CONFIGURACIÓN DE URLs (LOCAL) ---
+  // --- CONFIGURACIÓN DE URLs ---
   const getUrls = (tipoDoc: string) => {
     const baseUrl = "http://localhost/FACTURACION-SUNAT/public";
     if (tipoDoc === "01") {
@@ -14,7 +14,7 @@ export function transformInvoiceData(query: any) {
     } else if (tipoDoc === "07") {
       return { send: `${baseUrl}/notacredito.php` };
     }
-    throw new Error("Tipo de documento no soportado: " + tipoDoc);
+    throw new Error("Tipo de documento no soportado");
   };
 
   // --- FUNCIÓN PARA FORMATEAR FECHAS ---
@@ -130,7 +130,7 @@ export function transformInvoiceData(query: any) {
   // --- DOCUMENTO SUNAT ---
   let documentoSunat: any;
 
-  if (tipoDoc === "01" || tipoDoc === "03") {
+  if (tipoDoc === "01") {
     documentoSunat = {
       "ublVersion": "2.1",
       "fecVencimiento": fecVencimientoFormatted,
@@ -148,6 +148,28 @@ export function transformInvoiceData(query: any) {
       "mtoIGV": mtoIGV,
       "totalImpuestos": mtoIGV,
       "valorVenta": valorVenta,
+      "subTotal": subTotal,
+      "mtoImpVenta": mtoImpVenta,
+      "details": details,
+      "legends": legends,
+      "config": configData
+    };
+  } else if (tipoDoc === "03") {
+    documentoSunat = {
+      "ublVersion": "2.1",
+      "tipoOperacion": "0101",
+      "tipoDoc": tipoDoc,
+      "serie": serie,
+      "correlativo": correlativo,
+      "fechaEmision": fechaEmision,
+      "formaPago": { "moneda": "PEN", "tipo": "Contado" },
+      "tipoMoneda": "PEN",
+      "client": client,
+      "company": company,
+      "mtoOperGravadas": mtoOperGravadas,
+      "mtoIGV": mtoIGV,
+      "valorVenta": valorVenta,
+      "totalImpuestos": mtoIGV,
       "subTotal": subTotal,
       "mtoImpVenta": mtoImpVenta,
       "details": details,
@@ -204,7 +226,7 @@ export function transformInvoiceData(query: any) {
       pagosData.push({
         fecha_emision: fechaEmision,
         serie_correlativo: serie_correlativo,
-        metodo_pago: 'Contado',
+        metodo_pago: documentoSunat?.formaPago?.tipo || 'Contado',
         monto: mtoImpVenta,
         doc_afectado: null
       });
