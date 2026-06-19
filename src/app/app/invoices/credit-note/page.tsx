@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Info, CalendarIcon, Archive, Loader2, CheckCircle, AlertTriangle, FileText, Receipt, Store, Code, MessageSquareWarning, ShieldCheck, FileWarning, Wallet, X, Trash2 } from "lucide-react";
+import { Search, CalendarIcon, Archive, Loader2, CheckCircle, AlertTriangle, FileText, Receipt, Store, Code, MessageSquareWarning, ShieldCheck } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { cn, numberToWords } from "@/lib/utils";
@@ -15,7 +15,7 @@ import { es } from "date-fns/locale";
 import { getInvoiceDetails, getCorrelative, emitInvoiceDirectly, getSunatConfig } from "@/app/app/invoices/actions";
 import { useToast } from "@/hooks/use-toast";
 import { supabaseClient } from "@/lib/supabaseClient";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
 import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
@@ -48,93 +48,49 @@ export default function CreditNotePage() {
     const [affectedDocType, setAffectedDocType] = useState('factura');
     const [motive, setMotive] = useState<string>('');
     const [reimbursementMethod, setReimbursementMethod] = useState<string>('');
-
     const [searchValues, setSearchValues] = useState({ serie: '', correlativo: '' });
     const [isSearching, setIsSearching] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
-    
     const [affectedInvoice, setAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
     const [creditNoteItems, setCreditNoteItems] = useState<CreditNoteItem[]>([]);
     const [userData, setUserData] = useState<any>(null);
-
     const [allBranches, setAllBranches] = useState<Branch[]>([]);
     const [selectedBranchId, setSelectedBranchId] = useState<string>('');
-
     const [creditNoteSerie, setCreditNoteSerie] = useState('');
     const [creditNoteCorrelativo, setCreditNoteCorrelativo] = useState<number | null>(null);
     const [creditNoteSeriePrefix, setCreditNoteSeriePrefix] = useState('');
     const [isLoadingCorrelative, setIsLoadingCorrelative] = useState(false);
-
     const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, lastErrorId: number | null } | null>(null);
     const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('idle');
     const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
     const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string, errorDetails?: any} | null>(null);
-
     const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
     const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
-    
     const [logoForPrint, setLogoForPrint] = useState<string | null>(null);
 
-    
     const { total, subTotal, igv, totalInWords } = useMemo(() => {
         if (creditNoteItems.length === 0) return { total: 0, subTotal: 0, igv: 0, totalInWords: 'CERO CON 00/100 SOLES' };
-
-        const currentItemsTotal = creditNoteItems
-            .filter(item => !item.isCreditNoteItem && item.cantidad > 0 && (item.availableQuantity ?? 0) > 0)
-            .reduce((acc, item) => {
-                 const valorLinea = item.cantidad * item.valor_unitario;
-                 return acc + valorLinea;
-            }, 0);
-        
-        const gravadas = currentItemsTotal;
+        const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
+        const gravadas = itemsToSubmit.reduce((acc, item) => acc + (item.cantidad * item.valor_unitario), 0);
         const currentIgv = gravadas * 0.18;
         const currentTotal = gravadas + currentIgv;
-
-        return {
-            total: currentTotal,
-            subTotal: gravadas,
-            igv: currentIgv,
-            totalInWords: numberToWords(currentTotal)
-        };
+        return { total: currentTotal, subTotal: gravadas, igv: currentIgv, totalInWords: numberToWords(currentTotal) };
     }, [creditNoteItems]);
-      
-    const tipoDocCod = "07";
 
     const fetchCorrelative = useCallback(async (user: any, docType: string, branchId: string) => {
-        setIsLoadingCorrelative(true);
-        setCreditNoteCorrelativo(null);
-        setCreditNoteSerie('');
-        setCreditNoteSeriePrefix('');
-
+        setIsLoadingCorrelative(true); setCreditNoteCorrelativo(null); setCreditNoteSerie(''); setCreditNoteSeriePrefix('');
         const branch = allBranches.find(b => b.id.toString() === branchId);
-        if (!branch?.serie_prefijo) {
-             setIsLoadingCorrelative(false);
-             return;
-        }
-
+        if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }
         const baseDocPrefix = docType === 'factura' ? 'FF' : 'BB';
         const finalSeriePrefix = `${baseDocPrefix}${branch.serie_prefijo}`;
-        
         try {
-            const result = await getCorrelative(tipoDocCod, finalSeriePrefix, branchId);
+            const result = await getCorrelative("07", finalSeriePrefix, branchId);
             if (result.error) throw new Error(result.error);
-
-            let currentSerieNum = 1;
-            let nextCorr = 1;
-            
-            if (result.data) {
-                currentSerieNum = result.data.serie;
-                nextCorr = result.data.correlativo_actual + 1;
-            }
-            
-            setCreditNoteSeriePrefix(finalSeriePrefix);
-            setCreditNoteSerie(String(currentSerieNum));
-            setCreditNoteCorrelativo(nextCorr);
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error de Correlativo', description: `No se pudo obtener el correlativo.`});
-        } finally {
-            setIsLoadingCorrelative(false);
-        }
+            let curS = 1; let nCorr = 1;
+            if (result.data) { curS = result.data.serie; nCorr = result.data.correlativo_actual + 1; }
+            setCreditNoteSeriePrefix(finalSeriePrefix); setCreditNoteSerie(String(curS)); setCreditNoteCorrelativo(nCorr);
+        } catch (error: any) { toast({ variant: 'destructive', title: 'Error Correlativo', description: error.message }); }
+        finally { setIsLoadingCorrelative(false); }
     }, [toast, allBranches]);
 
     useEffect(() => {
@@ -142,449 +98,99 @@ export default function CreditNotePage() {
             const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
             if (storedUser) {
                 try {
-                    const user = JSON.parse(storedUser);
-                    setUserData(user);
-
+                    const user = JSON.parse(storedUser); setUserData(user);
                     const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
-                    if (error) throw new Error('No se pudieron cargar los datos de las tiendas.');
-                    const branchesWithUbigeo = (branchesData || []).map(b => ({...b, ubigeo: b.razon_social || null})) as unknown as Branch[];
-                    setAllBranches(branchesWithUbigeo);
-                    
-                } catch (e) {
-                    toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario.' });
-                }
+                    if (error) throw new Error('No se pudieron cargar las tiendas.');
+                    setAllBranches(branchesData || []);
+                } catch (e) { toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer el usuario.' }); }
             }
         };
         loadInitialData();
     }, [toast]);
     
     useEffect(() => {
-        if (userData?.role === 'Colaborador' && userData.tienda_id && allBranches.length > 0) {
-             const branchId = userData.tienda_id.toString();
-             setSelectedBranchId(branchId);
-             fetchCorrelative(userData, affectedDocType, branchId);
-        } else if (userData?.role === 'Administrador' && selectedBranchId && allBranches.length > 0) {
-            fetchCorrelative(userData, affectedDocType, selectedBranchId);
-        }
+        const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id?.toString();
+        if (branchId && allBranches.length > 0) fetchCorrelative(userData, affectedDocType, branchId);
     }, [userData, affectedDocType, selectedBranchId, fetchCorrelative, allBranches]);
 
     useEffect(() => {
-        if (motive === '01') { 
-            setReimbursementMethod('Anulacion');
-        } else if (motive) { 
-            if (reimbursementMethod === 'Anulacion') {
-                setReimbursementMethod(''); 
-            }
-        } else {
-            setReimbursementMethod('');
-        }
+        if (motive === '01') setReimbursementMethod('Anulacion');
+        else if (motive && reimbursementMethod === 'Anulacion') setReimbursementMethod('');
     }, [motive, reimbursementMethod]);
 
-
     const handleSearchInvoice = async () => {
-        if (!searchValues.serie || !searchValues.correlativo) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Por favor ingrese la serie y el correlativo.' });
-            return;
-        }
-        if (processingStatus !== 'idle') handleFullReset();
-
-        setIsSearching(true);
-        setAffectedInvoice(null);
-        setCreditNoteItems([]);
-
+        if (!searchValues.serie || !searchValues.correlativo) { toast({ variant: 'destructive', title: 'Error', description: 'Ingrese serie y correlativo.' }); return; }
+        setIsSearching(true); setAffectedInvoice(null); setCreditNoteItems([]);
         const serieCorrelativo = `${searchValues.serie.toUpperCase()}-${searchValues.correlativo}`;
-
         try {
             const invoiceResult = await getInvoiceDetails(serieCorrelativo);
-            
-            if (invoiceResult.error) {
-                toast({ variant: 'destructive', title: 'Error', description: invoiceResult.error });
-                setIsSearching(false);
-                return;
-            }
-            
+            if (invoiceResult.error) { toast({ variant: 'destructive', title: 'Error', description: invoiceResult.error }); return; }
             if(invoiceResult.data){
                  const { header, items, creditNoteItems: existingCNItems } = invoiceResult.data;
-                 
-                const returnedQuantities: { [key: string]: number } = {};
-                existingCNItems.forEach(cnItem => {
-                    const code = cnItem.codigo_producto;
-                    const quantity = Math.abs(cnItem.cantidad);
-                    returnedQuantities[code] = (returnedQuantities[code] || 0) + quantity;
-                });
-                
-                const originalItemsWithAvailableQty = items.map(item => {
-                    const originalQty = item.cantidad || 0;
-                    const returnedQty = returnedQuantities[item.codigo_producto] || 0;
-                    return {
-                        ...item,
-                        id: `orig-${item.codigo_producto}`,
-                        isCreditNoteItem: false,
-                        creditNoteOrigin: '',
-                        motive: '',
-                        cantidad: originalQty,
-                        availableQuantity: originalQty - returnedQty,
-                        originalQuantity: originalQty,
-                        igv_type: 'Gravado - Operación Onerosa'
-                    }
-                });
-                 
-                const combinedItems = [
-                    ...originalItemsWithAvailableQty,
-                    ...existingCNItems.map(cnItem => ({
-                        ...cnItem,
-                        id: `cn-${cnItem.serie_correlativo_factura}-${cnItem.codigo_producto}`,
-                        isCreditNoteItem: true,
-                        creditNoteOrigin: cnItem.serie_correlativo_factura,
-                        cantidad: -Math.abs(cnItem.cantidad),
-                        valor_unitario: Math.abs(cnItem.valor_unitario),
-                        total_linea: -Math.abs(cnItem.total_linea),
-                        motive: cnItem.motive || 'Motivo no especificado',
-                        igv_type: 'Gravado - Operación Onerosa'
-                    }))
-                ];
-                 
-                 setAffectedInvoice({ header, items: combinedItems });
-                 setCreditNoteItems(combinedItems);
-                 toast({ title: 'Comprobante encontrado', description: 'Se cargaron los datos de la factura y sus devoluciones.' });
+                 const returnedQuantities: { [key: string]: number } = {};
+                 existingCNItems.forEach(cnItem => { const code = cnItem.codigo_producto; returnedQuantities[code] = (returnedQuantities[code] || 0) + Math.abs(cnItem.cantidad); });
+                 const originalItems = items.map(item => { const oQ = item.cantidad || 0; const rQ = returnedQuantities[item.codigo_producto] || 0; return { ...item, id: `orig-${item.codigo_producto}`, isCreditNoteItem: false, cantidad: oQ, availableQuantity: oQ - rQ, originalQuantity: oQ, igv_type: 'Gravado - Operación Onerosa' } });
+                 const combined = [...originalItems, ...existingCNItems.map(cnI => ({ ...cnI, id: `cn-${cnI.serie_correlativo_factura}-${cnI.codigo_producto}`, isCreditNoteItem: true, creditNoteOrigin: cnI.serie_correlativo_factura, cantidad: -Math.abs(cnI.cantidad), valor_unitario: Math.abs(cnI.valor_unitario), total_linea: -Math.abs(cnI.total_linea), motive: cnI.motive || 'Devuelto', igv_type: 'Gravado - Operación Onerosa' }))];
+                 setAffectedInvoice({ header, items: combined }); setCreditNoteItems(combined); toast({ title: 'Encontrado', description: 'Comprobante cargado.' });
             }
-
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error Inesperado', description: error.message });
-        } finally {
-            setIsSearching(false);
-        }
+        } catch (error: any) { toast({ variant: 'destructive', title: 'Error', description: error.message }); }
+        finally { setIsSearching(false); }
     };
     
-    const handleDeleteItem = (itemToDelete: CreditNoteItem) => {
-        setCreditNoteItems(prev => prev.filter(item => item.id !== itemToDelete.id));
-    };
-
-
     const handleFullReset = () => {
-        setDate(new Date());
-        setAffectedInvoice(null);
-        setCreditNoteItems([]);
-        setSearchValues({ serie: '', correlativo: '' });
-        setMotive('');
-        setReimbursementMethod('');
-        setLastSubmittedInvoice(null);
-        setProcessingStatus('idle');
-        setConfirmationData(null);
-        setIsTicketModalOpen(false);
-        setLogoForPrint(null);
+        setDate(new Date()); setAffectedInvoice(null); setCreditNoteItems([]); setSearchValues({ serie: '', correlativo: '' }); setMotive(''); setReimbursementMethod('');
+        setLastSubmittedInvoice(null); setProcessingStatus('idle'); setConfirmationData(null); setIsTicketModalOpen(false); setLogoForPrint(null);
     };
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
-        const branchId = userData?.role === 'Administrador' ? selectedBranchId : String(userData?.tienda_id || '');
-        if (!affectedInvoice || !motive || !branchId || !creditNoteCorrelativo) {
-            toast({ variant: "destructive", title: "Datos incompletos", description: "Por favor, complete todos los campos requeridos." });
-            return;
-        }
-
-        setIsLoading(true);
-        setProcessingStatus('processing');
+        const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id?.toString();
+        if (!affectedInvoice || !motive || !branchId || !creditNoteCorrelativo) { toast({ variant: "destructive", title: "Incompleto", description: "Faltan datos." }); return; }
+        setIsLoading(true); setProcessingStatus('processing');
         const fullSerie = `${creditNoteSeriePrefix}${creditNoteSerie}`;
-        const currentCorrelative = String(creditNoteCorrelativo).padStart(8, '0');
-        const documentNumber = `${fullSerie}-${currentCorrelative}`;
-        setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' });
-        setIsConfirmationModalOpen(true);
-
-        const sunatConfigResult = await getSunatConfig();
-        const sunatConfig = sunatConfigResult.data;
+        const documentNumber = `${fullSerie}-${String(creditNoteCorrelativo).padStart(8, '0')}`;
+        setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' }); setIsConfirmationModalOpen(true);
+        const sunatConfig = (await getSunatConfig()).data;
         const companyData = allBranches.find(b => b.id.toString() === branchId);
-
         const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
-        const finalReimbursementMethod = motive === '01' ? 'Anulacion' : reimbursementMethod;
-
-        const isClienteVarios = affectedInvoice.header.Ruc === '-';
-        const clientUbigeo = isClienteVarios ? companyData?.ubigeo : affectedInvoice.header.cliente_ubigeo;
-        const clientTipoDoc = isClienteVarios ? '0' : (affectedInvoice.header.Ruc.length === 11 ? '6' : '1');
-
         const queryData = {
-          tipoDoc: "07", serie: fullSerie, correlativo: currentCorrelative, fechaEmision: new Date().toISOString(),
+          tipoDoc: "07", serie: fullSerie, correlativo: String(creditNoteCorrelativo).padStart(8, '0'), fechaEmision: new Date().toISOString(),
           tipDocAfectado: affectedInvoice.header.tipo_comprobante, numDocfectado: affectedInvoice.header.serie_correlativo,
           codMotivo: motive, desMotivo: creditNoteMotives[motive],
-          client: { tipoDoc: clientTipoDoc, numDoc: isClienteVarios ? '-' : affectedInvoice.header.Ruc, rznSocial: affectedInvoice.header.cliente_nombre, address: { ubigeo: clientUbigeo } },
+          client: { tipoDoc: affectedInvoice.header.Ruc === '-' ? '0' : (affectedInvoice.header.Ruc.length === 11 ? '6' : '1'), numDoc: affectedInvoice.header.Ruc, rznSocial: affectedInvoice.header.cliente_nombre, address: { ubigeo: affectedInvoice.header.Ruc === '-' ? companyData?.ubigeo : affectedInvoice.header.cliente_ubigeo } },
           company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData?.name, address: { direccion: companyData?.direccion, ubigeo: companyData?.razon_social } },
-          details: itemsToSubmit.map(item => ({
-            codProducto: item.codigo_producto, descripcion: item.descripcion_producto, cantidad: item.cantidad,
-            mtoValorUnitario: item.valor_unitario, tipAfeIgv: "10"
-          })),
-          payments: [{ monto: total, metodo_pago: finalReimbursementMethod }],
-          config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment },
-          tienda_id: Number(branchId)
+          details: itemsToSubmit.map(item => ({ codProducto: item.codigo_producto, descripcion: item.descripcion_producto, cantidad: item.cantidad, mtoValorUnitario: item.valor_unitario, tipAfeIgv: "10" })),
+          payments: [{ monto: total, metodo_pago: motive === '01' ? 'Anulacion' : reimbursementMethod }],
+          config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }, tienda_id: Number(branchId)
         };
-
         try {
             const result = await emitInvoiceDirectly(queryData);
-            if (result.error) {
-                setProcessingStatus('error');
-                setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } }));
-            } else if (result.data?.sunat_success) {
-                setProcessingStatus('success');
-                setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null });
-                if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64);
-                fetchCorrelative(userData, affectedDocType, branchId);
-            } else {
-                setProcessingStatus('error');
-                setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data }));
-            }
-        } catch (error: any) {
-            setProcessingStatus('error');
-            toast({ variant: "destructive", title: "Error", description: error.message });
-        } finally {
-            setIsLoading(false);
-        }
+            if (result.error) { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); }
+            else if (result.data?.sunat_success) { setProcessingStatus('success'); setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null }); if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); fetchCorrelative(userData, affectedDocType, branchId); }
+            else { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data })); }
+        } catch (error: any) { setProcessingStatus('error'); toast({ variant: "destructive", title: "Error", description: error.message }); }
+        finally { setIsLoading(false); }
     };
-
-    const handleCloseConfirmationModal = () => {
-        setIsConfirmationModalOpen(false);
-        if(processingStatus !== 'processing') handleFullReset();
-    };
-
-    const handleRetrySubmit = () => {
-        setIsConfirmationModalOpen(false);
-        setProcessingStatus('idle');
-        setLastSubmittedInvoice(null);
-        setConfirmationData(null);
-        handleSubmit(new Event('submit') as any);
-    }
-
-    const handleAffectedDocTypeChange = (value: string) => {
-        setAffectedDocType(value);
-        setAffectedInvoice(null);
-        setCreditNoteItems([]);
-        setSearchValues({ serie: '', correlativo: '' });
-    };
-
-    const onClose = () => {
-        setIsConfirmationModalOpen(false);
-        handleFullReset();
-    }
-    
-    const renderErrorDetails = () => {
-        const details = confirmationData?.errorDetails;
-        if (!details) return <p className="text-muted-foreground">No se recibieron detalles adicionales del error.</p>;
-        const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
-        return (
-            <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
-                {estado_sunat && <p className="text-center font-bold text-destructive text-base uppercase">{estado_sunat}</p>}
-                {mensaje_sunat && <div className="flex items-start gap-3"><MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" /><div><p className="font-bold text-red-800">Mensaje de SUNAT:</p><p className="text-red-700">{mensaje_sunat}</p></div></div>}
-                {analisis_detallado?.solucion_automatica && <div className="flex items-start gap-3"><ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" /><div><p className="font-bold text-green-800">Posible Solución:</p><p className="text-green-700">{analisis_detallado.solucion_automatica}</p></div></div>}
-            </div>
-        );
-    };
-
-    const isEmissionButtonDisabled = isLoading || processingStatus !== 'idle' || !affectedInvoice || !motive || (motive !== '01' && !reimbursementMethod) || total <= 0;
 
     return (
       <div className="flex flex-col gap-4 p-4 md:p-8">
-       <header>
-         <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink href="/app/dashboard">Dashboard</BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbLink href="/app/invoices">Comprobantes</BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>Nota de Crédito</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-        <h1 className="text-3xl font-bold tracking-tight mt-4">Nueva Nota de Crédito</h1>
-      </header>
-        <>
-            <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
+       <header><Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/app/dashboard">Dashboard</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbLink href="/app/invoices">Comprobantes</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>Nota de Crédito</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb><h1 className="text-3xl font-bold tracking-tight mt-4">Nueva Nota de Crédito</h1></header>
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
                 <div className="md:col-span-2 space-y-6">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Documento a Modificar</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-end">
-                                <div className="space-y-2">
-                                    <Label htmlFor="affected-doc-type">Tipo Doc.</Label>
-                                    <Select value={affectedDocType} onValueChange={handleAffectedDocTypeChange} disabled={isLoading || processingStatus !== 'idle'}>
-                                        <SelectTrigger id="affected-doc-type"><SelectValue /></SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="factura">Factura</SelectItem>
-                                            <SelectItem value="boleta">Boleta</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="space-y-2 lg:col-span-2">
-                                    <Label htmlFor="affected-document">Serie y Correlativo</Label>
-                                    <div className="flex gap-2">
-                                        <Input id="affected-serie" placeholder="F001" value={searchValues.serie} onChange={(e) => setSearchValues(prev => ({ ...prev, serie: e.target.value }))} disabled={isLoading || processingStatus !== 'idle'} />
-                                        <Input id="affected-correlativo" placeholder="12345" value={searchValues.correlativo} onChange={(e) => setSearchValues(prev => ({ ...prev, correlativo: e.target.value }))} disabled={isLoading || processingStatus !== 'idle'} />
-                                        <Button type="button" variant="outline" size="icon" className="bg-primary hover:bg-primary/90 text-primary-foreground flex-shrink-0" onClick={handleSearchInvoice} disabled={isSearching || isLoading || processingStatus !== 'idle'}>
-                                            {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}
-                                        </Button>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 items-end">
-                                <div className="space-y-2">
-                                    <Label htmlFor="motive">Motivo de Emisión</Label>
-                                    <Select value={motive} onValueChange={setMotive} disabled={isLoading || processingStatus !== 'idle' || !affectedInvoice}>
-                                        <SelectTrigger id="motive"><SelectValue placeholder="Seleccione un motivo" /></SelectTrigger>
-                                        <SelectContent>
-                                            {Object.entries(creditNoteMotives).map(([code, description]) => ( <SelectItem key={code} value={code}>{description}</SelectItem> ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="reimbursementMethod">Gestión de Reembolso</Label>
-                                    <Select value={reimbursementMethod} onValueChange={setReimbursementMethod} required disabled={isLoading || processingStatus !== 'idle' || motive === '01' || !motive}>
-                                        <SelectTrigger id="reimbursementMethod">
-                                            <SelectValue placeholder={motive === '01' ? 'Anulación (Automático)' : "Seleccionar reembolso..."} />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {Object.entries(reimbursementMethods).map(([key, label]) => ( <SelectItem key={key} value={key}>{label}</SelectItem> ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Datos del Cliente</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <Label htmlFor="client-name">Cliente</Label>
-                                    <Input id="client-name" readOnly value={affectedInvoice?.header?.cliente_nombre || ''} className="bg-muted/50"/>
-                                </div>
-                                <div>
-                                    <Label htmlFor="client-doc">RUC/DNI</Label>
-                                    <Input id="client-doc" readOnly value={affectedInvoice?.header?.Ruc || ''} className="bg-muted/50"/>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardHeader><CardTitle>Historial de Productos (Original y Devoluciones)</CardTitle></CardHeader>
-                        <CardContent>
-                        {creditNoteItems.length > 0 ? (
-                           <CreditNoteItemsTable items={creditNoteItems} onItemDelete={handleDeleteItem} />
-                        ) : (
-                            <div className="flex flex-col items-center justify-center text-center h-48 border-2 border-dashed rounded-lg">
-                                <Archive className="h-10 w-10 text-muted-foreground mb-4" />
-                                <p className="text-muted-foreground">Busque un comprobante para cargar sus productos.</p>
-                            </div>
-                        )}
-                        </CardContent>
-                    </Card>
-                    
+                    <Card><CardHeader><CardTitle>Documento a Modificar</CardTitle></CardHeader><CardContent><div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-end"><div className="space-y-2"><Label>Tipo Doc.</Label><Select value={affectedDocType} onValueChange={(v) => { setAffectedDocType(v); handleFullReset(); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="factura">Factura</SelectItem><SelectItem value="boleta">Boleta</SelectItem></SelectContent></Select></div><div className="space-y-2 lg:col-span-2"><Label>Serie y Correlativo</Label><div className="flex gap-2"><Input placeholder="Serie" value={searchValues.serie} onChange={(e) => setSearchValues(prev => ({ ...prev, serie: e.target.value }))} /><Input placeholder="Correlativo" value={searchValues.correlativo} onChange={(e) => setSearchValues(prev => ({ ...prev, correlativo: e.target.value }))} /><Button type="button" variant="outline" size="icon" className="bg-primary text-primary-foreground flex-shrink-0" onClick={handleSearchInvoice}>{isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}</Button></div></div></div><div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 items-end"><div className="space-y-2"><Label>Motivo</Label><Select value={motive} onValueChange={setMotive} disabled={!affectedInvoice}><SelectTrigger><SelectValue placeholder="Motivo"/></SelectTrigger><SelectContent>{Object.entries(creditNoteMotives).map(([code, description]) => ( <SelectItem key={code} value={code}>{description}</SelectItem> ))}</SelectContent></Select></div><div className="space-y-2"><Label>Reembolso</Label><Select value={reimbursementMethod} onValueChange={setReimbursementMethod} disabled={!motive || motive === '01'}><SelectTrigger><SelectValue placeholder={motive === '01' ? 'Anulación' : "Reembolso..."} /></SelectTrigger><SelectContent>{Object.entries(reimbursementMethods).map(([key, label]) => ( <SelectItem key={key} value={key}>{label}</SelectItem> ))}</SelectContent></Select></div></div></CardContent></Card>
+                    <Card><CardHeader><CardTitle>Datos del Cliente</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-1 md:grid-cols-2 gap-4"><div><Label>Cliente</Label><Input readOnly value={affectedInvoice?.header?.cliente_nombre || ''} className="bg-muted/50"/></div><div><Label>RUC/DNI</Label><Input readOnly value={affectedInvoice?.header?.Ruc || ''} className="bg-muted/50"/></div></div></CardContent></Card>
+                    <Card><CardHeader><CardTitle>Productos</CardTitle></CardHeader><CardContent>{creditNoteItems.length > 0 ? ( <CreditNoteItemsTable items={creditNoteItems} onItemDelete={(item) => setCreditNoteItems(prev => prev.filter(i => i.id !== item.id))} /> ) : ( <div className="flex flex-col items-center justify-center h-48 border-2 border-dashed rounded-lg"><Archive className="h-10 w-10 text-muted-foreground mb-4" /><p className="text-muted-foreground">Busque un comprobante.</p></div> )}</CardContent></Card>
                 </div>
                 <div className="space-y-6">
-                    {userData?.role === 'Administrador' && (
-                         <div className="space-y-2">
-                            <Label htmlFor="branch-select" className="flex items-center gap-2"><Store className="h-4 w-4"/> Emitir desde Tienda</Label>
-                            <Select value={selectedBranchId} onValueChange={setSelectedBranchId} required disabled={isLoading || processingStatus !== 'idle'}>
-                                <SelectTrigger id="branch-select" className="w-full">
-                                    <SelectValue placeholder="Seleccione una tienda..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    )}
-                    <Card>
-                        <CardHeader><CardTitle>Datos de Emisión</CardTitle></CardHeader>
-                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-                            <div className="space-y-2">
-                                <Label htmlFor="date">Fecha de Emisión</Label>
-                                <Popover>
-                                    <PopoverTrigger asChild>
-                                        <Button type="button" variant={"outline"} className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")} disabled={isLoading || processingStatus !== 'idle'}>
-                                            <CalendarIcon className="mr-2 h-4 w-4" />
-                                            {date ? format(date, "dd/MM/yyyy") : <span>Seleccionar fecha</span>}
-                                        </Button>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent>
-                                </Popover>
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Serie y Correlativo</Label>
-                                <div className="flex gap-2">
-                                    <Input value={isLoadingCorrelative ? 'Cargando...' : (creditNoteSerie ? `${creditNoteSeriePrefix}${creditNoteSerie}` : '—')} readOnly className="bg-muted/50"/>
-                                    <Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo ? String(creditNoteCorrelativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader><CardTitle>Totales</CardTitle></CardHeader>
-                        <CardContent className="space-y-2">
-                            <div className="flex justify-between text-sm"><span>Ope. Gravada:</span><span>S/ {subTotal.toFixed(2)}</span></div>
-                            <div className="flex justify-between text-sm"><span>IGV (18%):</span><span>S/ {igv.toFixed(2)}</span></div>
-                            <div className="border-t my-2"></div>
-                            <div className="flex justify-between font-bold text-base"><span>Importe Total:</span><span>S/ {total.toFixed(2)}</span></div>
-                            <p className="text-xs text-muted-foreground text-center pt-2">SON: {totalInWords}</p>
-                        </CardContent>
-                    </Card>
-                    <div className="space-y-2">
-                        <Button type="submit" className="w-full" size="lg" disabled={isEmissionButtonDisabled}>
-                             {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Enviando...</> : 'Emitir Nota de Crédito'}
-                        </Button>
-                    </div>
+                    {userData?.role === 'Administrador' && ( <div className="space-y-2"><Label><Store className="h-4 w-4 inline mr-2"/>Tienda</Label><Select value={selectedBranchId} onValueChange={setSelectedBranchId}><SelectTrigger><SelectValue placeholder="Tienda..." /></SelectTrigger><SelectContent>{allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>)}</SelectContent></Select></div> )}
+                    <Card><CardHeader><CardTitle>Emisión</CardTitle></CardHeader><CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end"><div className="space-y-2"><Label>Fecha</Label><Popover><PopoverTrigger asChild><Button type="button" variant="outline" className="w-full text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{date ? format(date, "dd/MM/yyyy") : 'Fecha'}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent></Popover></div><div className="space-y-2"><Label>Número</Label><div className="flex gap-2"><Input value={isLoadingCorrelative ? '...' : (creditNoteSerie ? `${creditNoteSeriePrefix}${creditNoteSerie}` : '—')} readOnly className="bg-muted/50"/><Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo ? String(creditNoteCorrelativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/></div></div></CardContent></Card>
+                    <Card><CardHeader><CardTitle>Totales</CardTitle></CardHeader><CardContent className="space-y-2"><div className="flex justify-between text-sm"><span>Base:</span><span>S/ {subTotal.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span>IGV (18%):</span><span>S/ {igv.toFixed(2)}</span></div><div className="border-t my-2"></div><div className="flex justify-between font-bold text-base"><span>TOTAL:</span><span>S/ {total.toFixed(2)}</span></div></CardContent></Card>
+                    <Button type="submit" className="w-full" size="lg" disabled={isEmissionButtonDisabled}>{isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Emitir Nota de Crédito'}</Button>
                 </div>
             </form>
-
-            {confirmationData && (
-                <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); setIsConfirmationModalOpen(isOpen); }}>
-                    <DialogContent className="sm:max-w-md" onInteractOutside={(e) => { if (processingStatus === 'processing') e.preventDefault(); }}>
-                        <DialogHeader className="items-center text-center">
-                            <div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : (processingStatus === 'error' || processingStatus === 'timeout') ? 'bg-red-100' : 'bg-blue-100' )}>
-                                {processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}
-                                {processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}
-                                {(processingStatus === 'error' || processingStatus === 'timeout') && <AlertTriangle className="h-8 w-8 text-red-500" />}
-                            </div>
-                            <DialogTitle className="text-xl">
-                                {processingStatus === 'processing' && 'Procesando Nota de Crédito'}
-                                {processingStatus === 'success' && 'Nota de Crédito Aceptada'}
-                                {(processingStatus === 'error' || processingStatus === 'timeout') && 'Error en el Procesamiento'}
-                            </DialogTitle>
-                            {processingStatus === 'error' && confirmationData.errorDetails && confirmationData.errorDetails.estado_sunat && (
-                                <p className="text-lg font-semibold text-destructive">{confirmationData.errorDetails.estado_sunat}</p>
-                            )}
-                        </DialogHeader>
-                        <div className="p-4 space-y-4 text-center">
-                            <div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>
-                           {processingStatus === 'processing' && <p className="text-muted-foreground">Enviando a SUNAT...</p>}
-                           {processingStatus === 'success' && <p className="text-green-600 font-semibold">¡El comprobante fue aceptado por SUNAT!</p>}
-                           {processingStatus === 'error' && renderErrorDetails()}
-                        </div>
-                        <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
-                             {processingStatus === 'success' && (
-                                <>
-                                    <Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button>
-                                    <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button>
-                                </>
-                             )}
-                             {processingStatus === 'error' && (
-                                 <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar Envío</Button>
-                             )}
-                            <Button onClick={onClose} variant="outline" className="w-full">Finalizar y Crear Otra</Button>
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
-            )}
+            {confirmationData && ( <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); }}><DialogContent className="sm:max-w-md"><DialogHeader className="items-center text-center"><div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : 'bg-blue-100' )}>{processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}{processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}{processingStatus === 'error' && <AlertTriangle className="h-8 w-8 text-red-500" />}</div><DialogTitle className="text-xl">{processingStatus === 'processing' ? 'Procesando...' : (processingStatus === 'success' ? 'Aceptada' : 'Error')}</DialogTitle></DialogHeader><div className="p-4 text-center"><div className="text-muted-foreground mb-4">N° <Badge variant="secondary">{confirmationData.documentNumber}</Badge></div>{processingStatus === 'error' && ( <div className="p-4 bg-red-50 text-red-700 text-sm border rounded">{confirmationData.errorDetails?.mensaje_sunat || 'Error desconocido'}</div> )}</div><DialogFooter className="flex-col sm:flex-col gap-2">{processingStatus === 'success' && (<><Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Ticket</Button></>)}{processingStatus === 'error' && <Button onClick={handleRetrySubmit} className="w-full">Reintentar</Button>}<Button onClick={() => setIsConfirmationModalOpen(false)} variant="outline" className="w-full">Cerrar</Button></DialogFooter></DialogContent></Dialog> )}
             {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
             {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={logoForPrint} />)}
-        </>
       </div>
     );
 }

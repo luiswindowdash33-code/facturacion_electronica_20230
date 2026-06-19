@@ -5,6 +5,20 @@ import { revalidatePath } from 'next/cache';
 import { startOfDay, endOfDay } from 'date-fns';
 import { transformInvoiceData } from '@/lib/sunat-mapper';
 
+/**
+ * Obtiene la configuración de SUNAT (RUC, Sol, Entorno, etc.)
+ */
+export async function getSunatConfig() {
+    const supabase = createSupabaseServerClient();
+    try {
+        const { data, error } = await supabase.from('sunat_config').select('*').limit(1).single();
+        if (error && error.code !== 'PGRST116') throw error;
+        return { data };
+    } catch (error: any) {
+        console.error('Error fetching SUNAT config:', error);
+        return { error: `Error al obtener la configuración: ${error.message}` };
+    }
+}
 
 export async function getCorrelative(tipoDocCod: string, currentSeriePrefix: string, activeBranchId: string) {
     const supabase = createSupabaseServerClient();
@@ -17,7 +31,7 @@ export async function getCorrelative(tipoDocCod: string, currentSeriePrefix: str
             .eq('sucursal_id', activeBranchId)
             .single();
 
-        if (error && error.code !== 'PGRST116') { // PGRST116 means no rows found, which is ok
+        if (error && error.code !== 'PGRST116') {
             throw new Error(`Error de Supabase: ${error.message}`);
         }
         
@@ -41,7 +55,6 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
       .single();
 
     if (invoiceError) {
-      console.error('Error fetching invoice header:', invoiceError);
       if (invoiceError.code === 'PGRST116') {
         return { error: `No se encontró una Factura o Boleta con el número ${serieCorrelativo}.` };
       }
@@ -82,15 +95,11 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
                 .select('serie_correlativo_factura, metodo_pago')
                 .in('serie_correlativo_factura', validCreditNoteSeries);
             
-            if (paymentError) {
-                 console.warn("Could not fetch payment details for credit notes:", paymentError.message);
-            }
-
             const paymentMap = new Map(paymentDetails?.map(p => [p.serie_correlativo_factura, p.metodo_pago]));
 
             creditNoteItemsData = (cnItems || []).map(item => {
                 const paymentMethod = paymentMap.get(item.serie_correlativo_factura);
-                let motiveDescription = "Devolución por ítem"; // Default
+                let motiveDescription = "Devolución por ítem";
                 if (paymentMethod === 'Anulacion') {
                     motiveDescription = "Anulación de la operación";
                 }
@@ -98,7 +107,7 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
                 return {
                     ...item,
                     motive: motiveDescription,
-                    igv_type: 'Gravado - Operación Onerosa' // Asignar un valor por defecto
+                    igv_type: 'Gravado - Operación Onerosa'
                 };
             });
         }
@@ -141,31 +150,16 @@ export async function findInvoices({ ruc, serieCorrelativo, dateRange }: { ruc?:
       .select('id, fecha_emision, Ruc, cliente_nombre, serie_correlativo, total, forma_pago, sunat_success, tipo_comprobante')
       .order('fecha_emision', { ascending: false });
 
-    if (ruc) {
-      query = query.eq('Ruc', ruc);
-    }
-    if (serieCorrelativo) {
-      query = query.eq('serie_correlativo', serieCorrelativo);
-    }
-    if (dateRange?.from) {
-      query = query.gte('fecha_emision', startOfDay(dateRange.from).toISOString());
-    }
-    if (dateRange?.to) {
-      query = query.lte('fecha_emision', endOfDay(dateRange.to).toISOString());
-    }
-
+    if (ruc) query = query.eq('Ruc', ruc);
+    if (serieCorrelativo) query = query.eq('serie_correlativo', serieCorrelativo);
+    if (dateRange?.from) query = query.gte('fecha_emision', startOfDay(dateRange.from).toISOString());
+    if (dateRange?.to) query = query.lte('fecha_emision', endOfDay(dateRange.to).toISOString());
 
     const { data, error } = await query;
-
-    if (error) {
-      console.error('Error fetching invoices:', error);
-      throw error;
-    }
-
+    if (error) throw error;
     return { data };
   } catch (error: any) {
-    console.error('Error in findInvoices:', error);
-    return { error: `Ocurrió un error en el servidor: ${error.message}` };
+    return { error: `Error del servidor: ${error.message}` };
   }
 }
 
@@ -195,7 +189,6 @@ export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange
 
     if (detError) throw detError;
 
-    // Aplanar los datos para el Excel con Lógica de Primera Fila y Cálculos de Ítem
     const flatData: any[] = [];
     invoices.forEach((inv: any) => {
       const docType = inv.tipo_comprobante === '01' ? 'Factura' : (inv.tipo_comprobante === '03' ? 'Boleta' : 'N. Crédito');
@@ -203,16 +196,12 @@ export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange
       
       if (invDetails.length > 0) {
         invDetails.forEach((item: any, index: number) => {
-          const subtotalProducto = (item.valor_unitario || 0) * (item.cantidad || 0);
-          const igvProducto = subtotalProducto * 0.18;
-
           flatData.push({
             "Fecha": inv.fecha_emision.split('T')[0],
             "Tipo": docType,
             "Documento": inv.serie_correlativo,
             "Ruc/dni": inv.Ruc,
             "Cliente": inv.cliente_nombre,
-            // Solo poblamos los montos de cabecera en la primera fila del comprobante
             "Sub_doc": index === 0 ? inv.subtotal : null,
             "Igv_doc": index === 0 ? inv.igv : null,
             "Total_doc": index === 0 ? inv.total : null,
@@ -220,8 +209,6 @@ export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange
             "Descripcion producto": item.descripcion_producto,
             "Cantidad": item.cantidad,
             "V. unitario": item.valor_unitario,
-            "Sub_prod": subtotalProducto,
-            "Igv_pro": igvProducto,
             "Total_pro": item.total_linea
           });
         });
@@ -239,8 +226,6 @@ export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange
             "Descripcion producto": "-",
             "Cantidad": 0,
             "V. unitario": 0,
-            "Sub_prod": 0,
-            "Igv_pro": 0,
             "Total_pro": 0
         });
       }
@@ -248,45 +233,9 @@ export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange
 
     return { data: flatData };
   } catch (error: any) {
-    console.error('Error in findInvoicesWithDetails:', error);
     return { error: `Ocurrió un error en el servidor: ${error.message}` };
   }
 }
-
-
-export async function findClientByDoc(numDoc: string, tiendaId?: number) {
-    const supabase = createSupabaseServerClient();
-    try {
-        if (!numDoc) return { data: null, error: 'Se requiere un número de documento.' };
-
-        let query = supabase
-            .from('clients')
-            .select('id, code, name, num_doc, address, ubigeo')
-            .eq('num_doc', numDoc);
-
-        if (tiendaId) {
-            query = query.eq('tienda_id', tiendaId);
-        }
-
-        const { data: localData, error: localError } = await query.maybeSingle();
-
-        if (localError) {
-            console.error('Supabase error finding client:', localError);
-            throw new Error(localError.message);
-        }
-
-        if (localData) {
-            return { data: localData, error: null, source: 'local' };
-        }
-        
-        return { data: null, error: 'Cliente no encontrado en la base de datos local.', source: 'not_found' };
-
-    } catch (error: any) {
-        console.error('Error en findClientByDoc:', error);
-        return { data: null, error: `Error del servidor: ${error.message}`, source: 'error' };
-    }
-}
-
 
 export async function updateCorrelative(tipo_documento: string, serie_prefijo: string, sucursal_id: string) {
     const supabase = createSupabaseServerClient();
@@ -296,109 +245,11 @@ export async function updateCorrelative(tipo_documento: string, serie_prefijo: s
             p_serie_prefijo: serie_prefijo,
             p_sucursal_id: sucursal_id,
         });
-        if (error) throw new Error(`Error al actualizar correlativo: ${error.message}`);
+        if (error) throw error;
         revalidatePath('/invoices');
         return { success: true };
     } catch (error: any) {
-        console.error("Error al actualizar correlativo en Supabase:", error);
         return { error: `Error al actualizar correlativo: ${error.message}` };
-    }
-}
-
-export async function checkForSuccess(serie_correlativo: string) {
-    const supabase = createSupabaseServerClient();
-    const { data, error } = await supabase
-        .from('FACTURACION_SUNAT')
-        .select('sunat_success, xml_request_base64')
-        .eq('serie_correlativo', serie_correlativo)
-        .single();
-    
-    if (error && error.code !== 'PGRST116') {
-        console.error("Error en sondeo de éxito (checkForSuccess):", error);
-        return { error: error.message };
-    }
-
-    return { data };
-}
-
-export async function getLatestErrorLogId() {
-    const supabase = createSupabaseServerClient();
-    try {
-        const { data, error } = await supabase
-            .from('log_errores_sunat')
-            .select('id')
-            .order('id', { ascending: false })
-            .limit(1)
-            .single();
-        
-        if (error && error.code !== 'PGRST116') {
-            throw error;
-        }
-
-        return { data: data ? data.id : 0 }; // Devuelve 0 si la tabla está vacía
-    } catch (e: any) {
-        console.error('Error fetching latest error log ID:', e);
-        return { error: e.message };
-    }
-}
-
-export async function checkForNewErrorLog(lastKnownId: number) {
-    const supabase = createSupabaseServerClient();
-    try {
-        const { data, error } = await supabase
-            .from('log_errores_sunat')
-            .select('error_details')
-            .gt('id', lastKnownId)
-            .order('id', { ascending: true })
-            .limit(1)
-            .single();
-
-        if (error && error.code !== 'PGRST116') {
-            throw error;
-        }
-        
-        return { data };
-
-    } catch (e: any) {
-        console.error('Catch block error in checkForNewErrorLog:', e);
-        return { error: e.message };
-    }
-}
-
-
-export async function registerCreditNotePayment(serieCorrelativo: string, monto: number, metodoPago: string) {
-  const supabase = createSupabaseServerClient();
-  try {
-      const { error } = await supabase
-          .from('DETALLE_PAGOS')
-          .insert({
-              serie_correlativo_factura: serieCorrelativo,
-              monto: monto, // Será negativo
-              metodo_pago: metodoPago
-          });
-      if (error) throw error;
-      return { success: true };
-  } catch(error: any) {
-      console.error("Error registering credit note payment:", error);
-      return { error: `No se pudo registrar el reembolso: ${error.message}`};
-  }
-}
-
-// Nueva función para obtener solo la info necesaria del doc afectado
-export async function getAffectedDocumentInfo(serieCorrelativo: string) {
-    const supabase = createSupabaseServerClient();
-    try {
-        const { data, error } = await supabase
-            .from('FACTURACION_SUNAT')
-            .select('tipo_comprobante, serie_correlativo, Ruc, cliente_nombre, cliente_ubigeo')
-            .eq('serie_correlativo', serieCorrelativo)
-            .in('tipo_comprobante', ['01', '03'])
-            .single();
-
-        if (error) throw error;
-        return { data };
-    } catch (error: any) {
-        return { error: `Error al obtener documento afectado: ${error.message}` };
     }
 }
 
