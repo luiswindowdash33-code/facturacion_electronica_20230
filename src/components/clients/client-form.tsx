@@ -4,11 +4,11 @@ import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogFooter } from "../ui/dialog";
+import { DialogFooter } from "../ui/dialog";
 import type { Client } from '@/app/app/clients/page';
 import { getNextClientCode, findClientByDoc, queryRucDni } from '@/app/app/clients/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Search } from 'lucide-react';
+import { Loader2, Search, Database, Globe } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import ubigeoData from '@/lib/ubigeo-peru.json';
 
@@ -68,16 +68,12 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                         setSelectedLocation({ department: match.departamento, province: match.provincia, district: match.distrito });
                     }
                 }
-
                 setIsLoadingCode(false);
             } else {
                 setIsLoadingCode(true);
                 try {
                     const result = await getNextClientCode();
-                    if (result.error) {
-                        toast({ variant: 'destructive', title: 'Error de Código', description: result.error });
-                        setFormData(prev => ({ ...prev, code: 'ERROR' }));
-                    } else {
+                    if (!result.error) {
                         setFormData(prev => ({ ...prev, code: result.data || '' }));
                     }
                 } finally {
@@ -86,10 +82,8 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
             }
         };
         initializeForm();
-        
         const uniqueDepartments = [...new Set(ubigeoData.map(item => item.departamento))];
         setDepartments(uniqueDepartments);
-
     }, [client, toast]);
 
 
@@ -97,6 +91,33 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         if (!formData.num_doc) return;
         setIsSearching(true);
         try {
+            // 1. BUSCAR PRIMERO EN BASE DE DATOS LOCAL (SUPABASE)
+            const localResult = await findClientByDoc(formData.num_doc);
+            if (localResult.data) {
+                const found = localResult.data;
+                setFormData(prev => ({
+                    ...prev,
+                    name: found.name || '',
+                    address: found.address || '',
+                    ubigeo: found.ubigeo || '',
+                }));
+                toast({ title: 'Cliente Registrado', description: 'Información cargada desde la base de datos interna.' });
+                
+                if (found.ubigeo) {
+                    const match = ubigeoData.find(item => item.ubigeo === found.ubigeo);
+                    if (match) {
+                        const uniqueProvinces = [...new Set(ubigeoData.filter(item => item.departamento === match.departamento).map(item => item.provincia))];
+                        const uniqueDistricts = [...new Set(ubigeoData.filter(item => item.departamento === match.departamento && item.provincia === match.provincia).map(item => item.distrito))];
+                        setProvinces(uniqueProvinces);
+                        setDistricts(uniqueDistricts);
+                        setSelectedLocation({ department: match.departamento, province: match.provincia, district: match.distrito });
+                    }
+                }
+                setIsSearching(false);
+                return;
+            }
+
+            // 2. SI NO EXISTE, BUSCAR EN SUNAT/RENIEC (EXTERNO)
             const apiResult = await queryRucDni(formData.num_doc);
             if (apiResult.data) {
                 setFormData(prev => ({
@@ -105,7 +126,8 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     address: apiResult.data.address || '',
                     ubigeo: apiResult.data.ubigeo || '',
                 }));
-                toast({ title: 'Cliente Encontrado', description: 'Datos obtenidos desde el servicio externo.' });
+                toast({ title: 'Encontrado en SUNAT', description: 'Datos obtenidos desde el servicio externo.' });
+                
                  if (apiResult.data.ubigeo) {
                     const match = ubigeoData.find(item => item.ubigeo === apiResult.data.ubigeo);
                     if (match) {
@@ -116,20 +138,8 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                         setSelectedLocation({ department: match.departamento, province: match.provincia, district: match.distrito });
                     }
                 }
-
             } else {
-                const localResult = await findClientByDoc(formData.num_doc);
-                if (localResult.data) {
-                    setFormData(prev => ({
-                        ...prev,
-                        name: localResult.data.name || '',
-                        address: localResult.data.address || '',
-                        ubigeo: localResult.data.ubigeo || '',
-                    }));
-                    toast({ title: 'Cliente Encontrado', description: 'Se cargaron los datos desde la base de datos local.' });
-                } else {
-                    toast({ variant: 'destructive', title: 'No Encontrado', description: apiResult.error || 'No se encontró el cliente.' });
-                }
+                toast({ variant: 'default', title: 'No encontrado', description: 'No se hallaron datos en la red. Por favor registre manualmente.' });
             }
         } catch (e: any) {
             toast({ variant: 'destructive', title: 'Error de Búsqueda', description: e.message });
@@ -176,16 +186,10 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        
-        if (!formData.ubigeo || formData.ubigeo.trim() === '') {
-            toast({
-                variant: 'destructive',
-                title: 'Información Incompleta',
-                description: 'El Ubigeo es obligatorio. Por favor, seleccione departamento, provincia y distrito.'
-            });
+        if (!formData.ubigeo) {
+            toast({ variant: 'destructive', title: 'Ubigeo Requerido', description: 'Por favor seleccione departamento, provincia y distrito.' });
             return;
         }
-
         setIsLoading(true);
         await onSave(formData);
         setIsLoading(false);
@@ -193,7 +197,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
 
     return (
         <form onSubmit={handleSubmit}>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3 py-4 max-h-[70vh] overflow-y-auto px-1">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3 py-4 max-h-[70vh] overflow-y-auto px-1 text-foreground">
                 <div className="space-y-2">
                     <Label htmlFor="code">Código</Label>
                     <div className="relative">
@@ -205,7 +209,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     <Label htmlFor="num_doc">Número de Documento</Label>
                     <div className="flex gap-2">
                         <Input id="num_doc" value={formData.num_doc} onChange={handleChange} required />
-                         <Button type="button" size="icon" onClick={handleSearchDoc} disabled={isSearching}>
+                         <Button type="button" size="icon" onClick={handleSearchDoc} disabled={isSearching} className="flex-shrink-0">
                             {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}
                         </Button>
                     </div>
@@ -221,28 +225,28 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 </div>
 
                 <div className="grid grid-cols-3 gap-x-2 md:col-span-2">
-                    <div className="space-y-2">
-                        <Label htmlFor="departamento">Departamento</Label>
+                    <div className="space-y-1">
+                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Departamento</Label>
                         <Select onValueChange={handleDepartmentChange} value={selectedLocation.department}>
-                            <SelectTrigger id="departamento"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                            <SelectTrigger className="h-9"><SelectValue placeholder="Elegir..." /></SelectTrigger>
                             <SelectContent>
                                 {departments.map(dep => <SelectItem key={dep} value={dep}>{dep}</SelectItem>)}
                             </SelectContent>
                         </Select>
                     </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="provincia">Provincia</Label>
+                    <div className="space-y-1">
+                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Provincia</Label>
                         <Select onValueChange={handleProvinceChange} value={selectedLocation.province} disabled={!selectedLocation.department}>
-                            <SelectTrigger id="provincia"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                            <SelectTrigger className="h-9"><SelectValue placeholder="Elegir..." /></SelectTrigger>
                             <SelectContent>
                                 {provinces.map(prov => <SelectItem key={prov} value={prov}>{prov}</SelectItem>)}
                             </SelectContent>
                         </Select>
                     </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="distrito">Distrito</Label>
+                     <div className="space-y-1">
+                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Distrito</Label>
                         <Select onValueChange={handleDistrictChange} value={selectedLocation.district} disabled={!selectedLocation.province}>
-                            <SelectTrigger id="distrito"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                            <SelectTrigger className="h-9"><SelectValue placeholder="Elegir..." /></SelectTrigger>
                             <SelectContent>
                                 {districts.map(dist => <SelectItem key={dist} value={dist}>{dist}</SelectItem>)}
                             </SelectContent>
@@ -252,16 +256,16 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                 
                 <div className="space-y-2">
                     <Label htmlFor="ubigeo">Ubigeo</Label>
-                    <Input id="ubigeo" value={formData.ubigeo} readOnly className="bg-muted/50" />
+                    <Input id="ubigeo" value={formData.ubigeo} readOnly className="bg-muted/50 h-9" />
                 </div>
                 
                 <div className="space-y-2">
                     <Label htmlFor="email">Correo Electrónico</Label>
-                    <Input id="email" type="email" value={formData.email} onChange={handleChange} />
+                    <Input id="email" type="email" value={formData.email} onChange={handleChange} className="h-9" />
                 </div>
                 <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="phone">Teléfono</Label>
-                    <Input id="phone" value={formData.phone} onChange={handleChange} />
+                    <Input id="phone" value={formData.phone} onChange={handleChange} className="h-9" />
                 </div>
             </div>
             <DialogFooter className="pt-6">

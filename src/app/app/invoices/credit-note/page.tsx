@@ -88,7 +88,7 @@ export default function CreditNotePage() {
             if (result.error) throw new Error(result.error);
             let curS = 1; let nCorr = 1;
             if (result.data) { curS = result.data.serie; nCorr = result.data.correlativo_actual + 1; }
-            setCreditNoteSeriePrefix(finalSeriePrefix); setCreditNoteSerie(String(curS)); setCreditNoteCorrelativo(nCorr);
+            setCreditNoteSeriePrefix(finalSeriePrefix); setCreditNoteSerie(String(curS).padStart(2, '0')); setCreditNoteCorrelativo(nCorr);
         } catch (error: any) { toast({ variant: 'destructive', title: 'Error Correlativo', description: error.message }); }
         finally { setIsLoadingCorrelative(false); }
     }, [toast, allBranches]);
@@ -102,7 +102,7 @@ export default function CreditNotePage() {
                     const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
                     if (error) throw new Error('No se pudieron cargar las tiendas.');
                     setAllBranches(branchesData || []);
-                } catch (e) { toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer el usuario.' }); }
+                } catch (e) { toast({ variant: 'destructive', title: 'Error de Sesión', description: 'Error al leer usuario.' }); }
             }
         };
         loadInitialData();
@@ -112,11 +112,6 @@ export default function CreditNotePage() {
         const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id?.toString();
         if (branchId && allBranches.length > 0) fetchCorrelative(userData, affectedDocType, branchId);
     }, [userData, affectedDocType, selectedBranchId, fetchCorrelative, allBranches]);
-
-    useEffect(() => {
-        if (motive === '01') setReimbursementMethod('Anulacion');
-        else if (motive && reimbursementMethod === 'Anulacion') setReimbursementMethod('');
-    }, [motive, reimbursementMethod]);
 
     const handleSearchInvoice = async () => {
         if (!searchValues.serie || !searchValues.correlativo) { toast({ variant: 'destructive', title: 'Error', description: 'Ingrese serie y correlativo.' }); return; }
@@ -129,7 +124,7 @@ export default function CreditNotePage() {
                  const { header, items, creditNoteItems: existingCNItems } = invoiceResult.data;
                  const returnedQuantities: { [key: string]: number } = {};
                  existingCNItems.forEach(cnItem => { const code = cnItem.codigo_producto; returnedQuantities[code] = (returnedQuantities[code] || 0) + Math.abs(cnItem.cantidad); });
-                 const originalItems = items.map(item => { const oQ = item.cantidad || 0; const rQ = returnedQuantities[item.codigo_producto] || 0; return { ...item, id: `orig-${item.codigo_producto}`, isCreditNoteItem: false, cantidad: oQ, availableQuantity: oQ - rQ, originalQuantity: oQ, igv_type: 'Gravado - Operación Onerosa' } });
+                 const originalItems = items.map(item => { const oQ = item.cantidad || 0; const rQ = returnedQuantities[item.codigo_producto] || 0; return { ...item, id: `orig-${item.codigo_producto}`, isCreditNoteItem: false, cantidad: oQ, availableQuantity: oQ - rQ, originalQuantity: oQ, igv_type: 'Gravado - Operación Onerosa', valor_unitario: item.valor_unitario } });
                  const combined = [...originalItems, ...existingCNItems.map(cnI => ({ ...cnI, id: `cn-${cnI.serie_correlativo_factura}-${cnI.codigo_producto}`, isCreditNoteItem: true, creditNoteOrigin: cnI.serie_correlativo_factura, cantidad: -Math.abs(cnI.cantidad), valor_unitario: Math.abs(cnI.valor_unitario), total_linea: -Math.abs(cnI.total_linea), motive: cnI.motive || 'Devuelto', igv_type: 'Gravado - Operación Onerosa' }))];
                  setAffectedInvoice({ header, items: combined }); setCreditNoteItems(combined); toast({ title: 'Encontrado', description: 'Comprobante cargado.' });
             }
@@ -188,7 +183,7 @@ export default function CreditNotePage() {
                     <Button type="submit" className="w-full" size="lg" disabled={isEmissionButtonDisabled}>{isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Emitir Nota de Crédito'}</Button>
                 </div>
             </form>
-            {confirmationData && ( <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); }}><DialogContent className="sm:max-w-md"><DialogHeader className="items-center text-center"><div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : 'bg-blue-100' )}>{processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}{processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}{processingStatus === 'error' && <AlertTriangle className="h-8 w-8 text-red-500" />}</div><DialogTitle className="text-xl">{processingStatus === 'processing' ? 'Procesando...' : (processingStatus === 'success' ? 'Aceptada' : 'Error')}</DialogTitle></DialogHeader><div className="p-4 text-center"><div className="text-muted-foreground mb-4">N° <Badge variant="secondary">{confirmationData.documentNumber}</Badge></div>{processingStatus === 'error' && ( <div className="p-4 bg-red-50 text-red-700 text-sm border rounded">{confirmationData.errorDetails?.mensaje_sunat || 'Error desconocido'}</div> )}</div><DialogFooter className="flex-col sm:flex-col gap-2">{processingStatus === 'success' && (<><Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Ticket</Button></>)}{processingStatus === 'error' && <Button onClick={handleRetrySubmit} className="w-full">Reintentar</Button>}<Button onClick={() => setIsConfirmationModalOpen(false)} variant="outline" className="w-full">Cerrar</Button></DialogFooter></DialogContent></Dialog> )}
+            {confirmationData && ( <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); }}><DialogContent className="sm:max-w-md"><DialogHeader className="items-center text-center"><div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : 'bg-blue-100' )}>{processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}{processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}{processingStatus === 'error' && <AlertTriangle className="h-8 w-8 text-red-500" />}</div><DialogTitle className="text-xl">{processingStatus === 'processing' ? 'Procesando...' : (processingStatus === 'success' ? 'Aceptada' : 'Error')}</DialogTitle></DialogHeader><div className="p-4 text-center"><div className="text-muted-foreground mb-4">N° <Badge variant="secondary">{confirmationData.documentNumber}</Badge></div>{processingStatus === 'error' && ( <div className="p-4 bg-red-50 text-red-700 text-sm border rounded">{confirmationData.errorDetails?.mensaje_sunat || 'Error desconocido'}</div> )}</div><DialogFooter className="flex-col sm:flex-col gap-2">{processingStatus === 'success' && (<><Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Ticket</Button></>)}{processingStatus === 'error' && <Button onClick={() => { setIsConfirmationModalOpen(false); setProcessingStatus('idle'); handleSubmit(new Event('submit') as any); }} className="w-full">Reintentar</Button>}<Button onClick={() => setIsConfirmationModalOpen(false)} variant="outline" className="w-full">Cerrar</Button></DialogFooter></DialogContent></Dialog> )}
             {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
             {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={logoForPrint} />)}
       </div>

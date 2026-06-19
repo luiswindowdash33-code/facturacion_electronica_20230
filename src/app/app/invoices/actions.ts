@@ -255,15 +255,15 @@ export async function updateCorrelative(tipo_documento: string, serie_prefijo: s
 
 /**
  * Función Maestra para Emitir Documentos Directamente a las APIs PHP
- * @param formData Datos "sucios" del formulario
+ * @param formData Datos del formulario
  */
 export async function emitInvoiceDirectly(formData: any) {
     try {
-        // 1. Limpiar y transformar los datos usando tu mapeador exacto
+        // 1. Limpiar y transformar los datos usando el mapeador
         const { documentoSunat, urlsApi, pagos } = transformInvoiceData(formData);
         const targetUrl = urlsApi.send;
 
-        // 2. Enviar el JSON directamente a tu servidor PHP
+        // 2. Enviar el JSON directamente al servidor PHP
         const response = await fetch(targetUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -277,12 +277,12 @@ export async function emitInvoiceDirectly(formData: any) {
 
         const sunatResult = await response.json();
 
-        // 3. Si SUNAT aceptó el documento, registramos todo en nuestra base de datos local
+        // 3. Si SUNAT aceptó el documento, registramos todo en Supabase
         if (sunatResult.sunat_success) {
             const supabase = createSupabaseServerClient(true);
             const fullSerieCorrelativo = `${documentoSunat.serie}-${documentoSunat.correlativo}`;
 
-            // A. Registrar Cabecera
+            // Registrar Cabecera
             const { error: invoiceError } = await supabase
                 .from('FACTURACION_SUNAT')
                 .upsert({
@@ -303,7 +303,7 @@ export async function emitInvoiceDirectly(formData: any) {
 
             if (invoiceError) throw invoiceError;
 
-            // B. Registrar Pagos
+            // Registrar Pagos
             if (pagos && pagos.length > 0) {
                 await supabase.from('DETALLE_PAGOS').insert(pagos.map((p: any) => ({
                     serie_correlativo_factura: p.serie_correlativo,
@@ -312,7 +312,7 @@ export async function emitInvoiceDirectly(formData: any) {
                 })));
             }
 
-            // C. Registrar Detalles de Productos
+            // Registrar Detalles de Productos
             if (documentoSunat.details && documentoSunat.details.length > 0) {
                 await supabase.from('DETALLE_PRODUCTOS').insert(documentoSunat.details.map((d: any) => ({
                     serie_correlativo_factura: fullSerieCorrelativo,
@@ -324,8 +324,12 @@ export async function emitInvoiceDirectly(formData: any) {
                 })));
             }
             
-            // D. Actualizar Correlativo en la DB
-            await updateCorrelative(documentoSunat.tipoDoc, documentoSunat.serie.substring(0, 2) === 'FF' ? documentoSunat.serie.substring(2) : documentoSunat.serie.substring(1), formData.tienda_id);
+            // Actualizar Correlativo
+            const prefixToUpdate = documentoSunat.serie.startsWith('FF') || documentoSunat.serie.startsWith('BB') 
+                ? documentoSunat.serie.substring(2) 
+                : documentoSunat.serie.substring(1);
+            
+            await updateCorrelative(documentoSunat.tipoDoc, prefixToUpdate, formData.tienda_id);
         }
 
         return { data: sunatResult, error: null };

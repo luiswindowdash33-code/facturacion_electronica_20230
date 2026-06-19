@@ -365,6 +365,33 @@ export default function POSPage() {
         : (cartItems.length === 0 || !paymentStatus?.isComplete || !areClientDetailsComplete)
     );
 
+  const renderErrorDetails = () => {
+    const details = confirmationData?.errorDetails;
+    if (!details) return <p className="text-muted-foreground">Sin detalles adicionales.</p>;
+    const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
+    return (
+        <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
+             {estado_sunat && <p className="text-center font-bold text-destructive text-base uppercase">{estado_sunat}</p>}
+            {mensaje_sunat && (
+                 <div className="flex items-start gap-3"><MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" /><div><p className="font-bold text-red-800">Mensaje SUNAT:</p><p className="text-red-700">{mensaje_sunat}</p></div></div>
+            )}
+            {analisis_detallado?.solucion_automatica && (
+                <div className="flex items-start gap-3"><ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" /><div><p className="font-bold text-green-800">Posible Solución:</p><p className="text-green-700">{analisis_detallado.solucion_automatica}</p></div></div>
+            )}
+        </div>
+    );
+  };
+
+  const handleCloseConfirmationModal = () => {
+    setIsConfirmationModalOpen(false);
+    if(processingStatus !== 'processing') handleFullReset();
+  };
+
+  const handleRetrySubmit = () => {
+    setIsConfirmationModalOpen(false); setProcessingStatus('idle'); setLastSubmittedInvoice(null); setConfirmationData(null);
+    handleSubmit(new Event('submit') as any);
+  }
+
   return (
     <>
     <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">

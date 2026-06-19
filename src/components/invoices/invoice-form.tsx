@@ -52,43 +52,26 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
   const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string, errorDetails?: any} | null>(null);
-  
   const [items, setItems] = useState<InvoiceItem[]>([]);
-
-  const [currentClient, setCurrentClient] = useState<Partial<Client> & { ubigeo?: string | null }>({
-    num_doc: '',
-    name: '',
-    address: '',
-    ubigeo: '',
-  });
-  
+  const [currentClient, setCurrentClient] = useState<Partial<Client> & { ubigeo?: string | null }>({ num_doc: '', name: '', address: '', ubigeo: '', });
   const [clientForModal, setClientForModal] = useState<Partial<Client> | null>(null);
-
   const [isSearchingClient, setIsSearchingClient] = useState(false);
-  
   const [serie, setSerie] = useState<string>('');
   const [correlative, setCorrelative] = useState<number | null>(null);
   const [seriePrefix, setSeriePrefix] = useState('');
   const [isLoadingCorrelative, setIsLoadingCorrelative] = useState(true);
-  
   const [clientDocType, setClientDocType] = useState(type === 'factura' ? '6' : '1');
   const [isLoading, setIsLoading] = useState(false);
-  
   const [selectedPayments, setSelectedPayments] = useState<string[]>(['Efectivo']);
   const [paymentAmounts, setPaymentAmounts] = useState<{ [key: string]: string }>({});
-
   const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, lastErrorId: number | null } | null>(null);
   const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('idle');
-  
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false); 
-
   const [userData, setUserData] = useState<any>(null);
   const [allBranches, setAllBranches] = useState<Branch[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
-  
   const [isGenericClient, setIsGenericClient] = useState(false);
-  
   const [logoForPrint, setLogoForPrint] = useState<string | null>(null);
   
   const mtoOperGravadas = items.filter(item => item.igv_type.startsWith('Gravado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
@@ -96,42 +79,30 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const mtoOperInafectas = items.filter(item => item.igv_type.startsWith('Inafecto')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
   const mtoIGV = mtoOperGravadas * 0.18;
   const total = Math.round((mtoOperGravadas * 1.18 + mtoOperExoneradas + mtoOperInafectas) * 100) / 100;
-  const totalInWords = numberToWords(total);
   const tipoDocCod = type === 'factura' ? '01' : '03';
   
   const totalPaid = useMemo(() => {
-    return selectedPayments.reduce((acc, method) => {
-        const amount = parseFloat(paymentAmounts[method] || '0');
-        return acc + (isNaN(amount) ? 0 : amount);
-    }, 0);
+    return selectedPayments.reduce((acc, method) => acc + (parseFloat(paymentAmounts[method] || '0') || 0), 0);
   }, [paymentAmounts, selectedPayments]);
 
   const paymentStatus = useMemo(() => {
     if (items.length === 0) return null;
-    const difference = totalPaid - total;
-    
-    if (Math.abs(difference) < 0.01 && total > 0) {
-         return { isComplete: true, amount: 0, text: `S/ 0.00`, label: 'PAGADO', color: 'text-green-600' };
-    } else if (difference > 0.01) {
-        return { isComplete: true, amount: difference, text: `S/ ${difference.toFixed(2)}`, label: 'VUELTO', color: 'text-green-600' };
-    } else {
-        return { isComplete: false, amount: -difference, text: `S/ ${(-difference).toFixed(2)}`, label: 'FALTANTE', color: 'text-red-600' };
-    }
+    const diff = totalPaid - total;
+    if (Math.abs(diff) < 0.01 && total > 0) return { isComplete: true, text: `S/ 0.00`, label: 'PAGADO', color: 'text-green-600' };
+    else if (diff > 0.01) return { isComplete: true, text: `S/ ${diff.toFixed(2)}`, label: 'VUELTO', color: 'text-green-600' };
+    else return { isComplete: false, text: `S/ ${(-diff).toFixed(2)}`, label: 'FALTANTE', color: 'text-red-600' };
   }, [total, totalPaid, items]);
 
   const areClientDetailsComplete = useMemo(() => {
     if (isGenericClient) return true;
     const hasBaseInfo = !!currentClient.num_doc && !!currentClient.name;
     const requiresAddressAndUbigeo = type === 'factura' || (type === 'boleta' && total > 700);
-    if (requiresAddressAndUbigeo) {
-        return hasBaseInfo && !!currentClient.address && !!currentClient.ubigeo;
-    }
+    if (requiresAddressAndUbigeo) return hasBaseInfo && !!currentClient.address && !!currentClient.ubigeo;
     return hasBaseInfo;
   }, [currentClient, isGenericClient, type, total]);
 
   const fetchCorrelative = useCallback(async (user: any, branchId: string) => {
-    setIsLoadingCorrelative(true);
-    setCorrelative(null); setSerie(''); setSeriePrefix('');
+    setIsLoadingCorrelative(true); setCorrelative(null); setSerie(''); setSeriePrefix('');
     const branch = allBranches.find(b => b.id.toString() === branchId);
     if (!branch) { setIsLoadingCorrelative(false); return; }
     const baseDocPrefix = type === 'factura' ? 'F' : 'B';
@@ -139,19 +110,11 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     try {
         const result = await getCorrelative(tipoDocCod, finalSeriePrefix, branchId);
         if (result.error) throw new Error(result.error);
-        let currentSerieNum = 1; let nextCorr = 1;
-        if (result.data) {
-            currentSerieNum = result.data.serie;
-            nextCorr = result.data.correlativo_actual + 1;
-        }
-        setSeriePrefix(finalSeriePrefix);
-        setSerie(String(currentSerieNum).padStart(2, '0'));
-        setCorrelative(nextCorr);
-    } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Error de Correlativo', description: error.message });
-    } finally {
-      setIsLoadingCorrelative(false);
-    }
+        let curS = 1; let nCorr = 1;
+        if (result.data) { curS = result.data.serie; nCorr = result.data.correlativo_actual + 1; }
+        setSeriePrefix(finalSeriePrefix); setSerie(String(curS).padStart(2, '0')); setCorrelative(nCorr);
+    } catch (e: any) { toast({ variant: 'destructive', title: 'Error Correlativo', description: e.message }); }
+    finally { setIsLoadingCorrelative(false); }
   }, [type, tipoDocCod, toast, allBranches]);
   
   useEffect(() => {
@@ -159,26 +122,19 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         const storedUser = localStorage.getItem(ACTIVE_USER_STORAGE_KEY);
         if (storedUser) {
             try {
-                const user = JSON.parse(storedUser);
-                setUserData(user);
+                const user = JSON.parse(storedUser); setUserData(user);
                 const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
                 if (error) throw new Error('No se pudieron cargar las tiendas.');
-                const branchesWithUbigeo = (branchesData || []).map(b => ({...b, ubigeo: b.razon_social || null})) as Branch[];
-                setAllBranches(branchesWithUbigeo);
-            } catch (e) {
-                toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario.' });
-            }
+                setAllBranches(branchesData || []);
+            } catch (e) { toast({ variant: 'destructive', title: 'Error de Sesión', description: 'Error al leer usuario.' }); }
         }
     };
     loadInitialData();
   }, [toast]);
 
   useEffect(() => {
-     if (userData?.role === 'Colaborador' && userData.tienda_id && allBranches.length > 0) {
-        fetchCorrelative(userData, userData.tienda_id.toString());
-    } else if (userData?.role === 'Administrador' && selectedBranchId && allBranches.length > 0) {
-        fetchCorrelative(userData, selectedBranchId);
-    }
+     const branchId = userData?.role === 'Colaborador' ? userData.tienda_id?.toString() : selectedBranchId;
+     if (branchId && allBranches.length > 0) fetchCorrelative(userData, branchId);
   }, [userData, selectedBranchId, fetchCorrelative, allBranches]);
   
    useEffect(() => {
@@ -195,227 +151,109 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
     setItems([]); setDate(new Date()); setSelectedPayments(['Efectivo']); setPaymentAmounts({});
     setLastSubmittedInvoice(null); setProcessingStatus('idle'); setConfirmationData(null); setIsGenericClient(false); setLogoForPrint(null);
-    if (userData?.role === 'Administrador') {
-        setSelectedBranchId(''); setCorrelative(null); setSerie(''); setSeriePrefix('');
-    } else if (userData?.tienda_id) {
-        fetchCorrelative(userData, userData.tienda_id.toString());
-    }
-  }, [userData, fetchCorrelative]);
+    if (selectedBranchId || userData?.tienda_id) fetchCorrelative(userData, selectedBranchId || userData.tienda_id.toString());
+  }, [userData, selectedBranchId, fetchCorrelative]);
   
   const handleProductSelect = (product: Product, selection: 'unit' | ProductPackage | 'box') => {
     if (processingStatus !== 'idle') handleFullReset();
     let salePriceWithoutTax: number; let description: string; let isPackage = false; let finalPrice: number;
     const baseUnitIgvType: string = product.igv_type; let unitCode = product.unit_cod || 'NIU';
-
     if (selection === 'unit') { finalPrice = product.price; description = product.description; }
     else if (selection === 'box') {
         const productWithBox = product as (Product & {box_price: number | null, box_units: number | null});
         finalPrice = productWithBox.box_price || 0;
-        description = `${product.description} (Paquete: Precio 2 x${productWithBox.box_units || 1})`;
+        description = `${product.description} (P2 x${productWithBox.box_units || 1})`;
         isPackage = true;
     } else {
-        finalPrice = selection.price;
-        description = `${product.description} (Paquete: ${selection.name})`;
-        isPackage = true;
+        finalPrice = selection.price; description = `${product.description} (P: ${selection.name})`; isPackage = true;
     }
-    
     salePriceWithoutTax = baseUnitIgvType.startsWith('Gravado') ? finalPrice / 1.18 : finalPrice;
-    
-    const newItem: InvoiceItem = { 
-        id: `${product.id}_${selection === 'unit' ? 'unit' : (selection === 'box' ? 'box' : selection.id)}_${Date.now()}`, 
-        code: product.code, description: description, quantity: 1, unitPrice: salePriceWithoutTax,
-        igv_type: baseUnitIgvType, isPackage: isPackage, unitCode: unitCode
-    };
-
-    const existingItemIndex = isPackage ? -1 : items.findIndex(item => item.code === newItem.code && !item.isPackage);
-    if (existingItemIndex > -1) {
-        setItems(prevItems => {
-            const newItems = [...prevItems];
-            newItems[existingItemIndex].quantity += newItem.quantity;
-            return newItems;
-        });
-    } else {
-        setItems(prevItems => [...prevItems, newItem]);
-    }
-    toast({ title: "Producto Añadido", description: `Se añadió "${newItem.description}".` });
+    const newItem: InvoiceItem = { id: `${product.id}_${selection === 'unit' ? 'unit' : (selection === 'box' ? 'box' : selection.id)}_${Date.now()}`, code: product.code, description: description, quantity: 1, unitPrice: salePriceWithoutTax, igv_type: baseUnitIgvType, isPackage: isPackage, unitCode: unitCode };
+    const existingIndex = isPackage ? -1 : items.findIndex(item => item.code === newItem.code && !item.isPackage);
+    if (existingIndex > -1) setItems(prev => prev.map((item, idx) => idx === existingIndex ? { ...item, quantity: item.quantity + 1 } : item));
+    else setItems(prev => [...prev, newItem]);
+    toast({ title: "Añadido", description: `"${newItem.description}"` });
   };
   
-  const handleItemChange = (id: string, field: keyof InvoiceItem, value: any) => setItems(prevItems => prevItems.map(item => item.id === id ? { ...item, [field]: value } : item));
-  const handleItemDelete = (id: string) => setItems(prevItems => prevItems.filter(item => item.id !== id));
+  const handleItemChange = (id: string, field: keyof InvoiceItem, value: any) => setItems(prev => prev.map(item => item.id === id ? { ...item, [field]: value } : item));
+  const handleItemDelete = (id: string) => setItems(prev => prev.filter(item => item.id !== id));
   
   const handleOpenClientModal = async () => {
     if (processingStatus !== 'idle') handleFullReset();
     const { num_doc } = currentClient;
     if (!num_doc || isGenericClient) {
-      const nextCodeResult = await getNextClientCode();
-      setClientForModal({ code: nextCodeResult.data || '' });
-      setIsClientModalOpen(true);
-      return;
+      const nextCode = await getNextClientCode(); setClientForModal({ code: nextCode.data || '' }); setIsClientModalOpen(true); return;
     }
-
     setIsSearchingClient(true);
     try {
       const tiendaId = userData?.role === 'Colaborador' ? userData.tienda_id : (selectedBranchId ? Number(selectedBranchId) : undefined);
       const localResult = await findClientByDoc(num_doc, tiendaId);
-      if (localResult.data) {
-        setClientForModal(localResult.data);
-      } else {
+      if (localResult.data) setClientForModal(localResult.data);
+      else {
         const apiResult = await queryRucDni(num_doc);
         if (apiResult.data) {
-          const nextCodeResult = await getNextClientCode();
-          setClientForModal({
-            code: nextCodeResult.data || '',
-            num_doc: apiResult.data.num_doc,
-            name: apiResult.data.name,
-            address: apiResult.data.address,
-            ubigeo: apiResult.data.ubigeo,
-          });
+          const nextCode = await getNextClientCode(); setClientForModal({ ...apiResult.data, code: nextCode.data || '' });
         } else {
-          const nextCodeResult = await getNextClientCode();
-          setClientForModal({ num_doc, code: nextCodeResult.data || '' });
-          toast({ variant: 'default', title: 'Cliente no encontrado', description: 'Por favor, registre los datos del nuevo cliente.' });
+          const nextCode = await getNextClientCode(); setClientForModal({ num_doc, code: nextCode.data || '' });
         }
       }
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
-      const nextCodeResult = await getNextClientCode();
-      setClientForModal({ num_doc, code: nextCodeResult.data || '' });
-    } finally {
-      setIsSearchingClient(false);
-      setIsClientModalOpen(true);
-    }
+    } catch (e: any) { const nextCode = await getNextClientCode(); setClientForModal({ num_doc, code: nextCode.data || '' }); }
+    finally { setIsSearchingClient(false); setIsClientModalOpen(true); }
   };
   
-
   const handleSaveClient = async (clientData: Partial<Client>) => {
-    if (!clientData.num_doc) { toast({variant: 'destructive', title: 'Error', description: 'El número de documento es requerido.'}); return; }
-    if (!clientData.ubigeo || clientData.ubigeo.trim() === '') {
-        toast({variant: 'destructive', title: 'Ubigeo Requerido', description: 'Seleccione departamento, provincia y distrito.'});
-        return;
-    }
     const tiendaId = userData?.role === 'Colaborador' ? userData.tienda_id : (selectedBranchId ? Number(selectedBranchId) : null);
-    const existingClientResult = await findClientByDoc(clientData.num_doc, tiendaId || undefined);
-    let result;
-    if (existingClientResult.data?.id) {
-        result = await updateClient(existingClientResult.data.id, { ...clientData, tienda_id: tiendaId });
-         if (result.error) { toast({variant: 'destructive', title: 'Error al Actualizar', description: result.error}) }
-         else {
-            toast({title: 'Éxito', description: `Cliente actualizado.`});
-            setIsClientModalOpen(false); setCurrentClient(prev => ({...prev, ...clientData, id: existingClientResult.data.id })); setClientForModal(null);
-        }
-    } else {
-        result = await createClientAction({ ...clientData, tienda_id: tiendaId });
-        if (result.error) { toast({variant: 'destructive', title: 'Error al Crear', description: result.error}) }
-        else {
-            toast({title: 'Éxito', description: `Cliente creado.`});
-            setIsClientModalOpen(false); const newClient = await findClientByDoc(clientData.num_doc, tiendaId || undefined);
-            if (newClient.data) setCurrentClient(newClient.data);
-            setClientForModal(null);
-        }
-    }
+    const existing = await findClientByDoc(clientData.num_doc!, tiendaId || undefined);
+    const result = existing.data?.id ? await updateClient(existing.data.id, { ...clientData, tienda_id: tiendaId }) : await createClientAction({ ...clientData, tienda_id: tiendaId });
+    if (result.error) toast({variant: 'destructive', title: 'Error', description: result.error});
+    else { toast({title: 'Éxito', description: `Cliente guardado.`}); setIsClientModalOpen(false); const nC = await findClientByDoc(clientData.num_doc!, tiendaId || undefined); if (nC.data) setCurrentClient(nC.data); setClientForModal(null); }
   }
   
   const handlePaymentMethodToggle = (methodId: string) => {
-    setSelectedPayments(prev => {
-        const isCurrentlySelected = prev.includes(methodId);
-        if (isCurrentlySelected) { if (prev.length === 1) return prev; return prev.filter(m => m !== methodId); }
-        return [...prev, methodId];
-    });
-    if (selectedPayments.includes(methodId) && selectedPayments.length > 1) {
-        setPaymentAmounts(prev => { const newAmounts = { ...prev }; delete newAmounts[methodId]; return newAmounts; });
-    }
-};
+    setSelectedPayments(prev => { if (prev.includes(methodId)) { if (prev.length === 1) return prev; return prev.filter(m => m !== methodId); } return [...prev, methodId]; });
+  };
 
   const handlePaymentAmountChange = (methodId: string, value: string) => setPaymentAmounts(prev => ({ ...prev, [methodId]: value }));
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const branchId = userData?.role === 'Administrador' ? selectedBranchId : String(userData?.tienda_id || '');
-    if (!correlative || !serie || !seriePrefix || !branchId || !areClientDetailsComplete) {
-        toast({ variant: "destructive", title: "Error", description: "Faltan datos de emisión o del cliente." });
-        return;
-    }
-
-    setIsLoading(true);
-    setProcessingStatus('processing');
+    if (!correlative || !serie || !seriePrefix || !branchId || !areClientDetailsComplete) { toast({ variant: "destructive", title: "Error", description: "Faltan datos." }); return; }
+    setIsLoading(true); setProcessingStatus('processing');
     const fullSerie = `${seriePrefix}${serie}`;
     const documentNumber = `${fullSerie}-${String(correlative).padStart(8, '0')}`;
     setConfirmationData({ documentType: type === 'factura' ? 'Factura' : 'Boleta', documentNumber: documentNumber });
     setIsConfirmationModalOpen(true);
-
     const sunatConfigResult = await getSunatConfig();
-    if (sunatConfigResult.error || !sunatConfigResult.data) {
-        toast({ variant: "destructive", title: "Configuración SUNAT", description: "No se encontró la configuración fiscal." });
-        setIsLoading(false); setProcessingStatus('error'); return;
-    }
     const sunatConfig = sunatConfigResult.data;
     const companyData = allBranches.find(b => b.id.toString() === branchId);
-
-    const finalPayments = selectedPayments.map(method => ({
-        monto: parseFloat(paymentAmounts[method] || '0'),
-        metodo_pago: method,
-    })).filter(p => p.monto > 0);
-
+    const finalPayments = selectedPayments.map(m => ({ monto: parseFloat(paymentAmounts[m] || '0'), metodo_pago: m })).filter(p => p.monto > 0);
     const formattedDate = date ? formatInTimeZone(date, 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX") : formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
-
     const queryData = {
       tipoDoc: tipoDocCod, serie: fullSerie, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
       client: { tipoDoc: clientDocType, numDoc: currentClient.num_doc, rznSocial: currentClient.name, address: { direccion: currentClient.address, ubigeo: currentClient.ubigeo } },
       company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData?.name, address: { direccion: companyData?.direccion, ubigeo: companyData?.razon_social } },
-      details: items.map(item => ({
-        codProducto: item.code, unidad: item.unitCode, descripcion: item.description, cantidad: item.quantity, 
-        mtoValorUnitario: item.unitPrice, tipAfeIgv: item.igv_type.startsWith('Gravado') ? "10" : (item.igv_type.startsWith('Exonerado') ? "20" : "30")
-      })),
-      payments: finalPayments,
-      config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment },
-      tienda_id: Number(branchId)
+      details: items.map(item => ({ codProducto: item.code, unidad: item.unitCode, descripcion: item.description, cantidad: item.quantity, mtoValorUnitario: item.unitPrice, tipAfeIgv: item.igv_type.startsWith('Gravado') ? "10" : (item.igv_type.startsWith('Exonerado') ? "20" : "30") })),
+      payments: finalPayments, config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }, tienda_id: Number(branchId)
     };
-    
     try {
         const result = await emitInvoiceDirectly(queryData);
-        if (result.error) {
-            setProcessingStatus('error');
-            setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } }));
-        } else if (result.data?.sunat_success) {
-            setProcessingStatus('success');
-            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null });
-            if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64);
-            fetchCorrelative(userData, branchId);
-        } else {
-            setProcessingStatus('error');
-            setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data }));
-        }
-    } catch (error: any) {
-        setProcessingStatus('error');
-        toast({ variant: "destructive", title: "Error", description: error.message });
-    } finally {
-        setIsLoading(false);
-    }
+        if (result.error) { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); }
+        else if (result.data?.sunat_success) { setProcessingStatus('success'); setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null }); if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); fetchCorrelative(userData, branchId); }
+        else { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data })); }
+    } catch (e: any) { setProcessingStatus('error'); toast({ variant: "destructive", title: "Error", description: e.message }); }
+    finally { setIsLoading(false); }
   };
-
-  const handleCloseConfirmationModal = () => {
-    setIsConfirmationModalOpen(false);
-    if(processingStatus !== 'processing') handleFullReset();
-  };
-
-  const handleRetrySubmit = () => {
-    setIsConfirmationModalOpen(false); setProcessingStatus('idle'); setLastSubmittedInvoice(null); setConfirmationData(null);
-    handleSubmit(new Event('submit') as any);
-  }
 
   const renderErrorDetails = () => {
     const details = confirmationData?.errorDetails;
-    if (!details) return <p className="text-muted-foreground">Sin detalles adicionales.</p>;
+    if (!details) return <p className="text-muted-foreground">Sin detalles.</p>;
     const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
     return (
         <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
              {estado_sunat && <p className="text-center font-bold text-destructive text-base uppercase">{estado_sunat}</p>}
-            {mensaje_sunat && (
-                 <div className="flex items-start gap-3"><MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" /><div><p className="font-bold text-red-800">Mensaje SUNAT:</p><p className="text-red-700">{mensaje_sunat}</p></div></div>
-            )}
-            {analisis_detallado?.solucion_automatica && (
-                <div className="flex items-start gap-3"><ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" /><div><p className="font-bold text-green-800">Posible Solución:</p><p className="text-green-700">{analisis_detallado.solucion_automatica}</p></div></div>
-            )}
+            {mensaje_sunat && <div className="flex items-start gap-3"><MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" /><div><p className="font-bold text-red-800">SUNAT:</p><p className="text-red-700">{mensaje_sunat}</p></div></div>}
+            {analisis_detallado?.solucion_automatica && <div className="flex items-start gap-3"><ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" /><div><p className="font-bold text-green-800">Solución:</p><p className="text-green-700">{analisis_detallado.solucion_automatica}</p></div></div>}
         </div>
     );
   };
@@ -426,164 +264,41 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     <>
       <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
         <div className="md:col-span-2 space-y-6">
-           <Card>
-            <CardHeader><CardTitle>Datos de Emisión</CardTitle></CardHeader>
+           <Card><CardHeader><CardTitle>Datos de Emisión</CardTitle></CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-              <div className="space-y-2">
-                <Label htmlFor="date">Fecha de Emisión</Label>
-                 <Popover>
-                  <PopoverTrigger asChild>
-                    <Button type="button" variant={"outline"} className={cn("w-full justify-start text-left font-normal",!date && "text-muted-foreground")} disabled={isLoading || processingStatus !== 'idle'}>
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {date ? format(date, "dd/MM/yyyy", { locale: es }) : <span>Seleccionar fecha</span>}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent>
-                </Popover>
-              </div>
-              <div className="space-y-2">
-                <Label>Serie y Correlativo</Label>
-                <div className="flex gap-2">
-                  <Input value={isLoadingCorrelative ? 'Cargando...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/>
-                  <Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-                <div className="flex justify-between items-center">
-                    <CardTitle>Datos del Cliente</CardTitle>
-                    {type === 'boleta' && (
-                        <div className="flex items-center space-x-2">
-                            <Checkbox id="generic-client" checked={isGenericClient} onCheckedChange={(checked) => setIsGenericClient(checked as boolean)} disabled={isLoading || processingStatus !== 'idle'}/>
-                            <Label htmlFor="generic-client" className="text-sm font-medium">Cliente Varios</Label>
-                        </div>
-                    )}
-                </div>
-            </CardHeader>
+              <div className="space-y-2"><Label>Fecha</Label><Popover><PopoverTrigger asChild><Button type="button" variant="outline" className="w-full text-left" disabled={isLoading || processingStatus !== 'idle'}><CalendarIcon className="mr-2 h-4 w-4" />{date ? format(date, "dd/MM/yyyy", { locale: es }) : "Fecha"}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent></Popover></div>
+              <div className="space-y-2"><Label>Número</Label><div className="flex gap-2"><Input value={isLoadingCorrelative ? '...' : (serie ? `${seriePrefix}${serie}` : '—')} readOnly className="bg-muted/50"/><Input value={isLoadingCorrelative ? '...' : (correlative ? String(correlative).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/></div></div>
+            </CardContent></Card>
+          <Card><CardHeader><div className="flex justify-between items-center"><CardTitle>Cliente</CardTitle>{type === 'boleta' && (<div className="flex items-center space-x-2"><Checkbox id="generic-client" checked={isGenericClient} onCheckedChange={(c) => setIsGenericClient(c as boolean)} /><Label htmlFor="generic-client">Varios</Label></div>)}</div></CardHeader>
              <CardContent className="space-y-4">
                  <div className="flex flex-col sm:flex-row items-end gap-2">
-                    <div className="space-y-2 w-full sm:flex-grow">
-                        <Label htmlFor="client-doc">{isGenericClient ? 'Documento' : (type === 'factura' ? 'RUC Cliente' : 'DNI/RUC')}</Label>
-                        <Input id="client-doc" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} readOnly={isGenericClient} />
-                    </div>
-                    <div className="space-y-2 w-full sm:flex-grow-[2]">
-                       <Label htmlFor="client-name">Nombre</Label>
-                       <Input id="client-name" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-1" />
-                    </div>
-                    <Button type="button" onClick={handleOpenClientModal} disabled={isLoading || isSearchingClient || processingStatus !== 'idle' || isGenericClient} className="h-10 w-full sm:w-auto flex-shrink-0">
-                      {isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                    </Button>
+                    <div className="space-y-2 flex-grow"><Label>{isGenericClient ? 'Doc' : (type === 'factura' ? 'RUC' : 'DNI/RUC')}</Label><Input value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} readOnly={isGenericClient} /></div>
+                    <div className="space-y-2 flex-grow-[2]"><Label>Nombre</Label><Input value={currentClient.name || ''} readOnly className="bg-muted/50" /></div>
+                    <Button type="button" onClick={handleOpenClientModal} disabled={isLoading || isSearchingClient || isGenericClient} className="h-10">{isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}</Button>
                 </div>
-                {!isGenericClient && !!currentClient.num_doc && (
-                  <div className="w-full">
-                     <div className={cn("p-3 rounded-md border text-sm", areClientDetailsComplete ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800')}>
-                        <div className="flex items-center gap-2 font-bold">
-                            {areClientDetailsComplete ? <CheckCircle className="h-4 w-4 text-green-600" /> : <AlertCircleIcon className="h-4 w-4 text-red-600" />}
-                            <span>{areClientDetailsComplete ? "Información Completa" : "Datos Incompletos"}</span>
-                        </div>
-                    </div>
-                  </div>
-                )}
-            </CardContent>
-          </Card>
-          <Card>
-              <CardHeader><CardTitle>Detalle del Comprobante</CardTitle></CardHeader>
-              <CardContent className="space-y-4">
-                <Button type="button" variant="outline" className="w-full" onClick={() => setIsProductModalOpen(true)}>
-                  <Search className="mr-2 h-4 w-4" /> Buscar Producto
-                </Button>
-                {items.length > 0 ? (
-                  <InvoiceItemsTable items={items} onItemChange={handleItemChange} onItemDelete={handleItemDelete} />
-                ) : (
-                  <div className="flex flex-col items-center justify-center h-48 border-2 border-dashed rounded-lg">
-                    <Archive className="h-10 w-10 text-muted-foreground mb-2" />
-                    <p className="text-muted-foreground text-sm">Añada productos para emitir.</p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                {!isGenericClient && !!currentClient.num_doc && (<div className={cn("p-3 rounded-md border text-sm", areClientDetailsComplete ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800')}><div className="flex items-center gap-2 font-bold">{areClientDetailsComplete ? <CheckCircle className="h-4 w-4 text-green-600" /> : <AlertCircleIcon className="h-4 w-4 text-red-600" />}<span>{areClientDetailsComplete ? "Información Completa" : "Incompleto"}</span></div></div>)}
+            </CardContent></Card>
+          <Card><CardHeader><CardTitle>Detalle</CardTitle></CardHeader>
+              <CardContent className="space-y-4"><Button type="button" variant="outline" className="w-full" onClick={() => setIsProductModalOpen(true)}><Search className="mr-2 h-4 w-4" /> Buscar Producto</Button>
+                {items.length > 0 ? ( <InvoiceItemsTable items={items} onItemChange={handleItemChange} onItemDelete={handleItemDelete} /> ) : ( <div className="flex flex-col items-center justify-center h-48 border-2 border-dashed rounded-lg text-muted-foreground"><Archive className="h-10 w-10 mb-2" /><span>Añada productos.</span></div> )}
+              </CardContent></Card>
         </div>
         <div className="space-y-6">
-          {userData?.role === 'Administrador' && (
-            <div className="space-y-2">
-              <Label htmlFor="branch-select" className="flex items-center gap-2"><Store className="h-4 w-4"/> Tienda</Label>
-              <Select value={selectedBranchId} onValueChange={setSelectedBranchId} required>
-                <SelectTrigger id="branch-select"><SelectValue placeholder="Tienda..." /></SelectTrigger>
-                <SelectContent>{allBranches.map(branch => <SelectItem key={branch.id} value={String(branch.id)}>{branch.name}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-          )}
-          <Card>
-              <CardHeader><CardTitle>Métodos de Pago</CardTitle></CardHeader>
-              <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 gap-2 mt-2">
-                      {paymentMethods.map((method) => (
-                          <button key={method.id} type="button" onClick={() => handlePaymentMethodToggle(method.id)}
-                              className={cn("border rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24", "bg-background hover:bg-muted/50", selectedPayments.includes(method.id) ? "border-primary border-4 bg-primary/10" : "border-border")}>
-                              <div className={cn("relative w-full", (method.id === 'Yape' || method.id === 'Plin') ? 'h-16' : 'h-12')}><Image src={method.logo} alt={method.label} layout="fill" objectFit="contain" /></div>
-                              <span className="text-xs font-semibold">{method.label}</span>
-                          </button>
-                      ))}
-                  </div>
-                   <div className="space-y-3">
-                      {selectedPayments.map(method => (
-                          <div key={method} className="space-y-1"><Label>Monto {method}</Label><Input type="number" step="0.01" value={paymentAmounts[method] || ''} onChange={(e) => handlePaymentAmountChange(method, e.target.value)}/></div>
-                      ))}
-                  </div>
-              </CardContent>
-          </Card>
-           <Card>
-              <CardHeader><CardTitle>Totales</CardTitle></CardHeader>
-                <CardContent className="p-6 space-y-2">
-                  <div className="flex justify-between text-sm text-muted-foreground"><span>Ope. Gravada:</span><span>S/ {mtoOperGravadas.toFixed(2)}</span></div>
+          {userData?.role === 'Administrador' && (<div className="space-y-2"><Label><Store className="h-4 w-4 inline mr-2"/> Tienda</Label><Select value={selectedBranchId} onValueChange={setSelectedBranchId}><SelectTrigger><SelectValue placeholder="Tienda..." /></SelectTrigger><SelectContent>{allBranches.map(b => <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>)}</SelectContent></Select></div>)}
+          <Card><CardHeader><CardTitle>Pago</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-2 gap-2 mt-2">{paymentMethods.map((m) => (<button key={m.id} type="button" onClick={() => handlePaymentMethodToggle(m.id)} className={cn("border rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24", selectedPayments.includes(m.id) ? "border-primary border-4 bg-primary/10" : "border-border")}><div className="relative w-full h-12"><Image src={m.logo} alt={m.label} layout="fill" objectFit="contain" /></div><span className="text-xs font-semibold">{m.label}</span></button>))}</div><div className="space-y-3">{selectedPayments.map(m => (<div key={m} className="space-y-1"><Label>Monto {m}</Label><Input type="number" step="0.01" value={paymentAmounts[m] || ''} onChange={(e) => handlePaymentAmountChange(m, e.target.value)}/></div>))}</div></CardContent></Card>
+           <Card><CardHeader><CardTitle>Totales</CardTitle></CardHeader><CardContent className="space-y-2">
                   <div className="flex justify-between text-sm text-muted-foreground"><span>IGV (18%):</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
-                  <div className="border-t my-2"></div>
-                  <div className="flex justify-between font-bold text-lg"><span>TOTAL:</span><span>S/ {total.toFixed(2)}</span></div>
+                  <div className="border-t my-2"></div><div className="flex justify-between font-bold text-lg"><span>TOTAL:</span><span>S/ {total.toFixed(2)}</span></div>
                   {items.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-2 rounded-md text-lg", paymentStatus.color)}><span>{paymentStatus.label}:</span><span className="font-mono">{paymentStatus.text}</span></div>}
-                </CardContent>
-            </Card>
-          <Button type="submit" className="w-full" size="lg" disabled={isEmissionButtonDisabled}>{isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : `Emitir ${type === 'factura' ? 'Factura' : 'Boleta'}`}</Button>
+            </CardContent></Card>
+          <Button type="submit" className="w-full" size="lg" disabled={isEmissionButtonDisabled}>{isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : `Emitir ${type}`}</Button>
         </div>
       </form>
-      <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}>
-        <DialogContent className="sm:max-w-[650px]" onInteractOutside={(e) => e.preventDefault()}>
-          <DialogHeader><DialogTitle>Cliente</DialogTitle></DialogHeader>
-          <ClientForm client={clientForModal} onSave={handleSaveClient} onCancel={() => setIsClientModalOpen(false)} />
-        </DialogContent>
-      </Dialog>
+      <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}><DialogContent className="sm:max-w-[650px]"><DialogHeader><DialogTitle>Cliente</DialogTitle></DialogHeader><ClientForm client={clientForModal} onSave={handleSaveClient} onCancel={() => setIsClientModalOpen(false)} /></DialogContent></Dialog>
       <ProductSelectionModal isOpen={isProductModalOpen} onClose={() => setIsProductModalOpen(false)} onProductSelect={handleProductSelect} tiendaId={userData?.role === 'Colaborador' ? userData.tienda_id : (selectedBranchId ? Number(selectedBranchId) : undefined)}/>
-      {confirmationData && (
-        <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); }}>
-          <DialogContent className="sm:max-w-md" onInteractOutside={(e) => { if (processingStatus === 'processing') e.preventDefault(); }}>
-            <DialogHeader className="items-center text-center">
-                <div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : 'bg-blue-100' )}>
-                  {processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}
-                  {processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}
-                  {processingStatus === 'error' && <AlertTriangle className="h-8 w-8 text-red-500" />}
-                </div>
-                <DialogTitle className="text-xl">
-                    {processingStatus === 'processing' && 'Procesando...'}
-                    {processingStatus === 'success' && '¡Éxito!'}
-                    {processingStatus === 'error' && 'Error'}
-                </DialogTitle>
-            </DialogHeader>
-            <div className="p-4 text-center">
-                <div className="text-muted-foreground mb-4">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>
-                {processingStatus === 'error' && renderErrorDetails()}
-            </div>
-            <DialogFooter className="flex-col sm:flex-col gap-2">
-                {processingStatus === 'success' && (
-                    <><Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button>
-                      <Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Ticket</Button></>
-                )}
-                {processingStatus === 'error' && <Button onClick={handleRetrySubmit} className="w-full">Reintentar</Button>}
-                <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Cerrar</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
+      {confirmationData && (<Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); }}><DialogContent className="sm:max-w-md"><DialogHeader className="items-center text-center"><div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : 'bg-blue-100' )}>{processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}{processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}{processingStatus === 'error' && <AlertTriangle className="h-8 w-8 text-red-500" />}</div><DialogTitle className="text-xl">{processingStatus === 'processing' ? 'Procesando...' : 'Resultado'}</DialogTitle></DialogHeader>
+            <div className="p-4 text-center"><div className="text-muted-foreground mb-4">N° <Badge variant="secondary">{confirmationData.documentNumber}</Badge></div>{processingStatus === 'error' && renderErrorDetails()}</div>
+            <DialogFooter className="flex-col sm:flex-col gap-2">{processingStatus === 'success' && (<><Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Ticket</Button></>)}{processingStatus === 'error' && <Button onClick={() => { setIsConfirmationModalOpen(false); setProcessingStatus('idle'); handleSubmit(new Event('submit') as any); }} className="w-full">Reintentar</Button>}<Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Cerrar</Button></DialogFooter></DialogContent></Dialog>)}
       {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
       {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={logoForPrint} />)}
     </>

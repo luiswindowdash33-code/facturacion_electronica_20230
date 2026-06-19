@@ -119,7 +119,7 @@ export function transformInvoiceData(query: any) {
     details.push({
       "codProducto": item.codProducto || `P${(index + 1).toString().padStart(3, '0')}`,
       "unidad": item.unidad || "NIU",
-      "descripcion": item.description || item.descripcion || `Producto ${index + 1}`,
+      "descripcion": item.descripcion || item.description || `Producto ${index + 1}`,
       "cantidad": cantidad,
       "mtoValorUnitario": mtoValorUnitario,
       "mtoValorVenta": mtoValorVenta,
