@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -9,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "../ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { Archive, Search, CalendarIcon, CheckCircle, Loader2, AlertTriangle, Printer, Receipt, FileText, Store, Code, MessageSquareWarning, ShieldCheck, FileWarning, AlertCircle as AlertCircleIcon } from "lucide-react";
+import { Archive, Search, CalendarIcon, CheckCircle, Loader2, AlertTriangle, FileText, Receipt, Store, MessageSquareWarning, ShieldCheck, AlertCircle as AlertCircleIcon } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn, numberToWords } from "@/lib/utils";
 import { format, formatInTimeZone } from 'date-fns-tz';
@@ -231,12 +232,31 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const companyData = allBranches.find(b => b.id.toString() === branchId);
     const finalPayments = selectedPayments.map(m => ({ monto: parseFloat(paymentAmounts[m] || '0'), metodo_pago: m })).filter(p => p.monto > 0);
     const formattedDate = date ? formatInTimeZone(date, 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX") : formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
+    
+    const totalWords = numberToWords(total);
+
     const queryData = {
       tipoDoc: tipoDocCod, serie: fullSerie, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
-      client: { tipoDoc: clientDocType, numDoc: currentClient.num_doc, rznSocial: currentClient.name, address: { direccion: currentClient.address, ubigeo: currentClient.ubigeo } },
-      company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData?.name, address: { direccion: companyData?.direccion, ubigeo: companyData?.razon_social } },
-      details: items.map(item => ({ codProducto: item.code, unidad: item.unitCode, descripcion: item.description, cantidad: item.quantity, mtoValorUnitario: item.unitPrice, tipAfeIgv: item.igv_type.startsWith('Gravado') ? "10" : (item.igv_type.startsWith('Exonerado') ? "20" : "30") })),
-      payments: finalPayments, config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }, tienda_id: Number(branchId)
+      legends: [{ code: "1000", value: totalWords }],
+      client: { 
+        tipoDoc: clientDocType, numDoc: currentClient.num_doc, rznSocial: currentClient.name, 
+        address: { direccion: currentClient.address || '-', ubigeo: currentClient.ubigeo } 
+      },
+      company: { 
+        ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData?.name, 
+        address: { direccion: companyData?.direccion, ubigeo: companyData?.razon_social } 
+      },
+      details: items.map(item => ({ 
+        codProducto: item.code, 
+        unidad: item.unitCode, 
+        descripcion: item.description, 
+        cantidad: item.quantity, 
+        mtoValorUnitario: item.unitPrice, 
+        tipAfeIgv: item.igv_type.startsWith('Gravado') ? "10" : (item.igv_type.startsWith('Exonerado') ? "20" : "30") 
+      })),
+      payments: finalPayments, 
+      config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }, 
+      tienda_id: Number(branchId)
     };
     try {
         const result = await emitInvoiceDirectly(queryData);
@@ -296,11 +316,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           <Card><CardHeader><CardTitle>Detalle</CardTitle></CardHeader>
               <CardContent className="space-y-4"><Button type="button" variant="outline" className="w-full" onClick={() => setIsProductModalOpen(true)}><Search className="mr-2 h-4 w-4" /> Buscar Producto</Button>
                 {items.length > 0 ? ( <InvoiceItemsTable items={items} onItemChange={handleItemChange} onItemDelete={handleItemDelete} /> ) : ( <div className="flex flex-col items-center justify-center h-48 border-2 border-dashed rounded-lg text-muted-foreground"><Archive className="h-10 w-10 mb-2" /><span>Añada productos.</span></div> )}
-              </CardContent></Card>
+              </CardContent>
+          </Card>
         </div>
         <div className="space-y-6">
           {userData?.role === 'Administrador' && (<div className="space-y-2"><Label><Store className="h-4 w-4 inline mr-2"/> Tienda</Label><Select value={selectedBranchId} onValueChange={setSelectedBranchId}><SelectTrigger><SelectValue placeholder="Tienda..." /></SelectTrigger><SelectContent>{allBranches.map(b => <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>)}</SelectContent></Select></div>)}
-          <Card><CardHeader><CardTitle>Pago</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-2 gap-2 mt-2">{paymentMethods.map((m) => (<button key={m.id} type="button" onClick={() => handlePaymentMethodToggle(m.id)} className={cn("border rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24", selectedPayments.includes(m.id) ? "border-primary border-4 bg-primary/10" : "border-border")}><div className="relative w-full h-12"><Image src={m.logo} alt={m.label} layout="fill" objectFit="contain" /></div><span className="text-xs font-semibold">{m.label}</span></button>))}</div><div className="space-y-3">{selectedPayments.map(m => (<div key={m} className="space-y-1"><Label>Monto {m}</Label><Input type="number" step="0.01" value={paymentAmounts[m] || ''} onChange={(e) => handlePaymentAmountChange(m, e.target.value)}/></div>))}</div></CardContent></Card>
+          <Card><CardHeader><CardTitle>Pago</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-2 gap-2 mt-2">{paymentMethods.map((m) => (<button key={m.id} type="button" onClick={() => handlePaymentMethodToggle(m.id)} className={cn("border rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24", selectedPayments.includes(m.id) ? "border-primary border-4 bg-primary/10" : "border-border")}><div className="relative w-full h-12"><Image src={m.logo} alt={m.label} width={40} height={40} className="object-contain" /></div><span className="text-xs font-semibold">{m.label}</span></button>))}</div><div className="space-y-3">{selectedPayments.map(m => (<div key={m} className="space-y-1"><Label>Monto {m}</Label><Input type="number" step="0.01" value={paymentAmounts[m] || ''} onChange={(e) => handlePaymentAmountChange(m, e.target.value)}/></div>))}</div></CardContent></Card>
            <Card><CardHeader><CardTitle>Totales</CardTitle></CardHeader><CardContent className="space-y-2">
                   <div className="flex justify-between text-sm text-muted-foreground"><span>IGV (18%):</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
                   <div className="border-t my-2"></div><div className="flex justify-between font-bold text-lg"><span>TOTAL:</span><span>S/ {total.toFixed(2)}</span></div>

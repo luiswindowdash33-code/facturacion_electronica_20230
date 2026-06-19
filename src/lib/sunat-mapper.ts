@@ -1,13 +1,12 @@
 /**
- * @fileOverview Transformador de datos para APIs SUNAT en PHP.
- * Toma el JSON del frontend y lo organiza exactamente como lo requieren las APIs.
+ * @fileOverview Transformador de datos fiel al script JS proporcionado por el usuario.
+ * Procesa el JSON del frontend y devuelve la estructura final para las APIs PHP.
  */
 
 export function transformInvoiceData(query: any) {
-  // --- CONFIGURACIÓN DE URLs (EDITAR AQUÍ PARA CAMBIAR A DOMINIO/VPS) ---
-  const baseUrl = "http://localhost/FACTURACION-SUNAT/public";
-
+  // --- CONFIGURACIÓN DE URLs (LOCAL) ---
   const getUrls = (tipoDoc: string) => {
+    const baseUrl = "http://localhost/FACTURACION-SUNAT/public";
     if (tipoDoc === "01") {
       return { send: `${baseUrl}/factura.php` };
     } else if (tipoDoc === "03") {
@@ -22,42 +21,33 @@ export function transformInvoiceData(query: any) {
   const formatToPeruTime = (dateString?: string | Date) => {
     if (!dateString) return null;
     const date = new Date(dateString);
-    const offset = -5 * 60; // Offset en minutos para GMT-5 (Lima, Perú)
+    const offset = -5 * 60; // GMT-5
     const peruTime = new Date(date.getTime() + (date.getTimezoneOffset() + offset) * 60000);
     return peruTime.toISOString().slice(0, 19) + "-05:00";
   };
 
-  // --- VALIDACIÓN INICIAL ---
-  if (!query.tipoDoc) {
-    throw new Error("El campo 'tipoDoc' es requerido");
-  }
-
-  if (!query.serie || !query.correlativo) {
-    throw new Error("Los campos 'serie' y 'correlativo' son requeridos");
-  }
+  // --- VALIDACIÓN ---
+  if (!query.tipoDoc) throw new Error("El campo 'tipoDoc' es requerido");
+  if (!query.serie || !query.correlativo) throw new Error("Los campos 'serie' y 'correlativo' son requeridos");
 
   const tipoDoc = query.tipoDoc;
   const serie = query.serie;
   const correlativo = query.correlativo;
   const urls = getUrls(tipoDoc);
 
-  // --- GENERACIÓN DE FECHAS ---
+  // --- FECHAS ---
   const fechaEmision = formatToPeruTime(query.fechaEmision || new Date());
-  const fecVencimientoFormatted = query.fecVencimiento 
-    ? formatToPeruTime(query.fecVencimiento)
-    : fechaEmision;
+  const fecVencimientoFormatted = query.fecVencimiento ? formatToPeruTime(query.fecVencimiento) : fechaEmision;
 
-  // --- DATOS DEL CLIENTE ---
+  // --- CLIENTE ---
   const clientData = query.client || {};
   const numDoc = clientData.numDoc || "";
-  const rznSocial = clientData.rznSocial || "";
-
   const tipoDocCliente = clientData.tipoDoc || (numDoc.length === 8 ? "1" : "6");
 
   const client = {
     "tipoDoc": tipoDocCliente,
     "numDoc": numDoc,
-    "rznSocial": rznSocial,
+    "rznSocial": clientData.rznSocial || "",
     "address": {
       "direccion": clientData.address?.direccion || "Direccion cliente",
       "provincia": clientData.address?.provincia || "LIMA",
@@ -67,7 +57,7 @@ export function transformInvoiceData(query: any) {
     }
   };
 
-  // --- DATOS DE LA EMPRESA ---
+  // --- EMPRESA ---
   const companyData = query.company || {};
   const company = {
     "ruc": companyData.ruc || "20415800369",
@@ -82,15 +72,11 @@ export function transformInvoiceData(query: any) {
     }
   };
 
-  // --- CONFIG DATA ---
   const configData = query.config || {};
 
-  // --- PROCESAMIENTO DE DETALLES ---
+  // --- DETALLES ---
   const inputDetails = Array.isArray(query.details) ? query.details : [];
-
-  if (inputDetails.length === 0) {
-    throw new Error("Debe proporcionar al menos un ítem en los detalles");
-  }
+  if (inputDetails.length === 0) throw new Error("Debe proporcionar al menos un ítem en los detalles");
 
   let mtoOperGravadas = 0;
   let mtoOperExoneradas = 0;
@@ -103,9 +89,8 @@ export function transformInvoiceData(query: any) {
     const mtoValorVenta = cantidad * mtoValorUnitario;
     let igvItem = 0;
     let mtoPrecioUnitario = mtoValorUnitario;
-    
     const tipAfeIgv = parseInt(item.tipAfeIgv || "10");
-    
+
     if (tipAfeIgv === 10) {
       igvItem = mtoValorVenta * 0.18;
       mtoPrecioUnitario = mtoValorUnitario * 1.18;
@@ -113,7 +98,7 @@ export function transformInvoiceData(query: any) {
     } else if (tipAfeIgv === 20) {
       mtoOperExoneradas += mtoValorVenta;
     }
-    
+
     mtoIGV += igvItem;
 
     details.push({
@@ -132,20 +117,18 @@ export function transformInvoiceData(query: any) {
     });
   });
 
-  // --- CÁLCULOS FINALES ---
+  // --- CÁLCULOS ---
   const valorVenta = mtoOperGravadas + mtoOperExoneradas;
   const subTotal = valorVenta + mtoIGV;
   const mtoImpVenta = subTotal;
 
-  const legends = [
-    {
-      "code": "1000",
-      "value": query.legends?.[0]?.value || `SON ${mtoImpVenta.toFixed(2)} SOLES`
-    }
-  ];
+  const legends = [{
+    "code": "1000",
+    "value": query.legends?.[0]?.value || `SON ${mtoImpVenta.toFixed(2)} SOLES`
+  }];
 
-  // --- ESTRUCTURAS ESPECÍFICAS SEGÚN TIPO DE DOCUMENTO ---
-  let documentoSunat;
+  // --- DOCUMENTO SUNAT ---
+  let documentoSunat: any;
 
   if (tipoDoc === "01" || tipoDoc === "03") {
     documentoSunat = {
@@ -156,10 +139,7 @@ export function transformInvoiceData(query: any) {
       "serie": serie,
       "correlativo": correlativo,
       "fechaEmision": fechaEmision,
-      "formaPago": {
-        "moneda": "PEN",
-        "tipo": "Contado"
-      },
+      "formaPago": { "moneda": "PEN", "tipo": "Contado" },
       "tipoMoneda": "PEN",
       "client": client,
       "company": company,
@@ -175,11 +155,11 @@ export function transformInvoiceData(query: any) {
       "config": configData
     };
   } else if (tipoDoc === "07") {
-    const guias = query.guias ? query.guias.map((guia: any) => ({
-      "tipoDoc": guia.tipoDoc || "09",
-      "nroDoc": guia.nroDoc || "0001-213"
+    const guias = query.guias ? query.guias.map((g: any) => ({
+      "tipoDoc": g.tipoDoc || "09",
+      "nroDoc": g.nroDoc || "0001-213"
     })) : [];
-    
+
     documentoSunat = {
       "ublVersion": "2.1",
       "tipoDoc": tipoDoc,
@@ -202,24 +182,21 @@ export function transformInvoiceData(query: any) {
       "legends": legends,
       "config": configData
     };
-  } else {
-    throw new Error("tipoDoc inválido. Usa '01' (Factura), '03' (Boleta) o '07' (Nota de Crédito).");
   }
 
-  // --- PROCESAMIENTO DE PAGOS ---
+  // --- PAGOS ---
   const pagosData: any[] = [];
   const serie_correlativo = `${serie}-${correlativo}`;
 
   if (tipoDoc === "01" || tipoDoc === "03") {
     const payments = query.payments || [];
-    
     if (payments.length > 0) {
-      payments.forEach((payment: any) => {
+      payments.forEach((p: any) => {
         pagosData.push({
           fecha_emision: fechaEmision,
           serie_correlativo: serie_correlativo,
-          metodo_pago: payment.metodo_pago,
-          monto: payment.monto,
+          metodo_pago: p.metodo_pago,
+          monto: p.monto,
           doc_afectado: null
         });
       });
@@ -232,17 +209,15 @@ export function transformInvoiceData(query: any) {
         doc_afectado: null
       });
     }
-  } 
-  else if (tipoDoc === "07") {
+  } else if (tipoDoc === "07") {
     const payments = query.payments || [];
-    
     if (payments.length > 0) {
-      payments.forEach((payment: any) => {
+      payments.forEach((p: any) => {
         pagosData.push({
           fecha_emision: fechaEmision,
           serie_correlativo: serie_correlativo,
-          metodo_pago: payment.metodo_pago || 'Contado',
-          monto: -Math.abs(payment.monto || mtoImpVenta),
+          metodo_pago: p.metodo_pago || 'Contado',
+          monto: -Math.abs(p.monto || mtoImpVenta),
           doc_afectado: query.numDocfectado || null
         });
       });
@@ -257,15 +232,9 @@ export function transformInvoiceData(query: any) {
     }
   }
 
-  const resultadoFinal = {
+  return {
     documentoSunat: documentoSunat,
     urlsApi: urls,
     pagos: pagosData
   };
-
-  // LOGS PARA PRUEBAS (Se verán en la consola)
-  console.log("=== JSON TRANSFORMADO ===");
-  console.log(JSON.stringify(resultadoFinal, null, 2));
-
-  return resultadoFinal;
 }
