@@ -260,10 +260,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       payments: finalPayments, config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }
     };
 
-    // VISIBILIDAD: Transformamos los datos en el frontend para poder ver el resultado en la consola del navegador
     const finalPayload = transformInvoiceData(rawData);
-    console.log("=== JSON FINAL PARA PHP (LIMPIO) ===");
-    console.log(finalPayload);
 
     try {
         const result = await emitInvoiceDirectly(finalPayload, Number(branchIdStr));

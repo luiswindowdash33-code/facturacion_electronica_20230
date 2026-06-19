@@ -227,7 +227,7 @@ export function transformInvoiceData(query: any) {
       pagosData.push({
         fecha_emision: fechaEmision,
         serie_correlativo: serie_correlativo,
-        metodo_pago: 'Contado',
+        metodo_pago: documentoSunat.formaPago.tipo,
         monto: mtoImpVenta,
         doc_afectado: null
       });

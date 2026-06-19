@@ -198,10 +198,7 @@ export default function CreditNotePage() {
           config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }
         };
 
-        // VISIBILIDAD: Transformación y log para la consola del navegador
         const finalPayload = transformInvoiceData(rawData);
-        console.log("=== JSON FINAL PARA PHP (LIMPIO) ===");
-        console.log(finalPayload);
 
         try {
             const result = await emitInvoiceDirectly(finalPayload, Number(branchIdStr));
