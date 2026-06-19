@@ -4,7 +4,7 @@
  */
 
 export function transformInvoiceData(query: any) {
-  // --- CONFIGURACIÓN DE URLs ---
+  // --- CONFIGURACIÓN DE URLs (AHORA EN TU MÁQUINA LOCAL) ---
   const getUrls = (tipoDoc: string) => {
     const baseUrl = "http://localhost/FACTURACION-SUNAT/public";
     if (tipoDoc === "01") {

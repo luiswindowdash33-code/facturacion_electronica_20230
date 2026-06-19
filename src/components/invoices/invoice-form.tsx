@@ -204,11 +204,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
   
   const handleSaveClient = async (clientData: Partial<Client>) => {
-    const tiendaId = userData?.role === 'Colaborador' ? userData.tienda_id : (selectedBranchId ? Number(selectedBranchId) : null);
-    const existing = await findClientByDoc(clientData.num_doc!, tiendaId || undefined);
-    const result = existing.data?.id ? await updateClient(existing.data.id, { ...clientData, tienda_id: tiendaId }) : await createClientAction({ ...clientData, tienda_id: tiendaId });
+    const tiendaId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+    const finalData = { ...clientData, tienda_id: tiendaId ? Number(tiendaId) : null };
+    const existing = await findClientByDoc(clientData.num_doc!, tiendaId ? Number(tiendaId) : undefined);
+    const result = existing.data?.id ? await updateClient(existing.data.id, finalData) : await createClientAction(finalData);
     if (result.error) toast({variant: 'destructive', title: 'Error', description: result.error});
-    else { toast({title: 'Éxito', description: `Cliente guardado.`}); setIsClientModalOpen(false); const nC = await findClientByDoc(clientData.num_doc!, tiendaId || undefined); if (nC.data) setCurrentClient(nC.data); setClientForModal(null); }
+    else { toast({title: 'Éxito', description: `Cliente guardado.`}); setIsClientModalOpen(false); const nC = await findClientByDoc(clientData.num_doc!, tiendaId ? Number(tiendaId) : undefined); if (nC.data) setCurrentClient(nC.data); setClientForModal(null); }
   }
   
   const handlePaymentMethodToggle = (methodId: string) => {
@@ -331,7 +332,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       </form>
       <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}><DialogContent className="sm:max-w-[650px]"><DialogHeader><DialogTitle>Cliente</DialogTitle></DialogHeader><ClientForm client={clientForModal} onSave={handleSaveClient} onCancel={() => setIsClientModalOpen(false)} /></DialogContent></Dialog>
       <ProductSelectionModal isOpen={isProductModalOpen} onClose={() => setIsProductModalOpen(false)} onProductSelect={handleProductSelect} tiendaId={userData?.role === 'Colaborador' ? userData.tienda_id : (selectedBranchId ? Number(selectedBranchId) : undefined)}/>
-      {confirmationData && (<Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); }}><DialogContent className="sm:max-w-md"><DialogHeader className="items-center text-center"><div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : 'bg-blue-100' )}>{processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}{processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}{processingStatus === 'error' && <AlertTriangle className="h-8 w-8 text-red-500" />}</div><DialogTitle className="text-xl">{processingStatus === 'processing' ? 'Procesando...' : 'Resultado'}</DialogTitle></DialogHeader>
+      {confirmationData && (<Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); }}><DialogContent className="sm:max-w-md"><DialogHeader className="items-center text-center"><div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : (processingStatus === 'error' || processingStatus === 'timeout') ? 'bg-red-100' : 'bg-blue-100' )}>{processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}{processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}{(processingStatus === 'error' || processingStatus === 'timeout') && <AlertTriangle className="h-8 w-8 text-red-500" />}</div><DialogTitle className="text-xl">{processingStatus === 'processing' ? 'Procesando...' : (processingStatus === 'success' ? 'Comprobante Aceptado' : 'Error')}</DialogTitle></DialogHeader>
             <div className="p-4 text-center"><div className="text-muted-foreground mb-4">N° <Badge variant="secondary">{confirmationData.documentNumber}</Badge></div>{processingStatus === 'error' && renderErrorDetails()}</div>
             <DialogFooter className="flex-col sm:flex-col gap-2">{processingStatus === 'success' && (<><Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Ticket</Button></>)}{processingStatus === 'error' && <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar</Button>}<Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Cerrar</Button></DialogFooter></DialogContent></Dialog>)}
       {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
