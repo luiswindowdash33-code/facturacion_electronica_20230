@@ -1,3 +1,4 @@
+
 /**
  * @fileOverview Transformador de datos fiel al script JS proporcionado por el usuario.
  * Procesa el JSON del frontend y devuelve la estructura final (documentoSunat, urlsApi, pagos).
@@ -226,7 +227,7 @@ export function transformInvoiceData(query: any) {
       pagosData.push({
         fecha_emision: fechaEmision,
         serie_correlativo: serie_correlativo,
-        metodo_pago: documentoSunat?.formaPago?.tipo || 'Contado',
+        metodo_pago: 'Contado',
         monto: mtoImpVenta,
         doc_afectado: null
       });
@@ -254,14 +255,9 @@ export function transformInvoiceData(query: any) {
     }
   }
 
-  const result = {
+  return {
     documentoSunat: documentoSunat,
     urlsApi: urls,
     pagos: pagosData
   };
-
-  console.log("=== JSON FINAL DE SALIDA (DISEÑO SOLICITADO) ===");
-  console.log(JSON.stringify(result, null, 2));
-
-  return result;
 }

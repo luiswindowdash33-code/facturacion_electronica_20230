@@ -1,9 +1,9 @@
+
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
 import { revalidatePath } from 'next/cache';
 import { startOfDay, endOfDay } from 'date-fns';
-import { transformInvoiceData } from '@/lib/sunat-mapper';
 
 /**
  * Obtiene la configuración de SUNAT (RUC, Sol, Entorno, etc.)
@@ -256,17 +256,18 @@ export async function updateCorrelative(tipo_documento: string, serie_prefijo: s
 /**
  * Función Maestra para Emitir Documentos Directamente a las APIs PHP
  */
-export async function emitInvoiceDirectly(formData: any) {
+export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
     try {
-        // 1. Limpiar y transformar los datos usando el mapeador fiel al script del usuario
-        const finalPayload = transformInvoiceData(formData);
-        const targetUrl = finalPayload.urlsApi.send;
+        console.log("=== JSON FINAL DE SALIDA (DISEÑO SOLICITADO) ===");
+        console.log(JSON.stringify(payload, null, 2));
 
-        // 2. Enviar el JSON directamente al servidor PHP
+        const targetUrl = payload.urlsApi.send;
+
+        // 1. Enviar el JSON directamente al servidor PHP
         const response = await fetch(targetUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(finalPayload)
+            body: JSON.stringify(payload)
         });
 
         if (!response.ok) {
@@ -276,10 +277,10 @@ export async function emitInvoiceDirectly(formData: any) {
 
         const sunatResult = await response.json();
 
-        // 3. Si SUNAT aceptó el documento, registramos todo en Supabase
+        // 2. Si SUNAT aceptó el documento, registramos todo en Supabase
         if (sunatResult.sunat_success) {
             const supabase = createSupabaseServerClient(true);
-            const doc = finalPayload.documentoSunat;
+            const doc = payload.documentoSunat;
             const fullSerieCorrelativo = `${doc.serie}-${doc.correlativo}`;
 
             // Registrar Cabecera
@@ -304,9 +305,9 @@ export async function emitInvoiceDirectly(formData: any) {
             if (invoiceError) throw invoiceError;
 
             // Registrar Pagos
-            if (finalPayload.pagos && finalPayload.pagos.length > 0) {
-                await supabase.from('DETALLE_PAGOS').insert(finalPayload.pagos.map((p: any) => ({
-                    serie_correlativo_factura: p.serie_correlativo,
+            if (payload.pagos && payload.pagos.length > 0) {
+                await supabase.from('DETALLE_PAGOS').insert(payload.pagos.map((p: any) => ({
+                    serie_correlativo_factura: fullSerieCorrelativo,
                     metodo_pago: p.metodo_pago,
                     monto: p.monto
                 })));
@@ -329,7 +330,7 @@ export async function emitInvoiceDirectly(formData: any) {
                 ? doc.serie.substring(2) 
                 : doc.serie.substring(1);
             
-            await updateCorrelative(doc.tipoDoc, prefixToUpdate, formData.tienda_id);
+            await updateCorrelative(doc.tipoDoc, prefixToUpdate, String(tienda_id));
         }
 
         return { data: sunatResult, error: null };
