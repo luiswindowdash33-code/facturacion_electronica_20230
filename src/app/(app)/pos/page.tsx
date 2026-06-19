@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X, Trash2, Code, MessageSquareWarning, ShieldCheck, FileWarning, CalendarIcon, Archive } from 'lucide-react';
@@ -19,9 +17,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { InvoiceItem } from '@/components/invoices/invoice-items-table';
 import { getProducts } from '@/app/app/products/queries';
-import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, getInvoiceDetails, registerCreditNotePayment } from '@/app/app/invoices/actions';
-import { createClient as createClientAction, findClientByDoc, queryRucDni, updateClient, getNextClientCode } from '@/app/app/clients/actions';
-import { getSunatConfig } from '@/app/app/empresas/configuracion-sunat/actions';
+import { getCorrelative, emitInvoiceDirectly, getSunatConfig, findClientByDoc } from '@/app/app/invoices/actions';
+import { createClient as createClientAction, queryRucDni, updateClient, getNextClientCode } from '@/app/app/clients/actions';
 import { supabaseClient } from '@/lib/supabaseClient';
 import type { Product, ProductPackage } from '@/app/app/products/page';
 import type { Client } from '@/app/app/clients/page';
@@ -210,7 +207,6 @@ export default function POSPage() {
 
     const branch = allBranches.find(b => b.id.toString() === branchId);
     if (!branch?.serie_prefijo) {
-      if(allBranches.length > 0) toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.' });
       setIsLoadingCorrelative(false);
       return;
     }
@@ -233,7 +229,7 @@ export default function POSPage() {
         setSerie(String(currentSerieNum).padStart(2, '0'));
         setCorrelative(nextCorr);
     } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Error de Conexión', description: `No se pudo obtener el correlativo para la serie ${finalSeriePrefix}: ${error.message}` });
+        toast({ variant: 'destructive', title: 'Error de Conexión', description: `No se pudo obtener el correlativo: ${error.message}` });
     } finally {
       setIsLoadingCorrelative(false);
     }
@@ -247,7 +243,6 @@ export default function POSPage() {
 
       const branch = allBranches.find(b => b.id.toString() === branchId);
       if (!branch?.serie_prefijo) {
-        if (allBranches.length > 0) toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.' });
         setIsLoadingNcCorrelative(false);
         return;
       }
@@ -269,7 +264,7 @@ export default function POSPage() {
           setNcSerie(String(currentSerieNum));
           setNcCorrelative(nextCorr);
       } catch (error: any) {
-          toast({ variant: 'destructive', title: 'Error de Conexión', description: `No se pudo obtener el correlativo para la serie ${finalSeriePrefix}: ${error.message}` });
+          toast({ variant: 'destructive', title: 'Error de Conexión', description: `No se pudo obtener el correlativo: ${error.message}` });
       } finally {
         setIsLoadingNcCorrelative(false);
       }
@@ -301,8 +296,6 @@ export default function POSPage() {
             } finally {
                 setLoadingProducts(false);
             }
-        } else {
-            toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se encontró sesión activa.' });
         }
     };
     loadInitialData();
@@ -454,7 +447,8 @@ export default function POSPage() {
 
     setIsSearchingClient(true);
     try {
-      const localResult = await findClientByDoc(num_doc);
+      const tiendaId = userData?.role === 'Administrador' ? (selectedBranchId ? Number(selectedBranchId) : undefined) : userData?.tienda_id;
+      const localResult = await findClientByDoc(num_doc, tiendaId);
       if (localResult.data) {
         setClientForModal(localResult.data);
       } else {
@@ -491,85 +485,19 @@ export default function POSPage() {
         toast({variant: 'destructive', title: 'Error', description: 'El ubigeo es requerido. Por favor seleccione departamento, provincia y distrito.'});
         return;
     }
-    const existing = await findClientByDoc(clientData.num_doc);
-    const result = existing.data?.id ? await updateClient(existing.data.id, clientData) : await createClientAction(clientData);
+    const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+    const finalData = { ...clientData, tienda_id: branchId ? Number(branchId) : null };
+    const existing = await findClientByDoc(clientData.num_doc, branchId ? Number(branchId) : undefined);
+    const result = existing.data?.id ? await updateClient(existing.data.id, finalData) : await createClientAction(finalData);
 
     if (result.error) { toast({variant: 'destructive', title: 'Error', description: `No se pudo guardar: ${result.error}`}) }
     else {
         toast({title: 'Éxito', description: `Cliente guardado.`});
         setIsClientModalOpen(false);
-        const newClient = await findClientByDoc(clientData.num_doc);
+        const newClient = await findClientByDoc(clientData.num_doc, branchId ? Number(branchId) : undefined);
         if (newClient.data) setCurrentClient(newClient.data);
     }
   };
-  
-  useEffect(() => {
-    if (!lastSubmittedInvoice || processingStatus !== 'processing') return;
-  
-    const pollInterval = 3000;
-    const maxAttempts = 20;
-    let attempts = 0;
-    let intervalId: NodeJS.Timeout;
-  
-    const poll = async () => {
-      if (attempts >= maxAttempts) {
-        clearInterval(intervalId);
-        setProcessingStatus('timeout');
-        return;
-      }
-      attempts++;
-  
-      const successResult = await checkForSuccess(lastSubmittedInvoice.serie_correlativo);
-  
-      if (successResult.error) {
-        // Stop polling on error, but don't set error state yet, wait for error log poll
-        return;
-      }
-      
-      if (successResult.data?.sunat_success === true) {
-        clearInterval(intervalId);
-        const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
-  
-        const docCode = lastSubmittedInvoice.serie_correlativo.startsWith('FF') || lastSubmittedInvoice.serie_correlativo.startsWith('BB')
-          ? '07'
-          : (lastSubmittedInvoice.serie_correlativo.startsWith('F') ? '01' : '03');
-  
-        const seriePrefixToUpdate = docCode === '07' ? ncSeriePrefix : seriePrefix;
-  
-        await updateCorrelative(docCode, seriePrefixToUpdate, branchId);
-  
-        if (docCode === '07' && ncMotive !== '01') {
-          await registerCreditNotePayment(lastSubmittedInvoice.serie_correlativo, -ncTotal, ncReimbursementMethod);
-        }
-  
-        setProcessingStatus('success');
-        setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
-  
-        const configResult = await getSunatConfig();
-        if (configResult.data?.logo_base64) {
-          setLogoForPrint(configResult.data.logo_base64);
-        }
-        return;
-      }
-  
-      if (lastSubmittedInvoice.lastErrorId !== null) {
-        const errorResult = await checkForNewErrorLog(lastSubmittedInvoice.lastErrorId);
-        if (errorResult.data?.error_details) {
-          clearInterval(intervalId);
-          setProcessingStatus('error');
-          let parsedError = errorResult.data.error_details;
-          try {
-            if (typeof parsedError === 'string') parsedError = JSON.parse(parsedError);
-            if (Array.isArray(parsedError)) parsedError = parsedError[0];
-          } catch (e) {}
-          setConfirmationData(prev => ({ ...prev!, errorDetails: parsedError }));
-        }
-      }
-    };
-  
-    intervalId = setInterval(poll, pollInterval);
-    return () => clearInterval(intervalId);
-  }, [lastSubmittedInvoice, processingStatus, ncMotive, ncReimbursementMethod, ncSeriePrefix, ncTotal, seriePrefix, selectedBranchId, userData]);
   
    const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -581,133 +509,81 @@ export default function POSPage() {
 
     const branchId = selectedBranchId;
     if (!correlative || !serie || !seriePrefix || !branchId || !areClientDetailsComplete) {
-        toast({ variant: "destructive", title: "Datos incompletos", description: "Revise los datos del comprobante, tienda, cliente y montos. Si es factura, el cliente debe tener dirección y ubigeo." });
+        toast({ variant: "destructive", title: "Datos incompletos", description: "Revise los datos del comprobante, tienda, cliente y montos." });
         return;
     }
     
     setIsLoading(true);
-    
+    setProcessingStatus('processing');
+    const fullSerie = `${seriePrefix}${serie}`;
+    const documentNumber = `${fullSerie}-${String(correlative).padStart(8, '0')}`;
+    setConfirmationData({ documentType: docType === 'factura' ? 'Factura' : 'Boleta', documentNumber });
+    setIsConfirmationModalOpen(true);
+
     const sunatConfigResult = await getSunatConfig();
-    
     if (sunatConfigResult.error || !sunatConfigResult.data) {
-        toast({ variant: "destructive", title: "Error de Configuración", description: `No se encontró la configuración de SUNAT: ${sunatConfigResult.error}` });
+        toast({ variant: "destructive", title: "Error de Configuración", description: "No se encontró la configuración de SUNAT." });
         setIsLoading(false);
+        setProcessingStatus('error');
         return;
     }
     const sunatConfig = sunatConfigResult.data;
-
     const companyData = allBranches.find(b => b.id.toString() === branchId);
-    if (!companyData) {
-        toast({ variant: "destructive", title: "Error de Configuración", description: "No se pudieron cargar los datos de la empresa." });
-        setIsLoading(false);
-        return;
-    }
-    
-    const finalPayments = [];
-    let remainingTotal = total;
-    const paymentMethodsOrder = ['Yape', 'Plin', 'Tarjeta', 'Efectivo']; 
 
-    const sortedPayments = [...payments].sort((a, b) => paymentMethodsOrder.indexOf(a.method) - paymentMethodsOrder.indexOf(b.method));
-
-    for (const payment of sortedPayments) {
-        if (remainingTotal <= 0.001) break;
-
-        const paymentAmount = parseFloat(payment.amount || '0');
-        if (isNaN(paymentAmount) || paymentAmount <= 0) continue;
-
-        const amountToRegister = Math.min(paymentAmount, remainingTotal);
-        
-        finalPayments.push({
-            monto: amountToRegister,
-            metodo_pago: payment.method
-        });
-        remainingTotal -= amountToRegister;
-    }
-
+    const finalPayments = payments.map(p => ({
+        monto: parseFloat(p.amount || '0'),
+        metodo_pago: p.method
+    })).filter(p => p.monto > 0);
 
     const formattedDate = formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
-
     const clientUbigeo = isGenericClient ? companyData.ubigeo : currentClient.ubigeo;
 
-    const fullSerie = `${seriePrefix}${serie}`;
-    const documentNumber = `${fullSerie}-${String(correlative).padStart(8, '0')}`;
-
-    const invoiceData = {
-      ublVersion: "2.1", tipoOperacion: "0101", tipoDoc: tipoDocCod, serie: fullSerie, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate, fecVencimiento: formattedDate,
-      formaPago: { moneda: "PEN", tipo: "Contado" }, tipoMoneda: "PEN",
+    const queryData = {
+      tipoDoc: tipoDocCod, 
+      serie: fullSerie, 
+      correlativo: String(correlative).padStart(8, '0'), 
+      fechaEmision: formattedDate,
       client: { 
         tipoDoc: clientDocType, numDoc: currentClient.num_doc, rznSocial: currentClient.name, 
-        address: { direccion: currentClient.address, ubigeo: clientUbigeo }, email: '' 
+        address: { direccion: currentClient.address, ubigeo: clientUbigeo }
       },
       company: { 
           ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name,
-          address: {
-              direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigeo: companyData.razon_social,
-          }
+          address: { direccion: companyData.direccion, ubigeo: companyData.razon_social }
       },
-      tienda_id: Number(branchId),
-      mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, valorVenta: mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas, subTotal: total, mtoImpVenta: total,
-      details: cartItems.map(item => {
-        const isGravado = item.igv_type.startsWith('Gravado');
-        const mtoValorUnitario = item.unitPrice;
-        const mtoValorVenta = mtoValorUnitario * item.quantity;
-        const lineIgv = isGravado ? mtoValorVenta * 0.18 : 0;
-        const mtoPrecioUnitario = isGravado ? mtoValorUnitario * 1.18 : mtoValorUnitario;
-        let tipAfeIgv;
-        if (isGravado) tipAfeIgv = 10;
-        else if (item.igv_type.startsWith('Exonerado')) tipAfeIgv = 20;
-        else tipAfeIgv = 30;
-        
-        return { 
-            codProducto: item.code, unidad: item.unitCode || 'NIU', descripcion: item.description, cantidad: item.quantity, 
-            mtoValorUnitario, mtoValorVenta, mtoBaseIgv: isGravado ? mtoValorVenta : 0, 
-            porcentajeIgv: isGravado ? 18 : 0, igv: lineIgv, tipAfeIgv, totalImpuestos: lineIgv, mtoPrecioUnitario 
-        };
-      }),
-      legends: [{ code: "1000", value: totalInWords }],
+      details: cartItems.map(item => ({
+        codProducto: item.code, unidad: item.unitCode || 'NIU', descripcion: item.description, cantidad: item.quantity, 
+        mtoValorUnitario: item.unitPrice, tipAfeIgv: item.igv_type.startsWith('Gravado') ? "10" : (item.igv_type.startsWith('Exonerado') ? "20" : "30")
+      })),
       payments: finalPayments,
       config: {
         certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user,
         clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment,
-      }
+      },
+      tienda_id: Number(branchId)
     };
     
-    const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
-    if (!API_URL) {
-        toast({ variant: "destructive", title: "Error de Configuración", description: "La URL del webhook de n8n no está configurada." });
-        setIsLoading(false);
-        return;
-    }
-    
     try {
-        const latestIdResult = await getLatestErrorLogId();
-        const lastErrorId = latestIdResult.data ?? 0;
-
-        const response = await fetch(API_URL, { 
-            method: 'POST', 
-            headers: { 'Content-Type': 'application/json' }, 
-            body: JSON.stringify(invoiceData) 
-        });
-
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Error en la API: ${response.status} - ${errorText}`);
+        const result = await emitInvoiceDirectly(queryData);
+        if (result.error) {
+            setProcessingStatus('error');
+            setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } }));
+        } else if (result.data?.sunat_success) {
+            setProcessingStatus('success');
+            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null });
+            if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64);
+            fetchCorrelative(branchId, docType as 'factura' | 'boleta');
+        } else {
+            setProcessingStatus('error');
+            setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data }));
         }
-        
-        const responseData = await response.json();
-
-        setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null, lastErrorId });
-        setProcessingStatus('processing');
-        setConfirmationData({ documentType: docType === 'factura' ? 'Factura' : 'Boleta', documentNumber });
-        setIsConfirmationModalOpen(true);
     } catch (error: any) {
-       toast({ variant: "destructive", title: "Error de Conexión", description: `No se pudo conectar con el servicio de facturación: ${error.message}` });
+        setProcessingStatus('error');
+        toast({ variant: "destructive", title: "Error", description: error.message });
     } finally {
         setIsLoading(false);
     }
   };
-
-  const isSaleProcessable = cartItems.length > 0 && !!paymentStatus?.isComplete && areClientDetailsComplete && !!selectedBranchId;
 
   // Credit Note Logic
     const handleSearchNCInvoice = async () => {
@@ -804,88 +680,61 @@ export default function POSPage() {
 
     const handleCreditNoteSubmit = async () => {
         const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
-        const isReimbursementValid = ncMotive === '01' || (ncMotive !== '01' && !!ncReimbursementMethod);
-
-        if (!ncAffectedInvoice || !ncMotive || !isReimbursementValid || !userData || !branchId || !ncCorrelative) {
-            toast({ variant: "destructive", title: "Datos incompletos", description: "Por favor, complete todos los campos requeridos para la Nota de Crédito." });
+        if (!ncAffectedInvoice || !ncMotive || !branchId || !ncCorrelative) {
+            toast({ variant: "destructive", title: "Datos incompletos", description: "Faltan datos para la nota de crédito." });
             return;
         }
 
-        const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0 && (item.availableQuantity ?? 0) > 0);
-        if (itemsToSubmit.length === 0) {
-            toast({ variant: "destructive", title: "Sin productos", description: "Debe haber al menos un producto con cantidad a devolver para generar la nota de crédito." });
-            return;
-        }
-        
         setIsLoading(true);
+        setProcessingStatus('processing');
+        const fullSerie = `${ncSeriePrefix}${ncSerie}`;
+        const documentNumber = `${fullSerie}-${String(ncCorrelative).padStart(8, '0')}`;
+        setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' });
+        setIsConfirmationModalOpen(true);
 
         const sunatConfigResult = await getSunatConfig();
-        if (sunatConfigResult.error || !sunatConfigResult.data) {
-            toast({ variant: "destructive", title: "Error de Configuración", description: `No se encontró la configuración de SUNAT: ${sunatConfigResult.error}` });
-            setIsLoading(false);
-            return;
-        }
         const sunatConfig = sunatConfigResult.data;
-
         const companyData = allBranches.find(b => b.id.toString() === branchId);
-        if (!companyData) {
-            toast({ variant: "destructive", title: "Error de Configuración", description: "No se pudieron cargar los datos de la empresa seleccionada." });
-            setIsLoading(false);
-            return;
-        }
 
-        const fullSerie = `${ncSeriePrefix}${ncSerie}`;
-        const currentCorrelative = String(ncCorrelative).padStart(8, '0');
-        const documentNumber = `${fullSerie}-${currentCorrelative}`;
-        const formattedDate = new Date().toISOString();
-        const motiveDescription = creditNoteMotives[ncMotive] || 'Otros';
+        const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
+        const finalReimbursementMethod = ncMotive === '01' ? 'Anulacion' : ncReimbursementMethod;
 
         const isClienteVarios = ncAffectedInvoice.header.Ruc === '-';
         const clientUbigeo = isClienteVarios ? companyData.ubigeo : ncAffectedInvoice.header.cliente_ubigeo;
         const clientTipoDoc = isClienteVarios ? '0' : (ncAffectedInvoice.header.Ruc.length === 11 ? '6' : '1');
-        
-        const finalReimbursementMethod = ncMotive === '01' ? 'Anulacion' : ncReimbursementMethod;
 
-        const creditNoteData = {
-          ublVersion: "2.1", tipoDoc: "07", serie: fullSerie, correlativo: currentCorrelative, fechaEmision: formattedDate,
+        const queryData = {
+          tipoDoc: "07", serie: fullSerie, correlativo: String(ncCorrelative).padStart(8, '0'), fechaEmision: new Date().toISOString(),
           tipDocAfectado: ncAffectedInvoice.header.tipo_comprobante, numDocfectado: ncAffectedInvoice.header.serie_correlativo,
-          codMotivo: ncMotive, desMotivo: motiveDescription, tipoMoneda: "PEN",
-          client: { tipoDoc: clientTipoDoc, numDoc: isClienteVarios ? '-' : Number(ncAffectedInvoice.header.Ruc), rznSocial: ncAffectedInvoice.header.cliente_nombre, address: { ubigeo: clientUbigeo } },
-          company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name, address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigeo: companyData.razon_social } },
-          tienda_id: Number(branchId),
-          mtoOperGravadas: ncSubTotal, mtoIGV: ncIgv, totalImpuestos: ncIgv, mtoImpVenta: ncTotal,
+          codMotivo: ncMotive, desMotivo: creditNoteMotives[ncMotive],
+          client: { tipoDoc: clientTipoDoc, numDoc: isClienteVarios ? '-' : ncAffectedInvoice.header.Ruc, rznSocial: ncAffectedInvoice.header.cliente_nombre, address: { ubigeo: clientUbigeo } },
+          company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name, address: { direccion: companyData.direccion, ubigeo: companyData.razon_social } },
           details: itemsToSubmit.map(item => ({
             codProducto: item.codigo_producto, descripcion: item.descripcion_producto, cantidad: item.cantidad,
-            unidad: "NIU", mtoValorUnitario: item.valor_unitario, mtoValorVenta: item.valor_unitario * item.cantidad,
-            mtoBaseIgv: item.valor_unitario * item.cantidad, porcentajeIgv: 18, igv: item.valor_unitario * item.cantidad * 0.18,
-            tipAfeIgv: 10, totalImpuestos: item.valor_unitario * item.cantidad * 0.18, mtoPrecioUnitario: item.valor_unitario * 1.18,
+            mtoValorUnitario: item.valor_unitario, tipAfeIgv: "10"
           })),
-          legends: [ { code: "1000", value: ncTotalInWords } ],
-          payments: [{ monto: -ncTotal, metodo_pago: finalReimbursementMethod }],
-          config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }
+          payments: [{ monto: ncTotal, metodo_pago: finalReimbursementMethod }],
+          config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment },
+          tienda_id: Number(branchId)
         };
 
         try {
-            const latestIdResult = await getLatestErrorLogId();
-            const lastErrorId = latestIdResult.data ?? 0;
-
-            const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
-            if (!API_URL) throw new Error("La URL del webhook de n8n no está configurada.");
-
-            const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(creditNoteData) });
-            if (!response.ok) {
-                const errorText = await response.text();
-                throw new Error(`Error en la API: ${response.status} - ${errorText}`);
+            const result = await emitInvoiceDirectly(queryData);
+            if (result.error) {
+                setProcessingStatus('error');
+                setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } }));
+            } else if (result.data?.sunat_success) {
+                setProcessingStatus('success');
+                setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null });
+                if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64);
+                fetchNCCorrelative(branchId, ncAffectedDocType);
+            } else {
+                setProcessingStatus('error');
+                setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data }));
             }
-            
-            const responseData = await response.json();
-            
-            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null, lastErrorId });
-            setProcessingStatus('processing');
-            setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' });
-            setIsConfirmationModalOpen(true);
         } catch (error: any) {
-           toast({ variant: "destructive", title: "Error de Conexión", description: `No se pudo conectar con el servicio de facturación: ${error.message}` });
+            setProcessingStatus('error');
+            toast({ variant: "destructive", title: "Error", description: error.message });
         } finally {
             setIsLoading(false);
         }
@@ -913,7 +762,7 @@ export default function POSPage() {
 
     const handleCloseConfirmationModal = () => {
         setIsConfirmationModalOpen(false);
-        handleFullReset();
+        if(processingStatus !== 'processing') handleFullReset();
     };
 
     const handleRetrySubmit = async () => {
@@ -926,58 +775,13 @@ export default function POSPage() {
 
     const renderErrorDetails = () => {
         const details = confirmationData?.errorDetails;
-    
-        if (!details) {
-            return <p className="text-muted-foreground">No se recibieron detalles adicionales del error.</p>;
-        }
-    
-        if (typeof details !== 'object' || details === null) {
-            return <pre className="text-left text-xs whitespace-pre-wrap">{JSON.stringify(details, null, 2)}</pre>
-        }
-    
+        if (!details) return <p className="text-muted-foreground">No se recibieron detalles adicionales del error.</p>;
         const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
-    
         return (
             <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
-                {estado_sunat && (
-                    <p className="text-center font-bold text-destructive text-base uppercase">{estado_sunat}</p>
-                )}
-                {mensaje_sunat && (
-                    <div className="flex items-start gap-3">
-                        <MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" />
-                        <div>
-                            <p className="font-bold text-red-800">Mensaje de SUNAT:</p>
-                            <p className="text-red-700">{mensaje_sunat}</p>
-                        </div>
-                    </div>
-                )}
-                 {analisis_detallado?.codigo_sunat && (
-                    <div className="flex items-start gap-3">
-                        <Code className="h-5 w-5 flex-shrink-0 text-red-500" />
-                        <div>
-                            <p className="font-bold text-red-800">Código de Error:</p>
-                            <p className="text-red-700">{analisis_detallado.codigo_sunat}</p>
-                        </div>
-                    </div>
-                )}
-                {analisis_detallado?.categoria && (
-                    <div className="flex items-start gap-3">
-                        <FileWarning className="h-5 w-5 flex-shrink-0 text-amber-600" />
-                        <div>
-                            <p className="font-bold text-amber-800">Categoría:</p>
-                            <p className="text-amber-700">{analisis_detallado.categoria}</p>
-                        </div>
-                    </div>
-                )}
-                {analisis_detallado?.solucion_automatica && (
-                    <div className="flex items-start gap-3">
-                        <ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" />
-                        <div>
-                            <p className="font-bold text-green-800">Posible Solución:</p>
-                            <p className="text-green-700">{analisis_detallado.solucion_automatica}</p>
-                        </div>
-                    </div>
-                )}
+                {estado_sunat && <p className="text-center font-bold text-destructive text-base uppercase">{estado_sunat}</p>}
+                {mensaje_sunat && <div className="flex items-start gap-3"><MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" /><div><p className="font-bold text-red-800">Mensaje de SUNAT:</p><p className="text-red-700">{mensaje_sunat}</p></div></div>}
+                {analisis_detallado?.solucion_automatica && <div className="flex items-start gap-3"><ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" /><div><p className="font-bold text-green-800">Posible Solución:</p><p className="text-green-700">{analisis_detallado.solucion_automatica}</p></div></div>}
             </div>
         );
     };
@@ -1353,9 +1157,8 @@ export default function POSPage() {
             </DialogHeader>
             <div className="p-4 space-y-4 text-center">
                 <div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>
-                {processingStatus === 'processing' && <p className="text-muted-foreground">Enviando a SUNAT y esperando respuesta...</p>}
+                {processingStatus === 'processing' && <p className="text-muted-foreground">Enviando a SUNAT...</p>}
                 {processingStatus === 'success' && <p className="text-green-600 font-semibold">¡El comprobante fue aceptado por SUNAT!</p>}
-                {processingStatus === 'timeout' && <p className="text-amber-600 font-semibold">No se recibió respuesta de SUNAT. El comprobante puede ser válido. Revise en consultas.</p>}
                 {processingStatus === 'error' && renderErrorDetails()}
             </div>
             <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
@@ -1378,5 +1181,3 @@ export default function POSPage() {
     </>
   );
 }
-
-    

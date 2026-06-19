@@ -12,7 +12,7 @@ import { cn, numberToWords } from "@/lib/utils";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { format, formatInTimeZone } from "date-fns-tz";
 import { es } from "date-fns/locale";
-import { getInvoiceDetails, getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog, registerCreditNotePayment } from "@/app/app/invoices/actions";
+import { getInvoiceDetails, getCorrelative, emitInvoiceDirectly, getSunatConfig } from "@/app/app/invoices/actions";
 import { useToast } from "@/hooks/use-toast";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -20,9 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
 import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import type { Branch } from "@/app/app/empresas/sucursales/page";
-import { getSunatConfig } from "@/app/app/empresas/configuracion-sunat/actions";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CreditNoteItemsTable, type CreditNoteItem } from "@/components/invoices/credit-note-items-table";
 
 
@@ -110,7 +108,6 @@ export default function CreditNotePage() {
 
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) {
-             toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.'});
              setIsLoadingCorrelative(false);
              return;
         }
@@ -134,7 +131,7 @@ export default function CreditNotePage() {
             setCreditNoteSerie(String(currentSerieNum));
             setCreditNoteCorrelativo(nextCorr);
         } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error de Correlativo', description: `No se pudo obtener el correlativo para la serie ${finalSeriePrefix}: ${error.message}`});
+            toast({ variant: 'destructive', title: 'Error de Correlativo', description: `No se pudo obtener el correlativo.`});
         } finally {
             setIsLoadingCorrelative(false);
         }
@@ -150,14 +147,12 @@ export default function CreditNotePage() {
 
                     const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
                     if (error) throw new Error('No se pudieron cargar los datos de las tiendas.');
-                    const branchesWithUbigeo = (branchesData || []).map(b => ({...b, ubigeo: b.razon_social || null}));
+                    const branchesWithUbigeo = (branchesData || []).map(b => ({...b, ubigeo: b.razon_social || null})) as unknown as Branch[];
                     setAllBranches(branchesWithUbigeo);
                     
                 } catch (e) {
                     toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario.' });
                 }
-            } else {
-                toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se encontró sesión activa.' });
             }
         };
         loadInitialData();
@@ -226,11 +221,11 @@ export default function CreditNotePage() {
                         id: `orig-${item.codigo_producto}`,
                         isCreditNoteItem: false,
                         creditNoteOrigin: '',
-                        motive: '', // No aplica para items originales
-                        cantidad: originalQty, // <- Muestra siempre la cantidad original
+                        motive: '',
+                        cantidad: originalQty,
                         availableQuantity: originalQty - returnedQty,
                         originalQuantity: originalQty,
-                        igv_type: 'Gravado - Operación Onerosa' // Asumiendo, debe venir del producto
+                        igv_type: 'Gravado - Operación Onerosa'
                     }
                 });
                  
@@ -278,182 +273,75 @@ export default function CreditNotePage() {
         setConfirmationData(null);
         setIsTicketModalOpen(false);
         setLogoForPrint(null);
-        
-        if (userData?.role === 'Administrador') {
-            setSelectedBranchId('');
-        }
     };
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
         const branchId = userData?.role === 'Administrador' ? selectedBranchId : String(userData?.tienda_id || '');
-        const isReimbursementValid = motive === '01' || (motive !== '01' && !!reimbursementMethod);
-
-        if (!affectedInvoice || !motive || !isReimbursementValid || !userData || !branchId || !creditNoteCorrelativo) {
+        if (!affectedInvoice || !motive || !branchId || !creditNoteCorrelativo) {
             toast({ variant: "destructive", title: "Datos incompletos", description: "Por favor, complete todos los campos requeridos." });
             return;
         }
 
-        const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0 && (item.availableQuantity ?? 0) > 0);
-        if (itemsToSubmit.length === 0) {
-            toast({ variant: "destructive", title: "Sin productos", description: "Debe haber al menos un producto con cantidad a devolver para generar la nota de crédito." });
-            return;
-        }
-        
         setIsLoading(true);
-
-        const sunatConfigResult = await getSunatConfig();
-        if (sunatConfigResult.error || !sunatConfigResult.data) {
-            toast({ variant: "destructive", title: "Error de Configuración", description: `No se encontró la configuración de SUNAT: ${sunatConfigResult.error}` });
-            setIsLoading(false);
-            return;
-        }
-        const sunatConfig = sunatConfigResult.data;
-
-        const companyData = allBranches.find(b => b.id.toString() === branchId);
-        if (!companyData) {
-            toast({ variant: "destructive", title: "Error de Configuración", description: "No se pudieron cargar los datos de la empresa seleccionada." });
-            setIsLoading(false);
-            return;
-        }
-
+        setProcessingStatus('processing');
         const fullSerie = `${creditNoteSeriePrefix}${creditNoteSerie}`;
         const currentCorrelative = String(creditNoteCorrelativo).padStart(8, '0');
         const documentNumber = `${fullSerie}-${currentCorrelative}`;
-        const formattedDate = new Date().toISOString();
-        const motiveDescription = creditNoteMotives[motive] || 'Otros';
+        setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' });
+        setIsConfirmationModalOpen(true);
 
-        const isClienteVarios = affectedInvoice.header.Ruc === '-';
-        const clientUbigeo = isClienteVarios ? companyData.ubigeo : affectedInvoice.header.cliente_ubigeo;
-        const clientTipoDoc = isClienteVarios ? '0' : (affectedInvoice.header.Ruc.length === 11 ? '6' : '1');
-        
+        const sunatConfigResult = await getSunatConfig();
+        const sunatConfig = sunatConfigResult.data;
+        const companyData = allBranches.find(b => b.id.toString() === branchId);
+
+        const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
         const finalReimbursementMethod = motive === '01' ? 'Anulacion' : reimbursementMethod;
 
-        const creditNoteData = {
-          ublVersion: "2.1",
-          tipoDoc: "07",
-          serie: fullSerie,
-          correlativo: currentCorrelative,
-          fechaEmision: formattedDate,
-          tipDocAfectado: affectedInvoice.header.tipo_comprobante,
-          numDocfectado: affectedInvoice.header.serie_correlativo,
-          codMotivo: motive,
-          desMotivo: motiveDescription,
-          tipoMoneda: "PEN",
-          client: {
-            tipoDoc: clientTipoDoc,
-            numDoc: isClienteVarios ? '-' : Number(affectedInvoice.header.Ruc),
-            rznSocial: affectedInvoice.header.cliente_nombre,
-            address: { ubigeo: clientUbigeo }
-          },
-          company: { 
-              ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name,
-              address: { direccion: companyData.direccion, provincia: companyData.province, departamento: companyData.department, distrito: companyData.district, ubigeo: companyData.razon_social },
-          },
-          tienda_id: Number(branchId),
-          mtoOperGravadas: subTotal, mtoIGV: igv, totalImpuestos: igv, mtoImpVenta: total,
+        const isClienteVarios = affectedInvoice.header.Ruc === '-';
+        const clientUbigeo = isClienteVarios ? companyData?.ubigeo : affectedInvoice.header.cliente_ubigeo;
+        const clientTipoDoc = isClienteVarios ? '0' : (affectedInvoice.header.Ruc.length === 11 ? '6' : '1');
+
+        const queryData = {
+          tipoDoc: "07", serie: fullSerie, correlativo: currentCorrelative, fechaEmision: new Date().toISOString(),
+          tipDocAfectado: affectedInvoice.header.tipo_comprobante, numDocfectado: affectedInvoice.header.serie_correlativo,
+          codMotivo: motive, desMotivo: creditNoteMotives[motive],
+          client: { tipoDoc: clientTipoDoc, numDoc: isClienteVarios ? '-' : affectedInvoice.header.Ruc, rznSocial: affectedInvoice.header.cliente_nombre, address: { ubigeo: clientUbigeo } },
+          company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData?.name, address: { direccion: companyData?.direccion, ubigeo: companyData?.razon_social } },
           details: itemsToSubmit.map(item => ({
             codProducto: item.codigo_producto, descripcion: item.descripcion_producto, cantidad: item.cantidad,
-            unidad: "NIU", mtoValorUnitario: item.valor_unitario, mtoValorVenta: item.valor_unitario * item.cantidad,
-            mtoBaseIgv: item.valor_unitario * item.cantidad, porcentajeIgv: 18, igv: item.valor_unitario * item.cantidad * 0.18,
-            tipAfeIgv: 10, totalImpuestos: item.valor_unitario * item.cantidad * 0.18, mtoPrecioUnitario: item.valor_unitario * 1.18,
+            mtoValorUnitario: item.valor_unitario, tipAfeIgv: "10"
           })),
-          legends: [ { code: "1000", value: totalInWords } ],
-          payments: [{ monto: -total, metodo_pago: finalReimbursementMethod }],
-          config: {
-            certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment,
-          }
+          payments: [{ monto: total, metodo_pago: finalReimbursementMethod }],
+          config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment },
+          tienda_id: Number(branchId)
         };
 
         try {
-            const latestIdResult = await getLatestErrorLogId();
-            const lastErrorId = latestIdResult.data ?? 0;
-
-            const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
-            if (!API_URL) throw new Error("La URL del webhook de n8n no está configurada.");
-
-            const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(creditNoteData) });
-            if (!response.ok) {
-                const errorText = await response.text();
-                throw new Error(`Error en la API: ${response.status} - ${errorText}`);
+            const result = await emitInvoiceDirectly(queryData);
+            if (result.error) {
+                setProcessingStatus('error');
+                setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } }));
+            } else if (result.data?.sunat_success) {
+                setProcessingStatus('success');
+                setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null });
+                if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64);
+                fetchCorrelative(userData, affectedDocType, branchId);
+            } else {
+                setProcessingStatus('error');
+                setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data }));
             }
-            
-            const responseData = await response.json();
-            
-            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null, lastErrorId });
-            setProcessingStatus('processing');
-            setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' });
-            setIsConfirmationModalOpen(true);
         } catch (error: any) {
-           toast({ variant: "destructive", title: "Error de Conexión", description: `No se pudo conectar con el servicio de facturación: ${error.message}` });
+            setProcessingStatus('error');
+            toast({ variant: "destructive", title: "Error", description: error.message });
         } finally {
             setIsLoading(false);
         }
     };
-    
-    useEffect(() => {
-         if (!lastSubmittedInvoice || processingStatus !== 'processing') return;
-
-        const pollInterval = 3000;
-        const maxAttempts = 20;
-        let attempts = 0;
-        
-        let intervalId: NodeJS.Timeout;
-
-        const poll = async () => {
-            if (attempts >= maxAttempts) {
-                clearInterval(intervalId);
-                setProcessingStatus('timeout');
-                return;
-            }
-            attempts++;
-
-            const successResult = await checkForSuccess(lastSubmittedInvoice.serie_correlativo);
-            if (successResult.data?.sunat_success === true) {
-                clearInterval(intervalId);
-                const branchId = userData?.role === 'Administrador' ? selectedBranchId : String(userData?.tienda_id || '');
-                await updateCorrelative(tipoDocCod, creditNoteSeriePrefix, branchId);
-                
-                if (motive !== '01') {
-                    await registerCreditNotePayment(lastSubmittedInvoice.serie_correlativo, -total, reimbursementMethod);
-                }
-                
-                setProcessingStatus('success');
-                setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
-                
-                const configResult = await getSunatConfig();
-                if (configResult.data?.logo_base64) {
-                    setLogoForPrint(configResult.data.logo_base64);
-                }
-
-                return;
-            }
-
-            if (lastSubmittedInvoice.lastErrorId !== null) {
-                const errorResult = await checkForNewErrorLog(lastSubmittedInvoice.lastErrorId);
-                if (errorResult.data?.error_details) {
-                    clearInterval(intervalId);
-                    setProcessingStatus('error');
-                    
-                    let parsedError = errorResult.data.error_details;
-                    try {
-                        if (typeof parsedError === 'string') parsedError = JSON.parse(parsedError);
-                        if (Array.isArray(parsedError)) parsedError = parsedError[0];
-                    } catch(e) {}
-                    setConfirmationData(prev => ({...prev!, errorDetails: parsedError }));
-                }
-            }
-        };
-
-        intervalId = setInterval(poll, pollInterval);
-
-        return () => clearInterval(intervalId);
-    }, [lastSubmittedInvoice, processingStatus, userData, selectedBranchId, tipoDocCod, creditNoteSeriePrefix, motive, reimbursementMethod, total]);
-
 
     const handleCloseConfirmationModal = () => {
         setIsConfirmationModalOpen(false);
-        handleFullReset();
+        if(processingStatus !== 'processing') handleFullReset();
     };
 
     const handleRetrySubmit = () => {
@@ -478,58 +366,13 @@ export default function CreditNotePage() {
     
     const renderErrorDetails = () => {
         const details = confirmationData?.errorDetails;
-    
-        if (!details) {
-            return <p className="text-muted-foreground">No se recibieron detalles adicionales del error.</p>;
-        }
-    
-        if (typeof details !== 'object' || details === null) {
-            return <pre className="text-left text-xs whitespace-pre-wrap">{JSON.stringify(details, null, 2)}</pre>
-        }
-    
+        if (!details) return <p className="text-muted-foreground">No se recibieron detalles adicionales del error.</p>;
         const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
-    
         return (
             <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
-                {estado_sunat && (
-                    <p className="text-center font-bold text-destructive text-base uppercase">{estado_sunat}</p>
-                )}
-                {mensaje_sunat && (
-                    <div className="flex items-start gap-3">
-                        <MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" />
-                        <div>
-                            <p className="font-bold text-red-800">Mensaje de SUNAT:</p>
-                            <p className="text-red-700">{mensaje_sunat}</p>
-                        </div>
-                    </div>
-                )}
-                 {analisis_detallado?.codigo_sunat && (
-                    <div className="flex items-start gap-3">
-                        <Code className="h-5 w-5 flex-shrink-0 text-red-500" />
-                        <div>
-                            <p className="font-bold text-red-800">Código de Error:</p>
-                            <p className="text-red-700">{analisis_detallado.codigo_sunat}</p>
-                        </div>
-                    </div>
-                )}
-                {analisis_detallado?.categoria && (
-                    <div className="flex items-start gap-3">
-                        <FileWarning className="h-5 w-5 flex-shrink-0 text-amber-600" />
-                        <div>
-                            <p className="font-bold text-amber-800">Categoría:</p>
-                            <p className="text-amber-700">{analisis_detallado.categoria}</p>
-                        </div>
-                    </div>
-                )}
-                {analisis_detallado?.solucion_automatica && (
-                    <div className="flex items-start gap-3">
-                        <ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" />
-                        <div>
-                            <p className="font-bold text-green-800">Posible Solución:</p>
-                            <p className="text-green-700">{analisis_detallado.solucion_automatica}</p>
-                        </div>
-                    </div>
-                )}
+                {estado_sunat && <p className="text-center font-bold text-destructive text-base uppercase">{estado_sunat}</p>}
+                {mensaje_sunat && <div className="flex items-start gap-3"><MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" /><div><p className="font-bold text-red-800">Mensaje de SUNAT:</p><p className="text-red-700">{mensaje_sunat}</p></div></div>}
+                {analisis_detallado?.solucion_automatica && <div className="flex items-start gap-3"><ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" /><div><p className="font-bold text-green-800">Posible Solución:</p><p className="text-green-700">{analisis_detallado.solucion_automatica}</p></div></div>}
             </div>
         );
     };
@@ -700,8 +543,6 @@ export default function CreditNotePage() {
                 </div>
             </form>
 
-            
-
             {confirmationData && (
                 <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); setIsConfirmationModalOpen(isOpen); }}>
                     <DialogContent className="sm:max-w-md" onInteractOutside={(e) => { if (processingStatus === 'processing') e.preventDefault(); }}>
@@ -722,9 +563,8 @@ export default function CreditNotePage() {
                         </DialogHeader>
                         <div className="p-4 space-y-4 text-center">
                             <div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>
-                           {processingStatus === 'processing' && <p className="text-muted-foreground">Enviando a SUNAT y esperando respuesta...</p>}
-                           {processingStatus === 'success' && <p className="text-green-600 font-semibold">¡El comprobante fue aceptado por SUNAT y el pago/anulación fue registrado!</p>}
-                           {processingStatus === 'timeout' && <p className="text-amber-600 font-semibold">No se recibió respuesta de SUNAT. El comprobante puede ser válido. Revise en consultas.</p>}
+                           {processingStatus === 'processing' && <p className="text-muted-foreground">Enviando a SUNAT...</p>}
+                           {processingStatus === 'success' && <p className="text-green-600 font-semibold">¡El comprobante fue aceptado por SUNAT!</p>}
                            {processingStatus === 'error' && renderErrorDetails()}
                         </div>
                         <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">

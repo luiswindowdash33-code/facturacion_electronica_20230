@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -25,9 +24,8 @@ import { TicketDialog } from './ticket-dialog';
 import { InvoiceDialog } from './invoice-dialog';
 import type { Product, ProductPackage } from '@/app/app/products/page';
 import type { Branch } from '@/app/app/empresas/sucursales/page';
-import { getCorrelative, updateCorrelative, checkForSuccess, getLatestErrorLogId, checkForNewErrorLog } from '@/app/app/invoices/actions';
+import { getCorrelative, getLatestErrorLogId, emitInvoiceDirectly, getSunatConfig } from '@/app/app/invoices/actions';
 import { createClient as createClientAction, getNextClientCode, updateClient, queryRucDni, findClientByDoc } from '@/app/app/clients/actions';
-import { getSunatConfig } from '@/app/app/empresas/configuracion-sunat/actions';
 import { ProductSelectionModal } from './product-selection-modal';
 import { Checkbox } from '../ui/checkbox';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
@@ -145,8 +143,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setSeriePrefix('');
 
     const branch = allBranches.find(b => b.id.toString() === branchId);
-    if (!branch?.serie_prefijo) {
-      toast({ variant: 'destructive', title: 'Error de Configuración', description: 'La tienda seleccionada no tiene un prefijo de serie configurado.' });
+    if (!branch) {
       setIsLoadingCorrelative(false);
       return;
     }
@@ -170,7 +167,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         setSerie(String(currentSerieNum).padStart(2, '0'));
         setCorrelative(nextCorr);
     } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Error de Conexión', description: `No se pudo obtener el correlativo para la serie ${finalSeriePrefix}: ${error.message}` });
+        toast({ variant: 'destructive', title: 'Error de Conexión', description: `No se pudo obtener el correlativo: ${error.message}` });
     } finally {
       setIsLoadingCorrelative(false);
     }
@@ -186,14 +183,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
                 const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
                 if (error) throw new Error('No se pudieron cargar las tiendas.');
-                const branchesWithUbigeo = (branchesData || []).map(b => ({...b, ubigeo: b.razon_social || null}));
+                const branchesWithUbigeo = (branchesData || []).map(b => ({...b, ubigeo: b.razon_social || null})) as Branch[];
                 setAllBranches(branchesWithUbigeo);
                 
             } catch (e) {
                 toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se pudo leer la información del usuario.' });
             }
-        } else {
-            toast({ variant: 'destructive', title: 'Error de Sesión', description: 'No se encontró sesión activa.' });
         }
     };
     loadInitialData();
@@ -243,67 +238,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
   }, [userData, fetchCorrelative]);
   
- useEffect(() => {
-    if (!lastSubmittedInvoice || processingStatus !== 'processing') return;
-
-    const pollInterval = 3000;
-    const maxAttempts = 20;
-    let attempts = 0;
-    
-    let intervalId: NodeJS.Timeout;
-
-    const poll = async () => {
-        if (attempts >= maxAttempts) {
-            clearInterval(intervalId);
-            setProcessingStatus('timeout');
-            return;
-        }
-        attempts++;
-
-        const successResult = await checkForSuccess(lastSubmittedInvoice.serie_correlativo);
-        if (successResult.data?.sunat_success === true) {
-            clearInterval(intervalId);
-            const branchId = userData?.role === 'Administrador' ? selectedBranchId : String(userData?.tienda_id || '');
-            await updateCorrelative(tipoDocCod, seriePrefix, branchId);
-            setProcessingStatus('success');
-            setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: successResult.data.xml_request_base64 }));
-            
-            const configResult = await getSunatConfig();
-            if (configResult.data?.logo_base64) {
-              setLogoForPrint(configResult.data.logo_base64);
-            }
-            
-            return;
-        }
-
-        if (lastSubmittedInvoice.lastErrorId !== null) {
-            const errorResult = await checkForNewErrorLog(lastSubmittedInvoice.lastErrorId);
-            if (errorResult.data?.error_details) {
-                clearInterval(intervalId);
-                setProcessingStatus('error');
-                
-                let parsedError = errorResult.data.error_details;
-                try {
-                    if (typeof parsedError === 'string') {
-                        parsedError = JSON.parse(parsedError);
-                    }
-                    if (Array.isArray(parsedError)) {
-                        parsedError = parsedError[0];
-                    }
-                } catch(e) {
-                   // If it cannot be parsed, leave it as is
-                }
-
-                setConfirmationData(prev => ({...prev!, errorDetails: parsedError }));
-            }
-        }
-    };
-
-    intervalId = setInterval(poll, pollInterval);
-
-    return () => clearInterval(intervalId);
-}, [lastSubmittedInvoice, processingStatus, userData, selectedBranchId, tipoDocCod, seriePrefix]);
-
   const handleProductSelect = (product: Product, selection: 'unit' | ProductPackage | 'box') => {
     if (processingStatus !== 'idle') handleFullReset();
 
@@ -485,149 +419,77 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     event.preventDefault();
     const branchId = userData?.role === 'Administrador' ? selectedBranchId : String(userData?.tienda_id || '');
     if (!correlative || !serie || !seriePrefix || !branchId) {
-        toast({ variant: "destructive", title: "Error", description: "El correlativo o la tienda no se han cargado. Por favor, seleccione una tienda o recargue la página." });
+        toast({ variant: "destructive", title: "Error", description: "Faltan datos de serie o tienda." });
         return;
-    }
-    if (!isGenericClient && !areClientDetailsComplete) {
-       toast({ variant: "destructive", title: "Datos Incompletos", description: "Faltan datos del cliente (Dirección/Ubigeo). Por favor, complételos antes de emitir." });
-       return;
     }
 
     setIsLoading(true);
+    setProcessingStatus('processing');
+    const fullSerie = `${seriePrefix}${serie}`;
+    const currentCorrelative = String(correlative).padStart(8, '0');
+    const documentNumber = `${fullSerie}-${currentCorrelative}`;
+    setConfirmationData({ documentType: type === 'factura' ? 'Factura' : 'Boleta', documentNumber: documentNumber });
+    setIsConfirmationModalOpen(true);
 
-    const [sunatConfigResult, latestIdResult] = await Promise.all([
-      getSunatConfig(),
-      getLatestErrorLogId()
-    ]);
-    
+    const sunatConfigResult = await getSunatConfig();
     if (sunatConfigResult.error || !sunatConfigResult.data) {
-        toast({ variant: "destructive", title: "Error de Configuración", description: `No se encontró la configuración de SUNAT: ${sunatConfigResult.error}` });
+        toast({ variant: "destructive", title: "Error de Configuración", description: "No se encontró la configuración de SUNAT." });
         setIsLoading(false);
+        setProcessingStatus('error');
         return;
     }
     const sunatConfig = sunatConfigResult.data;
-    
     const companyData = allBranches.find(b => b.id.toString() === branchId);
-    if (!companyData) {
-        toast({ variant: "destructive", title: "Error de Configuración", description: "No se pudieron cargar los datos de la empresa." });
-        setIsLoading(false);
-        return;
-    }
 
-    const finalPayments = selectedPayments.map(method => {
-        let amountToRegister = parseFloat(paymentAmounts[method] || '0');
-        if (totalPaid > total && method === 'Efectivo') {
-            const overpayment = totalPaid - total;
-            amountToRegister -= overpayment;
-        }
-        return {
-            monto: Math.max(0, amountToRegister),
-            metodo_pago: method,
-        };
-    }).filter(p => p.monto > 0);
-    
-    if (selectedPayments.length === 1 && totalPaid > total) {
-        finalPayments[0].monto = total;
-    }
+    const finalPayments = selectedPayments.map(method => ({
+        monto: parseFloat(paymentAmounts[method] || '0'),
+        metodo_pago: method,
+    })).filter(p => p.monto > 0);
 
-    const fullSerie = `${seriePrefix}${serie}`;
     const formattedDate = date ? formatInTimeZone(date, 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX") : formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
-    const currentCorrelative = String(correlative).padStart(8, '0');
-    const documentNumber = `${fullSerie}-${currentCorrelative}`;
-    
-    const invoiceData = {
-      ublVersion: "2.1", tipoOperacion: "0101", tipoDoc: tipoDocCod, serie: fullSerie, correlativo: currentCorrelative, fechaEmision: formattedDate, fecVencimiento: formattedDate,
-      formaPago: { moneda: "PEN", tipo: "Contado" }, tipoMoneda: "PEN",
+
+    const queryData = {
+      tipoDoc: tipoDocCod, 
+      serie: seriePrefix + serie, 
+      correlativo: currentCorrelative, 
+      fechaEmision: formattedDate,
       client: { 
-        tipoDoc: clientDocType, 
-        numDoc: currentClient.num_doc, 
-        rznSocial: currentClient.name, 
-        address: { 
-          direccion: currentClient.address,
-          ubigeo: currentClient.ubigeo
-        }, 
-        email: '' 
+        tipoDoc: clientDocType, numDoc: currentClient.num_doc, rznSocial: currentClient.name, 
+        address: { direccion: currentClient.address, ubigeo: currentClient.ubigeo }
       },
       company: { 
-          ruc: sunatConfig.ruc,
-          razonSocial: sunatConfig.razon_social,
-          nombreComercial: companyData.name,
-          address: {
-              direccion: companyData.direccion,
-              provincia: companyData.province,
-              departamento: companyData.department,
-              distrito: companyData.district,
-              ubigeo: companyData.razon_social,
-          }
+          ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData?.name,
+          address: { direccion: companyData?.direccion, ubigeo: companyData?.razon_social }
       },
-      tienda_id: Number(branchId),
-      mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, valorVenta: mtoOperGravadas + mtoOperExoneradas + mtoOperInafectas, subTotal: total, mtoImpVenta: total,
-      details: items.map(item => {
-        const isGravado = item.igv_type.startsWith('Gravado');
-        const mtoValorUnitario = item.unitPrice;
-        const mtoValorVenta = mtoValorUnitario * item.quantity;
-        const lineIgv = isGravado ? mtoValorVenta * 0.18 : 0;
-        const mtoPrecioUnitario = isGravado ? mtoValorUnitario * 1.18 : mtoValorUnitario;
-        
-        let tipAfeIgv;
-        if (item.igv_type.startsWith('Gravado')) tipAfeIgv = 10;
-        else if (item.igv_type.startsWith('Exonerado')) tipAfeIgv = 20;
-        else if (item.igv_type.startsWith('Inafecto')) tipAfeIgv = 30;
-        else tipAfeIgv = 10;
-        
-        return { 
-            codProducto: item.code, 
-            unidad: item.unitCode || 'NIU', 
-            descripcion: item.description, 
-            cantidad: item.quantity, 
-            mtoValorUnitario, 
-            mtoValorVenta, 
-            mtoBaseIgv: isGravado ? mtoValorVenta : 0, 
-            porcentajeIgv: isGravado ? 18 : 0, 
-            igv: lineIgv, 
-            tipAfeIgv, 
-            totalImpuestos: lineIgv, 
-            mtoPrecioUnitario 
-        };
-      }),
-      legends: [{ code: "1000", value: totalInWords }],
+      details: items.map(item => ({
+        codProducto: item.code, unidad: item.unitCode, descripcion: item.description, cantidad: item.quantity, 
+        mtoValorUnitario: item.unitPrice, tipAfeIgv: item.igv_type.startsWith('Gravado') ? "10" : (item.igv_type.startsWith('Exonerado') ? "20" : "30")
+      })),
       payments: finalPayments,
       config: {
-        certificado: sunatConfig.certificate_pem,
-        usuario_sol: sunatConfig.sol_user,
-        clave_sol: sunatConfig.sol_pass,
-        entorno: sunatConfig.environment,
-      }
+        certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user,
+        clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment,
+      },
+      tienda_id: Number(branchId)
     };
-
-    const API_URL = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL;
-    if (!API_URL) {
-        toast({ variant: "destructive", title: "Error de Configuración", description: "La URL del webhook de n8n no está configurada." });
-        setIsLoading(false);
-        return;
-    }
     
     try {
-        const response = await fetch(API_URL, { 
-            method: 'POST', 
-            headers: { 'Content-Type': 'application/json' }, 
-            body: JSON.stringify(invoiceData) 
-        });
-
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Error en la API: ${response.status} - ${errorText}`);
+        const result = await emitInvoiceDirectly(queryData);
+        if (result.error) {
+            setProcessingStatus('error');
+            setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } }));
+        } else if (result.data?.sunat_success) {
+            setProcessingStatus('success');
+            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null });
+            if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64);
+            fetchCorrelative(userData, branchId);
+        } else {
+            setProcessingStatus('error');
+            setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data }));
         }
-        
-        const responseData = await response.json();
-        const lastErrorId = latestIdResult.data ?? 0;
-
-        setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: responseData.xml_request_base64 || null, lastErrorId });
-        setProcessingStatus('processing');
-        setConfirmationData({ documentType: type === 'factura' ? 'Factura' : 'Boleta', documentNumber: documentNumber });
-        setIsConfirmationModalOpen(true);
     } catch (error: any) {
-       toast({ variant: "destructive", title: "Error de Conexión", description: `No se pudo conectar con el servicio de facturación: ${error.message}` });
+        setProcessingStatus('error');
+        toast({ variant: "destructive", title: "Error", description: error.message });
     } finally {
         setIsLoading(false);
     }
@@ -649,56 +511,22 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
 
   const renderErrorDetails = () => {
     const details = confirmationData?.errorDetails;
-
-    if (!details) {
-        return <p className="text-muted-foreground">No se recibieron detalles adicionales del error.</p>;
-    }
-
-    if (typeof details !== 'object' || details === null) {
-        return <pre className="text-left text-xs whitespace-pre-wrap">{JSON.stringify(details, null, 2)}</pre>
-    }
-
+    if (!details) return <p className="text-muted-foreground">No se recibieron detalles adicionales del error.</p>;
+    
     const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
-
     return (
         <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
-             {estado_sunat && (
-                <p className="text-center font-bold text-destructive text-base uppercase">{estado_sunat}</p>
-            )}
+             {estado_sunat && <p className="text-center font-bold text-destructive text-base uppercase">{estado_sunat}</p>}
             {mensaje_sunat && (
                  <div className="flex items-start gap-3">
                     <MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" />
-                    <div>
-                        <p className="font-bold text-red-800">Mensaje de SUNAT:</p>
-                        <p className="text-red-700">{mensaje_sunat}</p>
-                    </div>
-                </div>
-            )}
-            {analisis_detallado?.codigo_sunat && (
-                <div className="flex items-start gap-3">
-                    <Code className="h-5 w-5 flex-shrink-0 text-red-500" />
-                    <div>
-                        <p className="font-bold text-red-800">Código de Error:</p>
-                        <p className="text-red-700">{analisis_detallado.codigo_sunat}</p>
-                    </div>
-                </div>
-            )}
-            {analisis_detallado?.categoria && (
-                 <div className="flex items-start gap-3">
-                    <FileWarning className="h-5 w-5 flex-shrink-0 text-amber-600" />
-                    <div>
-                        <p className="font-bold text-amber-800">Categoría:</p>
-                        <p className="text-amber-700">{analisis_detallado.categoria}</p>
-                    </div>
+                    <div><p className="font-bold text-red-800">Mensaje de SUNAT:</p><p className="text-red-700">{mensaje_sunat}</p></div>
                 </div>
             )}
             {analisis_detallado?.solucion_automatica && (
                 <div className="flex items-start gap-3">
                     <ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" />
-                    <div>
-                        <p className="font-bold text-green-800">Posible Solución:</p>
-                        <p className="text-green-700">{analisis_detallado.solucion_automatica}</p>
-                    </div>
+                    <div><p className="font-bold text-green-800">Posible Solución:</p><p className="text-green-700">{analisis_detallado.solucion_automatica}</p></div>
                 </div>
             )}
         </div>
@@ -929,9 +757,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
             </DialogHeader>
             <div className="p-4 space-y-4 text-center">
                 <div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>
-                {processingStatus === 'processing' && <p className="text-muted-foreground">Enviando a SUNAT y esperando respuesta. Esto puede tomar unos segundos...</p>}
+                {processingStatus === 'processing' && <p className="text-muted-foreground">Enviando a SUNAT...</p>}
                 {processingStatus === 'success' && <p className="text-green-600 font-semibold">¡El comprobante fue aceptado por SUNAT!</p>}
-                {processingStatus === 'timeout' && <p className="text-amber-600 font-semibold">No se recibió respuesta de SUNAT. El comprobante puede ser válido. Revise en consultas.</p>}
                 {processingStatus === 'error' && renderErrorDetails()}
             </div>
             <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
@@ -944,7 +771,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                 {processingStatus === 'error' && (
                     <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar Envío</Button>
                 )}
-                <Button onClick={handleFullReset} variant="outline" className="w-full">Finalizar y Crear Otro</Button>
+                <Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Finalizar y Crear Otro</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

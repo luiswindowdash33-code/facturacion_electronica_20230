@@ -3,6 +3,7 @@
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
 import { revalidatePath } from 'next/cache';
 import { startOfDay, endOfDay } from 'date-fns';
+import { transformInvoiceData } from '@/lib/sunat-mapper';
 
 
 export async function getCorrelative(tipoDocCod: string, currentSeriePrefix: string, activeBranchId: string) {
@@ -253,27 +254,35 @@ export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange
 }
 
 
-export async function findClientByDoc(numDoc: string) {
+export async function findClientByDoc(numDoc: string, tiendaId?: number) {
     const supabase = createSupabaseServerClient();
     try {
         if (!numDoc) return { data: null, error: 'Se requiere un número de documento.' };
 
-        const { data, error } = await supabase
+        let query = supabase
             .from('clients')
             .select('id, code, name, num_doc, address, ubigeo')
-            .eq('num_doc', numDoc)
-            .single();
+            .eq('num_doc', numDoc);
 
-        if (error) {
-            if (error.code === 'PGRST116') { // No rows found
-                 return { data: null, error: 'Cliente no encontrado en la base de datos local.', source: 'not_found' };
-            }
-            console.error('Supabase error finding client:', error);
-            throw new Error(error.message);
+        if (tiendaId) {
+            query = query.eq('tienda_id', tiendaId);
         }
 
-        return { data, error: null, source: 'local' };
+        const { data: localData, error: localError } = await query.maybeSingle();
+
+        if (localError) {
+            console.error('Supabase error finding client:', localError);
+            throw new Error(localError.message);
+        }
+
+        if (localData) {
+            return { data: localData, error: null, source: 'local' };
+        }
+        
+        return { data: null, error: 'Cliente no encontrado en la base de datos local.', source: 'not_found' };
+
     } catch (error: any) {
+        console.error('Error en findClientByDoc:', error);
         return { data: null, error: `Error del servidor: ${error.message}`, source: 'error' };
     }
 }
@@ -357,49 +366,6 @@ export async function checkForNewErrorLog(lastKnownId: number) {
 }
 
 
-export async function sendWhatsApp(data: any) {
-    const { to, message } = data;
-    const url = process.env.WHATSAPP_API_URL;
-    const token = process.env.WHATSAPP_API_TOKEN;
-
-    if (!url || !token) {
-        return { error: 'La configuración de la API de WhatsApp no está completa.' };
-    }
-
-    try {
-        // Aquí iría la lógica para obtener el token de sesión de 24h
-        // y luego enviar el mensaje.
-        // Por ahora, solo simulamos el éxito.
-        console.log(`Simulando envío a ${to}: ${message}`);
-        console.log(`Usando URL: ${url} y Token (parcial): ${token.substring(0, 5)}...`);
-        
-        // Simulación de una llamada a la API
-        // const response = await fetch(url, {
-        //     method: 'POST',
-        //     headers: {
-        //         'Content-Type': 'application/json',
-        //         'Authorization': `Bearer ${token}` // O el token de sesión
-        //     },
-        //     body: JSON.stringify({
-        //         "number": to,
-        //         "message": message,
-        //         // ... otros parámetros como el archivo
-        //     })
-        // });
-        
-        // if (!response.ok) {
-        //     const errorData = await response.json();
-        //     throw new Error(errorData.message || 'Error en el servidor de WhatsApp');
-        // }
-
-        return { success: true };
-
-    } catch (error: any) {
-        console.error("Error en sendWhatsApp:", error);
-        return { error: error.message };
-    }
-}
-
 export async function registerCreditNotePayment(serieCorrelativo: string, monto: number, metodoPago: string) {
   const supabase = createSupabaseServerClient();
   try {
@@ -433,5 +399,88 @@ export async function getAffectedDocumentInfo(serieCorrelativo: string) {
         return { data };
     } catch (error: any) {
         return { error: `Error al obtener documento afectado: ${error.message}` };
+    }
+}
+
+/**
+ * Función Maestra para Emitir Documentos Directamente a las APIs PHP
+ * @param formData Datos "sucios" del formulario
+ */
+export async function emitInvoiceDirectly(formData: any) {
+    try {
+        // 1. Limpiar y transformar los datos usando tu mapeador exacto
+        const { documentoSunat, urlsApi, pagos } = transformInvoiceData(formData);
+        const targetUrl = urlsApi.send;
+
+        // 2. Enviar el JSON directamente a tu servidor PHP
+        const response = await fetch(targetUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(documentoSunat)
+        });
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            throw new Error(`Error en API PHP: ${response.status} - ${errorText}`);
+        }
+
+        const sunatResult = await response.json();
+
+        // 3. Si SUNAT aceptó el documento, registramos todo en nuestra base de datos local
+        if (sunatResult.sunat_success) {
+            const supabase = createSupabaseServerClient(true);
+            const fullSerieCorrelativo = `${documentoSunat.serie}-${documentoSunat.correlativo}`;
+
+            // A. Registrar Cabecera
+            const { error: invoiceError } = await supabase
+                .from('FACTURACION_SUNAT')
+                .upsert({
+                    serie_correlativo: fullSerieCorrelativo,
+                    cliente_nombre: documentoSunat.client.rznSocial,
+                    Ruc: documentoSunat.client.numDoc,
+                    total: documentoSunat.mtoImpVenta,
+                    subtotal: documentoSunat.subTotal,
+                    igv: documentoSunat.mtoIGV,
+                    fecha_emision: documentoSunat.fechaEmision,
+                    tipo_comprobante: documentoSunat.tipoDoc,
+                    sunat_success: true,
+                    xml_request_base64: sunatResult.xml_request_base64 || null,
+                    sunat_cdr_zip_base64: sunatResult.sunat_cdr_zip_base64 || null,
+                    doc_afectado: documentoSunat.numDocfectado || null,
+                    forma_pago: documentoSunat.formaPago?.tipo || 'Contado'
+                }, { onConflict: 'serie_correlativo' });
+
+            if (invoiceError) throw invoiceError;
+
+            // B. Registrar Pagos
+            if (pagos && pagos.length > 0) {
+                await supabase.from('DETALLE_PAGOS').insert(pagos.map((p: any) => ({
+                    serie_correlativo_factura: p.serie_correlativo,
+                    metodo_pago: p.metodo_pago,
+                    monto: p.monto
+                })));
+            }
+
+            // C. Registrar Detalles de Productos
+            if (documentoSunat.details && documentoSunat.details.length > 0) {
+                await supabase.from('DETALLE_PRODUCTOS').insert(documentoSunat.details.map((d: any) => ({
+                    serie_correlativo_factura: fullSerieCorrelativo,
+                    codigo_producto: d.codProducto,
+                    descripcion_producto: d.descripcion,
+                    cantidad: d.cantidad,
+                    valor_unitario: d.mtoValorUnitario,
+                    total_linea: d.mtoValorVenta * (d.tipAfeIgv === 10 ? 1.18 : 1)
+                })));
+            }
+            
+            // D. Actualizar Correlativo en la DB
+            await updateCorrelative(documentoSunat.tipoDoc, documentoSunat.serie.substring(0, 2) === 'FF' ? documentoSunat.serie.substring(2) : documentoSunat.serie.substring(1), formData.tienda_id);
+        }
+
+        return { data: sunatResult, error: null };
+
+    } catch (error: any) {
+        console.error("Error en emitInvoiceDirectly:", error);
+        return { data: null, error: error.message };
     }
 }
