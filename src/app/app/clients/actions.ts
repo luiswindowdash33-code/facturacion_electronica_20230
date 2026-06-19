@@ -140,7 +140,7 @@ export async function findClientByDoc(numDoc: string, tiendaId?: number) {
 
         let query = supabase
             .from('clients')
-            .select('id, code, name, num_doc, address, ubigeo')
+            .select('id, code, name, num_doc, address, ubigeo, email, phone')
             .eq('num_doc', numDoc);
 
         if (tiendaId) {

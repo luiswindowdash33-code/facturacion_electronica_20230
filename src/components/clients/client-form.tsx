@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -100,6 +101,8 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
                     name: found.name || '',
                     address: found.address || '',
                     ubigeo: found.ubigeo || '',
+                    email: found.email || '',
+                    phone: found.phone || '',
                 }));
                 toast({ title: 'Cliente Registrado', description: 'Información cargada desde la base de datos interna.' });
                 
