@@ -1,4 +1,3 @@
-
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
@@ -59,9 +58,8 @@ export async function getNextClientCode() {
 
 
 export async function createClient(clientData: any) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     try {
-        // Usamos insert directo para evitar problemas con parámetros de RPC inexistentes
         const { error } = await supabase
             .from('clients')
             .insert({
@@ -71,7 +69,8 @@ export async function createClient(clientData: any) {
                 email: clientData.email,
                 phone: clientData.phone,
                 address: clientData.address,
-                ubigeo: clientData.ubigeo
+                ubigeo: clientData.ubigeo,
+                tienda_id: clientData.tienda_id
             });
         
         if (error) {
@@ -90,7 +89,7 @@ export async function createClient(clientData: any) {
 }
 
 export async function updateClient(id: number, clientData: any) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     try {
         const { error } = await supabase
             .from('clients')
@@ -101,7 +100,8 @@ export async function updateClient(id: number, clientData: any) {
                 email: clientData.email,
                 phone: clientData.phone,
                 address: clientData.address,
-                ubigeo: clientData.ubigeo
+                ubigeo: clientData.ubigeo,
+                tienda_id: clientData.tienda_id
             })
             .eq('id', id);
 
@@ -116,7 +116,7 @@ export async function updateClient(id: number, clientData: any) {
 }
 
 export async function deleteClient(id: number) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     try {
         const { error } = await supabase.from('clients').delete().eq('id', id);
         if (error) throw error;
@@ -128,16 +128,21 @@ export async function deleteClient(id: number) {
     }
 }
 
-export async function findClientByDoc(numDoc: string) {
+export async function findClientByDoc(numDoc: string, tiendaId?: number) {
     const supabase = createSupabaseServerClient();
     try {
         if (!numDoc) return { data: null, error: 'Se requiere un número de documento.' };
 
-        const { data: localData, error: localError } = await supabase
+        let query = supabase
             .from('clients')
             .select('id, code, name, num_doc, address, ubigeo')
-            .eq('num_doc', numDoc)
-            .maybeSingle();
+            .eq('num_doc', numDoc);
+
+        if (tiendaId) {
+            query = query.eq('tienda_id', tiendaId);
+        }
+
+        const { data: localData, error: localError } = await query.maybeSingle();
 
         if (localError) {
             console.error('Supabase error finding client:', localError);
