@@ -17,8 +17,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { InvoiceItem } from '@/components/invoices/invoice-items-table';
 import { getProducts } from '@/app/app/products/queries';
-import { getCorrelative, emitInvoiceDirectly, getSunatConfig, findClientByDoc } from '@/app/app/invoices/actions';
-import { createClient as createClientAction, queryRucDni, updateClient, getNextClientCode } from '@/app/app/clients/actions';
+import { getCorrelative, emitInvoiceDirectly, getSunatConfig } from '@/app/app/invoices/actions';
+import { createClient as createClientAction, queryRucDni, updateClient, getNextClientCode, findClientByDoc } from '@/app/app/clients/actions';
 import { supabaseClient } from '@/lib/supabaseClient';
 import type { Product, ProductPackage } from '@/app/app/products/page';
 import type { Client } from '@/app/app/clients/page';
@@ -972,7 +972,7 @@ export default function POSPage() {
             <div className="flex-1 border rounded-md min-h-0 flex flex-col">
               <div className="flex-shrink-0">
                   <Table>
-                      <TableHeader className="sticky top-0 bg-muted z-10">
+                      <TableHeader className="sticky top-0 bg-muted" z-10>
                           <TableRow>
                               <TableHead className="p-1 w-[70px]">Cant.</TableHead>
                               <TableHead className="p-1">Producto</TableHead>
