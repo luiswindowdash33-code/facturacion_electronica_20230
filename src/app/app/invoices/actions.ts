@@ -1,9 +1,9 @@
+
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
 import { revalidatePath } from 'next/cache';
 import { startOfDay, endOfDay } from 'date-fns';
-import { transformInvoiceData } from '@/lib/sunat-mapper';
 
 /**
  * Obtiene la configuración de SUNAT (RUC, Sol, Entorno, etc.)
@@ -255,19 +255,19 @@ export async function updateCorrelative(tipo_documento: string, serie_prefijo: s
 
 /**
  * Función Maestra para Emitir Documentos Directamente a las APIs PHP
- * @param formData Datos del formulario
  */
-export async function emitInvoiceDirectly(formData: any) {
+export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
     try {
-        // 1. Limpiar y transformar los datos usando el mapeador
-        const { documentoSunat, urlsApi, pagos } = transformInvoiceData(formData);
-        const targetUrl = urlsApi.send;
+        console.log("=== JSON FINAL DE SALIDA (DISEÑO SOLICITADO) ===");
+        console.log(JSON.stringify(payload, null, 2));
 
-        // 2. Enviar el JSON directamente al servidor PHP
+        const targetUrl = payload.urlsApi.send;
+
+        // 1. Enviar el JSON directamente al servidor PHP
         const response = await fetch(targetUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(documentoSunat)
+            body: JSON.stringify(payload)
         });
 
         if (!response.ok) {
@@ -277,44 +277,45 @@ export async function emitInvoiceDirectly(formData: any) {
 
         const sunatResult = await response.json();
 
-        // 3. Si SUNAT aceptó el documento, registramos todo en Supabase
+        // 2. Si SUNAT aceptó el documento, registramos todo en Supabase
         if (sunatResult.sunat_success) {
             const supabase = createSupabaseServerClient(true);
-            const fullSerieCorrelativo = `${documentoSunat.serie}-${documentoSunat.correlativo}`;
+            const doc = payload.documentoSunat;
+            const fullSerieCorrelativo = `${doc.serie}-${doc.correlativo}`;
 
             // Registrar Cabecera
             const { error: invoiceError } = await supabase
                 .from('FACTURACION_SUNAT')
                 .upsert({
                     serie_correlativo: fullSerieCorrelativo,
-                    cliente_nombre: documentoSunat.client.rznSocial,
-                    Ruc: documentoSunat.client.numDoc,
-                    total: documentoSunat.mtoImpVenta,
-                    subtotal: documentoSunat.subTotal,
-                    igv: documentoSunat.mtoIGV,
-                    fecha_emision: documentoSunat.fechaEmision,
-                    tipo_comprobante: documentoSunat.tipoDoc,
+                    cliente_nombre: doc.client.rznSocial,
+                    Ruc: doc.client.numDoc,
+                    total: doc.mtoImpVenta,
+                    subtotal: doc.subTotal,
+                    igv: doc.mtoIGV,
+                    fecha_emision: doc.fechaEmision,
+                    tipo_comprobante: doc.tipoDoc,
                     sunat_success: true,
                     xml_request_base64: sunatResult.xml_request_base64 || null,
                     sunat_cdr_zip_base64: sunatResult.sunat_cdr_zip_base64 || null,
-                    doc_afectado: documentoSunat.numDocfectado || null,
-                    forma_pago: documentoSunat.formaPago?.tipo || 'Contado'
+                    doc_afectado: doc.numDocfectado || null,
+                    forma_pago: doc.formaPago?.tipo || 'Contado'
                 }, { onConflict: 'serie_correlativo' });
 
             if (invoiceError) throw invoiceError;
 
             // Registrar Pagos
-            if (pagos && pagos.length > 0) {
-                await supabase.from('DETALLE_PAGOS').insert(pagos.map((p: any) => ({
-                    serie_correlativo_factura: p.serie_correlativo,
+            if (payload.pagos && payload.pagos.length > 0) {
+                await supabase.from('DETALLE_PAGOS').insert(payload.pagos.map((p: any) => ({
+                    serie_correlativo_factura: fullSerieCorrelativo,
                     metodo_pago: p.metodo_pago,
                     monto: p.monto
                 })));
             }
 
             // Registrar Detalles de Productos
-            if (documentoSunat.details && documentoSunat.details.length > 0) {
-                await supabase.from('DETALLE_PRODUCTOS').insert(documentoSunat.details.map((d: any) => ({
+            if (doc.details && doc.details.length > 0) {
+                await supabase.from('DETALLE_PRODUCTOS').insert(doc.details.map((d: any) => ({
                     serie_correlativo_factura: fullSerieCorrelativo,
                     codigo_producto: d.codProducto,
                     descripcion_producto: d.descripcion,
@@ -325,11 +326,11 @@ export async function emitInvoiceDirectly(formData: any) {
             }
             
             // Actualizar Correlativo
-            const prefixToUpdate = documentoSunat.serie.startsWith('FF') || documentoSunat.serie.startsWith('BB') 
-                ? documentoSunat.serie.substring(2) 
-                : documentoSunat.serie.substring(1);
+            const prefixToUpdate = doc.serie.startsWith('FF') || doc.serie.startsWith('BB') 
+                ? doc.serie.substring(2) 
+                : doc.serie.substring(1);
             
-            await updateCorrelative(documentoSunat.tipoDoc, prefixToUpdate, formData.tienda_id);
+            await updateCorrelative(doc.tipoDoc, prefixToUpdate, String(tienda_id));
         }
 
         return { data: sunatResult, error: null };

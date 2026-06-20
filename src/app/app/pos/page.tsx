@@ -1,6 +1,7 @@
+
 'use client';
 
-import { ArrowLeft, UserPlus, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, AlertCircle as AlertCircleIcon, X, Trash2, Code, MessageSquareWarning, ShieldCheck, FileWarning, CalendarIcon, Archive } from 'lucide-react';
+import { ArrowLeft, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, Trash2, Archive, MessageSquareWarning, ShieldCheck } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from "@/components/ui/input";
@@ -10,7 +11,7 @@ import { cn, numberToWords } from '@/lib/utils';
 import Image from 'next/image';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext } from '@/components/ui/pagination';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { ClientForm } from '@/components/clients/client-form';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -20,11 +21,10 @@ import { getProducts } from '@/app/app/products/queries';
 import { getCorrelative, emitInvoiceDirectly, getSunatConfig, getInvoiceDetails } from '@/app/app/invoices/actions';
 import { createClient as createClientAction, queryRucDni, updateClient, getNextClientCode, findClientByDoc } from '@/app/app/clients/actions';
 import { supabaseClient } from '@/lib/supabaseClient';
-import type { Product, ProductPackage } from '@/app/app/products/page';
+import type { Product } from '@/app/app/products/page';
 import type { Client } from '@/app/app/clients/page';
 import { useToast } from '@/hooks/use-toast';
-import { format, formatInTimeZone } from 'date-fns-tz';
-import { es } from "date-fns/locale";
+import { formatInTimeZone } from 'date-fns-tz';
 import { TicketDialog } from '@/components/invoices/ticket-dialog';
 import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -101,8 +101,8 @@ export default function POSPage() {
   const [ncSeriePrefix, setNcSeriePrefix] = useState('');
   const [isLoadingNcCorrelative, setIsLoadingNcCorrelative] = useState(false);
 
-  const { mtoOperGravadas, mtoOperExoneradas, mtoOperInafectas, mtoIGV, total, totalInWords } = useMemo(() => {
-    if (!cartItems || cartItems.length === 0) return { mtoOperGravadas: 0, mtoOperExoneradas: 0, mtoOperInafectas: 0, mtoIGV: 0, total: 0, totalInWords: 'CERO CON 00/100 SOLES' };
+  const { mtoOperGravadas, mtoOperExoneradas, mtoIGV, total } = useMemo(() => {
+    if (!cartItems || cartItems.length === 0) return { mtoOperGravadas: 0, mtoOperExoneradas: 0, mtoIGV: 0, total: 0 };
     let gravadas = 0, exoneradas = 0, inafectas = 0;
     for (const item of cartItems) {
         const quantity = parseFloat(String(item.quantity)) || 0;
@@ -114,16 +114,15 @@ export default function POSPage() {
     }
     const igv = Math.round((gravadas * 0.18) * 100) / 100;
     const currentTotal = Math.round((gravadas * 1.18 + exoneradas + inafectas) * 100) / 100;
-    return { mtoOperGravadas: gravadas, mtoOperExoneradas: exoneradas, mtoOperInafectas: inafectas, mtoIGV: igv, total: currentTotal, totalInWords: numberToWords(currentTotal) };
+    return { mtoOperGravadas: gravadas, mtoOperExoneradas: exoneradas, mtoIGV: igv, total: currentTotal };
   }, [cartItems]);
   
-    const { ncTotal, ncSubTotal, ncIgv, ncTotalInWords } = useMemo(() => {
-        if (creditNoteItems.length === 0) return { ncTotal: 0, ncSubTotal: 0, ncIgv: 0, ncTotalInWords: 'CERO CON 00/100 SOLES' };
+    const { ncTotal } = useMemo(() => {
+        if (creditNoteItems.length === 0) return { ncTotal: 0 };
         const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
         const gravadas = itemsToSubmit.reduce((acc, item) => acc + (item.cantidad * item.valor_unitario), 0);
         const currentIgv = gravadas * 0.18;
-        const currentTotal = gravadas + currentIgv;
-        return { ncTotal: currentTotal, ncSubTotal: gravadas, ncIgv: currentIgv, ncTotalInWords: numberToWords(currentTotal) };
+        return { ncTotal: gravadas + currentIgv };
     }, [creditNoteItems]);
 
   const areClientDetailsComplete = useMemo(() => {
@@ -285,9 +284,13 @@ export default function POSPage() {
     const companyData = allBranches.find(b => b.id.toString() === branchId);
     const finalPayments = payments.map(p => ({ monto: parseFloat(p.amount || '0'), metodo_pago: p.method })).filter(p => p.monto > 0);
     const formattedDate = formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
+    
+    const totalWords = numberToWords(total);
+
     const queryData = {
       tipoDoc: docType === 'factura' ? '01' : '03', serie: fullSerie, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
-      client: { tipoDoc: isGenericClient ? '0' : (currentClient.num_doc?.length === 11 ? '6' : '1'), numDoc: currentClient.num_doc, rznSocial: currentClient.name, address: { direccion: currentClient.address, ubigeo: currentClient.ubigeo } },
+      legends: [{ code: "1000", value: totalWords }],
+      client: { tipoDoc: isGenericClient ? '0' : (currentClient.num_doc?.length === 11 ? '6' : '1'), numDoc: currentClient.num_doc, rznSocial: currentClient.name, address: { direccion: currentClient.address || '-', ubigeo: currentClient.ubigeo } },
       company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name, address: { direccion: companyData.direccion, ubigeo: companyData.razon_social } },
       details: cartItems.map(item => ({ codProducto: item.code, unidad: item.unitCode || 'NIU', descripcion: item.description, cantidad: item.quantity, mtoValorUnitario: item.unitPrice, tipAfeIgv: item.igv_type.startsWith('Gravado') ? "10" : (item.igv_type.startsWith('Exonerado') ? "20" : "30") })),
       payments: finalPayments, config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }, tienda_id: Number(branchId)
@@ -312,7 +315,7 @@ export default function POSPage() {
                  const { header, items, creditNoteItems: existingCNItems } = invoiceResult.data;
                  const returnedQuantities: { [key: string]: number } = {};
                  existingCNItems.forEach(cnItem => { const code = cnItem.codigo_producto; returnedQuantities[code] = (returnedQuantities[code] || 0) + Math.abs(cnItem.cantidad); });
-                 const originalItems = items.map(item => { const oQ = item.cantidad || 0; const rQ = returnedQuantities[item.codigo_producto] || 0; return { ...item, id: `orig-${item.codigo_producto}`, isCreditNoteItem: false, cantidad: oQ, availableQuantity: oQ - rQ, originalQuantity: oQ, igv_type: 'Gravado - Operación Onerosa' } });
+                 const originalItems = items.map(item => { const oQ = item.cantidad || 0; const rQ = returnedQuantities[item.codigo_producto] || 0; return { ...item, id: `orig-${item.codigo_producto}`, isCreditNoteItem: false, cantidad: oQ, availableQuantity: oQ - rQ, originalQuantity: oQ, igv_type: 'Gravado - Operación Onerosa', valor_unitario: item.valor_unitario } });
                  const combined = [...originalItems, ...existingCNItems.map(cnI => ({ ...cnI, id: `cn-${cnI.serie_correlativo_factura}-${cnI.codigo_producto}`, isCreditNoteItem: true, creditNoteOrigin: cnI.serie_correlativo_factura, cantidad: -Math.abs(cnI.cantidad), valor_unitario: Math.abs(cnI.valor_unitario), total_linea: -Math.abs(cnI.total_linea), motive: cnI.motive || 'Devuelto', igv_type: 'Gravado - Operación Onerosa' }))];
                  setNcAffectedInvoice({ header, items: combined }); setCreditNoteItems(combined); toast({ title: 'Encontrado', description: 'Comprobante cargado.' });
             }
@@ -334,11 +337,15 @@ export default function POSPage() {
         const sunatConfig = (await getSunatConfig()).data;
         const companyData = allBranches.find(b => b.id.toString() === branchId);
         const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
+        
+        const totalWords = numberToWords(ncTotal);
+
         const queryData = {
           tipoDoc: "07", serie: fullSerie, correlativo: String(ncCorrelative).padStart(8, '0'), fechaEmision: new Date().toISOString(),
           tipDocAfectado: ncAffectedInvoice.header.tipo_comprobante, numDocfectado: ncAffectedInvoice.header.serie_correlativo,
           codMotivo: ncMotive, desMotivo: creditNoteMotives[ncMotive],
-          client: { tipoDoc: ncAffectedInvoice.header.Ruc === '-' ? '0' : (ncAffectedInvoice.header.Ruc.length === 11 ? '6' : '1'), numDoc: ncAffectedInvoice.header.Ruc, rznSocial: ncAffectedInvoice.header.cliente_nombre, address: { ubigeo: ncAffectedInvoice.header.Ruc === '-' ? companyData.ubigeo : ncAffectedInvoice.header.cliente_ubigeo } },
+          legends: [{ code: "1000", value: totalWords }],
+          client: { tipoDoc: ncAffectedInvoice.header.Ruc === '-' ? '0' : (ncAffectedInvoice.header.Ruc.length === 11 ? '6' : '1'), numDoc: ncAffectedInvoice.header.Ruc, rznSocial: ncAffectedInvoice.header.cliente_nombre, address: { direccion: '-', ubigeo: ncAffectedInvoice.header.Ruc === '-' ? companyData.razon_social : ncAffectedInvoice.header.cliente_ubigeo } },
           company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name, address: { direccion: companyData.direccion, ubigeo: companyData.razon_social } },
           details: itemsToSubmit.map(item => ({ codProducto: item.codigo_producto, descripcion: item.descripcion_producto, cantidad: item.cantidad, mtoValorUnitario: item.valor_unitario, tipAfeIgv: "10" })),
           payments: [{ monto: ncTotal, metodo_pago: ncMotive === '01' ? 'Anulacion' : ncReimbursementMethod }],
@@ -422,7 +429,7 @@ export default function POSPage() {
                                 <div className="space-y-1 flex-shrink-0"><Label className="text-xs">Tipo Doc.</Label><Select value={ncAffectedDocType} onValueChange={(v) => setNcAffectedDocType(v as 'factura' | 'boleta')}><SelectTrigger className="h-9 w-[110px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="factura">Factura</SelectItem><SelectItem value="boleta">Boleta</SelectItem></SelectContent></Select></div>
                                 <div className='space-y-1 flex-1 min-w-[80px]'><Label className="text-xs">Serie</Label><Input className="h-9 w-full" placeholder="F001" value={ncSearchValues.serie} onChange={(e) => setNcSearchValues(p => ({...p, serie: e.target.value}))}/></div>
                                 <div className='space-y-1 flex-1 min-w-[100px]'><Label className="text-xs">Correlativo</Label><Input className="h-9 w-full" placeholder="Correlativo" value={ncSearchValues.correlativo} onChange={(e) => setNcSearchValues(p => ({...p, correlativo: e.target.value}))}/></div>
-                                <Button size="icon" onClick={handleSearchNCInvoice} disabled={isSearchingNc} className="flex-shrink-0 h-9 w-9">{isSearchingNc ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4"/>}</Button>
+                                <Button size="icon" onClick={handleSearchNCInvoice} disabled={isSearchingNc} className="flex-shrink-0 h-9 w-9">{isSearchingNc ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4"/>}</Button>
                                 <div className="space-y-1 flex-1 min-w-[150px]"><Label className="text-xs">Motivo</Label><Select value={ncMotive} onValueChange={setNcMotive} required><SelectTrigger className="h-9"><SelectValue placeholder="Motivo"/></SelectTrigger><SelectContent>{Object.entries(creditNoteMotives).map(([code, desc]) => <SelectItem key={code} value={code}>{desc}</SelectItem>)}</SelectContent></Select></div>
                             </div></CardContent></Card>
                    <div className="flex-1 border rounded-md min-h-0 flex flex-col"><div className="flex-shrink-0"><Table><TableHeader className="sticky top-0 bg-muted z-10"><TableRow><TableHead className="p-1 text-xs w-[70px]">Cant.</TableHead><TableHead className="p-1 text-xs">Producto</TableHead><TableHead className="p-1 text-xs text-right w-[85px]">Total S/</TableHead><TableHead className="p-1 text-xs text-center w-[40px]">-</TableHead></TableRow></TableHeader></Table></div>

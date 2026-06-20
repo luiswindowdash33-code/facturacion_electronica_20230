@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -9,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "../ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
-import { Archive, Search, CalendarIcon, CheckCircle, Loader2, AlertTriangle, Printer, Receipt, FileText, Store, Code, MessageSquareWarning, ShieldCheck, FileWarning, AlertCircle as AlertCircleIcon } from "lucide-react";
+import { Archive, Search, CalendarIcon, CheckCircle, Loader2, AlertTriangle, FileText, Receipt, Store, MessageSquareWarning, ShieldCheck, AlertCircle as AlertCircleIcon } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn, numberToWords } from "@/lib/utils";
 import { format, formatInTimeZone } from 'date-fns-tz';
@@ -29,6 +30,7 @@ import { createClient as createClientAction, getNextClientCode, updateClient, qu
 import { ProductSelectionModal } from './product-selection-modal';
 import { Checkbox } from '../ui/checkbox';
 import type { Client } from '@/app/app/clients/page';
+import { transformInvoiceData } from '@/lib/sunat-mapper';
 
 
 interface InvoiceFormProps {
@@ -204,11 +206,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
   
   const handleSaveClient = async (clientData: Partial<Client>) => {
-    const tiendaId = userData?.role === 'Colaborador' ? userData.tienda_id : (selectedBranchId ? Number(selectedBranchId) : null);
-    const existing = await findClientByDoc(clientData.num_doc!, tiendaId || undefined);
-    const result = existing.data?.id ? await updateClient(existing.data.id, { ...clientData, tienda_id: tiendaId }) : await createClientAction({ ...clientData, tienda_id: tiendaId });
+    const tiendaId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id;
+    const finalData = { ...clientData, tienda_id: tiendaId ? Number(tiendaId) : null };
+    const existing = await findClientByDoc(clientData.num_doc!, tiendaId ? Number(tiendaId) : undefined);
+    const result = existing.data?.id ? await updateClient(existing.data.id, finalData) : await createClientAction(finalData);
     if (result.error) toast({variant: 'destructive', title: 'Error', description: result.error});
-    else { toast({title: 'Éxito', description: `Cliente guardado.`}); setIsClientModalOpen(false); const nC = await findClientByDoc(clientData.num_doc!, tiendaId || undefined); if (nC.data) setCurrentClient(nC.data); setClientForModal(null); }
+    else { toast({title: 'Éxito', description: `Cliente guardado.`}); setIsClientModalOpen(false); const nC = await findClientByDoc(clientData.num_doc!, tiendaId ? Number(tiendaId) : undefined); if (nC.data) setCurrentClient(nC.data); setClientForModal(null); }
   }
   
   const handlePaymentMethodToggle = (methodId: string) => {
@@ -216,36 +219,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   };
 
   const handlePaymentAmountChange = (methodId: string, value: string) => setPaymentAmounts(prev => ({ ...prev, [methodId]: value }));
-
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const branchId = userData?.role === 'Administrador' ? selectedBranchId : String(userData?.tienda_id || '');
-    if (!correlative || !serie || !seriePrefix || !branchId || !areClientDetailsComplete) { toast({ variant: "destructive", title: "Error", description: "Faltan datos." }); return; }
-    setIsLoading(true); setProcessingStatus('processing');
-    const fullSerie = `${seriePrefix}${serie}`;
-    const documentNumber = `${fullSerie}-${String(correlative).padStart(8, '0')}`;
-    setConfirmationData({ documentType: type === 'factura' ? 'Factura' : 'Boleta', documentNumber: documentNumber });
-    setIsConfirmationModalOpen(true);
-    const sunatConfigResult = await getSunatConfig();
-    const sunatConfig = sunatConfigResult.data;
-    const companyData = allBranches.find(b => b.id.toString() === branchId);
-    const finalPayments = selectedPayments.map(m => ({ monto: parseFloat(paymentAmounts[m] || '0'), metodo_pago: m })).filter(p => p.monto > 0);
-    const formattedDate = date ? formatInTimeZone(date, 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX") : formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
-    const queryData = {
-      tipoDoc: tipoDocCod, serie: fullSerie, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
-      client: { tipoDoc: clientDocType, numDoc: currentClient.num_doc, rznSocial: currentClient.name, address: { direccion: currentClient.address, ubigeo: currentClient.ubigeo } },
-      company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData?.name, address: { direccion: companyData?.direccion, ubigeo: companyData?.razon_social } },
-      details: items.map(item => ({ codProducto: item.code, unidad: item.unitCode, descripcion: item.description, cantidad: item.quantity, mtoValorUnitario: item.unitPrice, tipAfeIgv: item.igv_type.startsWith('Gravado') ? "10" : (item.igv_type.startsWith('Exonerado') ? "20" : "30") })),
-      payments: finalPayments, config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }, tienda_id: Number(branchId)
-    };
-    try {
-        const result = await emitInvoiceDirectly(queryData);
-        if (result.error) { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); }
-        else if (result.data?.sunat_success) { setProcessingStatus('success'); setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null }); if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); fetchCorrelative(userData, branchId); }
-        else { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data })); }
-    } catch (e: any) { setProcessingStatus('error'); toast({ variant: "destructive", title: "Error", description: e.message }); }
-    finally { setIsLoading(false); }
-  };
 
   const handleCloseConfirmationModal = () => {
     setIsConfirmationModalOpen(false);
@@ -258,19 +231,44 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     setLastSubmittedInvoice(null);
     setConfirmationData(null);
     await handleSubmit(new Event('submit') as any);
-  }
+  };
 
-  const renderErrorDetails = () => {
-    const details = confirmationData?.errorDetails;
-    if (!details) return <p className="text-muted-foreground">Sin detalles.</p>;
-    const { estado_sunat, mensaje_sunat, analisis_detallado } = details;
-    return (
-        <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
-             {estado_sunat && <p className="text-center font-bold text-destructive text-base uppercase">{estado_sunat}</p>}
-            {mensaje_sunat && <div className="flex items-start gap-3"><MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" /><div><p className="font-bold text-red-800">SUNAT:</p><p className="text-red-700">{mensaje_sunat}</p></div></div>}
-            {analisis_detallado?.solucion_automatica && <div className="flex items-start gap-3"><ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" /><div><p className="font-bold text-green-800">Solución:</p><p className="text-green-700">{analisis_detallado.solucion_automatica}</p></div></div>}
-        </div>
-    );
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const branchIdStr = userData?.role === 'Administrador' ? selectedBranchId : String(userData?.tienda_id || '');
+    if (!correlative || !serie || !seriePrefix || !branchIdStr || !areClientDetailsComplete) { toast({ variant: "destructive", title: "Error", description: "Faltan datos." }); return; }
+    
+    setIsLoading(true); setProcessingStatus('processing');
+    const fullSerie = `${seriePrefix}${serie}`;
+    const documentNumber = `${fullSerie}-${String(correlative).padStart(8, '0')}`;
+    setConfirmationData({ documentType: type === 'factura' ? 'Factura' : 'Boleta', documentNumber: documentNumber });
+    setIsConfirmationModalOpen(true);
+
+    const sunatConfigResult = await getSunatConfig();
+    const sunatConfig = sunatConfigResult.data;
+    const companyData = allBranches.find(b => b.id.toString() === branchIdStr);
+    const finalPayments = selectedPayments.map(m => ({ monto: parseFloat(paymentAmounts[m] || '0'), metodo_pago: m })).filter(p => p.monto > 0);
+    const formattedDate = date ? formatInTimeZone(date, 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX") : formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
+    const totalWords = numberToWords(total);
+
+    const rawData = {
+      tipoDoc: tipoDocCod, serie: fullSerie, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
+      legends: [{ code: "1000", value: totalWords }],
+      client: { tipoDoc: clientDocType, numDoc: currentClient.num_doc, rznSocial: currentClient.name, address: { direccion: currentClient.address || '-', ubigeo: currentClient.ubigeo } },
+      company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData?.name, address: { direccion: companyData?.direccion, ubigeo: companyData?.razon_social } },
+      details: items.map(item => ({ codProducto: item.code, unidad: item.unitCode, descripcion: item.description, cantidad: item.quantity, mtoValorUnitario: item.unitPrice, tipAfeIgv: item.igv_type.startsWith('Gravado') ? "10" : (item.igv_type.startsWith('Exonerado') ? "20" : "30") })),
+      payments: finalPayments, config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }
+    };
+
+    const finalPayload = transformInvoiceData(rawData);
+
+    try {
+        const result = await emitInvoiceDirectly(finalPayload, Number(branchIdStr));
+        if (result.error) { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); }
+        else if (result.data?.sunat_success) { setProcessingStatus('success'); setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null }); if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); fetchCorrelative(userData, branchIdStr); }
+        else { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data })); }
+    } catch (e: any) { setProcessingStatus('error'); toast({ variant: "destructive", title: "Error", description: e.message }); }
+    finally { setIsLoading(false); }
   };
 
   const isEmissionButtonDisabled = isLoading || processingStatus !== 'idle' || items.length === 0 || !paymentStatus?.isComplete || !areClientDetailsComplete;
@@ -296,11 +294,12 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
           <Card><CardHeader><CardTitle>Detalle</CardTitle></CardHeader>
               <CardContent className="space-y-4"><Button type="button" variant="outline" className="w-full" onClick={() => setIsProductModalOpen(true)}><Search className="mr-2 h-4 w-4" /> Buscar Producto</Button>
                 {items.length > 0 ? ( <InvoiceItemsTable items={items} onItemChange={handleItemChange} onItemDelete={handleItemDelete} /> ) : ( <div className="flex flex-col items-center justify-center h-48 border-2 border-dashed rounded-lg text-muted-foreground"><Archive className="h-10 w-10 mb-2" /><span>Añada productos.</span></div> )}
-              </CardContent></Card>
+              </CardContent>
+          </Card>
         </div>
         <div className="space-y-6">
           {userData?.role === 'Administrador' && (<div className="space-y-2"><Label><Store className="h-4 w-4 inline mr-2"/> Tienda</Label><Select value={selectedBranchId} onValueChange={setSelectedBranchId}><SelectTrigger><SelectValue placeholder="Tienda..." /></SelectTrigger><SelectContent>{allBranches.map(b => <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>)}</SelectContent></Select></div>)}
-          <Card><CardHeader><CardTitle>Pago</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-2 gap-2 mt-2">{paymentMethods.map((m) => (<button key={m.id} type="button" onClick={() => handlePaymentMethodToggle(m.id)} className={cn("border rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-24", selectedPayments.includes(m.id) ? "border-primary border-4 bg-primary/10" : "border-border")}><div className="relative w-full h-12"><Image src={m.logo} alt={m.label} layout="fill" objectFit="contain" /></div><span className="text-xs font-semibold">{m.label}</span></button>))}</div><div className="space-y-3">{selectedPayments.map(m => (<div key={m} className="space-y-1"><Label>Monto {m}</Label><Input type="number" step="0.01" value={paymentAmounts[m] || ''} onChange={(e) => handlePaymentAmountChange(m, e.target.value)}/></div>))}</div></CardContent></Card>
+          <Card><CardHeader><CardTitle>Pago</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-2 gap-2 mt-2">{paymentMethods.map((m) => (<button key={m.id} type="button" onClick={() => handlePaymentMethodToggle(m.id)} className={cn("border rounded-lg p-2 flex flex-col items-center justify-center gap-2 transition-all h-28 w-full", selectedPayments.includes(m.id) ? "border-primary border-4 bg-primary/10" : "border-border")}><div className="relative w-full h-16"><Image src={m.logo} alt={m.label} fill className="object-contain" /></div><span className="text-xs font-semibold">{m.label}</span></button>))}</div><div className="space-y-3">{selectedPayments.map(m => (<div key={m} className="space-y-1"><Label>Monto {m}</Label><Input type="number" step="0.01" value={paymentAmounts[m] || ''} onChange={(e) => handlePaymentAmountChange(m, e.target.value)}/></div>))}</div></CardContent></Card>
            <Card><CardHeader><CardTitle>Totales</CardTitle></CardHeader><CardContent className="space-y-2">
                   <div className="flex justify-between text-sm text-muted-foreground"><span>IGV (18%):</span><span>S/ {mtoIGV.toFixed(2)}</span></div>
                   <div className="border-t my-2"></div><div className="flex justify-between font-bold text-lg"><span>TOTAL:</span><span>S/ {total.toFixed(2)}</span></div>
@@ -311,8 +310,15 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       </form>
       <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}><DialogContent className="sm:max-w-[650px]"><DialogHeader><DialogTitle>Cliente</DialogTitle></DialogHeader><ClientForm client={clientForModal} onSave={handleSaveClient} onCancel={() => setIsClientModalOpen(false)} /></DialogContent></Dialog>
       <ProductSelectionModal isOpen={isProductModalOpen} onClose={() => setIsProductModalOpen(false)} onProductSelect={handleProductSelect} tiendaId={userData?.role === 'Colaborador' ? userData.tienda_id : (selectedBranchId ? Number(selectedBranchId) : undefined)}/>
-      {confirmationData && (<Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); }}><DialogContent className="sm:max-w-md"><DialogHeader className="items-center text-center"><div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : 'bg-blue-100' )}>{processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}{processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}{processingStatus === 'error' && <AlertTriangle className="h-8 w-8 text-red-500" />}</div><DialogTitle className="text-xl">{processingStatus === 'processing' ? 'Procesando...' : 'Resultado'}</DialogTitle></DialogHeader>
-            <div className="p-4 text-center"><div className="text-muted-foreground mb-4">N° <Badge variant="secondary">{confirmationData.documentNumber}</Badge></div>{processingStatus === 'error' && renderErrorDetails()}</div>
+      
+      {confirmationData && (<Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); }}><DialogContent className="sm:max-w-md"><DialogHeader className="items-center text-center"><div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : (processingStatus === 'error' || processingStatus === 'timeout') ? 'bg-red-100' : 'bg-blue-100' )}>{processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}{processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}{(processingStatus === 'error' || processingStatus === 'timeout') && <AlertTriangle className="h-8 w-8 text-red-500" />}</div><DialogTitle className="text-xl">{processingStatus === 'processing' ? 'Procesando...' : (processingStatus === 'success' ? 'Comprobante Aceptado' : 'Error')}</DialogTitle></DialogHeader>
+            <div className="p-4 text-center"><div className="text-muted-foreground mb-4">N° <Badge variant="secondary">{confirmationData.documentNumber}</Badge></div>{processingStatus === 'error' && (
+                <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
+                    {confirmationData.errorDetails?.estado_sunat && <p className="text-center font-bold text-destructive text-base uppercase">{confirmationData.errorDetails.estado_sunat}</p>}
+                    {confirmationData.errorDetails?.mensaje_sunat && <div className="flex items-start gap-3"><MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" /><div><p className="font-bold text-red-800">SUNAT:</p><p className="text-red-700">{confirmationData.errorDetails.mensaje_sunat}</p></div></div>}
+                    {confirmationData.errorDetails?.analisis_detallado?.solucion_automatica && <div className="flex items-start gap-3"><ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" /><div><p className="font-bold text-green-800">Solución:</p><p className="text-green-700">{confirmationData.errorDetails.analisis_detallado.solucion_automatica}</p></div></div>}
+                </div>
+            )}</div>
             <DialogFooter className="flex-col sm:flex-col gap-2">{processingStatus === 'success' && (<><Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Ticket</Button></>)}{processingStatus === 'error' && <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar</Button>}<Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Cerrar</Button></DialogFooter></DialogContent></Dialog>)}
       {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
       {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={logoForPrint} />)}
