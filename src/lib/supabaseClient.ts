@@ -1,10 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 
+// Evitar que el build falle por falta de variables en entornos de CI/CD como GitHub/Netlify
 if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error("ERROR: Faltan variables de Supabase (URL y ANON_KEY). Revisa tu archivo .env");
+  console.warn("ADVERTENCIA: Faltan variables de Supabase (URL y ANON_KEY). El build continuará pero la conexión fallará en runtime si no se configuran.");
 }
 
 // Lógica de Schema:

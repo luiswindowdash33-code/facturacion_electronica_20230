@@ -29,6 +29,7 @@ import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { CreditNoteItem } from "@/components/invoices/credit-note-items-table";
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { transformInvoiceData } from '@/lib/sunat-mapper';
 
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
@@ -216,7 +217,7 @@ export default function POSPage() {
     if (cartItems.length === 0) return null;
     const difference = totalPaid - total;
     if (Math.abs(difference) < 0.01 && total > 0) return { isComplete: true, text: `S/ 0.00`, label: 'Pagado', color: 'text-green-600' };
-    else if (difference > 0) return { isComplete: true, text: `S/ ${difference.toFixed(2)}`, label: 'Vuelto', color: 'text-green-600' };
+    else if (difference > 0.01) return { isComplete: true, text: `S/ ${difference.toFixed(2)}`, label: 'Vuelto', color: 'text-green-600' };
     else return { isComplete: false, text: `S/ ${(-difference).toFixed(2)}`, label: 'Faltante', color: 'text-red-600' };
   }, [total, totalPaid, cartItems]);
 
@@ -296,16 +297,20 @@ export default function POSPage() {
     
     const totalWords = numberToWords(total);
 
-    const queryData = {
+    const rawData = {
       tipoDoc: docType === 'factura' ? '01' : '03', serie: fullSerie, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
       legends: [{ code: "1000", value: totalWords }],
       client: { tipoDoc: isGenericClient ? '0' : (currentClient.num_doc?.length === 11 ? '6' : '1'), numDoc: currentClient.num_doc, rznSocial: currentClient.name, address: { direccion: currentClient.address || '-', ubigeo: currentClient.ubigeo } },
       company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name, address: { direccion: companyData.direccion, ubigeo: companyData.razon_social } },
       details: cartItems.map(item => ({ codProducto: item.code, unidad: item.unitCode || 'NIU', descripcion: item.description, cantidad: item.quantity, mtoValorUnitario: item.unitPrice, tipAfeIgv: item.igv_type.startsWith('Gravado') ? "10" : (item.igv_type.startsWith('Exonerado') ? "20" : "30") })),
-      payments: finalPayments, config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }, tienda_id: Number(branchId)
+      payments: finalPayments, config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }
     };
+
+    const finalPayload = transformInvoiceData(rawData);
+    console.log("=== JSON FINAL PARA PHP (LIMPIO) ===", finalPayload);
+
     try {
-        const result = await emitInvoiceDirectly(queryData, Number(branchId));
+        const result = await emitInvoiceDirectly(finalPayload, Number(branchId));
         if (result.error) { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); }
         else if (result.data?.sunat_success) { setProcessingStatus('success'); setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null }); if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); fetchCorrelative(branchId, docType as 'factura' | 'boleta'); }
         else { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data })); }
@@ -349,7 +354,7 @@ export default function POSPage() {
         
         const totalWords = numberToWords(ncTotal);
 
-        const queryData = {
+        const rawData = {
           tipoDoc: "07", serie: fullSerie, correlativo: String(ncCorrelative).padStart(8, '0'), fechaEmision: new Date().toISOString(),
           tipDocAfectado: ncAffectedInvoice.header.tipo_comprobante, numDocfectado: ncAffectedInvoice.header.serie_correlativo,
           codMotivo: ncMotive, desMotivo: creditNoteMotives[ncMotive],
@@ -358,10 +363,14 @@ export default function POSPage() {
           company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name, address: { direccion: companyData.direccion, ubigeo: companyData.razon_social } },
           details: itemsToSubmit.map(item => ({ codProducto: item.codigo_producto, descripcion: item.descripcion_producto, cantidad: item.cantidad, mtoValorUnitario: item.valor_unitario, tipAfeIgv: "10" })),
           payments: [{ monto: ncTotal, metodo_pago: ncMotive === '01' ? 'Anulacion' : ncReimbursementMethod }],
-          config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }, tienda_id: Number(branchId)
+          config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }
         };
+
+        const finalPayload = transformInvoiceData(rawData);
+        console.log("=== JSON FINAL PARA PHP (LIMPIO) ===", finalPayload);
+
         try {
-            const result = await emitInvoiceDirectly(queryData, Number(branchId));
+            const result = await emitInvoiceDirectly(finalPayload, Number(branchId));
             if (result.error) { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); }
             else if (result.data?.sunat_success) { setProcessingStatus('success'); setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null }); if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); fetchNCCorrelative(branchId, ncAffectedDocType); }
             else { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data })); }
