@@ -257,7 +257,7 @@ export async function updateCorrelative(tipo_documento: string, serie_prefijo: s
  */
 export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
     try {
-        const targetUrl = payload.urlsApi.send;
+        const targetUrl = "http://localhost/FACTURACION-SUNAT/public/api_gateway.php";
 
         // 1. Enviar el JSON directamente al servidor PHP
         const response = await fetch(targetUrl, {
