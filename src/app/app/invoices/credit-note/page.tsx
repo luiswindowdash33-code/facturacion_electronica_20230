@@ -167,6 +167,13 @@ export default function CreditNotePage() {
         finally { setIsLoading(false); }
     };
 
+    const handleCloseConfirmationModal = () => {
+        setIsConfirmationModalOpen(false);
+        if(processingStatus !== 'processing') handleFullReset();
+    };
+
+    const isEmissionButtonDisabled = isLoading || processingStatus !== 'idle' || !affectedInvoice || !motive || (motive !== '01' && !reimbursementMethod) || total <= 0;
+
     return (
       <div className="flex flex-col gap-4 p-4 md:p-8">
        <header><Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/app/dashboard">Dashboard</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbLink href="/app/invoices">Comprobantes</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>Nota de Crédito</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb><h1 className="text-3xl font-bold tracking-tight mt-4">Nueva Nota de Crédito</h1></header>
