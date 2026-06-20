@@ -273,7 +273,12 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
 
         const sunatResult = await response.json();
 
-        // 2. Si SUNAT aceptó el documento, registramos todo en Supabase
+        // ============================================================
+        // ⚠️ DESACTIVADO TEMPORALMENTE PARA PRUEBAS LOCALES ⚠️
+        // Se comenta el bloque de guardado en Supabase para evitar errores de restricción
+        // y permitir que el modal visual sea el que responda primero.
+        // ============================================================
+        /*
         if (sunatResult.sunat_success) {
             const supabase = createSupabaseServerClient(true);
             const doc = payload.documentoSunat;
@@ -328,6 +333,7 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
             
             await updateCorrelative(doc.tipoDoc, prefixToUpdate, String(tienda_id));
         }
+        */
 
         return { data: sunatResult, error: null };
 
