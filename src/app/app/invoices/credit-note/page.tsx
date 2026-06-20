@@ -140,13 +140,13 @@ export default function CreditNotePage() {
     }, [userData, affectedDocType, selectedBranchId, fetchCorrelative, allBranches]);
 
     useEffect(() => {
-        if (ncMotive === '01') { 
+        if (motive === '01') { 
             setReimbursementMethod('Anulacion');
             if (affectedInvoice) setCreditNoteItems(prev => prev.map(i => i.isCreditNoteItem ? i : {...i, cantidad: i.originalQuantity || 0}));
-        } else if (ncMotive && reimbursementMethod === 'Anulacion') {
+        } else if (motive && reimbursementMethod === 'Anulacion') {
             setReimbursementMethod('');
         }
-    }, [ncMotive, reimbursementMethod, affectedInvoice]);
+    }, [motive, reimbursementMethod, affectedInvoice]);
 
     const handleSearchInvoice = async () => {
         if (!searchValues.serie || !searchValues.correlativo) { toast({ variant: 'destructive', title: 'Error', description: 'Ingrese serie y correlativo.' }); return; }
@@ -210,6 +210,7 @@ export default function CreditNotePage() {
         };
 
         const finalPayload = transformInvoiceData(rawData);
+        console.log("=== JSON FINAL PARA PHP (LIMPIO) ===", finalPayload);
 
         try {
             const result = await emitInvoiceDirectly(finalPayload, Number(branchIdStr));

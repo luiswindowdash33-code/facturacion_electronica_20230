@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -261,6 +260,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
 
     const finalPayload = transformInvoiceData(rawData);
+    console.log("=== JSON FINAL PARA PHP (LIMPIO) ===", finalPayload);
 
     try {
         const result = await emitInvoiceDirectly(finalPayload, Number(branchIdStr));

@@ -305,7 +305,7 @@ export default function POSPage() {
       payments: finalPayments, config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }, tienda_id: Number(branchId)
     };
     try {
-        const result = await emitInvoiceDirectly(queryData);
+        const result = await emitInvoiceDirectly(queryData, Number(branchId));
         if (result.error) { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); }
         else if (result.data?.sunat_success) { setProcessingStatus('success'); setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null }); if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); fetchCorrelative(branchId, docType as 'factura' | 'boleta'); }
         else { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data })); }
@@ -361,7 +361,7 @@ export default function POSPage() {
           config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }, tienda_id: Number(branchId)
         };
         try {
-            const result = await emitInvoiceDirectly(queryData);
+            const result = await emitInvoiceDirectly(queryData, Number(branchId));
             if (result.error) { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); }
             else if (result.data?.sunat_success) { setProcessingStatus('success'); setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null }); if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); fetchNCCorrelative(branchId, ncAffectedDocType); }
             else { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data })); }

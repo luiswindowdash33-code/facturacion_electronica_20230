@@ -1,4 +1,3 @@
-
 /**
  * @fileOverview Transformador de datos fiel al script JS proporcionado por el usuario.
  * Procesa el JSON del frontend y devuelve la estructura final (documentoSunat, urlsApi, pagos).

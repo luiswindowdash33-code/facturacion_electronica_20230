@@ -1,4 +1,3 @@
-
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
@@ -238,7 +237,7 @@ export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange
 }
 
 export async function updateCorrelative(tipo_documento: string, serie_prefijo: string, sucursal_id: string) {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     try {
         const { error } = await supabase.rpc('actualizar_correlativo', {
             p_tipo_documento: tipo_documento,
@@ -258,9 +257,6 @@ export async function updateCorrelative(tipo_documento: string, serie_prefijo: s
  */
 export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
     try {
-        console.log("=== JSON FINAL DE SALIDA (DISEÑO SOLICITADO) ===");
-        console.log(JSON.stringify(payload, null, 2));
-
         const targetUrl = payload.urlsApi.send;
 
         // 1. Enviar el JSON directamente al servidor PHP
