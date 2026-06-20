@@ -1,11 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
 
-// Usamos valores temporales válidos (formato URL) si faltan las variables para que el build de Next.js no falle
+// Usamos valores temporales válidos si faltan las variables para evitar errores fatales en el build de GitHub.
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder-project.supabase.co';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key';
 
 if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-  console.warn("ADVERTENCIA: Faltan variables de Supabase (URL y ANON_KEY). El build continuará pero la conexión fallará en runtime si no se configuran.");
+  console.warn("ADVERTENCIA: Faltan variables de Supabase (URL y ANON_KEY). El build continuará con valores temporales.");
 }
 
 export const getEffectiveSchema = () => {

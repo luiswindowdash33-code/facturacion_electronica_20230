@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -92,7 +91,7 @@ export function ClientForm({ client, onSave, onCancel }: ClientFormProps) {
         if (!formData.num_doc) return;
         setIsSearching(true);
         try {
-            // 1. BUSCAR PRIMERO EN BASE DE DATOS LOCAL (SUPABASE)
+            // 1. BUSCAR PRIMERO EN BASE DE DATOS LOCAL
             const localResult = await findClientByDoc(formData.num_doc);
             if (localResult.data) {
                 const found = localResult.data;

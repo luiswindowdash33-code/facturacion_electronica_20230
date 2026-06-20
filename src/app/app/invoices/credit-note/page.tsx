@@ -78,11 +78,10 @@ export default function CreditNotePage() {
         return { total: currentTotal, subTotal: gravadas, igv: currentIgv };
     }, [creditNoteItems]);
 
-    const isEmissionButtonDisabled = useMemo(() => {
-        return isLoading || processingStatus !== 'idle' || !affectedInvoice || !motive || (motive !== '01' && !reimbursementMethod) || total <= 0;
-    }, [isLoading, processingStatus, affectedInvoice, motive, reimbursementMethod, total]);
+    const isEmissionButtonDisabled = isLoading || processingStatus !== 'processing' && (!affectedInvoice || !motive || (motive !== '01' && !reimbursementMethod) || total <= 0);
 
     const fetchCorrelative = useCallback(async (user: any, docType: string, branchId: string) => {
+        if (!allBranches.length) return;
         setIsLoadingCorrelative(true); setCreditNoteCorrelativo(null); setCreditNoteSerie(''); setCreditNoteSeriePrefix('');
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }

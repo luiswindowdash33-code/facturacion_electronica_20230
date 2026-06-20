@@ -10,7 +10,7 @@ import { cn, numberToWords } from '@/lib/utils';
 import Image from 'next/image';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { Pagination, PaginationContent, PaginationItem, PaginationPrevious, PaginationNext } from '@/components/ui/pagination';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { ClientForm } from '@/components/clients/client-form';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -217,7 +217,7 @@ export default function POSPage() {
     if (cartItems.length === 0) return null;
     const difference = totalPaid - total;
     if (Math.abs(difference) < 0.01 && total > 0) return { isComplete: true, text: `S/ 0.00`, label: 'Pagado', color: 'text-green-600' };
-    else if (difference > 0.01) return { isComplete: true, text: `S/ ${difference.toFixed(2)}`, label: 'Vuelto', color: 'text-green-600' };
+    else if (difference > 0) return { isComplete: true, text: `S/ ${difference.toFixed(2)}`, label: 'Vuelto', color: 'text-green-600' };
     else return { isComplete: false, text: `S/ ${(-difference).toFixed(2)}`, label: 'Faltante', color: 'text-red-600' };
   }, [total, totalPaid, cartItems]);
 
