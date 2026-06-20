@@ -189,7 +189,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     }
     setIsSearchingClient(true);
     try {
-      const tiendaId = userData?.role === 'Colaborador' ? userData.tienda_id : (selectedBranchId ? Number(selectedBranchId) : undefined);
+      const tiendaId = userData?.role === 'Administrador' ? (selectedBranchId ? Number(selectedBranchId) : undefined) : userData?.tienda_id;
       const localResult = await findClientByDoc(num_doc, tiendaId);
       if (localResult.data) setClientForModal(localResult.data);
       else {
