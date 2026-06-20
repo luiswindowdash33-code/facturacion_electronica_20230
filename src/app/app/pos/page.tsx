@@ -1,4 +1,3 @@
-
 'use client';
 
 import { ArrowLeft, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, Trash2, Archive, MessageSquareWarning, ShieldCheck } from 'lucide-react';
@@ -30,6 +29,7 @@ import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { CreditNoteItem } from "@/components/invoices/credit-note-items-table";
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { transformInvoiceData } from '@/lib/sunat-mapper';
 
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
@@ -268,17 +268,29 @@ export default function POSPage() {
     if (result.error) toast({variant: 'destructive', title: 'Error', description: result.error});
     else { toast({title: 'Éxito', description: `Cliente guardado.`}); setIsClientModalOpen(false); const nC = await findClientByDoc(clientData.num_doc!, branchId ? Number(branchId) : undefined); if (nC.data) setCurrentClient(nC.data); }
   };
+
+  const handleCloseConfirmationModal = () => {
+    setIsConfirmationModalOpen(false);
+    if(processingStatus !== 'processing') handleFullReset();
+  };
+
+  const handleRetrySubmit = () => {
+    setIsConfirmationModalOpen(false); setProcessingStatus('idle'); setLastSubmittedInvoice(null); setConfirmationData(null);
+    handleSubmit(new Event('submit') as any);
+  }
   
    const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (docType === 'nota-credito') { await handleCreditNoteSubmit(); return; }
     const branchId = selectedBranchId;
     if (!correlative || !serie || !seriePrefix || !branchId || !areClientDetailsComplete) { toast({ variant: "destructive", title: "Datos incompletos", description: "Verifique cliente y montos." }); return; }
+    
     setIsLoading(true); setProcessingStatus('processing');
     const fullSerie = `${seriePrefix}${serie}`;
     const documentNumber = `${fullSerie}-${String(correlative).padStart(8, '0')}`;
     setConfirmationData({ documentType: docType === 'factura' ? 'Factura' : 'Boleta', documentNumber });
     setIsConfirmationModalOpen(true);
+    
     const sunatConfigResult = await getSunatConfig();
     const sunatConfig = sunatConfigResult.data;
     const companyData = allBranches.find(b => b.id.toString() === branchId);
@@ -287,20 +299,38 @@ export default function POSPage() {
     
     const totalWords = numberToWords(total);
 
-    const queryData = {
+    const rawData = {
       tipoDoc: docType === 'factura' ? '01' : '03', serie: fullSerie, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
       legends: [{ code: "1000", value: totalWords }],
       client: { tipoDoc: isGenericClient ? '0' : (currentClient.num_doc?.length === 11 ? '6' : '1'), numDoc: currentClient.num_doc, rznSocial: currentClient.name, address: { direccion: currentClient.address || '-', ubigeo: currentClient.ubigeo } },
       company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name, address: { direccion: companyData.direccion, ubigeo: companyData.razon_social } },
       details: cartItems.map(item => ({ codProducto: item.code, unidad: item.unitCode || 'NIU', descripcion: item.description, cantidad: item.quantity, mtoValorUnitario: item.unitPrice, tipAfeIgv: item.igv_type.startsWith('Gravado') ? "10" : (item.igv_type.startsWith('Exonerado') ? "20" : "30") })),
-      payments: finalPayments, config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }, tienda_id: Number(branchId)
+      payments: finalPayments, config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }
     };
+
+    const finalPayload = transformInvoiceData(rawData);
+
     try {
-        const result = await emitInvoiceDirectly(queryData);
-        if (result.error) { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); }
-        else if (result.data?.sunat_success) { setProcessingStatus('success'); setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null }); if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); fetchCorrelative(branchId, docType as 'factura' | 'boleta'); }
-        else { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data })); }
-    } catch (error: any) { setProcessingStatus('error'); toast({ variant: "destructive", title: "Error", description: error.message }); }
+        const result = await emitInvoiceDirectly(finalPayload, Number(branchId));
+        if (result.error) { 
+            setProcessingStatus('error'); 
+            setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); 
+        }
+        else if (result.data?.sunat_success) { 
+            setProcessingStatus('success'); 
+            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null }); 
+            if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); 
+            fetchCorrelative(branchId, docType as 'factura' | 'boleta'); 
+        }
+        else { 
+            setProcessingStatus('error'); 
+            const errorMsg = result.data?.mensaje_sunat || result.data?.error_details?.mensaje_sunat || "Error desconocido";
+            setConfirmationData(prev => ({ ...prev!, errorDetails: { ...result.data, mensaje_sunat: errorMsg } })); 
+        }
+    } catch (error: any) { 
+        setProcessingStatus('error'); 
+        toast({ variant: "destructive", title: "Error", description: error.message }); 
+    }
     finally { setIsLoading(false); }
   };
 
@@ -340,7 +370,7 @@ export default function POSPage() {
         
         const totalWords = numberToWords(ncTotal);
 
-        const queryData = {
+        const rawData = {
           tipoDoc: "07", serie: fullSerie, correlativo: String(ncCorrelative).padStart(8, '0'), fechaEmision: new Date().toISOString(),
           tipDocAfectado: ncAffectedInvoice.header.tipo_comprobante, numDocfectado: ncAffectedInvoice.header.serie_correlativo,
           codMotivo: ncMotive, desMotivo: creditNoteMotives[ncMotive],
@@ -349,13 +379,28 @@ export default function POSPage() {
           company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name, address: { direccion: companyData.direccion, ubigeo: companyData.razon_social } },
           details: itemsToSubmit.map(item => ({ codProducto: item.codigo_producto, descripcion: item.descripcion_producto, cantidad: item.cantidad, mtoValorUnitario: item.valor_unitario, tipAfeIgv: "10" })),
           payments: [{ monto: ncTotal, metodo_pago: ncMotive === '01' ? 'Anulacion' : ncReimbursementMethod }],
-          config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }, tienda_id: Number(branchId)
+          config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }
         };
+
+        const finalPayload = transformInvoiceData(rawData);
+
         try {
-            const result = await emitInvoiceDirectly(queryData);
-            if (result.error) { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); }
-            else if (result.data?.sunat_success) { setProcessingStatus('success'); setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null }); if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); fetchNCCorrelative(branchId, ncAffectedDocType); }
-            else { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data })); }
+            const result = await emitInvoiceDirectly(finalPayload, Number(branchId));
+            if (result.error) { 
+                setProcessingStatus('error'); 
+                setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); 
+            }
+            else if (result.data?.sunat_success) { 
+                setProcessingStatus('success'); 
+                setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null }); 
+                if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); 
+                fetchNCCorrelative(branchId, ncAffectedDocType); 
+            }
+            else { 
+                setProcessingStatus('error'); 
+                const errorMsg = result.data?.mensaje_sunat || result.data?.error_details?.mensaje_sunat || "Error desconocido";
+                setConfirmationData(prev => ({ ...prev!, errorDetails: { ...result.data, mensaje_sunat: errorMsg } })); 
+            }
         } catch (e: any) { setProcessingStatus('error'); toast({ variant: "destructive", title: "Error", description: e.message }); }
         finally { setIsLoading(false); }
     };
@@ -388,16 +433,6 @@ export default function POSPage() {
         </div>
     );
   };
-
-  const handleCloseConfirmationModal = () => {
-    setIsConfirmationModalOpen(false);
-    if(processingStatus !== 'processing') handleFullReset();
-  };
-
-  const handleRetrySubmit = () => {
-    setIsConfirmationModalOpen(false); setProcessingStatus('idle'); setLastSubmittedInvoice(null); setConfirmationData(null);
-    handleSubmit(new Event('submit') as any);
-  }
 
   return (
     <>
