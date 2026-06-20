@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -79,20 +78,9 @@ export default function CreditNotePage() {
         return { total: currentTotal, subTotal: gravadas, igv: currentIgv };
     }, [creditNoteItems]);
 
-    const isEmissionButtonDisabled = isLoading || processingStatus !== 'idle' || !affectedInvoice || !motive || (motive !== '01' && !reimbursementMethod) || total <= 0;
-
-    const handleCloseConfirmationModal = () => {
-        setIsConfirmationModalOpen(false);
-        if(processingStatus !== 'processing') handleFullReset();
-    };
-
-    const handleRetrySubmit = async () => {
-        setIsConfirmationModalOpen(false);
-        setProcessingStatus('idle');
-        setLastSubmittedInvoice(null);
-        setConfirmationData(null);
-        await handleSubmit(new Event('submit') as any);
-    }
+    const isEmissionButtonDisabled = useMemo(() => {
+        return isLoading || processingStatus !== 'idle' || !affectedInvoice || !motive || (motive !== '01' && !reimbursementMethod) || total <= 0;
+    }, [isLoading, processingStatus, affectedInvoice, motive, reimbursementMethod, total]);
 
     const fetchCorrelative = useCallback(async (user: any, docType: string, branchId: string) => {
         setIsLoadingCorrelative(true); setCreditNoteCorrelativo(null); setCreditNoteSerie(''); setCreditNoteSeriePrefix('');
@@ -109,6 +97,26 @@ export default function CreditNotePage() {
         } catch (error: any) { toast({ variant: 'destructive', title: 'Error Correlativo', description: error.message }); }
         finally { setIsLoadingCorrelative(false); }
     }, [toast, allBranches]);
+
+    const handleFullReset = useCallback(() => {
+        setDate(new Date()); setAffectedInvoice(null); setCreditNoteItems([]); setSearchValues({ serie: '', correlativo: '' }); setMotive(''); setReimbursementMethod('');
+        setLastSubmittedInvoice(null); setProcessingStatus('idle'); setConfirmationData(null); setIsTicketModalOpen(false); setLogoForPrint(null);
+        const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id?.toString();
+        if (branchId) fetchCorrelative(userData, affectedDocType, branchId);
+    }, [userData, affectedDocType, selectedBranchId, fetchCorrelative]);
+
+    const handleCloseConfirmationModal = () => {
+        setIsConfirmationModalOpen(false);
+        if(processingStatus !== 'processing') handleFullReset();
+    };
+
+    const handleRetrySubmit = async () => {
+        setIsConfirmationModalOpen(false);
+        setProcessingStatus('idle');
+        setLastSubmittedInvoice(null);
+        setConfirmationData(null);
+        await handleSubmit(new Event('submit') as any);
+    };
 
     useEffect(() => {
         const loadInitialData = async () => {
@@ -149,13 +157,6 @@ export default function CreditNotePage() {
         } catch (error: any) { toast({ variant: 'destructive', title: 'Error', description: error.message }); }
         finally { setIsSearching(false); }
     };
-    
-    const handleFullReset = useCallback(() => {
-        setDate(new Date()); setAffectedInvoice(null); setCreditNoteItems([]); setSearchValues({ serie: '', correlativo: '' }); setMotive(''); setReimbursementMethod('');
-        setLastSubmittedInvoice(null); setProcessingStatus('idle'); setConfirmationData(null); setIsTicketModalOpen(false); setLogoForPrint(null);
-        const branchId = userData?.role === 'Administrador' ? selectedBranchId : userData?.tienda_id?.toString();
-        if (branchId) fetchCorrelative(userData, affectedDocType, branchId);
-    }, [userData, affectedDocType, selectedBranchId, fetchCorrelative]);
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
@@ -167,7 +168,8 @@ export default function CreditNotePage() {
         const documentNumber = `${fullSerie}-${String(creditNoteCorrelativo).padStart(8, '0')}`;
         setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' }); setIsConfirmationModalOpen(true);
         
-        const sunatConfig = (await getSunatConfig()).data;
+        const sunatConfigResult = await getSunatConfig();
+        const sunatConfig = sunatConfigResult.data;
         const companyData = allBranches.find(b => b.id.toString() === branchIdStr);
         const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
         const totalWords = numberToWords(total);
@@ -213,13 +215,6 @@ export default function CreditNotePage() {
         } catch (error: any) { setProcessingStatus('error'); toast({ variant: "destructive", title: "Error", description: error.message }); }
         finally { setIsLoading(false); }
     };
-
-    const handleCloseConfirmationModal = () => {
-        setIsConfirmationModalOpen(false);
-        if(processingStatus !== 'processing') handleFullReset();
-    };
-
-    const isEmissionButtonDisabled = isLoading || processingStatus !== 'idle' || !affectedInvoice || !motive || (motive !== '01' && !reimbursementMethod) || total <= 0;
 
     return (
       <div className="flex flex-col gap-4 p-4 md:p-8">
