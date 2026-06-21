@@ -1,3 +1,4 @@
+
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
@@ -254,7 +255,6 @@ export async function updateCorrelative(tipo_documento: string, serie_prefijo: s
 
 /**
  * Función Maestra para Emitir Documentos Directamente a las APIs PHP
- * Replica exactamente la lógica de los 3 nodos de guardado de n8n.
  */
 export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
     try {
@@ -274,51 +274,42 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
         const sunatResult = await response.json();
         const supabase = createSupabaseServerClient(true);
 
-        // ============================================================
-        // LÓGICA DE FILTRO (IF) - IGUAL QUE n8n
-        // ============================================================
         if (!sunatResult.sunat_success) {
-            // PASO ERROR: Guardar en log_errores_sunat
             await supabase.from('log_errores_sunat').insert({
                 error_details: sunatResult
             });
         } 
         else {
-            // ============================================================
-            // PASO ÉXITO: REGISTRO EN 3 TABLAS (Replicando Lógica n8n)
-            // ============================================================
+            // LÓGICA PASO A PASO COMO n8n
             const doc = payload.documentoSunat;
             const isNC = doc.tipoDoc === "07";
             const signo = isNC ? -1 : 1;
             const serie_correlativo = `${doc.serie}-${doc.correlativo}`;
 
-            // ------------------------------------------------------------
-            // 1. TABLA: FACTURACION_SUNAT (Mapeo de los 16 campos)
-            // ------------------------------------------------------------
+            // 1. TABLA: FACTURACION_SUNAT (16 CAMPOS EXACTOS)
             const headerData = {
-                serie_correlativo: serie_correlativo,                      // 1
-                tipo_comprobante: doc.tipoDoc,                             // 2
-                moneda: doc.tipoMoneda || 'PEN',                           // 3
-                forma_pago: doc.formaPago ? doc.formaPago.tipo : 'Contado',// 4
-                cliente_documento: doc.client.tipoDoc,                     // 5
-                cliente_nombre: doc.client.rznSocial,                      // 6
-                subtotal: signo * Math.abs(doc.mtoOperGravadas),           // 7 (Lógica n8n Code1)
-                igv: signo * Math.abs(doc.totalImpuestos),                 // 8 (Lógica n8n Code1)
-                total: signo * Math.abs(doc.mtoImpVenta),                  // 9 (Lógica n8n Code1)
-                sunat_success: true,                                       // 10
-                sunat_cdr_zip_base64: sunatResult.xml_cdr || null,         // 11
-                xml_request_base64: sunatResult.xml_firmado || null,       // 12
-                pdf: null,                                                 // 13
-                doc_afectado: isNC ? doc.numDocfectado : null,             // 14
-                fecha_emision: doc.fechaEmision,                           // 15
-                Ruc: doc.client.numDoc                                     // 16
+                serie_correlativo: serie_correlativo,
+                tipo_comprobante: doc.tipoDoc,
+                moneda: doc.tipoMoneda || 'PEN',
+                forma_pago: doc.formaPago ? doc.formaPago.tipo : 'Contado',
+                cliente_documento: doc.client.tipoDoc,
+                cliente_nombre: doc.client.rznSocial,
+                subtotal: signo * Math.abs(doc.mtoOperGravadas),
+                igv: signo * Math.abs(doc.totalImpuestos),
+                total: signo * Math.abs(doc.mtoImpVenta),
+                sunat_success: true,
+                sunat_cdr_zip_base64: sunatResult.xml_cdr || null,
+                xml_request_base64: sunatResult.xml_firmado || null,
+                pdf: null,
+                doc_afectado: isNC ? doc.numDocfectado : null,
+                fecha_emision: doc.fechaEmision,
+                Ruc: doc.client.numDoc
             };
 
-            await supabase.from('FACTURACION_SUNAT').upsert(headerData, { onConflict: 'serie_correlativo' });
+            const { error: error1 } = await supabase.from('FACTURACION_SUNAT').upsert(headerData, { onConflict: 'serie_correlativo' });
+            if (error1) throw new Error(`Error en Tabla Facturación: ${error1.message}`);
 
-            // ------------------------------------------------------------
-            // 2. TABLA: DETALLE_PRODUCTOS (Mapeo multi-fila del nodo Code)
-            // ------------------------------------------------------------
+            // 2. TABLA: DETALLE_PRODUCTOS (NODO CODE n8n)
             if (Array.isArray(doc.details)) {
                 const itemsToInsert = doc.details.map((producto: any) => {
                     const total_linea = producto.cantidad * producto.mtoPrecioUnitario * signo;
@@ -333,21 +324,18 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
                         total_linea: total_linea
                     };
                 });
-                await supabase.from('DETALLE_PRODUCTOS').insert(itemsToInsert);
+                const { error: error2 } = await supabase.from('DETALLE_PRODUCTOS').insert(itemsToInsert);
+                if (error2) throw new Error(`Error en Tabla Productos: ${error2.message}`);
             }
 
-            // ------------------------------------------------------------
-            // 3. TABLA: DETALLE_PAGOS (Mapeo del nodo Split Out)
-            // ------------------------------------------------------------
+            // 3. TABLA: DETALLE_PAGOS (NODO SPLIT OUT n8n)
             const pagosData = payload.pagos || [];
             if (pagosData.length > 0) {
-                // El transformador ya calculó los montos negativos para NC
-                await supabase.from('DETALLE_PAGOS').insert(pagosData);
+                const { error: error3 } = await supabase.from('DETALLE_PAGOS').insert(pagosData);
+                if (error3) throw new Error(`Error en Tabla Pagos: ${error3.message}`);
             }
 
-            // ------------------------------------------------------------
-            // ACTUALIZACIÓN DE CORRELATIVO EN APP
-            // ------------------------------------------------------------
+            // ACTUALIZACIÓN DE CORRELATIVO
             const prefixToUpdate = doc.serie.startsWith('FF') || doc.serie.startsWith('BB') 
                 ? doc.serie.substring(2) 
                 : doc.serie.substring(1);
