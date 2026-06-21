@@ -280,13 +280,12 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
             });
         } 
         else {
-            // LÓGICA PASO A PASO COMO n8n
             const doc = payload.documentoSunat;
             const isNC = doc.tipoDoc === "07";
             const signo = isNC ? -1 : 1;
             const serie_correlativo = `${doc.serie}-${doc.correlativo}`;
 
-            // 1. TABLA: FACTURACION_SUNAT (CAMPOS EXISTENTES)
+            // 1. TABLA: FACTURACION_SUNAT (Mapeo de 16 campos exactos de n8n)
             const headerData = {
                 serie_correlativo: serie_correlativo,
                 tipo_comprobante: doc.tipoDoc,
@@ -300,16 +299,17 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
                 sunat_success: true,
                 sunat_cdr_zip_base64: sunatResult.xml_cdr || null,
                 xml_request_base64: sunatResult.xml_firmado || null,
-                // Se eliminó el campo 'pdf' porque no existe en la tabla de Supabase
+                pdf_url: null,
                 doc_afectado: isNC ? doc.numDocfectado : null,
                 fecha_emision: doc.fechaEmision,
                 Ruc: doc.client.numDoc
             };
 
-            const { error: error1 } = await supabase.from('FACTURACION_SUNAT').upsert(headerData, { onConflict: 'serie_correlativo' });
+            // USAMOS .insert() PARA EVITAR EL ERROR DE RESTRICCIÓN ÚNICA DE .upsert()
+            const { error: error1 } = await supabase.from('FACTURACION_SUNAT').insert(headerData);
             if (error1) throw new Error(`Error en Tabla Facturación: ${error1.message}`);
 
-            // 2. TABLA: DETALLE_PRODUCTOS (NODO CODE n8n)
+            // 2. TABLA: DETALLE_PRODUCTOS (Desglose de items por fila)
             if (Array.isArray(doc.details)) {
                 const itemsToInsert = doc.details.map((producto: any) => {
                     const total_linea = producto.cantidad * producto.mtoPrecioUnitario * signo;
@@ -328,14 +328,14 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
                 if (error2) throw new Error(`Error en Tabla Productos: ${error2.message}`);
             }
 
-            // 3. TABLA: DETALLE_PAGOS (NODO SPLIT OUT n8n)
+            // 3. TABLA: DETALLE_PAGOS (Lógica Split Out de pagos)
             const pagosData = payload.pagos || [];
             if (pagosData.length > 0) {
                 const { error: error3 } = await supabase.from('DETALLE_PAGOS').insert(pagosData);
                 if (error3) throw new Error(`Error en Tabla Pagos: ${error3.message}`);
             }
 
-            // ACTUALIZACIÓN DE CORRELATIVO (Solo si todo lo anterior fue exitoso)
+            // ACTUALIZACIÓN DE CORRELATIVO
             const prefixToUpdate = doc.serie.startsWith('FF') || doc.serie.startsWith('BB') 
                 ? doc.serie.substring(2) 
                 : doc.serie.substring(1);
