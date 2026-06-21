@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -318,11 +317,13 @@ export function ProductForm({ product, onSave, onCancel, branches, currentUser, 
                  <div className="space-y-2">
                     <Label htmlFor="unit_cod">Unidad de Medida (SUNAT)</Label> 
                     <Select value={formData.unit_cod} onValueChange={(value) => handleSelectChange('unit_cod', value)}>
-                        <SelectTrigger id="unit_cod"><SelectValue /></SelectTrigger>
+                        <SelectTrigger id="unit_cod">
+                            <SelectValue placeholder="Seleccionar unidad..." />
+                        </SelectTrigger>
                         <SelectContent>
                             {sunatUnits.map(unit => (
                                 <SelectItem key={unit.code} value={unit.code}>
-                                    {unit.description} ({unit.code})
+                                    <span className="font-bold">{unit.code}</span> - {unit.description}
                                 </SelectItem>
                             ))}
                         </SelectContent>

@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -437,8 +436,14 @@ export default function ManualPurchasePage() {
                                <div className="space-y-2">
                                     <Label>Unidad Medida (SUNAT)</Label> 
                                     <Select value={selectedItem.unit_cod} onValueChange={(value) => handleDetalleChange(selectedItemId!, 'unit_cod', value)}>
-                                        <SelectTrigger><SelectValue /></SelectTrigger>
-                                        <SelectContent>{sunatUnits.map(u => <SelectItem key={u.code} value={u.code}>{u.description}</SelectItem>)}</SelectContent>
+                                        <SelectTrigger><SelectValue placeholder="Seleccionar unidad..." /></SelectTrigger>
+                                        <SelectContent>
+                                            {sunatUnits.map(u => (
+                                                <SelectItem key={u.code} value={u.code}>
+                                                    <span className="font-bold">{u.code}</span> - {u.description}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
                                     </Select>
                                 </div>
                                 <div className="space-y-2">
