@@ -254,6 +254,7 @@ export async function updateCorrelative(tipo_documento: string, serie_prefijo: s
 
 /**
  * Función Maestra para Emitir Documentos Directamente a las APIs PHP
+ * Replica exactamente la lógica de los 3 nodos de guardado de n8n.
  */
 export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
     try {
@@ -271,27 +272,28 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
         }
 
         const sunatResult = await response.json();
-
-        // ============================================================
-        // LOGICA DE REGISTRO EN SUPABASE (REPLICANDO n8n)
-        // ============================================================
         const supabase = createSupabaseServerClient(true);
 
+        // ============================================================
+        // LÓGICA DE FILTRO (IF) - IGUAL QUE n8n
+        // ============================================================
         if (!sunatResult.sunat_success) {
-            // PASO ERROR: Guardar en log_errores_sunat (Columna error_details)
+            // PASO ERROR: Guardar en log_errores_sunat
             await supabase.from('log_errores_sunat').insert({
                 error_details: sunatResult
             });
         } 
         else {
-            // PASO EXITO: Replicando Lógica de n8n
+            // ============================================================
+            // PASO ÉXITO: REGISTRO EN 3 TABLAS (Replicando Lógica n8n)
+            // ============================================================
             const doc = payload.documentoSunat;
             const isNC = doc.tipoDoc === "07";
             const signo = isNC ? -1 : 1;
             const serie_correlativo = `${doc.serie}-${doc.correlativo}`;
 
             // ------------------------------------------------------------
-            // 1. REGISTRO EN TABLA FACTURACION_SUNAT (16 CAMPOS MAPEADOS)
+            // 1. TABLA: FACTURACION_SUNAT (Mapeo de los 16 campos)
             // ------------------------------------------------------------
             const headerData = {
                 serie_correlativo: serie_correlativo,                      // 1
@@ -300,33 +302,26 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
                 forma_pago: doc.formaPago ? doc.formaPago.tipo : 'Contado',// 4
                 cliente_documento: doc.client.tipoDoc,                     // 5
                 cliente_nombre: doc.client.rznSocial,                      // 6
-                subtotal: signo * Math.abs(doc.mtoOperGravadas),           // 7 (Lógica n8n de signos)
-                igv: signo * Math.abs(doc.totalImpuestos),                 // 8 (Lógica n8n de signos)
-                total: signo * Math.abs(doc.mtoImpVenta),                  // 9 (Lógica n8n de signos)
+                subtotal: signo * Math.abs(doc.mtoOperGravadas),           // 7 (Lógica n8n Code1)
+                igv: signo * Math.abs(doc.totalImpuestos),                 // 8 (Lógica n8n Code1)
+                total: signo * Math.abs(doc.mtoImpVenta),                  // 9 (Lógica n8n Code1)
                 sunat_success: true,                                       // 10
-                sunat_cdr_zip_base64: sunatResult.xml_cdr || null,         // 11 (cdr)
-                xml_request_base64: sunatResult.xml_firmado || null,       // 12 (xml)
-                pdf: null,                                                 // 13 (Siempre null)
+                sunat_cdr_zip_base64: sunatResult.xml_cdr || null,         // 11
+                xml_request_base64: sunatResult.xml_firmado || null,       // 12
+                pdf: null,                                                 // 13
                 doc_afectado: isNC ? doc.numDocfectado : null,             // 14
                 fecha_emision: doc.fechaEmision,                           // 15
-                Ruc: doc.client.numDoc                                     // 16 (ruc_cliente -> Ruc)
+                Ruc: doc.client.numDoc                                     // 16
             };
 
-            const { error: headerError } = await supabase
-                .from('FACTURACION_SUNAT')
-                .upsert(headerData, { onConflict: 'serie_correlativo' });
-
-            if (headerError) {
-                console.error("Error al guardar cabecera:", headerError);
-            }
+            await supabase.from('FACTURACION_SUNAT').upsert(headerData, { onConflict: 'serie_correlativo' });
 
             // ------------------------------------------------------------
-            // 2. REGISTRO EN TABLA DETALLE_PRODUCTOS (MULTI-FILA)
+            // 2. TABLA: DETALLE_PRODUCTOS (Mapeo multi-fila del nodo Code)
             // ------------------------------------------------------------
             if (Array.isArray(doc.details)) {
                 const itemsToInsert = doc.details.map((producto: any) => {
                     const total_linea = producto.cantidad * producto.mtoPrecioUnitario * signo;
-                    
                     return {
                         fecha_emision: doc.fechaEmision,
                         codigo_producto: producto.codProducto,
@@ -338,17 +333,21 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
                         total_linea: total_linea
                     };
                 });
-
-                const { error: detailError } = await supabase
-                    .from('DETALLE_PRODUCTOS')
-                    .insert(itemsToInsert);
-                
-                if (detailError) {
-                    console.error("Error al guardar detalle de productos:", detailError);
-                }
+                await supabase.from('DETALLE_PRODUCTOS').insert(itemsToInsert);
             }
-            
-            // Actualización de correlativo en la app
+
+            // ------------------------------------------------------------
+            // 3. TABLA: DETALLE_PAGOS (Mapeo del nodo Split Out)
+            // ------------------------------------------------------------
+            const pagosData = payload.pagos || [];
+            if (pagosData.length > 0) {
+                // El transformador ya calculó los montos negativos para NC
+                await supabase.from('DETALLE_PAGOS').insert(pagosData);
+            }
+
+            // ------------------------------------------------------------
+            // ACTUALIZACIÓN DE CORRELATIVO EN APP
+            // ------------------------------------------------------------
             const prefixToUpdate = doc.serie.startsWith('FF') || doc.serie.startsWith('BB') 
                 ? doc.serie.substring(2) 
                 : doc.serie.substring(1);
