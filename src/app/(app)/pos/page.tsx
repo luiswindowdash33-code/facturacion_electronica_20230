@@ -1,3 +1,4 @@
+
 'use client';
 
 import { ArrowLeft, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, Trash2, Archive, MessageSquareWarning, ShieldCheck } from 'lucide-react';
@@ -132,15 +133,16 @@ export default function POSPage() {
     const branch = allBranches.find(b => b.id.toString() === branchId);
     if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }
     
-    // Serie completa: F + Prefijo (S) + 01 = FS01
+    // Serie completa según tu tabla: Letra + Prefijo (S) + 01 = FS01
     const baseDocPrefix = forDocType === 'factura' ? 'F' : 'B';
-    const finalSerie = `${baseDocPrefix}${branch.serie_prefijo}01`; 
+    const prefixForSearch = `${baseDocPrefix}${branch.serie_prefijo}`;
 
     try {
-        const result = await getCorrelative(forDocType === 'factura' ? '01' : '03', finalSerie, branchId);
+        const result = await getCorrelative(forDocType === 'factura' ? '01' : '03', prefixForSearch, branchId);
         if (result.error) throw new Error(result.error);
         if (result.data) {
-            setFullSerieString(finalSerie);
+            const fullSerie = result.data.serie_prefijo + String(result.data.serie).padStart(2, '0');
+            setFullSerieString(fullSerie);
             setCorrelative(result.data.correlativo_actual + 1);
         }
     } catch (e: any) { toast({ variant: 'destructive', title: 'Error Correlativo', description: e.message }); }
@@ -154,13 +156,14 @@ export default function POSPage() {
       if (!branch?.serie_prefijo) { setIsLoadingNcCorrelative(false); return; }
       
       const baseDocPrefix = forAffectedDocType === 'factura' ? 'FF' : 'BB';
-      const finalSerie = `${baseDocPrefix}${branch.serie_prefijo}01`;
+      const prefixForSearch = `${baseDocPrefix}${branch.serie_prefijo}`;
 
       try {
-          const result = await getCorrelative('07', finalSerie, branchId);
+          const result = await getCorrelative('07', prefixForSearch, branchId);
           if (result.error) throw new Error(result.error);
           if (result.data) {
-            setNcFullSerie(finalSerie);
+            const fullSerie = result.data.serie_prefijo + String(result.data.serie).padStart(2, '0');
+            setNcFullSerie(fullSerie);
             setNcCorrelative(result.data.correlativo_actual + 1);
           }
       } catch (e: any) { toast({ variant: 'destructive', title: 'Error Correlativo NC', description: e.message }); }
@@ -310,9 +313,7 @@ export default function POSPage() {
         }
         else if (result.data?.sunat_success) { 
             setProcessingStatus('success'); 
-            // Buscamos el XML guardado en la BD para asegurar que la impresión sea fiel
-            const { data: dbInvoice } = await supabaseClient.from('FACTURACION_SUNAT').select('xml_request_base64').eq('serie_correlativo', documentNumber).single();
-            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: dbInvoice?.xml_request_base64 || result.data.xml_firmado }); 
+            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: null }); 
             if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); 
             fetchCorrelative(branchId, docType as 'factura' | 'boleta'); 
         }
@@ -380,8 +381,7 @@ export default function POSPage() {
             }
             else if (result.data?.sunat_success) { 
                 setProcessingStatus('success'); 
-                const { data: dbInvoice } = await supabaseClient.from('FACTURACION_SUNAT').select('xml_request_base64').eq('serie_correlativo', documentNumber).single();
-                setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: dbInvoice?.xml_request_base64 || result.data.xml_firmado }); 
+                setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: null }); 
                 if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); 
                 fetchNCCorrelative(branchId, ncAffectedDocType); 
             }
@@ -425,6 +425,41 @@ export default function POSPage() {
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
   const paginatedProducts = filteredProducts.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
+  const handleOpenPrint = async (type: 'a4' | 'ticket') => {
+    if (!lastSubmittedInvoice?.serie_correlativo) return;
+    
+    setIsLoading(true);
+    try {
+        // Hacemos una consulta limpia a Supabase para obtener el XML guardado en la columna serie_correlativo
+        const { data: dbInvoice, error } = await supabaseClient
+            .from('FACTURACION_SUNAT')
+            .select('xml_request_base64')
+            .eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo)
+            .single();
+        
+        if (error || !dbInvoice?.xml_request_base64) {
+             throw new Error('El XML no se encuentra en la base de datos.');
+        }
+        
+        // Actualizamos el estado con el XML real recuperado por serie_correlativo
+        setLastSubmittedInvoice({ 
+            serie_correlativo: lastSubmittedInvoice.serie_correlativo, 
+            xml_request_base64: dbInvoice.xml_request_base64 
+        });
+
+        if (type === 'a4') setIsInvoiceModalOpen(true);
+        else setIsTicketModalOpen(true);
+    } catch (e: any) {
+        toast({ 
+            variant: 'destructive', 
+            title: 'Procesando...', 
+            description: 'Recuperando documento desde Supabase. Intente de nuevo en un segundo.' 
+        });
+    } finally {
+        setIsLoading(false);
+    }
+  };
+
   return (
     <>
     <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
@@ -446,7 +481,7 @@ export default function POSPage() {
                   <Button variant={docType === 'factura' ? 'default' : 'ghost'} onClick={() => setDocType('factura')} className="h-7 px-2 text-xs"><FileText className="mr-1 h-3 w-3"/> Factura</Button>
                   <Button variant={docType === 'nota-credito' ? 'default' : 'ghost'} onClick={() => setDocType('nota-credito')} className="h-7 px-2 text-xs"><FileMinus className="mr-1 h-3 w-3"/> N. Crédito</Button>
               </div>
-              <Input value={isLoadingCorrelative || isLoadingNcCorrelative ? 'Cargando...' : ((docType === 'nota-credito' ? ncCorrelative : correlative) ? `${docType === 'nota-credito' ? ncFullSerie : fullSerieString}-${String(docType === 'nota-credito' ? ncCorrelative : correlative).padStart(8, '0')}` : 'Seleccione tienda')} readOnly className="text-center font-bold text-sm h-8 bg-muted/80 flex-1 min-w-[150px]" />
+              <Input value={isLoadingCorrelative || isLoadingNcCorrelative ? 'Cargando...' : ((docType === 'nota-credito' ? ncFullSerie : fullSerieString) ? `${docType === 'nota-credito' ? ncFullSerie : fullSerieString}-${String(docType === 'nota-credito' ? ncCorrelative : correlative).padStart(8, '0')}` : 'Seleccione tienda')} readOnly className="text-center font-bold text-sm h-8 bg-muted/80 flex-1 min-w-[150px]" />
           </div>
           {docType === 'nota-credito' ? (
                <div className="flex-1 flex flex-col min-h-0 space-y-4">
@@ -490,7 +525,7 @@ export default function POSPage() {
     <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}><DialogContent className="sm:max-w-[650px]" onInteractOutside={(e) => e.preventDefault()}><DialogHeader><DialogTitle>Cliente</DialogTitle></DialogHeader><ClientForm onSave={handleSaveClient} onCancel={() => setIsClientModalOpen(false)} client={clientForModal} /></DialogContent></Dialog>
     {confirmationData && (<Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); }}><DialogContent className="sm:max-w-md" onInteractOutside={(e) => { if (processingStatus === 'processing') e.preventDefault(); }}><DialogHeader className="items-center text-center"><div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : 'bg-blue-100' )}>{processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}{processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}{processingStatus === 'error' && <AlertTriangle className="h-8 w-8 text-red-500" />}</div><DialogTitle className="text-xl">{processingStatus === 'processing' ? 'Procesando...' : (processingStatus === 'success' ? 'Comprobante Aceptado' : 'Error')}</DialogTitle></DialogHeader>
             <div className="p-4 space-y-4 text-center"><div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>{processingStatus === 'error' && renderErrorDetails()}</div>
-            <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">{processingStatus === 'success' && (<><Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button></>)}{processingStatus === 'error' && (<Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar Envío</Button>)}<Button variant="outline" className="w-full" onClick={handleCloseConfirmationModal}>Cerrar</Button></DialogFooter></DialogContent></Dialog>)}
+            <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">{processingStatus === 'success' && (<><Button onClick={() => handleOpenPrint('a4')} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => handleOpenPrint('ticket')} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button></>)}{processingStatus === 'error' && (<Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar Envío</Button>)}<Button variant="outline" className="w-full" onClick={handleCloseConfirmationModal}>Cerrar</Button></DialogFooter></DialogContent></Dialog>)}
       {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
       {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={logoForPrint} />)}
     </>

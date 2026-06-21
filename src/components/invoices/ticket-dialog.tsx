@@ -64,25 +64,17 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
       setLoading(true);
       setParsedData(null);
       
-      const xmlString = xmlBase64;
-      
-      if (!xmlString) {
-        toast({
-          variant: 'destructive',
-          title: 'Error de Ticket',
-          description: 'No se pudo procesar el XML: El formato del comprobante es inválido o no está disponible.',
-        });
+      if (!xmlBase64) {
         setLoading(false);
         return;
       }
 
       try {
         const parser = new DOMParser();
-        const xmlDoc = parser.parseFromString(xmlString, "application/xml");
+        const xmlDoc = parser.parseFromString(xmlBase64, "application/xml");
         
         const errorNode = xmlDoc.querySelector('parsererror');
         if (errorNode) {
-            console.error("Error al parsear XML:", errorNode.textContent);
             throw new Error("El formato del XML es inválido.");
         }
         
@@ -193,7 +185,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         
         const qrData = `${companyRuc}|${tipoDocCod}|${serie}|${numero}|${totalIgv.toFixed(2)}|${totalVenta.toFixed(2)}|${issueDate}|${clientTipoDocCod}|${clientNumDoc}|${digestValue}`;
         
-        // --- Fetch payment details ---
         let paymentDetails: { method: string, amount: number }[] = [];
         const { data: dbPayments, error: dbError } = await supabaseClient
             .from('DETALLE_PAGOS')
@@ -203,7 +194,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         if (!dbError && dbPayments) {
             paymentDetails = dbPayments.map(p => ({ method: p.metodo_pago, amount: p.monto }));
         }
-        // --- End fetch payment details ---
 
         const data: ParsedData = {
           company: {
@@ -244,11 +234,10 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         setParsedData(data);
 
       } catch (error: any) {
-        console.error("Failed to parse XML:", error);
         toast({
           variant: 'destructive',
-          title: 'Error de Ticket',
-          description: `No se pudo procesar la información del comprobante: ${'' + error.message}`,
+          title: 'Error de Lectura',
+          description: `No se pudo procesar el ticket: ${error.message}`,
         });
         setParsedData(null);
       } finally {
@@ -262,7 +251,6 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
   }, [isOpen, xmlBase64, toast]);
 
   useEffect(() => {
-    // This useEffect runs only on the client, after the component has mounted and the data has been parsed.
     if (parsedData && qrCanvasRef.current) {
       QRCode.toCanvas(qrCanvasRef.current, parsedData.qrData, { width: 120, margin: 1, errorCorrectionLevel: 'H' }, (error) => {
         if (error) console.error("Error al generar QR:", error);
@@ -396,7 +384,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
     if (!parsedData) {
       return (
         <div className="text-center h-64 flex items-center justify-center">
-          <p>No se pudo cargar la información del ticket.</p>
+          <p>Procesando información del ticket...</p>
         </div>
       );
     }

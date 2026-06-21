@@ -85,11 +85,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
       setParsedData(null);
       
       if (!xmlBase64) {
-        toast({
-          variant: 'destructive',
-          title: 'Error de Impresión',
-          description: 'El XML del comprobante es inválido o no está disponible.',
-        });
         setLoading(false);
         return;
       }
@@ -171,7 +166,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         
         const digestValue = getTagValue(docNode.querySelector('ds\\:DigestValue, DigestValue'), 'ds:DigestValue');
 
-        // Leer los totales directamente del XML
         const taxTotalNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
         let legalMonetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0];
         if (!legalMonetaryTotalNode && isCreditNote) {
@@ -267,7 +261,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         }, 0);
 
       } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Error de Impresión', description: `No se pudo procesar el XML: ${error.message}` });
+        toast({ variant: 'destructive', title: 'Error de Lectura', description: `No se pudo procesar el comprobante: ${error.message}` });
         setParsedData(null);
       } finally {
         setLoading(false);
@@ -366,7 +360,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
   
   const renderContent = () => {
     if (loading) return <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin" /></div>;
-    if (!parsedData) return <div className="text-center h-64 flex items-center justify-center"><p>No se pudo cargar la información.</p></div>;
+    if (!parsedData) return <div className="text-center h-64 flex items-center justify-center"><p>Procesando datos del comprobante...</p></div>;
     
     const { company, invoice, client, items, totals, payment } = parsedData;
     const clientDocLabel = invoice.tipoDocCod === '01' ? 'RUC' : 'DNI';
