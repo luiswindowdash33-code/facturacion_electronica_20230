@@ -278,38 +278,38 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
         const supabase = createSupabaseServerClient(true);
 
         if (!sunatResult.sunat_success) {
-            // PASO ERROR: Guardar en log_errores_sunat
+            // PASO ERROR: Guardar en log_errores_sunat (Columna error_details)
             await supabase.from('log_errores_sunat').insert({
                 error_details: sunatResult
             });
         } 
         else {
-            // PASO EXITO: Registro en tabla FACTURACION_SUNAT
+            // PASO EXITO: Registro en tabla FACTURACION_SUNAT (16 CAMPOS MAPEADOS)
             const doc = payload.documentoSunat;
             const isNC = doc.tipoDoc === "07";
             
-            // Replicando la lógica de signos del nodo Code de n8n para cálculos en la app
+            // Lógica de signos fiel a tu nodo Code de n8n
             const subtotalFinal = isNC ? -Math.abs(doc.mtoOperGravadas) : doc.mtoOperGravadas;
-            const igvFinal = isNC ? -Math.abs(doc.mtoIGV || doc.totalImpuestos) : (doc.mtoIGV || doc.totalImpuestos);
+            const igvFinal = isNC ? -Math.abs(doc.totalImpuestos) : doc.totalImpuestos;
             const totalFinal = isNC ? -Math.abs(doc.mtoImpVenta) : doc.mtoImpVenta;
 
             const dataToInsert = {
-                serie_correlativo: `${doc.serie}-${doc.correlativo}`,
-                tipo_comprobante: doc.tipoDoc,
-                moneda: doc.tipoMoneda || 'PEN',
-                forma_pago: doc.formaPago ? doc.formaPago.tipo : 'Contado',
-                cliente_documento: doc.client.tipoDoc,
-                cliente_nombre: doc.client.rznSocial,
-                Ruc: doc.client.numDoc, // Mapeo ruc_cliente -> Ruc
-                subtotal: subtotalFinal,
-                igv: igvFinal,
-                total: totalFinal,
-                sunat_success: true,
-                sunat_cdr_zip_base64: sunatResult.xml_cdr || null, // Mapeo cdr -> sunat_cdr_zip_base64
-                xml_request_base64: sunatResult.xml_firmado || null, // Mapeo xml -> xml_request_base64
-                doc_afectado: isNC ? doc.numDocfectado : null,
-                fecha_emision: doc.fechaEmision,
-                pdf: null // Siempre null según instrucción
+                serie_correlativo: `${doc.serie}-${doc.correlativo}`,      // 1
+                tipo_comprobante: doc.tipoDoc,                             // 2
+                moneda: doc.tipoMoneda || 'PEN',                           // 3
+                forma_pago: doc.formaPago ? doc.formaPago.tipo : 'Contado',// 4
+                cliente_documento: doc.client.tipoDoc,                     // 5
+                cliente_nombre: doc.client.rznSocial,                      // 6
+                Ruc: doc.client.numDoc,                                    // 7 (ruc_cliente -> Ruc)
+                subtotal: subtotalFinal,                                   // 8 (Negativo si es NC)
+                igv: igvFinal,                                             // 9 (Negativo si es NC)
+                total: totalFinal,                                         // 10 (Negativo si es NC)
+                sunat_success: true,                                       // 11
+                sunat_cdr_zip_base64: sunatResult.xml_cdr || null,         // 12 (cdr -> sunat_cdr_zip_base64)
+                xml_request_base64: sunatResult.xml_firmado || null,       // 13 (xml -> xml_request_base64)
+                doc_afectado: isNC ? doc.numDocfectado : null,             // 14
+                fecha_emision: doc.fechaEmision,                           // 15
+                pdf: null                                                  // 16 (Siempre null)
             };
 
             const { error: upsertError } = await supabase
@@ -318,10 +318,9 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
 
             if (upsertError) {
                 console.error("Error al guardar en FACTURACION_SUNAT:", upsertError);
-                // No lanzamos error para que el modal de éxito se muestre igual
             }
             
-            // Actualización de correlativo (esto es necesario para la lógica de la app)
+            // Actualización de correlativo en la app
             const prefixToUpdate = doc.serie.startsWith('FF') || doc.serie.startsWith('BB') 
                 ? doc.serie.substring(2) 
                 : doc.serie.substring(1);
