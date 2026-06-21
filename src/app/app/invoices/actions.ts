@@ -19,15 +19,17 @@ export async function getSunatConfig() {
     }
 }
 
-export async function getCorrelative(tipoDocCod: string, currentSerieFull: string, activeBranchId: string) {
+/**
+ * Busca el correlativo actual en base al prefijo (FS, BS, etc.) y sucursal
+ */
+export async function getCorrelative(tipoDocCod: string, prefix: string, activeBranchId: string) {
     const supabase = createSupabaseServerClient();
     try {
-        // Buscamos exactamente por la serie completa (ej: FS01 o BS01)
         const { data, error } = await supabase
             .from('series_correlativos')
             .select('serie, correlativo_actual, serie_prefijo')
             .eq('tipo_documento', tipoDocCod)
-            .eq('serie_prefijo', currentSerieFull) 
+            .eq('serie_prefijo', prefix)
             .eq('sucursal_id', activeBranchId)
             .single();
 
@@ -237,13 +239,12 @@ export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange
   }
 }
 
-export async function updateCorrelative(tipo_documento: string, serie_full: string, sucursal_id: string) {
+export async function updateCorrelative(tipo_documento: string, prefix: string, sucursal_id: string) {
     const supabase = createSupabaseServerClient(true);
     try {
-        // El RPC debe recibir la serie completa tal cual está en la tabla (ej: FS01)
         const { error } = await supabase.rpc('actualizar_correlativo', {
             p_tipo_documento: tipo_documento,
-            p_serie_prefijo: serie_full,
+            p_serie_prefijo: prefix,
             p_sucursal_id: sucursal_id,
         });
         if (error) throw error;
@@ -286,7 +287,7 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
             const signo = isNC ? -1 : 1;
             const serie_correlativo = `${doc.serie}-${doc.correlativo}`;
 
-            // 1. TABLA: FACTURACION_SUNAT (16 CAMPOS)
+            // 1. TABLA: FACTURACION_SUNAT
             const headerData = {
                 serie_correlativo: serie_correlativo,
                 tipo_comprobante: doc.tipoDoc,
@@ -343,8 +344,9 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
             }
 
             // ACTUALIZACIÓN DE CORRELATIVO
-            // Usamos la serie completa tal cual (ej: FS01)
-            await updateCorrelative(doc.tipoDoc, doc.serie, String(tienda_id));
+            // Extraemos el prefijo real (FS, BS, etc.) de la serie (FS01 -> FS)
+            const realPrefix = doc.serie.substring(0, doc.serie.length - 2);
+            await updateCorrelative(doc.tipoDoc, realPrefix, String(tienda_id));
         }
 
         return { data: sunatResult, error: null };

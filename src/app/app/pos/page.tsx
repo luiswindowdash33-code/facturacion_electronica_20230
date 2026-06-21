@@ -73,11 +73,10 @@ export default function POSPage() {
   const [clientForModal, setClientForModal] = useState<Partial<Client> | null>(null);
   const [currentClient, setCurrentClient] = useState<Partial<Client> & { ubigeo?: string | null }>({ num_doc: '', name: '', address: '', ubigeo: '', });
   const [isSearchingClient, setIsSearchingClient] = useState(false);
-  const [serie, setSerie] = useState('');
+  const [fullSerieString, setFullSerieString] = useState('');
   const [correlative, setCorrelative] = useState<number | null>(null);
-  const [seriePrefix, setSeriePrefix] = useState('');
   const [isLoadingCorrelative, setIsLoadingCorrelative] = useState(true);
-  const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, lastErrorId: number | null } | null>(null);
+  const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null } | null>(null);
   const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('idle');
   const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
   const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string, errorDetails?: any} | null>(null);
@@ -96,73 +95,75 @@ export default function POSPage() {
   const [isSearchingNc, setIsSearchingNc] = useState(false);
   const [ncAffectedInvoice, setNcAffectedInvoice] = useState<{header: any, items: CreditNoteItem[] } | null>(null);
   const [creditNoteItems, setCreditNoteItems] = useState<CreditNoteItem[]>([]);
-  const [ncSerie, setNcSerie] = useState('');
+  const [ncFullSerie, setNcFullSerie] = useState('');
   const [ncCorrelative, setNcCorrelative] = useState<number | null>(null);
-  const [ncSeriePrefix, setNcSeriePrefix] = useState('');
   const [isLoadingNcCorrelative, setIsLoadingNcCorrelative] = useState(false);
 
-  const { mtoOperGravadas, mtoOperExoneradas, mtoIGV, total } = useMemo(() => {
-    if (!cartItems || cartItems.length === 0) return { mtoOperGravadas: 0, mtoOperExoneradas: 0, mtoIGV: 0, total: 0 };
+  const { total } = useMemo(() => {
+    if (!cartItems || cartItems.length === 0) return { total: 0 };
     let gravadas = 0, exoneradas = 0, inafectas = 0;
     for (const item of cartItems) {
-        const quantity = parseFloat(String(item.quantity)) || 0;
-        const unitPrice = parseFloat(String(item.unitPrice)) || 0;
-        const lineValue = quantity * unitPrice;
+        const lineValue = item.quantity * item.unitPrice;
         if (item.igv_type.includes('Gravado')) gravadas += lineValue;
         else if (item.igv_type.includes('Exonerado')) exoneradas += lineValue;
         else inafectas += lineValue;
     }
-    const igv = Math.round((gravadas * 0.18) * 100) / 100;
     const currentTotal = Math.round((gravadas * 1.18 + exoneradas + inafectas) * 100) / 100;
-    return { mtoOperGravadas: gravadas, mtoOperExoneradas: exoneradas, mtoIGV: igv, total: currentTotal };
+    return { total: currentTotal };
   }, [cartItems]);
   
     const { ncTotal } = useMemo(() => {
         if (creditNoteItems.length === 0) return { ncTotal: 0 };
         const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
         const gravadas = itemsToSubmit.reduce((acc, item) => acc + (item.cantidad * item.valor_unitario), 0);
-        const currentIgv = gravadas * 0.18;
-        return { ncTotal: gravadas + currentIgv };
+        return { ncTotal: Math.round((gravadas * 1.18) * 100) / 100 };
     }, [creditNoteItems]);
 
   const areClientDetailsComplete = useMemo(() => {
     if (isGenericClient) return true;
     const hasBaseInfo = !!currentClient.num_doc && !!currentClient.name;
     const requiresAddressAndUbigeo = docType === 'factura' || (docType === 'boleta' && total > 700);
-    if (requiresAddressAndUbigeo) return hasBaseInfo && !!currentClient.address && !!currentClient.ubigeo;
-    return hasBaseInfo;
+    return requiresAddressAndUbigeo ? (hasBaseInfo && !!currentClient.address && !!currentClient.ubigeo) : hasBaseInfo;
   }, [currentClient, isGenericClient, docType, total]);
 
   const fetchCorrelative = useCallback(async (branchId: string, forDocType: 'factura' | 'boleta') => {
     if (!branchId || allBranches.length === 0) return;
-    setIsLoadingCorrelative(true); setCorrelative(null); setSerie(''); setSeriePrefix('');
+    setIsLoadingCorrelative(true); setCorrelative(null); setFullSerieString('');
     const branch = allBranches.find(b => b.id.toString() === branchId);
     if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }
-    const baseDocPrefix = forDocType === 'factura' ? 'F' : 'B';
-    const finalSeriePrefix = `${baseDocPrefix}${branch.serie_prefijo}`;
+    
+    // Identificador para buscar en series_correlativos (FS, BS)
+    const prefix = forDocType === 'factura' ? 'F' + branch.serie_prefijo : 'B' + branch.serie_prefijo;
+
     try {
-        const result = await getCorrelative(forDocType === 'factura' ? '01' : '03', finalSeriePrefix, branchId);
+        const result = await getCorrelative(forDocType === 'factura' ? '01' : '03', prefix, branchId);
         if (result.error) throw new Error(result.error);
-        let curS = 1; let nCorr = 1;
-        if (result.data) { curS = result.data.serie; nCorr = result.data.correlativo_actual + 1; }
-        setSeriePrefix(finalSeriePrefix); setSerie(String(curS).padStart(2, '0')); setCorrelative(nCorr);
+        if (result.data) {
+            // Serie completa para SUNAT: FS + 01 = FS01
+            const fullSerie = result.data.serie_prefijo + String(result.data.serie).padStart(2, '0');
+            setFullSerieString(fullSerie);
+            setCorrelative(result.data.correlativo_actual + 1);
+        }
     } catch (e: any) { toast({ variant: 'destructive', title: 'Error Correlativo', description: e.message }); }
     finally { setIsLoadingCorrelative(false); }
   }, [toast, allBranches]);
 
   const fetchNCCorrelative = useCallback(async (branchId: string, forAffectedDocType: 'factura' | 'boleta') => {
       if (!branchId || allBranches.length === 0) return;
-      setIsLoadingNcCorrelative(true); setNcCorrelative(null); setNcSerie(''); setNcSeriePrefix('');
+      setIsLoadingNcCorrelative(true); setNcCorrelative(null); setNcFullSerie('');
       const branch = allBranches.find(b => b.id.toString() === branchId);
       if (!branch?.serie_prefijo) { setIsLoadingNcCorrelative(false); return; }
-      const baseDocPrefix = forAffectedDocType === 'factura' ? 'FF' : 'BB';
-      const finalSeriePrefix = `${baseDocPrefix}${branch.serie_prefijo}`;
+      
+      const prefix = forAffectedDocType === 'factura' ? 'FF' + branch.serie_prefijo : 'BB' + branch.serie_prefijo;
+
       try {
-          const result = await getCorrelative('07', finalSeriePrefix, branchId);
+          const result = await getCorrelative('07', prefix, branchId);
           if (result.error) throw new Error(result.error);
-          let curS = 1; let nCorr = 1;
-          if (result.data) { curS = result.data.serie; nCorr = result.data.correlativo_actual + 1; }
-          setNcSeriePrefix(finalSeriePrefix); setNcSerie(String(curS).padStart(2, '0')); setNcCorrelative(nCorr);
+          if (result.data) {
+            const fullSerie = result.data.serie_prefijo + String(result.data.serie).padStart(2, '0');
+            setNcFullSerie(fullSerie);
+            setNcCorrelative(result.data.correlativo_actual + 1);
+          }
       } catch (e: any) { toast({ variant: 'destructive', title: 'Error Correlativo NC', description: e.message }); }
       finally { setIsLoadingNcCorrelative(false); }
   }, [toast, allBranches]);
@@ -207,9 +208,6 @@ export default function POSPage() {
     }
     return productsByBranch;
   }, [allProducts, selectedBranchId, productSearchTerm]);
-
-  const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
-  const paginatedProducts = filteredProducts.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   const totalPaid = useMemo(() => payments.reduce((acc, payment) => acc + (parseFloat(payment.amount || '0') || 0), 0), [payments]);
 
@@ -283,11 +281,10 @@ export default function POSPage() {
     event.preventDefault();
     if (docType === 'nota-credito') { await handleCreditNoteSubmit(); return; }
     const branchId = selectedBranchId;
-    if (!correlative || !serie || !seriePrefix || !branchId || !areClientDetailsComplete) { toast({ variant: "destructive", title: "Datos incompletos", description: "Verifique cliente y montos." }); return; }
+    if (!correlative || !fullSerieString || !branchId || !areClientDetailsComplete) { toast({ variant: "destructive", title: "Datos incompletos", description: "Verifique cliente y montos." }); return; }
     
     setIsLoading(true); setProcessingStatus('processing');
-    const fullSerie = `${seriePrefix}${serie}`;
-    const documentNumber = `${fullSerie}-${String(correlative).padStart(8, '0')}`;
+    const documentNumber = `${fullSerieString}-${String(correlative).padStart(8, '0')}`;
     setConfirmationData({ documentType: docType === 'factura' ? 'Factura' : 'Boleta', documentNumber });
     setIsConfirmationModalOpen(true);
     
@@ -297,36 +294,32 @@ export default function POSPage() {
     const finalPayments = payments.map(p => ({ monto: parseFloat(p.amount || '0'), metodo_pago: p.method })).filter(p => p.monto > 0);
     const formattedDate = formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
     
-    const totalWords = numberToWords(total);
-
     const rawData = {
-      tipoDoc: docType === 'factura' ? '01' : '03', serie: fullSerie, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
-      legends: [{ code: "1000", value: totalWords }],
+      tipoDoc: docType === 'factura' ? '01' : '03', serie: fullSerieString, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
+      legends: [{ code: "1000", value: numberToWords(total) }],
       client: { tipoDoc: isGenericClient ? '0' : (currentClient.num_doc?.length === 11 ? '6' : '1'), numDoc: currentClient.num_doc, rznSocial: currentClient.name, address: { direccion: currentClient.address || '-', ubigeo: currentClient.ubigeo } },
       company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name, address: { direccion: companyData.direccion, ubigeo: companyData.razon_social } },
       details: cartItems.map(item => ({ codProducto: item.code, unidad: item.unitCode || 'NIU', descripcion: item.description, cantidad: item.quantity, mtoValorUnitario: item.unitPrice, tipAfeIgv: item.igv_type.startsWith('Gravado') ? "10" : (item.igv_type.startsWith('Exonerado') ? "20" : "30") })),
       payments: finalPayments, config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }
     };
 
-    const finalPayload = transformInvoiceData(rawData);
-
     try {
-        const result = await emitInvoiceDirectly(finalPayload, Number(branchId));
+        const result = await emitInvoiceDirectly(transformInvoiceData(rawData), Number(branchId));
         if (result.error) { 
             setProcessingStatus('error'); 
             setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); 
         }
         else if (result.data?.sunat_success) { 
             setProcessingStatus('success'); 
-            // LEER XML FIRMADO DESDE EL RESULTADO QUE SE GUARDÓ EN SUPABASE
-            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_firmado || null, lastErrorId: null }); 
+            // Buscamos el XML guardado en la BD para asegurar que la impresión sea fiel
+            const { data: dbInvoice } = await supabaseClient.from('FACTURACION_SUNAT').select('xml_request_base64').eq('serie_correlativo', documentNumber).single();
+            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: dbInvoice?.xml_request_base64 || result.data.xml_firmado }); 
             if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); 
             fetchCorrelative(branchId, docType as 'factura' | 'boleta'); 
         }
         else { 
             setProcessingStatus('error'); 
-            const errorMsg = result.data?.mensaje_sunat || result.data?.error_details?.mensaje_sunat || "Error desconocido";
-            setConfirmationData(prev => ({ ...prev!, errorDetails: { ...result.data, mensaje_sunat: errorMsg } })); 
+            setConfirmationData(prev => ({ ...prev!, errorDetails: result.data })); 
         }
     } catch (error: any) { 
         setProcessingStatus('error'); 
@@ -362,20 +355,17 @@ export default function POSPage() {
         const branchId = selectedBranchId;
         if (!ncAffectedInvoice || !ncMotive || !branchId || !ncCorrelative) { toast({ variant: "destructive", title: "Incompleto", description: "Faltan datos de la nota." }); return; }
         setIsLoading(true); setProcessingStatus('processing');
-        const fullSerie = `${ncSeriePrefix}${ncSerie}`;
-        const documentNumber = `${fullSerie}-${String(ncCorrelative).padStart(8, '0')}`;
+        const documentNumber = `${ncFullSerie}-${String(ncCorrelative).padStart(8, '0')}`;
         setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' }); setIsConfirmationModalOpen(true);
         const sunatConfig = (await getSunatConfig()).data;
         const companyData = allBranches.find(b => b.id.toString() === branchId);
         const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
         
-        const totalWords = numberToWords(ncTotal);
-
         const rawData = {
-          tipoDoc: "07", serie: fullSerie, correlativo: String(ncCorrelative).padStart(8, '0'), fechaEmision: new Date().toISOString(),
+          tipoDoc: "07", serie: ncFullSerie, correlativo: String(ncCorrelative).padStart(8, '0'), fechaEmision: new Date().toISOString(),
           tipDocAfectado: ncAffectedInvoice.header.tipo_comprobante, numDocfectado: ncAffectedInvoice.header.serie_correlativo,
           codMotivo: ncMotive, desMotivo: creditNoteMotives[ncMotive],
-          legends: [{ code: "1000", value: totalWords }],
+          legends: [{ code: "1000", value: numberToWords(ncTotal) }],
           client: { tipoDoc: ncAffectedInvoice.header.Ruc === '-' ? '0' : (ncAffectedInvoice.header.Ruc.length === 11 ? '6' : '1'), numDoc: ncAffectedInvoice.header.Ruc, rznSocial: ncAffectedInvoice.header.cliente_nombre, address: { direccion: '-', ubigeo: ncAffectedInvoice.header.Ruc === '-' ? companyData.razon_social : ncAffectedInvoice.header.cliente_ubigeo } },
           company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name, address: { direccion: companyData.direccion, ubigeo: companyData.razon_social } },
           details: itemsToSubmit.map(item => ({ codProducto: item.codigo_producto, descripcion: item.descripcion_producto, cantidad: item.cantidad, mtoValorUnitario: item.valor_unitario, tipAfeIgv: "10" })),
@@ -383,24 +373,22 @@ export default function POSPage() {
           config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }
         };
 
-        const finalPayload = transformInvoiceData(rawData);
-
         try {
-            const result = await emitInvoiceDirectly(finalPayload, Number(branchId));
+            const result = await emitInvoiceDirectly(transformInvoiceData(rawData), Number(branchId));
             if (result.error) { 
                 setProcessingStatus('error'); 
                 setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); 
             }
             else if (result.data?.sunat_success) { 
                 setProcessingStatus('success'); 
-                setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_firmado || null, lastErrorId: null }); 
+                const { data: dbInvoice } = await supabaseClient.from('FACTURACION_SUNAT').select('xml_request_base64').eq('serie_correlativo', documentNumber).single();
+                setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: dbInvoice?.xml_request_base64 || result.data.xml_firmado }); 
                 if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); 
                 fetchNCCorrelative(branchId, ncAffectedDocType); 
             }
             else { 
                 setProcessingStatus('error'); 
-                const errorMsg = result.data?.mensaje_sunat || result.data?.error_details?.mensaje_sunat || "Error desconocido";
-                setConfirmationData(prev => ({ ...prev!, errorDetails: { ...result.data, mensaje_sunat: errorMsg } })); 
+                setConfirmationData(prev => ({ ...prev!, errorDetails: result.data })); 
             }
         } catch (e: any) { setProcessingStatus('error'); toast({ variant: "destructive", title: "Error", description: e.message }); }
         finally { setIsLoading(false); }
@@ -435,6 +423,32 @@ export default function POSPage() {
     );
   };
 
+  const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
+  const paginatedProducts = filteredProducts.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+  const handleOpenPrint = async (type: 'a4' | 'ticket') => {
+    if (!lastSubmittedInvoice?.serie_correlativo) return;
+    
+    setIsLoading(true);
+    try {
+        const { data: dbInvoice, error } = await supabaseClient
+            .from('FACTURACION_SUNAT')
+            .select('xml_request_base64')
+            .eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo)
+            .single();
+        
+        if (error) throw error;
+        
+        setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: dbInvoice?.xml_request_base64 }));
+        if (type === 'a4') setIsInvoiceModalOpen(true);
+        else setIsTicketModalOpen(true);
+    } catch (e: any) {
+        toast({ variant: 'destructive', title: 'Error al cargar impresión', description: 'El XML aún no está disponible en la base de datos.' });
+    } finally {
+        setIsLoading(false);
+    }
+  };
+
   return (
     <>
     <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
@@ -456,7 +470,7 @@ export default function POSPage() {
                   <Button variant={docType === 'factura' ? 'default' : 'ghost'} onClick={() => setDocType('factura')} className="h-7 px-2 text-xs"><FileText className="mr-1 h-3 w-3"/> Factura</Button>
                   <Button variant={docType === 'nota-credito' ? 'default' : 'ghost'} onClick={() => setDocType('nota-credito')} className="h-7 px-2 text-xs"><FileMinus className="mr-1 h-3 w-3"/> N. Crédito</Button>
               </div>
-              <Input value={isLoadingCorrelative || isLoadingNcCorrelative ? 'Cargando...' : ((docType === 'nota-credito' ? ncCorrelative : correlative) ? `${docType === 'nota-credito' ? ncSeriePrefix + ncSerie : seriePrefix + serie}-${String(docType === 'nota-credito' ? ncCorrelative : correlative).padStart(8, '0')}` : 'Seleccione tienda')} readOnly className="text-center font-bold text-sm h-8 bg-muted/80 flex-1 min-w-[150px]" />
+              <Input value={isLoadingCorrelative || isLoadingNcCorrelative ? 'Cargando...' : ((docType === 'nota-credito' ? ncFullSerie : fullSerieString) ? `${docType === 'nota-credito' ? ncFullSerie : fullSerieString}-${String(docType === 'nota-credito' ? ncCorrelative : correlative).padStart(8, '0')}` : 'Seleccione tienda')} readOnly className="text-center font-bold text-sm h-8 bg-muted/80 flex-1 min-w-[150px]" />
           </div>
           {docType === 'nota-credito' ? (
                <div className="flex-1 flex flex-col min-h-0 space-y-4">
@@ -473,7 +487,7 @@ export default function POSPage() {
                                         <TableRow key={item.id} className={cn(item.isCreditNoteItem && "bg-red-50 hover:bg-red-100/60")}>
                                             <TableCell className="p-1 w-[70px]"><Input type="number" value={item.cantidad || ''} onChange={(e) => handleCreditNoteItemChange(item.id, parseInt(e.target.value, 10))} className="h-8 w-16 text-center" readOnly={item.isCreditNoteItem} disabled={item.availableQuantity === 0}/></TableCell>
                                             <TableCell className="p-1 text-xs"><p>{item.descripcion_producto}</p>{item.isCreditNoteItem && <span className="text-red-700">({item.motive})</span>}{item.availableQuantity === 0 && !item.isCreditNoteItem && <Badge variant="destructive">DEVUELTO</Badge>}</TableCell>
-                                            <TableCell className={cn("p-1 text-right w-[85px] font-semibold", item.isCreditNoteItem && "text-red-600")}>{item.isCreditNoteItem && '-'}S/ {(item.valor_unitario * (item.igv_type === '10' ? 1.18 : 1) * Math.abs(item.cantidad)).toFixed(2)}</TableCell>
+                                            <TableCell className={cn("p-1 text-right w-[85px] font-semibold", item.isCreditNoteItem && "text-red-600")}>{item.isCreditNoteItem && '-'}S/ {(item.valor_unitario * 1.18 * Math.abs(item.cantidad)).toFixed(2)}</TableCell>
                                             <TableCell className="p-1 text-center w-[40px]"><Button size="icon" variant="ghost" onClick={() => setCreditNoteItems(prev => prev.filter(i => i.id !== item.id))} className="h-8 w-8" disabled={item.isCreditNoteItem}><Trash2 className="h-4 w-4 text-destructive"/></Button></TableCell>
                                         </TableRow>))}</TableBody></Table>) : (<div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-muted-foreground h-full"><Archive className="h-12 w-12 mb-4"/><p className="font-semibold">Busque un comprobante</p></div>)}
                       </ScrollArea></div>
@@ -500,7 +514,7 @@ export default function POSPage() {
     <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}><DialogContent className="sm:max-w-[650px]" onInteractOutside={(e) => e.preventDefault()}><DialogHeader><DialogTitle>Cliente</DialogTitle></DialogHeader><ClientForm onSave={handleSaveClient} onCancel={() => setIsClientModalOpen(false)} client={clientForModal} /></DialogContent></Dialog>
     {confirmationData && (<Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); }}><DialogContent className="sm:max-w-md" onInteractOutside={(e) => { if (processingStatus === 'processing') e.preventDefault(); }}><DialogHeader className="items-center text-center"><div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : 'bg-blue-100' )}>{processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}{processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}{processingStatus === 'error' && <AlertTriangle className="h-8 w-8 text-red-500" />}</div><DialogTitle className="text-xl">{processingStatus === 'processing' ? 'Procesando...' : (processingStatus === 'success' ? 'Comprobante Aceptado' : 'Error')}</DialogTitle></DialogHeader>
             <div className="p-4 space-y-4 text-center"><div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>{processingStatus === 'error' && renderErrorDetails()}</div>
-            <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">{processingStatus === 'success' && (<><Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button></>)}{processingStatus === 'error' && (<Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar Envío</Button>)}<Button handleCloseConfirmationModal variant="outline" className="w-full" onClick={handleCloseConfirmationModal}>Cerrar</Button></DialogFooter></DialogContent></Dialog>)}
+            <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">{processingStatus === 'success' && (<><Button onClick={() => handleOpenPrint('a4')} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => handleOpenPrint('ticket')} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button></>)}{processingStatus === 'error' && (<Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar Envío</Button>)}<Button variant="outline" className="w-full" onClick={handleCloseConfirmationModal}>Cerrar</Button></DialogFooter></DialogContent></Dialog>)}
       {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
       {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={logoForPrint} />)}
     </>
