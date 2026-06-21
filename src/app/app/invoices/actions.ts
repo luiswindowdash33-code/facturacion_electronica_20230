@@ -284,40 +284,68 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
             });
         } 
         else {
-            // PASO EXITO: Registro en tabla FACTURACION_SUNAT (16 CAMPOS MAPEADOS)
+            // PASO EXITO: Replicando Lógica de n8n
             const doc = payload.documentoSunat;
             const isNC = doc.tipoDoc === "07";
-            
-            // Lógica de signos fiel a tu nodo Code de n8n
-            const subtotalFinal = isNC ? -Math.abs(doc.mtoOperGravadas) : doc.mtoOperGravadas;
-            const igvFinal = isNC ? -Math.abs(doc.totalImpuestos) : doc.totalImpuestos;
-            const totalFinal = isNC ? -Math.abs(doc.mtoImpVenta) : doc.mtoImpVenta;
+            const signo = isNC ? -1 : 1;
+            const serie_correlativo = `${doc.serie}-${doc.correlativo}`;
 
-            const dataToInsert = {
-                serie_correlativo: `${doc.serie}-${doc.correlativo}`,      // 1
+            // ------------------------------------------------------------
+            // 1. REGISTRO EN TABLA FACTURACION_SUNAT (16 CAMPOS MAPEADOS)
+            // ------------------------------------------------------------
+            const headerData = {
+                serie_correlativo: serie_correlativo,                      // 1
                 tipo_comprobante: doc.tipoDoc,                             // 2
                 moneda: doc.tipoMoneda || 'PEN',                           // 3
                 forma_pago: doc.formaPago ? doc.formaPago.tipo : 'Contado',// 4
                 cliente_documento: doc.client.tipoDoc,                     // 5
                 cliente_nombre: doc.client.rznSocial,                      // 6
-                Ruc: doc.client.numDoc,                                    // 7 (ruc_cliente -> Ruc)
-                subtotal: subtotalFinal,                                   // 8 (Negativo si es NC)
-                igv: igvFinal,                                             // 9 (Negativo si es NC)
-                total: totalFinal,                                         // 10 (Negativo si es NC)
-                sunat_success: true,                                       // 11
-                sunat_cdr_zip_base64: sunatResult.xml_cdr || null,         // 12 (cdr -> sunat_cdr_zip_base64)
-                xml_request_base64: sunatResult.xml_firmado || null,       // 13 (xml -> xml_request_base64)
+                subtotal: signo * Math.abs(doc.mtoOperGravadas),           // 7 (Lógica n8n de signos)
+                igv: signo * Math.abs(doc.totalImpuestos),                 // 8 (Lógica n8n de signos)
+                total: signo * Math.abs(doc.mtoImpVenta),                  // 9 (Lógica n8n de signos)
+                sunat_success: true,                                       // 10
+                sunat_cdr_zip_base64: sunatResult.xml_cdr || null,         // 11 (cdr)
+                xml_request_base64: sunatResult.xml_firmado || null,       // 12 (xml)
+                pdf: null,                                                 // 13 (Siempre null)
                 doc_afectado: isNC ? doc.numDocfectado : null,             // 14
                 fecha_emision: doc.fechaEmision,                           // 15
-                pdf: null                                                  // 16 (Siempre null)
+                Ruc: doc.client.numDoc                                     // 16 (ruc_cliente -> Ruc)
             };
 
-            const { error: upsertError } = await supabase
+            const { error: headerError } = await supabase
                 .from('FACTURACION_SUNAT')
-                .upsert(dataToInsert, { onConflict: 'serie_correlativo' });
+                .upsert(headerData, { onConflict: 'serie_correlativo' });
 
-            if (upsertError) {
-                console.error("Error al guardar en FACTURACION_SUNAT:", upsertError);
+            if (headerError) {
+                console.error("Error al guardar cabecera:", headerError);
+            }
+
+            // ------------------------------------------------------------
+            // 2. REGISTRO EN TABLA DETALLE_PRODUCTOS (MULTI-FILA)
+            // ------------------------------------------------------------
+            if (Array.isArray(doc.details)) {
+                const itemsToInsert = doc.details.map((producto: any) => {
+                    const total_linea = producto.cantidad * producto.mtoPrecioUnitario * signo;
+                    
+                    return {
+                        fecha_emision: doc.fechaEmision,
+                        codigo_producto: producto.codProducto,
+                        serie_correlativo_factura: serie_correlativo,
+                        descripcion_producto: producto.descripcion,
+                        cantidad: producto.cantidad * signo,
+                        valor_unitario: producto.mtoValorUnitario,
+                        precio_unitario: producto.mtoPrecioUnitario,
+                        total_linea: total_linea
+                    };
+                });
+
+                const { error: detailError } = await supabase
+                    .from('DETALLE_PRODUCTOS')
+                    .insert(itemsToInsert);
+                
+                if (detailError) {
+                    console.error("Error al guardar detalle de productos:", detailError);
+                }
             }
             
             // Actualización de correlativo en la app
