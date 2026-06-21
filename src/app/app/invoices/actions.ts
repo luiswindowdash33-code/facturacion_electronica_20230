@@ -285,7 +285,7 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
             const signo = isNC ? -1 : 1;
             const serie_correlativo = `${doc.serie}-${doc.correlativo}`;
 
-            // 1. TABLA: FACTURACION_SUNAT (16 campos exactos)
+            // 1. TABLA: FACTURACION_SUNAT
             const headerData = {
                 serie_correlativo: serie_correlativo,
                 tipo_comprobante: doc.tipoDoc,
@@ -308,7 +308,7 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
             const { error: error1 } = await supabase.from('FACTURACION_SUNAT').insert(headerData);
             if (error1) throw new Error(`Error en Tabla Facturación: ${error1.message}`);
 
-            // 2. TABLA: DETALLE_PRODUCTOS (Desglose de items por fila)
+            // 2. TABLA: DETALLE_PRODUCTOS
             if (Array.isArray(doc.details)) {
                 const itemsToInsert = doc.details.map((producto: any) => {
                     const total_linea = producto.cantidad * producto.mtoPrecioUnitario * signo;
@@ -327,10 +327,10 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
                 if (error2) throw new Error(`Error en Tabla Productos: ${error2.message}`);
             }
 
-            // 3. TABLA: DETALLE_PAGOS (Lógica Split Out de pagos)
+            // 3. TABLA: DETALLE_PAGOS
             const pagosData = (payload.pagos || []).map((p: any) => ({
                 fecha_emision: p.fecha_emision,
-                serie_correlativo_factura: p.serie_correlativo_factura, // <-- CORRECCIÓN FINAL: NOMBRE DE COLUMNA REAL
+                serie_correlativo_factura: serie_correlativo,
                 metodo_pago: p.metodo_pago,
                 monto: p.monto,
                 doc_afectado: p.doc_afectado
@@ -341,12 +341,8 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
                 if (error3) throw new Error(`Error en Tabla Pagos: ${error3.message}`);
             }
 
-            // ACTUALIZACIÓN DE CORRELATIVO
-            const prefixToUpdate = doc.serie.startsWith('FF') || doc.serie.startsWith('BB') 
-                ? doc.serie.substring(2) 
-                : doc.serie.substring(1);
-            
-            await updateCorrelative(doc.tipoDoc, prefixToUpdate, String(tienda_id));
+            // ACTUALIZACIÓN DE CORRELATIVO (USANDO SERIE COMPLETA)
+            await updateCorrelative(doc.tipoDoc, doc.serie, String(tienda_id));
         }
 
         return { data: sunatResult, error: null };

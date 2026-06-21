@@ -1,3 +1,4 @@
+
 'use client';
 
 import { ArrowLeft, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, Trash2, Archive, MessageSquareWarning, ShieldCheck } from 'lucide-react';
@@ -318,7 +319,7 @@ export default function POSPage() {
         }
         else if (result.data?.sunat_success) { 
             setProcessingStatus('success'); 
-            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null }); 
+            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_firmado || null, lastErrorId: null }); 
             if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); 
             fetchCorrelative(branchId, docType as 'factura' | 'boleta'); 
         }
@@ -392,7 +393,7 @@ export default function POSPage() {
             }
             else if (result.data?.sunat_success) { 
                 setProcessingStatus('success'); 
-                setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null }); 
+                setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_firmado || null, lastErrorId: null }); 
                 if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); 
                 fetchNCCorrelative(branchId, ncAffectedDocType); 
             }
@@ -499,7 +500,7 @@ export default function POSPage() {
     <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}><DialogContent className="sm:max-w-[650px]" onInteractOutside={(e) => e.preventDefault()}><DialogHeader><DialogTitle>Cliente</DialogTitle></DialogHeader><ClientForm onSave={handleSaveClient} onCancel={() => setIsClientModalOpen(false)} client={clientForModal} /></DialogContent></Dialog>
     {confirmationData && (<Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); }}><DialogContent className="sm:max-w-md" onInteractOutside={(e) => { if (processingStatus === 'processing') e.preventDefault(); }}><DialogHeader className="items-center text-center"><div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : 'bg-blue-100' )}>{processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}{processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}{processingStatus === 'error' && <AlertTriangle className="h-8 w-8 text-red-500" />}</div><DialogTitle className="text-xl">{processingStatus === 'processing' ? 'Procesando...' : (processingStatus === 'success' ? 'Comprobante Aceptado' : 'Error')}</DialogTitle></DialogHeader>
             <div className="p-4 space-y-4 text-center"><div className="text-muted-foreground">{confirmationData.documentType} N° <Badge variant="secondary" className="text-base">{confirmationData.documentNumber}</Badge></div>{processingStatus === 'error' && renderErrorDetails()}</div>
-            <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">{processingStatus === 'success' && (<><Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button></>)}{processingStatus === 'error' && (<Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar Envío</Button>)}<Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Cerrar</Button></DialogFooter></DialogContent></Dialog>)}
+            <DialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">{processingStatus === 'success' && (<><Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Imprimir Ticket</Button></>)}{processingStatus === 'error' && (<Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar Envío</Button>)}<Button handleCloseConfirmationModal variant="outline" className="w-full" onClick={handleCloseConfirmationModal}>Cerrar</Button></DialogFooter></DialogContent></Dialog>)}
       {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
       {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={logoForPrint} />)}
     </>
