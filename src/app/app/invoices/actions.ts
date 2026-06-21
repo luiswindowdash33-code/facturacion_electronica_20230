@@ -286,7 +286,7 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
             const signo = isNC ? -1 : 1;
             const serie_correlativo = `${doc.serie}-${doc.correlativo}`;
 
-            // 1. TABLA: FACTURACION_SUNAT (16 CAMPOS EXACTOS)
+            // 1. TABLA: FACTURACION_SUNAT (CAMPOS EXISTENTES)
             const headerData = {
                 serie_correlativo: serie_correlativo,
                 tipo_comprobante: doc.tipoDoc,
@@ -300,7 +300,7 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
                 sunat_success: true,
                 sunat_cdr_zip_base64: sunatResult.xml_cdr || null,
                 xml_request_base64: sunatResult.xml_firmado || null,
-                pdf: null,
+                // Se eliminó el campo 'pdf' porque no existe en la tabla de Supabase
                 doc_afectado: isNC ? doc.numDocfectado : null,
                 fecha_emision: doc.fechaEmision,
                 Ruc: doc.client.numDoc
@@ -335,7 +335,7 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
                 if (error3) throw new Error(`Error en Tabla Pagos: ${error3.message}`);
             }
 
-            // ACTUALIZACIÓN DE CORRELATIVO
+            // ACTUALIZACIÓN DE CORRELATIVO (Solo si todo lo anterior fue exitoso)
             const prefixToUpdate = doc.serie.startsWith('FF') || doc.serie.startsWith('BB') 
                 ? doc.serie.substring(2) 
                 : doc.serie.substring(1);
