@@ -265,10 +265,48 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     try {
         const result = await emitInvoiceDirectly(finalPayload, Number(branchIdStr));
         if (result.error) { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); }
-        else if (result.data?.sunat_success) { setProcessingStatus('success'); setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null }); if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); fetchCorrelative(userData, branchIdStr); }
+        else if (result.data?.sunat_success) { 
+          setProcessingStatus('success'); 
+          setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: null, lastErrorId: null }); 
+          if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); 
+          fetchCorrelative(userData, branchIdStr); 
+        }
         else { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data })); }
     } catch (e: any) { setProcessingStatus('error'); toast({ variant: "destructive", title: "Error", description: e.message }); }
     finally { setIsLoading(false); }
+  };
+
+  const handleOpenPrint = async (printType: 'a4' | 'ticket') => {
+    if (!lastSubmittedInvoice?.serie_correlativo) return;
+    
+    setIsLoading(true);
+    try {
+        const { data: dbInvoice, error } = await supabaseClient
+            .from('FACTURACION_SUNAT')
+            .select('xml_request_base64')
+            .eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo)
+            .single();
+        
+        if (error || !dbInvoice?.xml_request_base64) {
+             throw new Error('El XML no se encuentra en la base de datos.');
+        }
+        
+        setLastSubmittedInvoice(prev => ({ 
+            ...prev!, 
+            xml_request_base64: dbInvoice.xml_request_base64 
+        }));
+
+        if (printType === 'a4') setIsInvoiceModalOpen(true);
+        else setIsTicketModalOpen(true);
+    } catch (e: any) {
+        toast({ 
+            variant: 'destructive', 
+            title: 'Procesando...', 
+            description: 'Recuperando documento desde Supabase. Intente de nuevo en un segundo.' 
+        });
+    } finally {
+        setIsLoading(false);
+    }
   };
 
   const isEmissionButtonDisabled = isLoading || processingStatus !== 'idle' || items.length === 0 || !paymentStatus?.isComplete || !areClientDetailsComplete;
@@ -319,7 +357,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                     {confirmationData.errorDetails?.analisis_detallado?.solucion_automatica && <div className="flex items-start gap-3"><ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" /><div><p className="font-bold text-green-800">Solución:</p><p className="text-green-700">{confirmationData.errorDetails.analisis_detallado.solucion_automatica}</p></div></div>}
                 </div>
             )}</div>
-            <DialogFooter className="flex-col sm:flex-col gap-2">{processingStatus === 'success' && (<><Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Ticket</Button></>)}{processingStatus === 'error' && <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar</Button>}<Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Cerrar</Button></DialogFooter></DialogContent></Dialog>)}
+            <DialogFooter className="flex-col sm:flex-col gap-2">{processingStatus === 'success' && (<><Button onClick={() => handleOpenPrint('a4')} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => handleOpenPrint('ticket')} className="w-full"><Receipt className="mr-2 h-4 w-4" />Ticket</Button></>)}{processingStatus === 'error' && <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar</Button>}<Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Cerrar</Button></DialogFooter></DialogContent></Dialog>)}
       {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
       {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={logoForPrint} />)}
     </>

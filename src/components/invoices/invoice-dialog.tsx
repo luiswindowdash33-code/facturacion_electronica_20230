@@ -1,11 +1,10 @@
-
 'use client';
 
 import * as React from 'react';
 import { useEffect, useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Loader2, Printer } from 'lucide-react';
+import { Loader2, Printer, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import QRCode from 'qrcode';
 import Image from 'next/image';
@@ -76,26 +75,38 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
   const { toast } = useToast();
   const [parsedData, setParsedData] = useState<ParsedData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const invoiceRef = useRef<HTMLDivElement>(null);
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const parseXml = async () => {
+      if (!isOpen) return;
+      
       setLoading(true);
       setParsedData(null);
+      setErrorMessage(null);
       
       if (!xmlBase64) {
-        setLoading(false);
+        // No lanzamos error de inmediato, esperamos un momento para sincronizar
+        setTimeout(() => {
+            if (!xmlBase64 && isOpen) {
+                setErrorMessage("El XML del comprobante no está disponible o aún se está procesando.");
+                setLoading(false);
+            }
+        }, 1000);
         return;
       }
 
       try {
         const parser = new DOMParser();
-        const xmlDoc = parser.parseFromString(xmlBase64, "application/xml");
+        // Limpiar el XML de caracteres invisibles o extraños antes de parsear
+        const cleanXml = xmlBase64.trim();
+        const xmlDoc = parser.parseFromString(cleanXml, "application/xml");
         
         const errorNode = xmlDoc.querySelector('parsererror');
         if (errorNode) {
-            throw new Error(`El formato del XML es inválido: ${errorNode.textContent}`);
+            throw new Error(`El formato del XML es inválido.`);
         }
         
         const getTagValue = (context: Element | Document | null, tag: string): string => {
@@ -159,7 +170,10 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         const serieCorrelativo = getTagValue(docNode, 'cbc:ID');
         const companyRuc = getTagValue(supplierParty, 'cac:Party/cac:PartyIdentification/cbc:ID');
         const clientNumDoc = getTagValue(customerParty, 'cac:Party/cac:PartyIdentification/cbc:ID');
-        const clientTipoDocCod = getAttributeValue(customerParty.getElementsByTagName('cac:PartyIdentification')[0].getElementsByTagName('cbc:ID')[0], 'schemeID');
+        
+        // SchemeID handling
+        const clientPartyIdNode = customerParty.getElementsByTagName('cac:PartyIdentification')[0]?.getElementsByTagName('cbc:ID')[0];
+        const clientTipoDocCod = clientPartyIdNode?.getAttribute('schemeID') || (clientNumDoc.length === 11 ? '6' : '1');
         
         const issueDate = getTagValue(docNode, 'cbc:IssueDate');
         const issueTime = getTagValue(docNode, 'cbc:IssueTime');
@@ -170,10 +184,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         let legalMonetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0];
         if (!legalMonetaryTotalNode && isCreditNote) {
             legalMonetaryTotalNode = docNode.getElementsByTagName('cac:RequestedMonetaryTotal')[0];
-        }
-
-        if (!taxTotalNode || !legalMonetaryTotalNode) {
-            throw new Error('Nodos de totales no encontrados en el XML.');
         }
 
         const totalIgv = parseFloat(getTagValue(taxTotalNode, 'cbc:TaxAmount') || '0');
@@ -251,6 +261,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         };
         
         setParsedData(data);
+        setLoading(false);
         
         setTimeout(() => {
           if (qrCanvasRef.current && data.qrData) {
@@ -261,16 +272,13 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         }, 0);
 
       } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Error de Lectura', description: `No se pudo procesar el comprobante: ${error.message}` });
-        setParsedData(null);
-      } finally {
+        console.error("XML Parsing Error:", error);
+        setErrorMessage("Error al procesar el XML. Verifique que el documento sea válido.");
         setLoading(false);
       }
     };
 
-    if (isOpen) {
-      parseXml();
-    }
+    parseXml();
   }, [isOpen, xmlBase64, logoBase64, toast]);
 
     const handlePrint = () => {
@@ -311,6 +319,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                     body {
                         -webkit-print-color-adjust: exact !important;
                         print-color-adjust: exact !important;
+                        margin: 0;
+                        padding: 20px;
                     }
                 }
             </style>
@@ -359,8 +369,18 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
   };
   
   const renderContent = () => {
-    if (loading) return <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin" /></div>;
-    if (!parsedData) return <div className="text-center h-64 flex items-center justify-center"><p>Procesando datos del comprobante...</p></div>;
+    if (errorMessage) {
+        return (
+            <div className="flex flex-col items-center justify-center h-64 text-center space-y-4">
+                <AlertCircle className="h-12 w-12 text-red-500" />
+                <p className="text-red-700 font-semibold">{errorMessage}</p>
+                <Button variant="outline" onClick={onClose}>Cerrar</Button>
+            </div>
+        );
+    }
+
+    if (loading) return <div className="flex flex-col justify-center items-center h-64 space-y-2"><Loader2 className="h-8 w-8 animate-spin text-primary" /><p className="text-sm text-muted-foreground">Procesando datos del comprobante...</p></div>;
+    if (!parsedData) return <div className="text-center h-64 flex items-center justify-center"><p>Procesando datos...</p></div>;
     
     const { company, invoice, client, items, totals, payment } = parsedData;
     const clientDocLabel = invoice.tipoDocCod === '01' ? 'RUC' : 'DNI';
@@ -498,17 +518,17 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl p-0">
+      <DialogContent className="max-w-4xl p-0 overflow-hidden">
         <DialogHeader className="p-4 pb-0">
           <DialogTitle>Impresión de Comprobante</DialogTitle>
         </DialogHeader>
-        <div className="p-4 max-h-[80vh] overflow-y-auto bg-gray-200">
+        <div className="p-4 max-h-[75vh] overflow-y-auto bg-slate-100">
             {renderContent()}
         </div>
         <DialogFooter className="p-4 pt-0">
           <Button onClick={handlePrint} disabled={loading || !parsedData} className="w-full">
             <Printer className="mr-2 h-4 w-4" />
-            Imprimir
+            Imprimir Documento
           </Button>
         </DialogFooter>
       </DialogContent>
