@@ -285,7 +285,7 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
             const signo = isNC ? -1 : 1;
             const serie_correlativo = `${doc.serie}-${doc.correlativo}`;
 
-            // 1. TABLA: FACTURACION_SUNAT (Mapeo de 16 campos exactos de n8n)
+            // 1. TABLA: FACTURACION_SUNAT (16 campos exactos)
             const headerData = {
                 serie_correlativo: serie_correlativo,
                 tipo_comprobante: doc.tipoDoc,
@@ -299,13 +299,12 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
                 sunat_success: true,
                 sunat_cdr_zip_base64: sunatResult.xml_cdr || null,
                 xml_request_base64: sunatResult.xml_firmado || null,
-                pdf_url: null,
+                pdf_url: null, 
                 doc_afectado: isNC ? doc.numDocfectado : null,
                 fecha_emision: doc.fechaEmision,
                 Ruc: doc.client.numDoc
             };
 
-            // USAMOS .insert() PARA EVITAR EL ERROR DE RESTRICCIÓN ÚNICA DE .upsert()
             const { error: error1 } = await supabase.from('FACTURACION_SUNAT').insert(headerData);
             if (error1) throw new Error(`Error en Tabla Facturación: ${error1.message}`);
 
@@ -329,7 +328,14 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
             }
 
             // 3. TABLA: DETALLE_PAGOS (Lógica Split Out de pagos)
-            const pagosData = payload.pagos || [];
+            const pagosData = (payload.pagos || []).map((p: any) => ({
+                fecha_emision: p.fecha_emision,
+                serie_correlativo_factura: p.serie_correlativo_factura, // <-- CORRECCIÓN FINAL: NOMBRE DE COLUMNA REAL
+                metodo_pago: p.metodo_pago,
+                monto: p.monto,
+                doc_afectado: p.doc_afectado
+            }));
+
             if (pagosData.length > 0) {
                 const { error: error3 } = await supabase.from('DETALLE_PAGOS').insert(pagosData);
                 if (error3) throw new Error(`Error en Tabla Pagos: ${error3.message}`);

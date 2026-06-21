@@ -212,7 +212,7 @@ export function transformInvoiceData(query: any) {
 
   // --- PAGOS ---
   const pagosData: any[] = [];
-  const serie_correlativo = `${serie}-${correlativo}`;
+  const serie_correlativo_factura = `${serie}-${correlativo}`;
 
   if (tipoDoc === "01" || tipoDoc === "03") {
     const payments = query.payments || [];
@@ -220,7 +220,7 @@ export function transformInvoiceData(query: any) {
       payments.forEach((p: any) => {
         pagosData.push({
           fecha_emision: fechaEmision,
-          serie_correlativo: serie_correlativo,
+          serie_correlativo_factura: serie_correlativo_factura,
           metodo_pago: p.metodo_pago,
           monto: round(p.monto),
           doc_afectado: null
@@ -229,7 +229,7 @@ export function transformInvoiceData(query: any) {
     } else {
       pagosData.push({
         fecha_emision: fechaEmision,
-        serie_correlativo: serie_correlativo,
+        serie_correlativo_factura: serie_correlativo_factura,
         metodo_pago: documentoSunat.formaPago.tipo,
         monto: round(mtoImpVenta),
         doc_afectado: null
@@ -241,7 +241,7 @@ export function transformInvoiceData(query: any) {
       payments.forEach((p: any) => {
         pagosData.push({
           fecha_emision: fechaEmision,
-          serie_correlativo: serie_correlativo,
+          serie_correlativo_factura: serie_correlativo_factura,
           metodo_pago: p.metodo_pago || 'Contado',
           monto: -Math.abs(round(p.monto || mtoImpVenta)),
           doc_afectado: query.numDocfectado || null
@@ -250,7 +250,7 @@ export function transformInvoiceData(query: any) {
     } else {
       pagosData.push({
         fecha_emision: fechaEmision,
-        serie_correlativo: serie_correlativo,
+        serie_correlativo_factura: serie_correlativo_factura,
         metodo_pago: 'Contado',
         monto: -Math.abs(round(mtoImpVenta)),
         doc_afectado: query.numDocfectado || null
