@@ -259,7 +259,6 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
     try {
         const targetUrl = "http://localhost/FACTURACION-SUNAT/public/api_gateway.php";
 
-        // 1. Enviar el JSON directamente al servidor PHP
         const response = await fetch(targetUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -274,66 +273,61 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
         const sunatResult = await response.json();
 
         // ============================================================
-        // ⚠️ DESACTIVADO TEMPORALMENTE PARA PRUEBAS LOCALES ⚠️
-        // Se comenta el bloque de guardado en Supabase para evitar errores de restricción
-        // y permitir que el modal visual sea el que responda primero.
+        // LOGICA DE REGISTRO EN SUPABASE (REPLICANDO n8n)
         // ============================================================
-        /*
-        if (sunatResult.sunat_success) {
-            const supabase = createSupabaseServerClient(true);
+        const supabase = createSupabaseServerClient(true);
+
+        if (!sunatResult.sunat_success) {
+            // PASO ERROR: Guardar en log_errores_sunat
+            await supabase.from('log_errores_sunat').insert({
+                error_details: sunatResult
+            });
+        } 
+        else {
+            // PASO EXITO: Registro en tabla FACTURACION_SUNAT
             const doc = payload.documentoSunat;
-            const fullSerieCorrelativo = `${doc.serie}-${doc.correlativo}`;
+            const isNC = doc.tipoDoc === "07";
+            
+            // Replicando la lógica de signos del nodo Code de n8n para cálculos en la app
+            const subtotalFinal = isNC ? -Math.abs(doc.mtoOperGravadas) : doc.mtoOperGravadas;
+            const igvFinal = isNC ? -Math.abs(doc.mtoIGV || doc.totalImpuestos) : (doc.mtoIGV || doc.totalImpuestos);
+            const totalFinal = isNC ? -Math.abs(doc.mtoImpVenta) : doc.mtoImpVenta;
 
-            // Registrar Cabecera
-            const { error: invoiceError } = await supabase
+            const dataToInsert = {
+                serie_correlativo: `${doc.serie}-${doc.correlativo}`,
+                tipo_comprobante: doc.tipoDoc,
+                moneda: doc.tipoMoneda || 'PEN',
+                forma_pago: doc.formaPago ? doc.formaPago.tipo : 'Contado',
+                cliente_documento: doc.client.tipoDoc,
+                cliente_nombre: doc.client.rznSocial,
+                Ruc: doc.client.numDoc, // Mapeo ruc_cliente -> Ruc
+                subtotal: subtotalFinal,
+                igv: igvFinal,
+                total: totalFinal,
+                sunat_success: true,
+                sunat_cdr_zip_base64: sunatResult.xml_cdr || null, // Mapeo cdr -> sunat_cdr_zip_base64
+                xml_request_base64: sunatResult.xml_firmado || null, // Mapeo xml -> xml_request_base64
+                doc_afectado: isNC ? doc.numDocfectado : null,
+                fecha_emision: doc.fechaEmision,
+                pdf: null // Siempre null según instrucción
+            };
+
+            const { error: upsertError } = await supabase
                 .from('FACTURACION_SUNAT')
-                .upsert({
-                    serie_correlativo: fullSerieCorrelativo,
-                    cliente_nombre: doc.client.rznSocial,
-                    Ruc: doc.client.numDoc,
-                    total: doc.mtoImpVenta,
-                    subtotal: doc.subTotal,
-                    igv: doc.mtoIGV,
-                    fecha_emision: doc.fechaEmision,
-                    tipo_comprobante: doc.tipoDoc,
-                    sunat_success: true,
-                    xml_request_base64: sunatResult.xml_request_base64 || null,
-                    sunat_cdr_zip_base64: sunatResult.sunat_cdr_zip_base64 || null,
-                    doc_afectado: doc.numDocfectado || null,
-                    forma_pago: doc.formaPago?.tipo || 'Contado'
-                }, { onConflict: 'serie_correlativo' });
+                .upsert(dataToInsert, { onConflict: 'serie_correlativo' });
 
-            if (invoiceError) throw invoiceError;
-
-            // Registrar Pagos
-            if (payload.pagos && payload.pagos.length > 0) {
-                await supabase.from('DETALLE_PAGOS').insert(payload.pagos.map((p: any) => ({
-                    serie_correlativo_factura: fullSerieCorrelativo,
-                    metodo_pago: p.metodo_pago,
-                    monto: p.monto
-                })));
-            }
-
-            // Registrar Detalles de Productos
-            if (doc.details && doc.details.length > 0) {
-                await supabase.from('DETALLE_PRODUCTOS').insert(doc.details.map((d: any) => ({
-                    serie_correlativo_factura: fullSerieCorrelativo,
-                    codigo_producto: d.codProducto,
-                    descripcion_producto: d.descripcion,
-                    cantidad: d.cantidad,
-                    valor_unitario: d.mtoValorUnitario,
-                    total_linea: d.mtoValorVenta * (d.tipAfeIgv === 10 ? 1.18 : 1)
-                })));
+            if (upsertError) {
+                console.error("Error al guardar en FACTURACION_SUNAT:", upsertError);
+                // No lanzamos error para que el modal de éxito se muestre igual
             }
             
-            // Actualizar Correlativo
+            // Actualización de correlativo (esto es necesario para la lógica de la app)
             const prefixToUpdate = doc.serie.startsWith('FF') || doc.serie.startsWith('BB') 
                 ? doc.serie.substring(2) 
                 : doc.serie.substring(1);
             
             await updateCorrelative(doc.tipoDoc, prefixToUpdate, String(tienda_id));
         }
-        */
 
         return { data: sunatResult, error: null };
 
