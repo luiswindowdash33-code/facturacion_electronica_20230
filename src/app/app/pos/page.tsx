@@ -1,3 +1,4 @@
+
 'use client';
 
 import { ArrowLeft, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, Trash2, Archive, MessageSquareWarning, ShieldCheck } from 'lucide-react';
@@ -132,14 +133,12 @@ export default function POSPage() {
     const branch = allBranches.find(b => b.id.toString() === branchId);
     if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }
     
-    // Identificador para buscar en series_correlativos (FS, BS)
     const prefix = forDocType === 'factura' ? 'F' + branch.serie_prefijo : 'B' + branch.serie_prefijo;
 
     try {
         const result = await getCorrelative(forDocType === 'factura' ? '01' : '03', prefix, branchId);
         if (result.error) throw new Error(result.error);
         if (result.data) {
-            // Serie completa para SUNAT: FS + 01 = FS01
             const fullSerie = result.data.serie_prefijo + String(result.data.serie).padStart(2, '0');
             setFullSerieString(fullSerie);
             setCorrelative(result.data.correlativo_actual + 1);
@@ -311,9 +310,7 @@ export default function POSPage() {
         }
         else if (result.data?.sunat_success) { 
             setProcessingStatus('success'); 
-            // Buscamos el XML guardado en la BD para asegurar que la impresión sea fiel
-            const { data: dbInvoice } = await supabaseClient.from('FACTURACION_SUNAT').select('xml_request_base64').eq('serie_correlativo', documentNumber).single();
-            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: dbInvoice?.xml_request_base64 || result.data.xml_firmado }); 
+            setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: null }); 
             if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); 
             fetchCorrelative(branchId, docType as 'factura' | 'boleta'); 
         }
@@ -381,8 +378,7 @@ export default function POSPage() {
             }
             else if (result.data?.sunat_success) { 
                 setProcessingStatus('success'); 
-                const { data: dbInvoice } = await supabaseClient.from('FACTURACION_SUNAT').select('xml_request_base64').eq('serie_correlativo', documentNumber).single();
-                setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: dbInvoice?.xml_request_base64 || result.data.xml_firmado }); 
+                setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: null }); 
                 if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); 
                 fetchNCCorrelative(branchId, ncAffectedDocType); 
             }
@@ -431,19 +427,31 @@ export default function POSPage() {
     
     setIsLoading(true);
     try {
+        // Hacemos una consulta limpia a Supabase para obtener el XML guardado
         const { data: dbInvoice, error } = await supabaseClient
             .from('FACTURACION_SUNAT')
             .select('xml_request_base64')
             .eq('serie_correlativo', lastSubmittedInvoice.serie_correlativo)
             .single();
         
-        if (error) throw error;
+        if (error || !dbInvoice?.xml_request_base64) {
+             throw new Error('El XML no se encuentra en la base de datos.');
+        }
         
-        setLastSubmittedInvoice(prev => ({ ...prev!, xml_request_base64: dbInvoice?.xml_request_base64 }));
+        // Actualizamos el estado con el XML real y abrimos el modal
+        setLastSubmittedInvoice({ 
+            serie_correlativo: lastSubmittedInvoice.serie_correlativo, 
+            xml_request_base64: dbInvoice.xml_request_base64 
+        });
+
         if (type === 'a4') setIsInvoiceModalOpen(true);
         else setIsTicketModalOpen(true);
     } catch (e: any) {
-        toast({ variant: 'destructive', title: 'Error al cargar impresión', description: 'El XML aún no está disponible en la base de datos.' });
+        toast({ 
+            variant: 'destructive', 
+            title: 'Error de impresión', 
+            description: 'Aún no se puede leer el documento guardado. Intente en 1 segundo.' 
+        });
     } finally {
         setIsLoading(false);
     }
