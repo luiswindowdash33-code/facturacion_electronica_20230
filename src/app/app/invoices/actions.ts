@@ -19,14 +19,15 @@ export async function getSunatConfig() {
     }
 }
 
-export async function getCorrelative(tipoDocCod: string, currentSeriePrefix: string, activeBranchId: string) {
+export async function getCorrelative(tipoDocCod: string, currentSerieFull: string, activeBranchId: string) {
     const supabase = createSupabaseServerClient();
     try {
+        // Buscamos exactamente por la serie completa (ej: FS01 o BS01)
         const { data, error } = await supabase
             .from('series_correlativos')
-            .select('serie, correlativo_actual')
+            .select('serie, correlativo_actual, serie_prefijo')
             .eq('tipo_documento', tipoDocCod)
-            .eq('serie_prefijo', currentSeriePrefix)
+            .eq('serie_prefijo', currentSerieFull) 
             .eq('sucursal_id', activeBranchId)
             .single();
 
@@ -236,12 +237,13 @@ export async function findInvoicesWithDetails({ ruc, serieCorrelativo, dateRange
   }
 }
 
-export async function updateCorrelative(tipo_documento: string, serie_prefijo: string, sucursal_id: string) {
+export async function updateCorrelative(tipo_documento: string, serie_full: string, sucursal_id: string) {
     const supabase = createSupabaseServerClient(true);
     try {
+        // El RPC debe recibir la serie completa tal cual está en la tabla (ej: FS01)
         const { error } = await supabase.rpc('actualizar_correlativo', {
             p_tipo_documento: tipo_documento,
-            p_serie_prefijo: serie_prefijo,
+            p_serie_prefijo: serie_full,
             p_sucursal_id: sucursal_id,
         });
         if (error) throw error;
@@ -297,7 +299,7 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
                 total: signo * Math.abs(doc.mtoImpVenta),
                 sunat_success: true,
                 sunat_cdr_zip_base64: sunatResult.xml_cdr || null,
-                xml_request_base64: sunatResult.xml_firmado || null, // <--- EL XML FIRMADO DE SUNAT
+                xml_request_base64: sunatResult.xml_firmado || null,
                 pdf_url: null,
                 doc_afectado: isNC ? doc.numDocfectado : null,
                 fecha_emision: doc.fechaEmision,
@@ -340,12 +342,9 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
                 if (error3) throw new Error(`Error en Tabla Pagos: ${error3.message}`);
             }
 
-            // ACTUALIZACIÓN DE CORRELATIVO (LOGICA RECORTE PARA SUPABASE)
-            const prefixToUpdate = doc.serie.startsWith('FF') || doc.serie.startsWith('BB') 
-                ? doc.serie.substring(2) 
-                : doc.serie.substring(1);
-            
-            await updateCorrelative(doc.tipoDoc, prefixToUpdate, String(tienda_id));
+            // ACTUALIZACIÓN DE CORRELATIVO
+            // Usamos la serie completa tal cual (ej: FS01)
+            await updateCorrelative(doc.tipoDoc, doc.serie, String(tienda_id));
         }
 
         return { data: sunatResult, error: null };
