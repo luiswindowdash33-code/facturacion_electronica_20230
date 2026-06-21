@@ -1,4 +1,3 @@
-
 'use client';
 
 import { ArrowLeft, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, Trash2, Archive, MessageSquareWarning, ShieldCheck } from 'lucide-react';
@@ -319,6 +318,7 @@ export default function POSPage() {
         }
         else if (result.data?.sunat_success) { 
             setProcessingStatus('success'); 
+            // LEER XML FIRMADO DESDE EL RESULTADO QUE SE GUARDÓ EN SUPABASE
             setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_firmado || null, lastErrorId: null }); 
             if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); 
             fetchCorrelative(branchId, docType as 'factura' | 'boleta'); 

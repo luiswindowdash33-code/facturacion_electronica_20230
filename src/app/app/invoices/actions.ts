@@ -1,4 +1,3 @@
-
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
@@ -285,7 +284,7 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
             const signo = isNC ? -1 : 1;
             const serie_correlativo = `${doc.serie}-${doc.correlativo}`;
 
-            // 1. TABLA: FACTURACION_SUNAT
+            // 1. TABLA: FACTURACION_SUNAT (16 CAMPOS)
             const headerData = {
                 serie_correlativo: serie_correlativo,
                 tipo_comprobante: doc.tipoDoc,
@@ -298,8 +297,8 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
                 total: signo * Math.abs(doc.mtoImpVenta),
                 sunat_success: true,
                 sunat_cdr_zip_base64: sunatResult.xml_cdr || null,
-                xml_request_base64: sunatResult.xml_firmado || null,
-                pdf_url: null, 
+                xml_request_base64: sunatResult.xml_firmado || null, // <--- EL XML FIRMADO DE SUNAT
+                pdf_url: null,
                 doc_afectado: isNC ? doc.numDocfectado : null,
                 fecha_emision: doc.fechaEmision,
                 Ruc: doc.client.numDoc
@@ -341,8 +340,12 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
                 if (error3) throw new Error(`Error en Tabla Pagos: ${error3.message}`);
             }
 
-            // ACTUALIZACIÓN DE CORRELATIVO (USANDO SERIE COMPLETA)
-            await updateCorrelative(doc.tipoDoc, doc.serie, String(tienda_id));
+            // ACTUALIZACIÓN DE CORRELATIVO (LOGICA RECORTE PARA SUPABASE)
+            const prefixToUpdate = doc.serie.startsWith('FF') || doc.serie.startsWith('BB') 
+                ? doc.serie.substring(2) 
+                : doc.serie.substring(1);
+            
+            await updateCorrelative(doc.tipoDoc, prefixToUpdate, String(tienda_id));
         }
 
         return { data: sunatResult, error: null };
