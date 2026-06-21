@@ -271,24 +271,78 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
         }
 
         const sunatResult = await response.json();
-
-        // ============================================================
-        // LOGICA DE REGISTRO EN SUPABASE (REPLICANDO n8n)
-        // ============================================================
         const supabase = createSupabaseServerClient(true);
 
         if (!sunatResult.sunat_success) {
-            // PASO ERROR: Guardar en log_errores_sunat (Columna error_details)
             await supabase.from('log_errores_sunat').insert({
                 error_details: sunatResult
             });
         } 
-        /*
         else {
-            // PASO EXITO: Registro en tablas de facturación (Haremos esto después)
-            // ... lógica de guardado exitoso comentada ...
+            // ============================================================
+            // LOGICA DE REGISTRO EN SUPABASE (REPLICANDO n8n)
+            // ============================================================
+            const doc = payload.documentoSunat;
+            const isNC = doc.tipoDoc === "07";
+            const signo = isNC ? -1 : 1;
+            const serie_correlativo = `${doc.serie}-${doc.correlativo}`;
+
+            // 1. TABLA: FACTURACION_SUNAT (Mapeo de 16 campos exactos)
+            const headerData = {
+                serie_correlativo: serie_correlativo,
+                tipo_comprobante: doc.tipoDoc,
+                moneda: doc.tipoMoneda || 'PEN',
+                forma_pago: doc.formaPago ? doc.formaPago.tipo : 'Contado',
+                cliente_documento: doc.client.tipoDoc,
+                cliente_nombre: doc.client.rznSocial,
+                subtotal: signo * Math.abs(doc.mtoOperGravadas),
+                igv: signo * Math.abs(doc.totalImpuestos),
+                total: signo * Math.abs(doc.mtoImpVenta),
+                sunat_success: true,
+                sunat_cdr_zip_base64: sunatResult.xml_cdr || null,
+                xml_request_base64: sunatResult.xml_firmado || null,
+                pdf_url: null, // <-- CORREGIDO: Columna real en Supabase
+                doc_afectado: isNC ? doc.numDocfectado : null,
+                fecha_emision: doc.fechaEmision,
+                Ruc: doc.client.numDoc
+            };
+
+            const { error: error1 } = await supabase.from('FACTURACION_SUNAT').upsert(headerData, { onConflict: 'serie_correlativo' });
+            if (error1) throw new Error(`Error en Tabla Facturación: ${error1.message}`);
+
+            // 2. TABLA: DETALLE_PRODUCTOS (Desglose de items por fila)
+            if (Array.isArray(doc.details)) {
+                const itemsToInsert = doc.details.map((producto: any) => {
+                    const total_linea = producto.cantidad * producto.mtoPrecioUnitario * signo;
+                    return {
+                        fecha_emision: doc.fechaEmision,
+                        codigo_producto: producto.codProducto,
+                        serie_correlativo_factura: serie_correlativo,
+                        descripcion_producto: producto.descripcion,
+                        cantidad: producto.cantidad * signo,
+                        valor_unitario: producto.mtoValorUnitario,
+                        precio_unitario: producto.mtoPrecioUnitario,
+                        total_linea: total_linea
+                    };
+                });
+                const { error: error2 } = await supabase.from('DETALLE_PRODUCTOS').insert(itemsToInsert);
+                if (error2) throw new Error(`Error en Tabla Productos: ${error2.message}`);
+            }
+
+            // 3. TABLA: DETALLE_PAGOS (Lógica Split Out de pagos)
+            const pagosData = payload.pagos || [];
+            if (pagosData.length > 0) {
+                const { error: error3 } = await supabase.from('DETALLE_PAGOS').insert(pagosData);
+                if (error3) throw new Error(`Error en Tabla Pagos: ${error3.message}`);
+            }
+
+            // ACTUALIZACIÓN DE CORRELATIVO
+            const prefixToUpdate = doc.serie.startsWith('FF') || doc.serie.startsWith('BB') 
+                ? doc.serie.substring(2) 
+                : doc.serie.substring(1);
+            
+            await updateCorrelative(doc.tipoDoc, prefixToUpdate, String(tienda_id));
         }
-        */
 
         return { data: sunatResult, error: null };
 
