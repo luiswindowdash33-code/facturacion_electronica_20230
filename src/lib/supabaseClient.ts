@@ -10,10 +10,9 @@ if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_A
 
 export const getEffectiveSchema = () => {
   const schemaFromEnv = process.env.NEXT_PUBLIC_SUPABASE_SCHEMA;
-  const isVps = !!process.env.SUPABASE_SERVICE_ROLE_KEY;
-
+  // Eliminamos la lógica que forzaba el esquema 'rosales' en el servidor.
+  // Ahora usará el esquema de la variable de entorno o 'public' por defecto.
   if (schemaFromEnv) return schemaFromEnv;
-  if (isVps) return 'rosales';
   return 'public';
 };
 
