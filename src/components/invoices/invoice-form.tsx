@@ -14,7 +14,7 @@ import { Archive, Search, CalendarIcon, CheckCircle, Loader2, AlertTriangle, Fil
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn, numberToWords } from "@/lib/utils";
 import { format, formatInTimeZone } from 'date-fns-tz';
-import { es } from "locale";
+import { es } from "date-fns/locale";
 import { ClientForm } from "@/components/clients/client-form";
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
