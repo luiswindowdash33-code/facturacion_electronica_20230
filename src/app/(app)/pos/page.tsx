@@ -133,14 +133,14 @@ export default function POSPage() {
     const branch = allBranches.find(b => b.id.toString() === branchId);
     if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }
     
-    // Serie completa según tu tabla: Letra + Prefijo (S) + 01 = FS01
-    const baseDocPrefix = forDocType === 'factura' ? 'F' : 'B';
-    const prefixForSearch = `${baseDocPrefix}${branch.serie_prefijo}`;
+    // El prefijo en la tabla series_correlativos es FS, BS, etc.
+    const prefixForSearch = (forDocType === 'factura' ? 'F' : 'B') + branch.serie_prefijo;
 
     try {
         const result = await getCorrelative(forDocType === 'factura' ? '01' : '03', prefixForSearch, branchId);
         if (result.error) throw new Error(result.error);
         if (result.data) {
+            // Construimos la serie completa para mostrar (ej: FS01)
             const fullSerie = result.data.serie_prefijo + String(result.data.serie).padStart(2, '0');
             setFullSerieString(fullSerie);
             setCorrelative(result.data.correlativo_actual + 1);
@@ -155,8 +155,7 @@ export default function POSPage() {
       const branch = allBranches.find(b => b.id.toString() === branchId);
       if (!branch?.serie_prefijo) { setIsLoadingNcCorrelative(false); return; }
       
-      const baseDocPrefix = forAffectedDocType === 'factura' ? 'FF' : 'BB';
-      const prefixForSearch = `${baseDocPrefix}${branch.serie_prefijo}`;
+      const prefixForSearch = (forAffectedDocType === 'factura' ? 'FF' : 'BB') + branch.serie_prefijo;
 
       try {
           const result = await getCorrelative('07', prefixForSearch, branchId);
@@ -217,7 +216,7 @@ export default function POSPage() {
     if (cartItems.length === 0) return null;
     const difference = totalPaid - total;
     if (Math.abs(difference) < 0.01 && total > 0) return { isComplete: true, text: `S/ 0.00`, label: 'Pagado', color: 'text-green-600' };
-    else if (difference > 0) return { isComplete: true, text: `S/ ${difference.toFixed(2)}`, label: 'Vuelto', color: 'text-green-600' };
+    else if (difference > 0.01) return { isComplete: true, text: `S/ ${difference.toFixed(2)}`, label: 'Vuelto', color: 'text-green-600' };
     else return { isComplete: false, text: `S/ ${(-difference).toFixed(2)}`, label: 'Faltante', color: 'text-red-600' };
   }, [total, totalPaid, cartItems]);
 
@@ -293,8 +292,25 @@ export default function POSPage() {
     const sunatConfigResult = await getSunatConfig();
     const sunatConfig = sunatConfigResult.data;
     const companyData = allBranches.find(b => b.id.toString() === branchId);
-    const finalPayments = payments.map(p => ({ monto: parseFloat(p.amount || '0'), metodo_pago: p.method })).filter(p => p.monto > 0);
     const formattedDate = formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
+    
+    // ============================================================
+    // NORMALIZACIÓN DE PAGOS: Asegurar que sumen exactamente el total
+    // ============================================================
+    const rawPayments = payments.map(p => ({ monto: parseFloat(p.amount || '0'), metodo_pago: p.method })).filter(p => p.monto > 0);
+    let totalAcumulado = 0;
+    const finalPayments = [];
+    for (const p of rawPayments) {
+        const saldoPendiente = total - totalAcumulado;
+        if (saldoPendiente <= 0) break;
+        const montoAplicar = Math.round(Math.min(p.monto, saldoPendiente) * 100) / 100;
+        finalPayments.push({ ...p, monto: montoAplicar });
+        totalAcumulado += montoAplicar;
+    }
+    // Ajuste final por precisión de decimales
+    if (totalAcumulado < total && finalPayments.length > 0) {
+        finalPayments[finalPayments.length - 1].monto = Math.round((finalPayments[finalPayments.length - 1].monto + (total - totalAcumulado)) * 100) / 100;
+    }
     
     const rawData = {
       tipoDoc: docType === 'factura' ? '01' : '03', serie: fullSerieString, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
@@ -430,7 +446,6 @@ export default function POSPage() {
     
     setIsLoading(true);
     try {
-        // Hacemos una consulta limpia a Supabase para obtener el XML guardado en la columna serie_correlativo
         const { data: dbInvoice, error } = await supabaseClient
             .from('FACTURACION_SUNAT')
             .select('xml_request_base64')
@@ -441,7 +456,6 @@ export default function POSPage() {
              throw new Error('El XML no se encuentra en la base de datos.');
         }
         
-        // Actualizamos el estado con el XML real recuperado por serie_correlativo
         setLastSubmittedInvoice({ 
             serie_correlativo: lastSubmittedInvoice.serie_correlativo, 
             xml_request_base64: dbInvoice.xml_request_base64 

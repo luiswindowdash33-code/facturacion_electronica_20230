@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -13,7 +14,7 @@ import { Archive, Search, CalendarIcon, CheckCircle, Loader2, AlertTriangle, Fil
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn, numberToWords } from "@/lib/utils";
 import { format, formatInTimeZone } from 'date-fns-tz';
-import { es } from "date-fns/locale";
+import { es } from "locale";
 import { ClientForm } from "@/components/clients/client-form";
 import { InvoiceItemsTable, type InvoiceItem } from "@/components/invoices/invoice-items-table";
 import { useToast } from "@/hooks/use-toast";
@@ -246,7 +247,25 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const sunatConfigResult = await getSunatConfig();
     const sunatConfig = sunatConfigResult.data;
     const companyData = allBranches.find(b => b.id.toString() === branchIdStr);
-    const finalPayments = selectedPayments.map(m => ({ monto: parseFloat(paymentAmounts[m] || '0'), metodo_pago: m })).filter(p => p.monto > 0);
+    
+    // ============================================================
+    // NORMALIZACIÓN DE PAGOS: Asegurar que sumen exactamente el total
+    // ============================================================
+    const rawPayments = selectedPayments.map(m => ({ monto: parseFloat(paymentAmounts[m] || '0'), metodo_pago: m })).filter(p => p.monto > 0);
+    let totalAcumulado = 0;
+    const finalPayments = [];
+    for (const p of rawPayments) {
+        const saldoPendiente = total - totalAcumulado;
+        if (saldoPendiente <= 0) break;
+        const montoAplicar = Math.round(Math.min(p.monto, saldoPendiente) * 100) / 100;
+        finalPayments.push({ ...p, monto: montoAplicar });
+        totalAcumulado += montoAplicar;
+    }
+    // Ajuste final por precisión de decimales
+    if (totalAcumulado < total && finalPayments.length > 0) {
+        finalPayments[finalPayments.length - 1].monto = Math.round((finalPayments[finalPayments.length - 1].monto + (total - totalAcumulado)) * 100) / 100;
+    }
+    
     const formattedDate = date ? formatInTimeZone(date, 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX") : formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
     const totalWords = numberToWords(total);
 
@@ -260,7 +279,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     };
 
     const finalPayload = transformInvoiceData(rawData);
-    console.log("=== JSON FINAL PARA PHP (LIMPIO) ===", finalPayload);
 
     try {
         const result = await emitInvoiceDirectly(finalPayload, Number(branchIdStr));
