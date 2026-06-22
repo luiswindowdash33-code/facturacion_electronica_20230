@@ -381,14 +381,14 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
                     // --- AJUSTES EXCLUSIVOS PARA EL PDF (ONCLONE) ---
                     
-                    // 1. Ajuste del Cuadrante RUC (Equilibrio superior e inferior)
+                    // 1. Ajuste del Cuadrante RUC (Bajar línea inferior y centrado)
                     const rucBox = documentClone.getElementById('pdf-ruc-box') as HTMLElement;
                     if (rucBox) {
                         rucBox.style.paddingTop = '12px'; // Aire arriba
-                        rucBox.style.paddingBottom = '16px'; // Aire abajo para equilibrar visualmente
+                        rucBox.style.paddingBottom = '32px'; // Aire abajo incrementado significativamente para bajar la línea
                         rucBox.style.display = 'flex';
                         rucBox.style.flexDirection = 'column';
-                        rucBox.style.justifyContent = 'center'; // Centrado vertical
+                        rucBox.style.justifyContent = 'flex-start'; // Texto se queda arriba, el padding empuja el borde
                         rucBox.style.alignSelf = 'flex-start';
                         rucBox.style.gap = '0px';
                         
@@ -418,11 +418,11 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                         logoContainer.style.height = '120px';
                     }
 
-                    // 4. Espaciado en títulos de cuadrantes
+                    // 4. Espaciado en títulos de cuadrantes (Barras grises)
                     const grayBars = documentClone.querySelectorAll('.bg-gray-200.font-bold');
                     grayBars.forEach(bar => {
                         (bar as HTMLElement).style.paddingTop = '8px'; 
-                        (bar as HTMLElement).style.paddingBottom = '14px'; 
+                        (bar as HTMLElement).style.paddingBottom = '18px'; // Más aire abajo para alejar de la línea
                         (bar as HTMLElement).style.paddingLeft = '8px';
                     });
                     
