@@ -438,7 +438,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
     return (
         <div ref={invoiceRef} className="p-4 bg-white text-black leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
             <div className="grid grid-cols-12 gap-4">
-                 <div className="col-span-8 flex flex-col justify-center">
+                 <div className="col-span-7 flex flex-col justify-center">
                     <div className="flex items-center gap-4">
                         <div className="relative w-40 h-24 flex-shrink-0">
                             {company.logoBase64 ? (
@@ -457,10 +457,10 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                     </div>
                 </div>
                 
-                 <div className="col-span-4 border border-gray-400 text-center flex flex-col justify-center">
-                    <p className="font-bold text-lg">R.U.C. N° {invoice.ruc}</p>
-                    <p className="font-bold text-lg">{invoice.tipoDoc}</p>
-                    <p className="font-bold text-2xl">{invoice.serieCorrelativo}</p>
+                 <div className="col-span-5 border border-black text-center flex flex-col justify-center py-4 bg-white">
+                    <p className="font-bold text-xl">R.U.C. N° {invoice.ruc}</p>
+                    <p className="font-bold text-xl uppercase whitespace-nowrap px-2">{invoice.tipoDoc}</p>
+                    <p className="font-bold text-3xl mt-1">{invoice.serieCorrelativo}</p>
                 </div>
             </div>
 
@@ -528,13 +528,11 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                 </tbody>
             </table>
             
-            {/* Pie de página reestructurado */}
             <div className="mt-6">
                 <p className="text-xs"><span className="font-bold">SON:</span> {totals.leyenda}</p>
             </div>
 
             <div className="mt-2 grid grid-cols-[1fr,250px] gap-4 items-stretch">
-                {/* Parte Izquierda: QR y Texto Legal integrado en un solo recuadro */}
                 <div className="border border-gray-400 p-2 flex items-center gap-4 h-full">
                     <div className="flex-shrink-0">
                         <canvas ref={qrCanvasRef} />
@@ -547,7 +545,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                     </div>
                 </div>
 
-                {/* Parte Derecha: Totales con altura sincronizada */}
                 <div className="border border-gray-400 text-xs flex flex-col justify-center h-full">
                      <div className="p-2 grid grid-cols-[1fr,auto] gap-x-4">
                         <p>Gravada:</p><p className="text-right">S/ {formatNumber(totals.gravada)}</p>
