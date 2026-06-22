@@ -4,11 +4,13 @@ import * as React from 'react';
 import { useEffect, useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Loader2, Printer, AlertCircle } from 'lucide-react';
+import { Loader2, Printer, AlertCircle, FileDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import QRCode from 'qrcode';
 import Image from 'next/image';
 import { sunatUnits } from '@/lib/constants';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 interface InvoiceDialogProps {
   isOpen: boolean;
@@ -76,6 +78,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
   const [parsedData, setParsedData] = useState<ParsedData | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
   const invoiceRef = useRef<HTMLDivElement>(null);
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -88,7 +91,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
       setErrorMessage(null);
       
       if (!xmlBase64) {
-        // No lanzamos error de inmediato, esperamos un momento para sincronizar
         setTimeout(() => {
             if (!xmlBase64 && isOpen) {
                 setErrorMessage("El XML del comprobante no está disponible o aún se está procesando.");
@@ -100,7 +102,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
       try {
         const parser = new DOMParser();
-        // Limpiar el XML de caracteres invisibles o extraños antes de parsear
         const cleanXml = xmlBase64.trim();
         const xmlDoc = parser.parseFromString(cleanXml, "application/xml");
         
@@ -171,7 +172,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         const companyRuc = getTagValue(supplierParty, 'cac:Party/cac:PartyIdentification/cbc:ID');
         const clientNumDoc = getTagValue(customerParty, 'cac:Party/cac:PartyIdentification/cbc:ID');
         
-        // SchemeID handling
         const clientPartyIdNode = customerParty.getElementsByTagName('cac:PartyIdentification')[0]?.getElementsByTagName('cbc:ID')[0];
         const clientTipoDocCod = clientPartyIdNode?.getAttribute('schemeID') || (clientNumDoc.length === 11 ? '6' : '1');
         
@@ -212,7 +212,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             docAfectado = getTagValue(discrepancyNode, 'cbc:ReferenceID');
             motivoEmision = getTagValue(discrepancyNode, 'cbc:Description');
         }
-
 
         const data: ParsedData = {
           company: {
@@ -353,6 +352,58 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                 }, 500);
             }
         };
+    };
+
+    const handleDownloadPdf = async () => {
+        if (!invoiceRef.current || !parsedData) return;
+        
+        setIsExporting(true);
+        try {
+            // Reemplazar temporalmente el canvas del QR por una imagen para html2canvas
+            let qrImgUrl = '';
+            if (qrCanvasRef.current) {
+                qrImgUrl = qrCanvasRef.current.toDataURL('image/png');
+            }
+
+            const element = invoiceRef.current;
+            const canvas = await html2canvas(element, {
+                scale: 2, // Calidad superior
+                useCORS: true,
+                allowTaint: true,
+                onclone: (documentClone) => {
+                    // Si hay un canvas QR en el clon, reemplazarlo por la imagen generada
+                    const clonedCanvas = documentClone.querySelector('canvas');
+                    if (clonedCanvas && qrImgUrl) {
+                        const img = documentClone.createElement('img');
+                        img.src = qrImgUrl;
+                        img.style.width = '90px';
+                        img.style.height = '90px';
+                        clonedCanvas.parentNode?.replaceChild(img, clonedCanvas);
+                    }
+                }
+            });
+
+            const imgData = canvas.toDataURL('image/png');
+            const pdf = new jsPDF({
+                orientation: 'portrait',
+                unit: 'mm',
+                format: 'a4',
+            });
+
+            const imgProps = pdf.getImageProperties(imgData);
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+            const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+
+            pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+            pdf.save(`${parsedData.invoice.serieCorrelativo}.pdf`);
+            
+            toast({ title: "Éxito", description: "PDF generado correctamente." });
+        } catch (error: any) {
+            console.error("PDF Generation Error:", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo generar el archivo PDF.' });
+        } finally {
+            setIsExporting(false);
+        }
     };
 
   const formatNumber = (value: number) => {
@@ -507,6 +558,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                 <div className="border border-gray-400 p-2 flex-1 text-[8px] text-center">
                     <p>Representación Impresa de la {invoice.tipoDoc.toUpperCase()}. El usuario puede consultar su validez en SUNAT Virtual: www.sunat.gob.pe.</p>
                     <p>en Operaciones sin Clave SOL / Consulta de validez del CPE.</p>
+                    <p className="mt-1 font-bold">Código Hash: {invoice.digestValue || 'N/A'}</p>
                 </div>
                 <div className="flex-shrink-0">
                     <canvas ref={qrCanvasRef} />
@@ -525,10 +577,14 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         <div className="p-4 max-h-[75vh] overflow-y-auto bg-slate-100">
             {renderContent()}
         </div>
-        <DialogFooter className="p-4 pt-0">
-          <Button onClick={handlePrint} disabled={loading || !parsedData} className="w-full">
+        <DialogFooter className="p-4 pt-0 gap-2 sm:gap-0">
+          <Button variant="secondary" onClick={handleDownloadPdf} disabled={loading || !parsedData || isExporting} className="flex-1 sm:flex-none">
+            {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
+            Descargar PDF A4
+          </Button>
+          <Button onClick={handlePrint} disabled={loading || !parsedData} className="flex-1 sm:flex-none">
             <Printer className="mr-2 h-4 w-4" />
-            Imprimir Documento
+            Imprimir
           </Button>
         </DialogFooter>
       </DialogContent>
