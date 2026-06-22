@@ -379,34 +379,47 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                         clonedCanvas.parentNode?.replaceChild(img, clonedCanvas);
                     }
 
-                    // --- AJUSTE EXCLUSIVO PARA EL PDF (CLON INVISIBLE) ---
+                    // --- AJUSTE EXCLUSIVO PARA EL PDF (CLON INVISIBLE - NO AFECTA PANTALLA) ---
                     const rucBox = documentClone.getElementById('pdf-ruc-box') as HTMLElement;
                     if (rucBox) {
-                        // Forzamos que sea ultra compacto quitando rellenos y huecos
-                        rucBox.style.paddingTop = '8px';
-                        rucBox.style.paddingBottom = '8px';
+                        rucBox.style.paddingTop = '10px';
+                        rucBox.style.paddingBottom = '10px';
                         rucBox.style.display = 'flex';
                         rucBox.style.flexDirection = 'column';
                         rucBox.style.justifyContent = 'center';
-                        rucBox.style.gap = '1px';
+                        rucBox.style.gap = '2px';
                         
                         const paragraphs = rucBox.getElementsByTagName('p');
-                        for (let i = 0; i < paragraphs.length; i++) {
-                            paragraphs[i].style.margin = '0';
-                            paragraphs[i].style.padding = '0';
-                            paragraphs[i].style.lineHeight = '1';
-                            
-                            // Ajustamos tamaños de fuente para que se vea profesional en PDF
-                            if (i === 0) paragraphs[i].style.fontSize = '12pt';
-                            if (i === 1) paragraphs[i].style.fontSize = '11pt';
-                            if (i === 2) {
-                                paragraphs[i].style.fontSize = '14pt';
-                                paragraphs[i].style.marginTop = '4px';
-                            }
+                        if (paragraphs[0]) {
+                            paragraphs[0].style.fontSize = '14pt';
+                            paragraphs[0].style.lineHeight = '1.2';
+                        }
+                        if (paragraphs[1]) {
+                            paragraphs[1].style.fontSize = '14pt';
+                            paragraphs[1].style.lineHeight = '1.2';
+                        }
+                        if (paragraphs[2]) {
+                            paragraphs[2].style.fontSize = '18pt'; // Más grande como se pidió
+                            paragraphs[2].style.marginTop = '4px';
+                            paragraphs[2].style.lineHeight = '1.2';
                         }
                     }
 
-                    // También compactamos la dirección de la empresa en el PDF
+                    // Ajuste de los títulos (barras grises) para que no choquen con la raya
+                    const grayBars = documentClone.querySelectorAll('.bg-gray-200.font-bold');
+                    grayBars.forEach(bar => {
+                        (bar as HTMLElement).style.paddingTop = '6px';
+                        (bar as HTMLElement).style.paddingBottom = '6px';
+                        (bar as HTMLElement).style.paddingLeft = '8px';
+                    });
+                    
+                    // Ajuste de las celdas de la tabla para dar aire a los valores (como el 7)
+                    const tableCells = documentClone.querySelectorAll('th, td');
+                    tableCells.forEach(cell => {
+                        (cell as HTMLElement).style.paddingTop = '8px';
+                        (cell as HTMLElement).style.paddingBottom = '8px';
+                    });
+
                     const companyBox = documentClone.querySelector('.col-span-7') as HTMLElement;
                     if (companyBox) {
                         const companyPs = companyBox.getElementsByTagName('p');
@@ -426,14 +439,14 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             });
 
             const pdfWidth = pdf.internal.pageSize.getWidth();
-            const margin = 12; // Dejamos 12mm de aire blanco en los bordes del PDF
+            const margin = 12; // 12mm de margen blanco
             const imgWidth = pdfWidth - (margin * 2);
             const imgHeight = (canvas.height * imgWidth) / canvas.width;
 
             pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, imgHeight);
             pdf.save(`${parsedData.invoice.serieCorrelativo}.pdf`);
             
-            toast({ title: "Éxito", description: "PDF generado correctamente." });
+            toast({ title: "Éxito", description: "PDF generado con márgenes y ajustes correctos." });
         } catch (error: any) {
             console.error("PDF Generation Error:", error);
             toast({ variant: 'destructive', title: 'Error', description: 'No se pudo generar el archivo PDF.' });
