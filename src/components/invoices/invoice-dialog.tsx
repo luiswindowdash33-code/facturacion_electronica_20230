@@ -381,11 +381,11 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
                     // --- AJUSTES EXCLUSIVOS PARA EL PDF (ONCLONE) ---
                     
-                    // 1. Compactar Cuadrante RUC (Eliminar hueco inferior)
+                    // 1. Ajuste del Cuadrante RUC (Evitar que cruce el texto)
                     const rucBox = documentClone.getElementById('pdf-ruc-box') as HTMLElement;
                     if (rucBox) {
-                        rucBox.style.paddingTop = '1px';
-                        rucBox.style.paddingBottom = '4px'; // Casi sin hueco abajo
+                        rucBox.style.paddingTop = '6px'; // Más aire arriba
+                        rucBox.style.paddingBottom = '10px'; // Más aire abajo para que no cruce el texto
                         rucBox.style.display = 'flex';
                         rucBox.style.flexDirection = 'column';
                         rucBox.style.justifyContent = 'flex-start';
