@@ -379,34 +379,46 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                         clonedCanvas.parentNode?.replaceChild(img, clonedCanvas);
                     }
 
-                    // --- AJUSTES EXCLUSIVOS PARA EL PDF (SIN TOCAR VISTA PREVIA NI IMPRESIÓN) ---
+                    // --- AJUSTES EXCLUSIVOS PARA EL PDF (ONCLONE) ---
+                    
+                    // 1. Compactar Cuadrante RUC (Eliminar hueco inferior)
                     const rucBox = documentClone.getElementById('pdf-ruc-box') as HTMLElement;
                     if (rucBox) {
-                        // Elevar el texto dentro del cuadro del RUC (Padding desigual para desplazar hacia arriba)
-                        rucBox.style.paddingTop = '2px';
-                        rucBox.style.paddingBottom = '14px';
+                        rucBox.style.paddingTop = '1px';
+                        rucBox.style.paddingBottom = '4px'; // Casi sin hueco abajo
                         rucBox.style.display = 'flex';
                         rucBox.style.flexDirection = 'column';
                         rucBox.style.justifyContent = 'flex-start';
-                        rucBox.style.gap = '1px';
+                        rucBox.style.alignSelf = 'flex-start'; // Evita estiramiento vertical
+                        rucBox.style.gap = '0px';
                         
                         const paragraphs = rucBox.getElementsByTagName('p');
-                        if (paragraphs[0]) {
-                            paragraphs[0].style.fontSize = '14pt';
-                            paragraphs[0].style.lineHeight = '1';
-                        }
-                        if (paragraphs[1]) {
-                            paragraphs[1].style.fontSize = '14pt';
-                            paragraphs[1].style.lineHeight = '1';
-                        }
-                        if (paragraphs[2]) {
-                            paragraphs[2].style.fontSize = '18pt';
-                            paragraphs[2].style.marginTop = '2px';
-                            paragraphs[2].style.lineHeight = '1';
+                        if (paragraphs[0]) { paragraphs[0].style.fontSize = '14pt'; paragraphs[0].style.margin = '0'; paragraphs[0].style.lineHeight = '1'; }
+                        if (paragraphs[1]) { paragraphs[1].style.fontSize = '14pt'; paragraphs[1].style.margin = '0'; paragraphs[1].style.lineHeight = '1'; }
+                        if (paragraphs[2]) { paragraphs[2].style.fontSize = '18pt'; paragraphs[2].style.margin = '1px 0 0 0'; paragraphs[2].style.lineHeight = '1'; }
+                    }
+
+                    // 2. Compactar Información de Empresa (Dirección, Tel, etc.)
+                    const companyInfo = documentClone.getElementById('pdf-company-info') as HTMLElement;
+                    if (companyInfo) {
+                        const ps = companyInfo.getElementsByTagName('p');
+                        for(let i=0; i<ps.length; i++) {
+                            if (i > 0) { // No tocar el nombre comercial (IBM SAC)
+                                ps[i].style.marginBottom = '1px';
+                                ps[i].style.lineHeight = '1';
+                                ps[i].style.marginTop = '0';
+                            }
                         }
                     }
 
-                    // Elevar títulos de los cuadrantes (Padding desigual para elevar el texto)
+                    // 3. Agrandar Logo
+                    const logoContainer = documentClone.getElementById('pdf-logo-container') as HTMLElement;
+                    if (logoContainer) {
+                        logoContainer.style.width = '180px';
+                        logoContainer.style.height = '120px';
+                    }
+
+                    // 4. Elevar títulos de cuadrantes (Aire vertical)
                     const grayBars = documentClone.querySelectorAll('.bg-gray-200.font-bold');
                     grayBars.forEach(bar => {
                         (bar as HTMLElement).style.paddingTop = '3px'; 
@@ -414,7 +426,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                         (bar as HTMLElement).style.paddingLeft = '8px';
                     });
                     
-                    // Elevar contenido de las celdas de la tabla
+                    // 5. Elevar contenido de la tabla
                     const tableCells = documentClone.querySelectorAll('th, td');
                     tableCells.forEach(cell => {
                         (cell as HTMLElement).style.paddingTop = '4px'; 
@@ -482,14 +494,14 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             <div className="grid grid-cols-12 gap-4">
                  <div className="col-span-7 flex flex-col justify-center">
                     <div className="flex items-center gap-4">
-                        <div className="relative w-40 h-24 flex-shrink-0">
+                        <div id="pdf-logo-container" className="relative w-40 h-24 flex-shrink-0">
                             {company.logoBase64 ? (
                                <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain"/>
                             ) : (
                                 <div className="w-full h-full flex items-center justify-center border border-gray-300"><p className="text-center text-lg font-bold text-gray-400">LOGO</p></div>
                             )}
                         </div>
-                        <div>
+                        <div id="pdf-company-info">
                              <p className="font-bold text-2xl">{company.nombreComercial}</p>
                              <p className="text-[10px]">{company.direccion}</p>
                              <p className="text-[10px]">{company.distrito} - {company.provincia} - {company.departamento}</p>
