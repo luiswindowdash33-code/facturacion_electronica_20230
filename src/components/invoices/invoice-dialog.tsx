@@ -381,15 +381,15 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
                     // --- AJUSTES EXCLUSIVOS PARA EL PDF (ONCLONE) ---
                     
-                    // 1. Ajuste del Cuadrante RUC (Evitar que cruce el texto)
+                    // 1. Ajuste del Cuadrante RUC (Equilibrio superior e inferior)
                     const rucBox = documentClone.getElementById('pdf-ruc-box') as HTMLElement;
                     if (rucBox) {
-                        rucBox.style.paddingTop = '6px'; // Más aire arriba
-                        rucBox.style.paddingBottom = '10px'; // Más aire abajo para que no cruce el texto
+                        rucBox.style.paddingTop = '12px'; // Aire arriba
+                        rucBox.style.paddingBottom = '16px'; // Aire abajo para equilibrar visualmente
                         rucBox.style.display = 'flex';
                         rucBox.style.flexDirection = 'column';
-                        rucBox.style.justifyContent = 'flex-start';
-                        rucBox.style.alignSelf = 'flex-start'; // Evita estiramiento vertical
+                        rucBox.style.justifyContent = 'center'; // Centrado vertical
+                        rucBox.style.alignSelf = 'flex-start';
                         rucBox.style.gap = '0px';
                         
                         const paragraphs = rucBox.getElementsByTagName('p');
@@ -398,12 +398,12 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                         if (paragraphs[2]) { paragraphs[2].style.fontSize = '18pt'; paragraphs[2].style.margin = '1px 0 0 0'; paragraphs[2].style.lineHeight = '1'; }
                     }
 
-                    // 2. Compactar Información de Empresa (Dirección, Tel, etc.)
+                    // 2. Compactar Información de Empresa
                     const companyInfo = documentClone.getElementById('pdf-company-info') as HTMLElement;
                     if (companyInfo) {
                         const ps = companyInfo.getElementsByTagName('p');
                         for(let i=0; i<ps.length; i++) {
-                            if (i > 0) { // No tocar el nombre comercial (IBM SAC)
+                            if (i > 0) { 
                                 ps[i].style.marginBottom = '1px';
                                 ps[i].style.lineHeight = '1';
                                 ps[i].style.marginTop = '0';
@@ -418,18 +418,18 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                         logoContainer.style.height = '120px';
                     }
 
-                    // 4. Elevar títulos de cuadrantes (Aire vertical)
+                    // 4. Espaciado en títulos de cuadrantes
                     const grayBars = documentClone.querySelectorAll('.bg-gray-200.font-bold');
                     grayBars.forEach(bar => {
-                        (bar as HTMLElement).style.paddingTop = '3px'; 
-                        (bar as HTMLElement).style.paddingBottom = '13px'; 
+                        (bar as HTMLElement).style.paddingTop = '8px'; 
+                        (bar as HTMLElement).style.paddingBottom = '14px'; 
                         (bar as HTMLElement).style.paddingLeft = '8px';
                     });
                     
-                    // 5. Elevar contenido de la tabla
+                    // 5. Espaciado en celdas de tabla
                     const tableCells = documentClone.querySelectorAll('th, td');
                     tableCells.forEach(cell => {
-                        (cell as HTMLElement).style.paddingTop = '4px'; 
+                        (cell as HTMLElement).style.paddingTop = '6px'; 
                         (cell as HTMLElement).style.paddingBottom = '12px'; 
                     });
                 }
@@ -443,7 +443,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             });
 
             const pdfWidth = pdf.internal.pageSize.getWidth();
-            const margin = 12; // 12mm de margen real en la hoja
+            const margin = 12; 
             const imgWidth = pdfWidth - (margin * 2);
             const imgHeight = (canvas.height * imgWidth) / canvas.width;
 
