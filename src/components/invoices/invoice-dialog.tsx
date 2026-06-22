@@ -388,11 +388,12 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                 format: 'a4',
             });
 
-            const imgProps = pdf.getImageProperties(imgData);
             const pdfWidth = pdf.internal.pageSize.getWidth();
-            const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+            const margin = 10; // MARGEN DE 10mm PARA EL PDF SIN TOCAR EL JSX
+            const imgWidth = pdfWidth - (margin * 2);
+            const imgHeight = (canvas.height * imgWidth) / canvas.width;
 
-            pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+            pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, imgHeight);
             pdf.save(`${parsedData.invoice.serieCorrelativo}.pdf`);
             
             toast({ title: "Éxito", description: "PDF generado correctamente." });
