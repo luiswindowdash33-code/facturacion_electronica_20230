@@ -457,10 +457,10 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                     </div>
                 </div>
                 
-                 <div className="col-span-5 border border-black text-center flex flex-col justify-center py-4 bg-white">
+                 <div className="col-span-5 border border-black text-center flex flex-col justify-center py-2 bg-white">
                     <p className="font-bold text-lg">R.U.C. N° {invoice.ruc}</p>
                     <p className="font-bold text-lg uppercase whitespace-nowrap px-2">{invoice.tipoDoc}</p>
-                    <p className="font-bold text-2xl mt-1">{invoice.serieCorrelativo}</p>
+                    <p className="font-bold text-xl mt-1">{invoice.serieCorrelativo}</p>
                 </div>
             </div>
 
