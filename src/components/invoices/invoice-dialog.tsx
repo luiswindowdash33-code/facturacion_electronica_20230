@@ -378,6 +378,43 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                         img.style.height = '90px';
                         clonedCanvas.parentNode?.replaceChild(img, clonedCanvas);
                     }
+
+                    // --- AJUSTE EXCLUSIVO PARA EL PDF (CLON INVISIBLE) ---
+                    const rucBox = documentClone.getElementById('pdf-ruc-box') as HTMLElement;
+                    if (rucBox) {
+                        // Forzamos que sea ultra compacto quitando rellenos y huecos
+                        rucBox.style.paddingTop = '8px';
+                        rucBox.style.paddingBottom = '8px';
+                        rucBox.style.display = 'flex';
+                        rucBox.style.flexDirection = 'column';
+                        rucBox.style.justifyContent = 'center';
+                        rucBox.style.gap = '1px';
+                        
+                        const paragraphs = rucBox.getElementsByTagName('p');
+                        for (let i = 0; i < paragraphs.length; i++) {
+                            paragraphs[i].style.margin = '0';
+                            paragraphs[i].style.padding = '0';
+                            paragraphs[i].style.lineHeight = '1';
+                            
+                            // Ajustamos tamaños de fuente para que se vea profesional en PDF
+                            if (i === 0) paragraphs[i].style.fontSize = '12pt';
+                            if (i === 1) paragraphs[i].style.fontSize = '11pt';
+                            if (i === 2) {
+                                paragraphs[i].style.fontSize = '14pt';
+                                paragraphs[i].style.marginTop = '4px';
+                            }
+                        }
+                    }
+
+                    // También compactamos la dirección de la empresa en el PDF
+                    const companyBox = documentClone.querySelector('.col-span-7') as HTMLElement;
+                    if (companyBox) {
+                        const companyPs = companyBox.getElementsByTagName('p');
+                        for (let i = 1; i < companyPs.length; i++) {
+                            companyPs[i].style.lineHeight = '1';
+                            companyPs[i].style.margin = '0';
+                        }
+                    }
                 }
             });
 
@@ -389,7 +426,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             });
 
             const pdfWidth = pdf.internal.pageSize.getWidth();
-            const margin = 10; // MARGEN DE 10mm PARA EL PDF SIN TOCAR EL JSX
+            const margin = 12; // Dejamos 12mm de aire blanco en los bordes del PDF
             const imgWidth = pdfWidth - (margin * 2);
             const imgHeight = (canvas.height * imgWidth) / canvas.width;
 
@@ -458,7 +495,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                     </div>
                 </div>
                 
-                 <div className="col-span-5 border border-black text-center flex flex-col justify-center py-2 bg-white">
+                 <div id="pdf-ruc-box" className="col-span-5 border border-black text-center flex flex-col justify-center py-2 bg-white">
                     <p className="font-bold text-lg">R.U.C. N° {invoice.ruc}</p>
                     <p className="font-bold text-lg uppercase whitespace-nowrap px-2">{invoice.tipoDoc}</p>
                     <p className="font-bold text-xl mt-1">{invoice.serieCorrelativo}</p>
