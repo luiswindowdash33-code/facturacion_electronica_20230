@@ -359,7 +359,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         
         setIsExporting(true);
         try {
-            // Reemplazar temporalmente el canvas del QR por una imagen para html2canvas
             let qrImgUrl = '';
             if (qrCanvasRef.current) {
                 qrImgUrl = qrCanvasRef.current.toDataURL('image/png');
@@ -367,11 +366,10 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
             const element = invoiceRef.current;
             const canvas = await html2canvas(element, {
-                scale: 2, // Calidad superior
+                scale: 2,
                 useCORS: true,
                 allowTaint: true,
                 onclone: (documentClone) => {
-                    // Si hay un canvas QR en el clon, reemplazarlo por la imagen generada
                     const clonedCanvas = documentClone.querySelector('canvas');
                     if (clonedCanvas && qrImgUrl) {
                         const img = documentClone.createElement('img');
@@ -491,6 +489,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                      <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">INFORMACIÓN DEL COMPROBANTE</div>
                      <div className="p-2 grid grid-cols-[auto,1fr] gap-x-2">
                         <span className="font-bold">Fecha Emisión:</span><span>{formatDate(invoice.fechaEmision)}</span>
+                        <span className="font-bold">Pago:</span><span className="uppercase">{payment.formaPago}</span>
                         <span className="font-bold">Fecha Vencimiento:</span><span>{formatDate(invoice.fechaVencimiento)}</span>
                         <span className="font-bold">Tipo Moneda:</span><span>SOLES</span>
                      </div>
@@ -529,39 +528,33 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                 </tbody>
             </table>
             
-            <div className="mt-8"></div>
-            
-            <div className="grid grid-cols-2 gap-4 items-start">
-                <div className="border border-gray-400 text-xs">
-                    <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">INFORMACIÓN ADICIONAL</div>
-                    <div className="p-2 space-y-2">
-                        <div className="grid grid-cols-[auto,1fr] gap-x-2">
-                            <p className="font-bold">Forma de Pago:</p><p>{payment.formaPago}</p>
-                            {payment.guiaRemision && <><p className="font-bold">Guía Remisión:</p><p>{payment.guiaRemision}</p></>}
-                        </div>
-                        <div className="border-t border-gray-400 my-1"></div>
-                        <p><span className="font-bold">IMPORTE EN LETRAS:</span> {totals.leyenda}</p>
+            {/* Pie de página reestructurado */}
+            <div className="mt-6">
+                <p className="text-xs"><span className="font-bold">SON:</span> {totals.leyenda}</p>
+            </div>
+
+            <div className="mt-2 grid grid-cols-[1fr,250px] gap-4 items-start">
+                {/* Parte Izquierda: QR y Texto Legal integrado en un solo recuadro */}
+                <div className="border border-gray-400 p-2 flex items-center gap-4 h-full">
+                    <div className="flex-shrink-0">
+                        <canvas ref={qrCanvasRef} />
+                    </div>
+                    <div className="text-[8px] text-center flex-1 space-y-1">
+                        <p>Representación Impresa de la {invoice.tipoDoc.toUpperCase()}. El usuario puede consultar su validez en SUNAT Virtual: www.sunat.gob.pe.</p>
+                        <p>en Operaciones sin Clave SOL / Consulta de validez del CPE.</p>
+                        <p className="font-bold">Código Hash: {invoice.digestValue || 'N/A'}</p>
+                        <p className="font-bold">{parsedData.sunatResolution}</p>
                     </div>
                 </div>
+
+                {/* Parte Derecha: Totales sin título */}
                 <div className="border border-gray-400 text-xs">
-                     <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">INFORMACIÓN DE PAGO</div>
                      <div className="p-2 grid grid-cols-[1fr,auto] gap-x-4">
                         <p>Gravada:</p><p className="text-right">S/ {formatNumber(totals.gravada)}</p>
                         <p>IGV 18.00%:</p><p className="text-right">S/ {formatNumber(totals.igv)}</p>
                         <div className="col-span-2 border-t border-black my-1"></div>
                         <p className="font-bold text-sm">TOTAL:</p><p className="font-bold text-sm text-right">S/ {formatNumber(totals.total)}</p>
                     </div>
-                </div>
-            </div>
-            
-             <div className="mt-4 border-t border-gray-400 pt-2 flex items-center justify-between gap-4">
-                <div className="border border-gray-400 p-2 flex-1 text-[8px] text-center">
-                    <p>Representación Impresa de la {invoice.tipoDoc.toUpperCase()}. El usuario puede consultar su validez en SUNAT Virtual: www.sunat.gob.pe.</p>
-                    <p>en Operaciones sin Clave SOL / Consulta de validez del CPE.</p>
-                    <p className="mt-1 font-bold">Código Hash: {invoice.digestValue || 'N/A'}</p>
-                </div>
-                <div className="flex-shrink-0">
-                    <canvas ref={qrCanvasRef} />
                 </div>
             </div>
         </div>
