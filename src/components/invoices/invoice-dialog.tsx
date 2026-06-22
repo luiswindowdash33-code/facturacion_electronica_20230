@@ -379,52 +379,57 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                         clonedCanvas.parentNode?.replaceChild(img, clonedCanvas);
                     }
 
-                    // --- AJUSTE EXCLUSIVO PARA EL PDF (CLON INVISIBLE - NO AFECTA PANTALLA) ---
+                    // --- AJUSTES EXCLUSIVOS PARA EL PDF (SOLO EN EL CLON) ---
                     const rucBox = documentClone.getElementById('pdf-ruc-box') as HTMLElement;
                     if (rucBox) {
-                        rucBox.style.paddingTop = '10px';
-                        rucBox.style.paddingBottom = '10px';
+                        // Compactar drásticamente el cuadro del RUC
+                        rucBox.style.paddingTop = '6px';
+                        rucBox.style.paddingBottom = '6px';
                         rucBox.style.display = 'flex';
                         rucBox.style.flexDirection = 'column';
                         rucBox.style.justifyContent = 'center';
-                        rucBox.style.gap = '2px';
+                        rucBox.style.gap = '1px'; // Mínima separación entre líneas
                         
                         const paragraphs = rucBox.getElementsByTagName('p');
                         if (paragraphs[0]) {
                             paragraphs[0].style.fontSize = '14pt';
-                            paragraphs[0].style.lineHeight = '1.2';
+                            paragraphs[0].style.lineHeight = '1';
+                            paragraphs[0].style.margin = '0';
                         }
                         if (paragraphs[1]) {
                             paragraphs[1].style.fontSize = '14pt';
-                            paragraphs[1].style.lineHeight = '1.2';
+                            paragraphs[1].style.lineHeight = '1';
+                            paragraphs[1].style.margin = '0';
                         }
                         if (paragraphs[2]) {
-                            paragraphs[2].style.fontSize = '18pt'; // Más grande como se pidió
-                            paragraphs[2].style.marginTop = '4px';
-                            paragraphs[2].style.lineHeight = '1.2';
+                            paragraphs[2].style.fontSize = '18pt';
+                            paragraphs[2].style.marginTop = '2px';
+                            paragraphs[2].style.lineHeight = '1';
+                            paragraphs[2].style.margin = '0';
                         }
                     }
 
-                    // Ajuste de los títulos (barras grises) para que no choquen con la raya
+                    // Ajuste de los títulos (barras grises) - Aumentar padding para centrar mejor
                     const grayBars = documentClone.querySelectorAll('.bg-gray-200.font-bold');
                     grayBars.forEach(bar => {
-                        (bar as HTMLElement).style.paddingTop = '6px';
-                        (bar as HTMLElement).style.paddingBottom = '6px';
+                        (bar as HTMLElement).style.paddingTop = '10px'; 
+                        (bar as HTMLElement).style.paddingBottom = '10px'; 
                         (bar as HTMLElement).style.paddingLeft = '8px';
                     });
                     
-                    // Ajuste de las celdas de la tabla para dar aire a los valores (como el 7)
+                    // Ajuste de las celdas de la tabla para dar aire a los valores
                     const tableCells = documentClone.querySelectorAll('th, td');
                     tableCells.forEach(cell => {
-                        (cell as HTMLElement).style.paddingTop = '8px';
-                        (cell as HTMLElement).style.paddingBottom = '8px';
+                        (cell as HTMLElement).style.paddingTop = '10px'; 
+                        (cell as HTMLElement).style.paddingBottom = '10px'; 
                     });
 
+                    // Compactar info de empresa
                     const companyBox = documentClone.querySelector('.col-span-7') as HTMLElement;
                     if (companyBox) {
                         const companyPs = companyBox.getElementsByTagName('p');
                         for (let i = 1; i < companyPs.length; i++) {
-                            companyPs[i].style.lineHeight = '1';
+                            companyPs[i].style.lineHeight = '1.1';
                             companyPs[i].style.margin = '0';
                         }
                     }
@@ -446,7 +451,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, imgHeight);
             pdf.save(`${parsedData.invoice.serieCorrelativo}.pdf`);
             
-            toast({ title: "Éxito", description: "PDF generado con márgenes y ajustes correctos." });
+            toast({ title: "Éxito", description: "PDF generado con ajustes de compactación." });
         } catch (error: any) {
             console.error("PDF Generation Error:", error);
             toast({ variant: 'destructive', title: 'Error', description: 'No se pudo generar el archivo PDF.' });
