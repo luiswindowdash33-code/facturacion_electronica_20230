@@ -11,6 +11,8 @@ import Image from 'next/image';
 import { sunatUnits } from '@/lib/constants';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 interface InvoiceDialogProps {
   isOpen: boolean;
@@ -93,7 +95,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
       if (!xmlBase64) {
         setTimeout(() => {
             if (!xmlBase64 && isOpen) {
-                setErrorMessage("El XML del comprobante no está disponible o aún se está procesando.");
+                setErrorMessage("El XML del comprobante no está disponible.");
                 setLoading(false);
             }
         }, 1000);
@@ -102,12 +104,10 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
       try {
         const parser = new DOMParser();
-        const cleanXml = xmlBase64.trim();
-        const xmlDoc = parser.parseFromString(cleanXml, "application/xml");
+        const xmlDoc = parser.parseFromString(xmlBase64.trim(), "application/xml");
         
-        const errorNode = xmlDoc.querySelector('parsererror');
-        if (errorNode) {
-            throw new Error(`El formato del XML es inválido.`);
+        if (xmlDoc.querySelector('parsererror')) {
+            throw new Error(`Error de formato XML.`);
         }
         
         const getTagValue = (context: Element | Document | null, tag: string): string => {
@@ -131,14 +131,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         
         const getAttributeValue = (element: Element | null, attributeName: string): string => element?.getAttribute(attributeName) || '';
 
-        const getAllTagValues = (context: Element | Document | null, tag: string): Element[] => {
-            if (!context) return [];
-            return Array.from((context as Element).getElementsByTagName(tag));
-        };
-        
         const isCreditNote = xmlDoc.getElementsByTagName('CreditNote').length > 0;
         const docNode = isCreditNote ? xmlDoc.getElementsByTagName('CreditNote')[0] : xmlDoc.getElementsByTagName('Invoice')[0];
-        if (!docNode) throw new Error("No se pudo encontrar el nodo 'Invoice' o 'CreditNote'.");
         
         const tipoDocCod = getTagValue(docNode, isCreditNote ? 'cbc:CreditNoteTypeCode' : 'cbc:InvoiceTypeCode');
         let tipoDocString = 'COMPROBANTE ELECTRÓNICO';
@@ -148,22 +142,20 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
         const supplierParty = docNode.getElementsByTagName('cac:AccountingSupplierParty')[0];
         const customerParty = docNode.getElementsByTagName('cac:AccountingCustomerParty')[0];
-        const itemNodes = getAllTagValues(docNode, isCreditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine');
+        const itemNodes = Array.from(docNode.getElementsByTagName(isCreditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine'));
 
         const items = itemNodes.map(item => {
             const vvu = parseFloat(getTagValue(item, 'cac:Price/cbc:PriceAmount') || '0');
             const pu = parseFloat(getTagValue(item, 'cac:PricingReference/cac:AlternativeConditionPrice/cbc:PriceAmount') || '0');
-            const quantityElement = item.getElementsByTagName(isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity')[0];
-            const quantity = parseFloat(quantityElement?.textContent || '0');
-            const unitCode = getAttributeValue(quantityElement, 'unitCode') || 'NIU';
-            
+            const qtyNode = item.getElementsByTagName(isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity')[0];
+            const quantity = parseFloat(qtyNode?.textContent || '0');
             return {
-              quantity: quantity,
+              quantity,
               code: getTagValue(item, 'cac:Item/cac:SellersItemIdentification/cbc:ID'),
               description: getTagValue(item, 'cac:Item/cbc:Description'),
-              unitCode: unitCode,
-              vvu: vvu,
-              pu: pu,
+              unitCode: qtyNode?.getAttribute('unitCode') || 'NIU',
+              vvu,
+              pu,
               total: pu * quantity,
             };
         });
@@ -171,49 +163,32 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         const serieCorrelativo = getTagValue(docNode, 'cbc:ID');
         const companyRuc = getTagValue(supplierParty, 'cac:Party/cac:PartyIdentification/cbc:ID');
         const clientNumDoc = getTagValue(customerParty, 'cac:Party/cac:PartyIdentification/cbc:ID');
-        
-        const clientPartyIdNode = customerParty.getElementsByTagName('cac:PartyIdentification')[0]?.getElementsByTagName('cbc:ID')[0];
-        const clientTipoDocCod = clientPartyIdNode?.getAttribute('schemeID') || (clientNumDoc.length === 11 ? '6' : '1');
-        
+        const clientTipoDocCod = customerParty.getElementsByTagName('cac:PartyIdentification')[0]?.getElementsByTagName('cbc:ID')[0]?.getAttribute('schemeID') || (clientNumDoc.length === 11 ? '6' : '1');
         const issueDate = getTagValue(docNode, 'cbc:IssueDate');
-        const issueTime = getTagValue(docNode, 'cbc:IssueTime');
         
         const digestValue = getTagValue(docNode.querySelector('ds\\:DigestValue, DigestValue'), 'ds:DigestValue');
-
         const taxTotalNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
-        let legalMonetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0];
-        if (!legalMonetaryTotalNode && isCreditNote) {
-            legalMonetaryTotalNode = docNode.getElementsByTagName('cac:RequestedMonetaryTotal')[0];
-        }
+        let legalMonetaryTotalNode = docNode.getElementsByTagName(isCreditNote ? 'cac:RequestedMonetaryTotal' : 'cac:LegalMonetaryTotal')[0];
 
         const totalIgv = parseFloat(getTagValue(taxTotalNode, 'cbc:TaxAmount') || '0');
         const totalVenta = parseFloat(getTagValue(legalMonetaryTotalNode, 'cbc:PayableAmount') || '0');
-        
-        let totalGravada;
-        if(isCreditNote) {
-            const taxSubtotalNode = taxTotalNode?.getElementsByTagName('cac:TaxSubtotal')[0];
-            totalGravada = parseFloat(taxSubtotalNode ? getTagValue(taxSubtotalNode, 'cbc:TaxableAmount') : '0');
-        } else {
-            totalGravada = parseFloat(getTagValue(legalMonetaryTotalNode, 'cbc:LineExtensionAmount') || '0');
-        }
+        const totalGravada = isCreditNote 
+            ? parseFloat(getTagValue(taxTotalNode?.getElementsByTagName('cac:TaxSubtotal')[0], 'cbc:TaxableAmount') || '0')
+            : parseFloat(getTagValue(legalMonetaryTotalNode, 'cbc:LineExtensionAmount') || '0');
 
-        const leyendaNode = Array.from(docNode.getElementsByTagName('cbc:Note')).find(node => getAttributeValue(node, 'languageLocaleID') === '1000');
-        const leyenda = leyendaNode?.textContent?.trim() || '';
+        const leyenda = Array.from(docNode.getElementsByTagName('cbc:Note')).find(node => node.getAttribute('languageLocaleID') === '1000')?.textContent?.trim() || '';
 
-        const [serie, numero] = (serieCorrelativo || '').split('-');
+        const [serie, numero] = serieCorrelativo.split('-');
         const qrData = `${companyRuc}|${tipoDocCod}|${serie}|${numero}|${totalIgv.toFixed(2)}|${totalVenta.toFixed(2)}|${issueDate}|${clientTipoDocCod}|${clientNumDoc}|${digestValue}`;
-        
-        const guiaRemisionNode = Array.from(docNode.getElementsByTagName('cac:DespatchDocumentReference')).find(node => getTagValue(node, 'cbc:DocumentTypeCode') === '09');
-        const guiaRemision = guiaRemisionNode ? getTagValue(guiaRemisionNode, 'cbc:ID') : null;
         
         let docAfectado, motivoEmision;
         if (isCreditNote) {
-            const discrepancyNode = docNode.getElementsByTagName('cac:DiscrepancyResponse')[0];
-            docAfectado = getTagValue(discrepancyNode, 'cbc:ReferenceID');
-            motivoEmision = getTagValue(discrepancyNode, 'cbc:Description');
+            const discNode = docNode.getElementsByTagName('cac:DiscrepancyResponse')[0];
+            docAfectado = getTagValue(discNode, 'cbc:ReferenceID');
+            motivoEmision = getTagValue(discNode, 'cbc:Description');
         }
 
-        const data: ParsedData = {
+        setParsedData({
           company: {
             ruc: companyRuc,
             razonSocial: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cbc:RegistrationName'),
@@ -224,19 +199,19 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             departamento: getTagValue(supplierParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cbc:CityName'),
             email: getTagValue(supplierParty, 'cac:Party/cac:Contact/cbc:ElectronicMail'),
             phone: getTagValue(supplierParty, 'cac:Party/cac:Contact/cbc:Telephone'),
-            logoBase64: logoBase64,
+            logoBase64,
           },
           invoice: {
-            serieCorrelativo: serieCorrelativo,
+            serieCorrelativo,
             fechaEmision: issueDate,
-            horaEmision: issueTime,
+            horaEmision: getTagValue(docNode, 'cbc:IssueTime'),
             fechaVencimiento: getTagValue(docNode, 'cbc:DueDate') || issueDate,
             tipoMoneda: getTagValue(docNode, 'cbc:DocumentCurrencyCode'),
             tipoDoc: tipoDocString,
-            tipoDocCod: tipoDocCod,
-            digestValue: digestValue,
-            docAfectado: docAfectado,
-            motivoEmision: motivoEmision,
+            tipoDocCod,
+            digestValue,
+            docAfectado,
+            motivoEmision,
             ruc: companyRuc,
           },
           client: {
@@ -244,367 +219,175 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             rznSocial: getTagValue(customerParty, 'cac:Party/cac:PartyLegalEntity/cbc:RegistrationName'),
             direccion: getTagValue(customerParty, 'cac:Party/cac:PartyLegalEntity/cac:RegistrationAddress/cac:AddressLine/cbc:Line'),
           },
-          items: items,
-          totals: {
-            gravada: totalGravada,
-            igv: totalIgv,
-            total: totalVenta,
-            leyenda: leyenda,
-          },
+          items,
+          totals: { gravada: totalGravada, igv: totalIgv, total: totalVenta, leyenda },
           payment: {
             formaPago: getTagValue(docNode, 'cac:PaymentTerms/cbc:PaymentMeansID'),
-            guiaRemision: guiaRemision,
+            guiaRemision: Array.from(docNode.getElementsByTagName('cac:DespatchDocumentReference')).find(node => getTagValue(node, 'cbc:DocumentTypeCode') === '09') ? getTagValue(Array.from(docNode.getElementsByTagName('cac:DespatchDocumentReference')).find(node => getTagValue(node, 'cbc:DocumentTypeCode') === '09'), 'cbc:ID') : null,
           },
-          qrData: qrData,
+          qrData,
           sunatResolution: "Autorizado mediante Resolución de Intendencia N° 034-005-0005244/SUNAT"
-        };
-        
-        setParsedData(data);
+        });
         setLoading(false);
         
         setTimeout(() => {
-          if (qrCanvasRef.current && data.qrData) {
-            QRCode.toCanvas(qrCanvasRef.current, data.qrData, { width: 90, margin: 1, errorCorrectionLevel: 'H' }, (error) => {
-              if (error) console.error("Error al generar QR:", error);
-            });
+          if (qrCanvasRef.current) {
+            QRCode.toCanvas(qrCanvasRef.current, qrData, { width: 100, margin: 1, errorCorrectionLevel: 'H' });
           }
-        }, 0);
+        }, 50);
 
-      } catch (error: any) {
-        console.error("XML Parsing Error:", error);
-        setErrorMessage("Error al procesar el XML. Verifique que el documento sea válido.");
+      } catch (error) {
+        setErrorMessage("Error al procesar el XML.");
         setLoading(false);
       }
     };
-
     parseXml();
-  }, [isOpen, xmlBase64, logoBase64, toast]);
+  }, [isOpen, xmlBase64, logoBase64]);
 
-    const handlePrint = () => {
-        const iframe = document.createElement('iframe');
-        iframe.style.position = 'absolute';
-        iframe.style.width = '0';
-        iframe.style.height = '0';
-        iframe.style.border = 'none';
-        document.body.appendChild(iframe);
+  const handleDownloadPdf = async () => {
+    if (!invoiceRef.current || !parsedData) return;
+    setIsExporting(true);
+    try {
+        let qrImgUrl = '';
+        if (qrCanvasRef.current) qrImgUrl = qrCanvasRef.current.toDataURL('image/png');
 
-        const printDocument = iframe.contentWindow?.document;
-        if (!printDocument || !invoiceRef.current) {
-            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo crear el documento para imprimir.' });
-            if (iframe) document.body.removeChild(iframe);
-            return;
-        }
+        const canvas = await html2canvas(invoiceRef.current, {
+            scale: 2,
+            useCORS: true,
+            onclone: (documentClone) => {
+                const img = documentClone.createElement('img');
+                img.src = qrImgUrl;
+                img.style.width = '100px';
+                documentClone.querySelector('canvas')?.parentNode?.replaceChild(img, documentClone.querySelector('canvas')!);
 
-        let qrImgHtml = '';
-        if (qrCanvasRef.current) {
-            try {
-                const qrImgDataUrl = qrCanvasRef.current.toDataURL('image/png');
-                if (qrImgDataUrl && qrImgDataUrl !== 'data:,') {
-                    qrImgHtml = `<img src="${qrImgDataUrl}" style="width: 90px; height: 90px;" />`;
+                // AJUSTES EXCLUSIVOS PDF (Capa Invisible)
+                const rucBox = documentClone.getElementById('pdf-ruc-box');
+                if (rucBox) {
+                    rucBox.style.paddingBottom = '80px'; // Línea baja de 80px
+                    rucBox.style.display = 'flex';
+                    rucBox.style.flexDirection = 'column';
+                    rucBox.style.justifyContent = 'flex-start';
                 }
-            } catch (e) {
-                console.error("Error converting QR canvas to data URL:", e);
+                documentClone.querySelectorAll('.bg-gray-100.font-bold').forEach(el => {
+                    (el as HTMLElement).style.paddingBottom = '15px';
+                    (el as HTMLElement).style.paddingTop = '5px';
+                });
             }
-        }
-        const invoiceHtml = invoiceRef.current.innerHTML.replace(/<canvas.*?><\/canvas>/, qrImgHtml);
-        
-        const stylesheets = Array.from(document.styleSheets)
-            .map(sheet => sheet.href ? `<link rel="stylesheet" href="${sheet.href}">` : `<style>${Array.from(sheet.cssRules).map(rule => rule.cssText).join('')}</style>`)
-            .join('\n');
-            
-        const printStyles = `
-            <style>
-                @media print {
-                    body {
-                        -webkit-print-color-adjust: exact !important;
-                        print-color-adjust: exact !important;
-                        margin: 0;
-                        padding: 20px;
-                    }
-                }
-            </style>
-        `;
+        });
 
-        printDocument.open();
-        printDocument.write(`
-            <html>
-                <head>
-                    <title>Imprimir Comprobante</title>
-                    ${stylesheets}
-                    ${printStyles}
-                </head>
-                <body>
-                    ${invoiceHtml}
-                </body>
-            </html>
-        `);
-        printDocument.close();
-
-        iframe.onload = () => {
-            try {
-                iframe.contentWindow?.focus();
-                iframe.contentWindow?.print();
-            } catch (e: any) {
-                toast({ variant: 'destructive', title: 'Error de Impresión', description: e.message });
-            } finally {
-                setTimeout(() => {
-                    document.body.removeChild(iframe);
-                }, 500);
-            }
-        };
-    };
-
-    const handleDownloadPdf = async () => {
-        if (!invoiceRef.current || !parsedData) return;
-        
-        setIsExporting(true);
-        try {
-            let qrImgUrl = '';
-            if (qrCanvasRef.current) {
-                qrImgUrl = qrCanvasRef.current.toDataURL('image/png');
-            }
-
-            const element = invoiceRef.current;
-            const canvas = await html2canvas(element, {
-                scale: 2,
-                useCORS: true,
-                allowTaint: true,
-                onclone: (documentClone) => {
-                    const clonedCanvas = documentClone.querySelector('canvas');
-                    if (clonedCanvas && qrImgUrl) {
-                        const img = documentClone.createElement('img');
-                        img.src = qrImgUrl;
-                        img.style.width = '90px';
-                        img.style.height = '90px';
-                        clonedCanvas.parentNode?.replaceChild(img, clonedCanvas);
-                    }
-
-                    // --- AJUSTES EXCLUSIVOS PARA EL PDF (ONCLONE) ---
-                    
-                    // 1. Ajuste del Cuadrante RUC (Bajar línea inferior y centrado)
-                    const rucBox = documentClone.getElementById('pdf-ruc-box') as HTMLElement;
-                    if (rucBox) {
-                        rucBox.style.paddingTop = '12px'; // Aire arriba
-                        rucBox.style.paddingBottom = '32px'; // Aire abajo incrementado significativamente para bajar la línea
-                        rucBox.style.display = 'flex';
-                        rucBox.style.flexDirection = 'column';
-                        rucBox.style.justifyContent = 'flex-start'; // Texto se queda arriba, el padding empuja el borde
-                        rucBox.style.alignSelf = 'flex-start';
-                        rucBox.style.gap = '0px';
-                        
-                        const paragraphs = rucBox.getElementsByTagName('p');
-                        if (paragraphs[0]) { paragraphs[0].style.fontSize = '14pt'; paragraphs[0].style.margin = '0'; paragraphs[0].style.lineHeight = '1'; }
-                        if (paragraphs[1]) { paragraphs[1].style.fontSize = '14pt'; paragraphs[1].style.margin = '0'; paragraphs[1].style.lineHeight = '1'; }
-                        if (paragraphs[2]) { paragraphs[2].style.fontSize = '18pt'; paragraphs[2].style.margin = '1px 0 0 0'; paragraphs[2].style.lineHeight = '1'; }
-                    }
-
-                    // 2. Compactar Información de Empresa
-                    const companyInfo = documentClone.getElementById('pdf-company-info') as HTMLElement;
-                    if (companyInfo) {
-                        const ps = companyInfo.getElementsByTagName('p');
-                        for(let i=0; i<ps.length; i++) {
-                            if (i > 0) { 
-                                ps[i].style.marginBottom = '1px';
-                                ps[i].style.lineHeight = '1';
-                                ps[i].style.marginTop = '0';
-                            }
-                        }
-                    }
-
-                    // 3. Agrandar Logo
-                    const logoContainer = documentClone.getElementById('pdf-logo-container') as HTMLElement;
-                    if (logoContainer) {
-                        logoContainer.style.width = '180px';
-                        logoContainer.style.height = '120px';
-                    }
-
-                    // 4. Espaciado en títulos de cuadrantes (Barras grises)
-                    const grayBars = documentClone.querySelectorAll('.bg-gray-200.font-bold');
-                    grayBars.forEach(bar => {
-                        (bar as HTMLElement).style.paddingTop = '8px'; 
-                        (bar as HTMLElement).style.paddingBottom = '18px'; // Más aire abajo para alejar de la línea
-                        (bar as HTMLElement).style.paddingLeft = '8px';
-                    });
-                    
-                    // 5. Espaciado en celdas de tabla
-                    const tableCells = documentClone.querySelectorAll('th, td');
-                    tableCells.forEach(cell => {
-                        (cell as HTMLElement).style.paddingTop = '6px'; 
-                        (cell as HTMLElement).style.paddingBottom = '12px'; 
-                    });
-                }
-            });
-
-            const imgData = canvas.toDataURL('image/png');
-            const pdf = new jsPDF({
-                orientation: 'portrait',
-                unit: 'mm',
-                format: 'a4',
-            });
-
-            const pdfWidth = pdf.internal.pageSize.getWidth();
-            const margin = 12; 
-            const imgWidth = pdfWidth - (margin * 2);
-            const imgHeight = (canvas.height * imgWidth) / canvas.width;
-
-            pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, imgHeight);
-            pdf.save(`${parsedData.invoice.serieCorrelativo}.pdf`);
-            
-        } catch (error: any) {
-            console.error("PDF Generation Error:", error);
-            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo generar el archivo PDF.' });
-        } finally {
-            setIsExporting(false);
-        }
-    };
-
-  const formatNumber = (value: number) => {
-    if (isNaN(value)) return '0.00';
-    return value.toFixed(2);
-  };
-  
-  const formatDate = (dateString: string) => {
-      if(!dateString) return 'N/A';
-      try {
-        const date = new Date(dateString + 'T00:00:00');
-        return new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);
-      } catch { return dateString; }
-  };
-  
-  const renderContent = () => {
-    if (errorMessage) {
-        return (
-            <div className="flex flex-col items-center justify-center h-64 text-center space-y-4">
-                <AlertCircle className="h-12 w-12 text-red-500" />
-                <p className="text-red-700 font-semibold">{errorMessage}</p>
-                <Button variant="outline" onClick={onClose}>Cerrar</Button>
-            </div>
-        );
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const imgWidth = pdf.internal.pageSize.getWidth() - 20;
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 10, 10, imgWidth, (canvas.height * imgWidth) / canvas.width);
+        pdf.save(`${parsedData.invoice.serieCorrelativo}.pdf`);
+    } catch (e) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Error al generar PDF.' });
+    } finally {
+        setIsExporting(false);
     }
+  };
 
-    if (loading) return <div className="flex flex-col justify-center items-center h-64 space-y-2"><Loader2 className="h-8 w-8 animate-spin text-primary" /><p className="text-sm text-muted-foreground">Procesando datos del comprobante...</p></div>;
-    if (!parsedData) return <div className="text-center h-64 flex items-center justify-center"><p>Procesando datos...</p></div>;
+  const renderContent = () => {
+    if (errorMessage) return <div className="p-8 text-center text-red-600 font-bold">{errorMessage}</div>;
+    if (loading || !parsedData) return <div className="p-20 flex flex-col items-center gap-4"><Loader2 className="h-10 w-10 animate-spin text-primary"/><p className="text-sm font-medium">Procesando factura...</p></div>;
     
     const { company, invoice, client, items, totals, payment } = parsedData;
-    const clientDocLabel = invoice.tipoDocCod === '01' ? 'RUC' : 'DNI';
-    const isCreditNote = invoice.tipoDoc.includes('NOTA DE CRÉDITO');
 
     return (
-        <div ref={invoiceRef} className="p-4 bg-white text-black leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
-            <div className="grid grid-cols-12 gap-4">
-                 <div className="col-span-7 flex flex-col justify-center">
-                    <div className="flex items-center gap-4">
-                        <div id="pdf-logo-container" className="relative w-40 h-24 flex-shrink-0">
-                            {company.logoBase64 ? (
-                               <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain"/>
-                            ) : (
-                                <div className="w-full h-full flex items-center justify-center border border-gray-300"><p className="text-center text-lg font-bold text-gray-400">LOGO</p></div>
-                            )}
-                        </div>
-                        <div id="pdf-company-info">
-                             <p className="font-bold text-2xl">{company.nombreComercial}</p>
-                             <p className="text-[10px]">{company.direccion}</p>
-                             <p className="text-[10px]">{company.distrito} - {company.provincia} - {company.departamento}</p>
-                             <p className="text-[10px]">Tel: {company.phone || '-'}</p>
-                             <p className="text-[10px]">Email: {company.email || '-'}</p>
-                        </div>
+        <div ref={invoiceRef} className="bg-white text-black p-8 text-left" style={{ width: '1000px', minWidth: '1000px', fontFamily: 'Arial, sans-serif' }}>
+            <div className="grid grid-cols-12 gap-6 items-center">
+                 <div className="col-span-7 flex items-start gap-4">
+                    <div className="relative w-40 h-28 flex-shrink-0">
+                        {company.logoBase64 ? <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain"/> : <div className="w-full h-full border-2 border-dashed border-gray-300 flex items-center justify-center text-gray-400 font-bold">LOGO</div>}
+                    </div>
+                    <div className="flex-1">
+                         <p className="font-bold text-2xl leading-none mb-1">{company.nombreComercial}</p>
+                         <p className="text-[11px] leading-tight m-0">{company.direccion}</p>
+                         <p className="text-[11px] leading-tight m-0">{company.distrito} - {company.provincia} - {company.departamento}</p>
+                         <p className="text-[11px] leading-tight m-0">Tel: {company.phone || '-'}</p>
+                         <p className="text-[11px] leading-tight m-0">Email: {company.email || '-'}</p>
                     </div>
                 </div>
-                
-                 <div id="pdf-ruc-box" className="col-span-5 border border-black text-center flex flex-col justify-center py-2 bg-white">
-                    <p className="font-bold text-lg">R.U.C. N° {invoice.ruc}</p>
-                    <p className="font-bold text-lg uppercase whitespace-nowrap px-2">{invoice.tipoDoc}</p>
-                    <p className="font-bold text-xl mt-1">{invoice.serieCorrelativo}</p>
+                <div id="pdf-ruc-box" className="col-span-5 border-2 border-black text-center py-4 bg-white">
+                    <p className="font-bold text-xl m-0">R.U.C. N° {company.ruc}</p>
+                    <p className="font-bold text-xl uppercase m-0 py-1">{invoice.tipoDoc}</p>
+                    <p className="font-bold text-2xl m-0">{invoice.serieCorrelativo}</p>
                 </div>
             </div>
 
-            {isCreditNote && invoice.docAfectado && (
-              <div className="mt-4 grid grid-cols-1 gap-4">
-                <div className="border border-gray-400 text-xs">
-                  <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">INFORMACIÓN DE LA NOTA DE CRÉDITO</div>
-                  <div className="p-2 grid grid-cols-[auto,1fr] gap-x-2">
-                    <span className="font-bold">Documento que se modifica:</span><span>{invoice.docAfectado}</span>
-                    <span className="font-bold">Motivo de Emisión:</span><span>{invoice.motivoEmision}</span>
+            {invoice.docAfectado && (
+              <div className="mt-4 border border-gray-400 text-[11px]">
+                  <div className="font-bold bg-gray-100 p-1">INFORMACIÓN DE REFERENCIA</div>
+                  <div className="p-2 grid grid-cols-[140px_1fr] gap-x-2">
+                    <span className="font-bold">Documento Afectado:</span><span>{invoice.docAfectado}</span>
+                    <span className="font-bold">Motivo:</span><span>{invoice.motivoEmision}</span>
                   </div>
-                </div>
               </div>
             )}
             
-            <div className="mt-4 grid grid-cols-2 gap-4">
-                <div className="border border-gray-400 text-xs">
-                    <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">DATOS DEL CLIENTE</div>
-                    <div className="p-2 grid grid-cols-[auto,1fr] gap-x-2">
-                        <span className="font-bold">Razón Social:</span><span>{client.rznSocial}</span>
-                        <span className="font-bold">{clientDocLabel}:</span><span>{client.numDoc}</span>
+            <div className="mt-6 grid grid-cols-2 gap-4">
+                <div className="border border-gray-400 text-[12px]">
+                    <div className="font-bold bg-gray-100 p-1 px-2">DATOS DEL CLIENTE</div>
+                    <div className="p-3 grid grid-cols-[140px_1fr] gap-y-1 gap-x-2">
+                        <span className="font-bold">Razón Social:</span><span className="uppercase">{client.rznSocial}</span>
+                        <span className="font-bold">{invoice.tipoDocCod === '01' ? 'RUC' : 'DNI/DOC'}:</span><span>{client.numDoc}</span>
                         <span className="font-bold">Dirección:</span><span>{client.direccion || '-'}</span>
                     </div>
                 </div>
-                <div className="border border-gray-400 text-xs">
-                     <div className="font-bold bg-gray-200 p-1 print-color-adjust-exact">INFORMACIÓN DEL COMPROBANTE</div>
-                     <div className="p-2 grid grid-cols-[auto,1fr] gap-x-2">
-                        <span className="font-bold">Fecha Emisión:</span><span>{formatDate(invoice.fechaEmision)}</span>
-                        <span className="font-bold">Pago:</span><span className="uppercase">{payment.formaPago}</span>
-                        <span className="font-bold">Fecha Vencimiento:</span><span>{formatDate(invoice.fechaVencimiento)}</span>
-                        <span className="font-bold">Tipo Moneda:</span><span>SOLES</span>
+                <div className="border border-gray-400 text-[12px]">
+                     <div className="font-bold bg-gray-100 p-1 px-2">INFORMACIÓN DEL COMPROBANTE</div>
+                     <div className="p-3 grid grid-cols-[140px_1fr] gap-y-1 gap-x-2">
+                        <span className="font-bold">Fecha Emisión:</span><span>{format(new Date(invoice.fechaEmision + 'T00:00:00'), 'dd/MM/yyyy')}</span>
+                        <span className="font-bold">Forma de Pago:</span><span className="uppercase">{payment.formaPago || 'CONTADO'}</span>
+                        <span className="font-bold">Fecha Venc.:</span><span>{format(new Date(invoice.fechaVencimiento + 'T00:00:00'), 'dd/MM/yyyy')}</span>
+                        <span className="font-bold">Moneda:</span><span>SOLES</span>
                      </div>
                 </div>
             </div>
 
-            <div className="mt-8"></div>
-            
-            <table className="w-full border-collapse border border-gray-400 leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
-                <thead className="bg-gray-200 font-bold text-center print-color-adjust-exact">
+            <table className="w-full mt-6 border-collapse border border-gray-400 text-[12px]">
+                <thead className="bg-gray-100 font-bold text-center">
                     <tr>
-                        <th className="border border-gray-400 p-1 w-[8%] text-xs">CANT.</th>
-                        <th className="border border-gray-400 p-1 w-[8%] text-xs">UND.</th>
-                        <th className="border border-gray-400 p-1 w-[10%] text-xs">CÓD.</th>
-                        <th className="border border-gray-400 p-1 text-xs text-left">DESCRIPCIÓN</th>
-                        <th className="border border-gray-400 p-1 w-[10%] text-xs text-center">V/U</th>
-                        <th className="border border-gray-400 p-1 w-[10%] text-xs text-center">P/U</th>
-                        <th className="border border-gray-400 p-1 w-[12%] text-xs text-right">TOTAL</th>
+                        <th className="border border-gray-400 p-2 w-[8%]">CANT.</th>
+                        <th className="border border-gray-400 p-2 w-[8%]">UND.</th>
+                        <th className="border border-gray-400 p-2 w-[10%]">CÓD.</th>
+                        <th className="border border-gray-400 p-2 text-left">DESCRIPCIÓN</th>
+                        <th className="border border-gray-400 p-2 w-[10%]">V/U</th>
+                        <th className="border border-gray-400 p-2 w-[10%]">P/U</th>
+                        <th className="border border-gray-400 p-2 w-[12%] text-right">TOTAL</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {items.map((item, i) => {
-                        const unitAbbreviation = sunatUnits.find(u => u.code === item.unitCode)?.abbreviation || item.unitCode;
-                        return (
-                            <tr key={i}>
-                                <td className="border border-gray-400 p-1 text-center text-xs">{Number.isInteger(item.quantity) ? item.quantity : item.quantity.toFixed(2)}</td>
-                                <td className="border border-gray-400 p-1 text-center text-xs">{unitAbbreviation}</td>
-                                <td className="border border-gray-400 p-1 text-center text-xs">{item.code}</td>
-                                <td className="border border-gray-400 p-1 text-xs">{item.description}</td>
-                                <td className="border border-gray-400 p-1 text-center text-xs">{formatNumber(item.vvu)}</td>
-                                <td className="border border-gray-400 p-1 text-center text-xs">{formatNumber(item.pu)}</td>
-                                <td className="border border-gray-400 p-1 text-right text-xs">{formatNumber(item.total)}</td>
-                            </tr>
-                        )
-                    })}
+                    {items.map((item, i) => (
+                        <tr key={i}>
+                            <td className="border border-gray-400 p-2 text-center">{item.quantity}</td>
+                            <td className="border border-gray-400 p-2 text-center">{sunatUnits.find(u => u.code === item.unitCode)?.abbreviation || item.unitCode}</td>
+                            <td className="border border-gray-400 p-2 text-center">{item.code}</td>
+                            <td className="border border-gray-400 p-2 uppercase">{item.description}</td>
+                            <td className="border border-gray-400 p-2 text-center">{item.vvu.toFixed(2)}</td>
+                            <td className="border border-gray-400 p-2 text-center">{item.pu.toFixed(2)}</td>
+                            <td className="border border-gray-400 p-2 text-right font-bold">{item.total.toFixed(2)}</td>
+                        </tr>
+                    ))}
                 </tbody>
             </table>
             
-            <div className="mt-6">
-                <p className="text-xs"><span className="font-bold">SON:</span> {totals.leyenda}</p>
-            </div>
+            <div className="mt-4"><p className="text-[12px] uppercase"><span className="font-bold">SON:</span> {totals.leyenda}</p></div>
 
-            <div className="mt-2 grid grid-cols-[1fr,250px] gap-4 items-stretch">
-                <div className="border border-gray-400 p-2 flex items-center gap-4 h-full">
-                    <div className="flex-shrink-0">
-                        <canvas ref={qrCanvasRef} />
-                    </div>
-                    <div className="text-[8px] text-center flex-1 space-y-1">
-                        <p>Representación Impresa de la {invoice.tipoDoc.toUpperCase()}. El usuario puede consultar su validez en SUNAT Virtual: www.sunat.gob.pe.</p>
-                        <p>en Operaciones sin Clave SOL / Consulta de validez del CPE.</p>
+            <div className="mt-6 grid grid-cols-[1fr,260px] gap-6 items-stretch">
+                <div className="border border-gray-400 p-4 flex items-center gap-6 h-full bg-white">
+                    <canvas ref={qrCanvasRef} className="flex-shrink-0" />
+                    <div className="text-[9px] text-center space-y-1">
+                        <p>Representación Impresa de la {invoice.tipoDoc.toUpperCase()}. Consulte validez en www.sunat.gob.pe</p>
                         <p className="font-bold">Código Hash: {invoice.digestValue || 'N/A'}</p>
                         <p className="font-bold">{parsedData.sunatResolution}</p>
                     </div>
                 </div>
-
-                <div className="border border-gray-400 text-xs flex flex-col justify-center h-full">
-                     <div className="p-2 grid grid-cols-[1fr,auto] gap-x-4">
-                        <p>Gravada:</p><p className="text-right">S/ {formatNumber(totals.gravada)}</p>
-                        <p>IGV 18.00%:</p><p className="text-right">S/ {formatNumber(totals.igv)}</p>
-                        <div className="col-span-2 border-t border-black my-1"></div>
-                        <p className="font-bold text-sm">TOTAL:</p><p className="font-bold text-sm text-right">S/ {formatNumber(totals.total)}</p>
+                <div className="border border-gray-400 text-[13px] flex flex-col justify-center h-full px-4 py-2 bg-white">
+                     <div className="grid grid-cols-[1fr,auto] gap-x-4 gap-y-1">
+                        <p>Op. Gravada:</p><p className="text-right tabular-nums">S/ {totals.gravada.toFixed(2)}</p>
+                        <p>I.G.V. 18.00%:</p><p className="text-right tabular-nums">S/ {totals.igv.toFixed(2)}</p>
+                        <div className="col-span-2 border-t-2 border-black my-1"></div>
+                        <p className="font-bold text-base">TOTAL:</p><p className="font-bold text-base text-right tabular-nums">S/ {totals.total.toFixed(2)}</p>
                     </div>
                 </div>
             </div>
@@ -614,22 +397,19 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl p-0 overflow-hidden">
-        <DialogHeader className="p-4 pb-0">
-          <DialogTitle>Impresión de Comprobante</DialogTitle>
-        </DialogHeader>
-        <div className="p-4 max-h-[75vh] overflow-y-auto bg-slate-100">
-            {renderContent()}
+      <DialogContent className="max-w-[95vw] sm:max-w-4xl p-0 overflow-hidden flex flex-col h-[90vh]">
+        <DialogHeader className="p-4 border-b bg-background"><DialogTitle>Vista Previa del Comprobante</DialogTitle></DialogHeader>
+        <div className="flex-1 overflow-auto bg-slate-100 flex md:justify-center items-start">
+            <div className="shadow-2xl m-4 origin-top-left md:origin-top">
+                {renderContent()}
+            </div>
         </div>
-        <DialogFooter className="p-4 pt-0 gap-2 sm:gap-0">
-          <Button variant="secondary" onClick={handleDownloadPdf} disabled={loading || !parsedData || isExporting} className="flex-1 sm:none">
-            {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
-            Descargar PDF A4
+        <DialogFooter className="p-4 border-t bg-background flex flex-col sm:flex-row gap-2">
+          <Button variant="secondary" onClick={handleDownloadPdf} disabled={loading || isExporting} className="w-full sm:w-auto">
+            {isExporting ? <Loader2 className="h-4 w-4 animate-spin mr-2"/> : <FileDown className="h-4 w-4 mr-2"/>} Descargar PDF A4
           </Button>
-          <Button onClick={handlePrint} disabled={loading || !parsedData} className="flex-1 sm:none">
-            <Printer className="mr-2 h-4 w-4" />
-            Imprimir
-          </Button>
+          <Button onClick={() => window.print()} disabled={loading} className="w-full sm:w-auto"><Printer className="h-4 w-4 mr-2"/>Imprimir</Button>
+          <Button variant="outline" onClick={onClose} className="w-full sm:w-auto">Cerrar</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
