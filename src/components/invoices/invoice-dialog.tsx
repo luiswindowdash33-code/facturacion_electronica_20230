@@ -533,7 +533,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                 <p className="text-xs"><span className="font-bold">SON:</span> {totals.leyenda}</p>
             </div>
 
-            <div className="mt-2 grid grid-cols-[1fr,250px] gap-4 items-start">
+            <div className="mt-2 grid grid-cols-[1fr,250px] gap-4 items-stretch">
                 {/* Parte Izquierda: QR y Texto Legal integrado en un solo recuadro */}
                 <div className="border border-gray-400 p-2 flex items-center gap-4 h-full">
                     <div className="flex-shrink-0">
@@ -547,8 +547,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                     </div>
                 </div>
 
-                {/* Parte Derecha: Totales sin título */}
-                <div className="border border-gray-400 text-xs">
+                {/* Parte Derecha: Totales con altura sincronizada */}
+                <div className="border border-gray-400 text-xs flex flex-col justify-center h-full">
                      <div className="p-2 grid grid-cols-[1fr,auto] gap-x-4">
                         <p>Gravada:</p><p className="text-right">S/ {formatNumber(totals.gravada)}</p>
                         <p>IGV 18.00%:</p><p className="text-right">S/ {formatNumber(totals.igv)}</p>
@@ -571,11 +571,11 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             {renderContent()}
         </div>
         <DialogFooter className="p-4 pt-0 gap-2 sm:gap-0">
-          <Button variant="secondary" onClick={handleDownloadPdf} disabled={loading || !parsedData || isExporting} className="flex-1 sm:flex-none">
+          <Button variant="secondary" onClick={handleDownloadPdf} disabled={loading || !parsedData || isExporting} className="flex-1 sm:none">
             {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
             Descargar PDF A4
           </Button>
-          <Button onClick={handlePrint} disabled={loading || !parsedData} className="flex-1 sm:flex-none">
+          <Button onClick={handlePrint} disabled={loading || !parsedData} className="flex-1 sm:none">
             <Printer className="mr-2 h-4 w-4" />
             Imprimir
           </Button>
