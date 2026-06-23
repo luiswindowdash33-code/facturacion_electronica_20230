@@ -267,10 +267,11 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
                 const rucBox = documentClone.getElementById('pdf-ruc-box');
                 if (rucBox) {
-                    rucBox.style.paddingBottom = '80px';
+                    rucBox.style.paddingBottom = '10px';
                     rucBox.style.display = 'flex';
                     rucBox.style.flexDirection = 'column';
                     rucBox.style.justifyContent = 'flex-start';
+                    rucBox.style.minHeight = 'auto';
                 }
             }
         });
@@ -297,6 +298,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             <style dangerouslySetInnerHTML={{ __html: `
                 @media print {
                     @page { size: A4; margin: 10mm; }
+                    html, body { height: 100%; overflow: hidden; }
                     body { visibility: hidden; background: white !important; -webkit-print-color-adjust: exact; }
                     #invoice-printable-area { 
                         visibility: visible !important;
@@ -311,14 +313,16 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                         margin: 0 !important;
                         box-shadow: none !important;
                         border: none !important;
+                        page-break-after: avoid !important;
+                        page-break-inside: avoid !important;
                     }
                     .no-print, button, header, footer { display: none !important; }
                     #pdf-ruc-box { 
-                        padding-bottom: 80px !important; 
+                        padding-bottom: 10px !important; 
                         display: flex !important; 
                         flex-direction: column !important; 
                         justify-content: flex-start !important; 
-                        min-height: 140px !important;
+                        min-height: auto !important;
                     }
                 }
             `}} />
@@ -336,7 +340,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                          <p className="text-[12px] leading-tight m-0" style={{ fontSize: '12px' }}>Email: {company.email || '-'}</p>
                     </div>
                 </div>
-                <div id="pdf-ruc-box" className="col-span-5 border-2 border-black text-center py-4 bg-white">
+                <div id="pdf-ruc-box" className="col-span-5 border-2 border-black text-center py-4 bg-white" style={{ paddingBottom: '10px' }}>
                     <p className="font-bold text-xl m-0" style={{fontSize: '20px'}}>R.U.C. N° {company.ruc}</p>
                     <p className="font-bold text-xl uppercase m-0 py-1" style={{fontSize: '20px'}}>{invoice.tipoDoc}</p>
                     <p className="font-bold text-2xl m-0" style={{fontSize: '26px'}}>{invoice.serieCorrelativo}</p>
