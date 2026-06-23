@@ -129,8 +129,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             return currentElement?.textContent?.trim() || '';
         };
         
-        const getAttributeValue = (element: Element | null, attributeName: string): string => element?.getAttribute(attributeName) || '';
-
         const isCreditNote = xmlDoc.getElementsByTagName('CreditNote').length > 0;
         const docNode = isCreditNote ? xmlDoc.getElementsByTagName('CreditNote')[0] : xmlDoc.getElementsByTagName('Invoice')[0];
         
@@ -223,7 +221,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
           totals: { gravada: totalGravada, igv: totalIgv, total: totalVenta, leyenda },
           payment: {
             formaPago: getTagValue(docNode, 'cac:PaymentTerms/cbc:PaymentMeansID'),
-            guiaRemision: Array.from(docNode.getElementsByTagName('cac:DespatchDocumentReference')).find(node => getTagValue(node, 'cbc:DocumentTypeCode') === '09') ? getTagValue(Array.from(docNode.getElementsByTagName('cac:DespatchDocumentReference')).find(node => getTagValue(node, 'cbc:DocumentTypeCode') === '09'), 'cbc:ID') : null,
+            guiaRemision: null,
           },
           qrData,
           sunatResolution: "Autorizado mediante Resolución de Intendencia N° 034-005-0005244/SUNAT"
@@ -232,7 +230,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         
         setTimeout(() => {
           if (qrCanvasRef.current) {
-            QRCode.toCanvas(qrCanvasRef.current, qrData, { width: 100, margin: 1, errorCorrectionLevel: 'H' });
+            QRCode.toCanvas(qrCanvasRef.current, qrData, { width: 120, margin: 1, errorCorrectionLevel: 'H' });
           }
         }, 50);
 
@@ -257,21 +255,16 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             onclone: (documentClone) => {
                 const img = documentClone.createElement('img');
                 img.src = qrImgUrl;
-                img.style.width = '100px';
+                img.style.width = '120px';
                 documentClone.querySelector('canvas')?.parentNode?.replaceChild(img, documentClone.querySelector('canvas')!);
 
-                // AJUSTES EXCLUSIVOS PDF (Capa Invisible)
                 const rucBox = documentClone.getElementById('pdf-ruc-box');
                 if (rucBox) {
-                    rucBox.style.paddingBottom = '80px'; // Línea baja de 80px
+                    rucBox.style.paddingBottom = '80px';
                     rucBox.style.display = 'flex';
                     rucBox.style.flexDirection = 'column';
                     rucBox.style.justifyContent = 'flex-start';
                 }
-                documentClone.querySelectorAll('.bg-gray-100.font-bold').forEach(el => {
-                    (el as HTMLElement).style.paddingBottom = '15px';
-                    (el as HTMLElement).style.paddingTop = '5px';
-                });
             }
         });
 
@@ -294,6 +287,33 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
     return (
         <div ref={invoiceRef} className="bg-white text-black p-8 text-left" style={{ width: '1000px', minWidth: '1000px', fontFamily: 'Arial, sans-serif' }}>
+            <style dangerouslySetInnerHTML={{ __html: `
+                @media print {
+                    @page { size: A4; margin: 0; }
+                    body { background: white !important; margin: 0 !important; padding: 0 !important; }
+                    .no-print { display: none !important; }
+                    dialog, [role="dialog"], .fixed { position: absolute !important; top: 0 !important; left: 0 !important; width: 100% !important; height: auto !important; overflow: visible !important; background: white !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+                    button, .border-b, .border-t, .p-4 { display: none !important; }
+                    
+                    /* EL TRUCO PARA EL ANCHO FIJO: Escalar 1000px para que quepa en A4 */
+                    div[ref="invoiceRef"], .invoice-print-wrapper {
+                        display: block !important;
+                        position: absolute !important;
+                        left: 0 !important;
+                        top: 0 !important;
+                        width: 1000px !important;
+                        transform: scale(0.72) !important;
+                        transform-origin: top left !important;
+                        margin: 0 !important;
+                        padding: 20px !important;
+                        visibility: visible !important;
+                        page-break-after: avoid !important;
+                    }
+                    
+                    #pdf-ruc-box { padding-bottom: 80px !important; display: flex !important; flex-direction: column !important; justify-content: flex-start !important; }
+                }
+            `}} />
+            
             <div className="grid grid-cols-12 gap-6 items-center">
                  <div className="col-span-7 flex items-start gap-4">
                     <div className="relative w-40 h-28 flex-shrink-0">
@@ -308,9 +328,9 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                     </div>
                 </div>
                 <div id="pdf-ruc-box" className="col-span-5 border-2 border-black text-center py-4 bg-white">
-                    <p className="font-bold text-xl m-0">R.U.C. N° {company.ruc}</p>
-                    <p className="font-bold text-xl uppercase m-0 py-1">{invoice.tipoDoc}</p>
-                    <p className="font-bold text-2xl m-0">{invoice.serieCorrelativo}</p>
+                    <p className="font-bold text-xl m-0" style={{fontSize: '20px'}}>R.U.C. N° {company.ruc}</p>
+                    <p className="font-bold text-xl uppercase m-0 py-1" style={{fontSize: '20px'}}>{invoice.tipoDoc}</p>
+                    <p className="font-bold text-2xl m-0" style={{fontSize: '24px'}}>{invoice.serieCorrelativo}</p>
                 </div>
             </div>
 
@@ -398,13 +418,13 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-[95vw] sm:max-w-4xl p-0 overflow-hidden flex flex-col h-[90vh]">
-        <DialogHeader className="p-4 border-b bg-background"><DialogTitle>Vista Previa del Comprobante</DialogTitle></DialogHeader>
+        <DialogHeader className="p-4 border-b bg-background no-print"><DialogTitle>Vista Previa del Comprobante</DialogTitle></DialogHeader>
         <div className="flex-1 overflow-auto bg-slate-100 flex md:justify-center items-start">
-            <div className="shadow-2xl m-4 origin-top-left md:origin-top">
+            <div className="shadow-2xl m-4 origin-top-left md:origin-top invoice-print-wrapper">
                 {renderContent()}
             </div>
         </div>
-        <DialogFooter className="p-4 border-t bg-background flex flex-col sm:flex-row gap-2">
+        <DialogFooter className="p-4 border-t bg-background flex flex-col sm:flex-row gap-2 no-print">
           <Button variant="secondary" onClick={handleDownloadPdf} disabled={loading || isExporting} className="w-full sm:w-auto">
             {isExporting ? <Loader2 className="h-4 w-4 animate-spin mr-2"/> : <FileDown className="h-4 w-4 mr-2"/>} Descargar PDF A4
           </Button>
