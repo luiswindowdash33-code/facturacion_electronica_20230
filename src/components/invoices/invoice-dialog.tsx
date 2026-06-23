@@ -261,29 +261,25 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         #print-wrapper { width: 190mm; margin: 0 auto; box-sizing: border-box; }
         * { box-sizing: border-box; }
         
-        /* CABECERA COMPACTA */
         .header-row { display: flex !important; justify-content: space-between !important; align-items: center !important; width: 100% !important; margin-bottom: 15px !important; }
         .company-info { display: flex !important; align-items: flex-start !important; gap: 15px !important; flex: 1 !important; }
         .company-details p { margin: 0 !important; font-size: 11px !important; line-height: 1.2 !important; color: #333 !important; }
         .ruc-box { width: 280px !important; border: 2px solid black !important; text-align: center !important; padding: 4px 0 !important; }
         .ruc-box p { margin: 2px 0 !important; }
 
-        /* BLOQUES DATOS */
         .data-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 10px !important; margin-top: 15px !important; }
         .data-box { border: 1px solid #444 !important; font-size: 12px !important; }
         .data-header { background: #f3f4f6 !important; font-weight: bold !important; padding: 3px 8px !important; border-bottom: 1px solid #444 !important; -webkit-print-color-adjust: exact; }
         .data-content { padding: 6px 8px !important; display: grid !important; grid-template-columns: 110px 1fr !important; gap: 2px !important; }
 
-        /* TABLA */
         table { width: 100% !important; border-collapse: collapse !important; margin-top: 15px !important; font-size: 12px !important; }
         th, td { border: 1px solid #444 !important; padding: 5px !important; }
         th { background: #f3f4f6 !important; -webkit-print-color-adjust: exact; }
 
-        /* QR Y TOTALES FILA COMPACTA CON ALINEACION COLUMNA */
         .bottom-row { display: grid !important; grid-template-columns: 1fr 260px !important; gap: 15px !important; margin-top: 15px !important; align-items: stretch !important; }
         .qr-box { border: 1px solid #444 !important; padding: 8px !important; display: flex !important; align-items: center !important; gap: 15px !important; }
         .qr-text { font-size: 9px !important; text-align: center !important; line-height: 1.2 !important; }
-        .totals-box { border: 1px solid #444 !important; padding: 8px 12px !important; font-size: 13px !important; }
+        .totals-box { border: 1px solid #444 !important; padding: 24px 12px 12px 12px !important; font-size: 13px !important; }
         .totals-grid-print { display: grid !important; grid-template-columns: 1fr auto !important; gap: 2px 15px !important; }
         .totals-grid-print p { margin: 0 !important; }
         .text-right-print { text-align: right !important; }
