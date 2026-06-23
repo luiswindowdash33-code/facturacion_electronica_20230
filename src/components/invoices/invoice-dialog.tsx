@@ -253,6 +253,13 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             scale: 2,
             useCORS: true,
             onclone: (documentClone) => {
+                const invoiceDiv = documentClone.getElementById('invoice-printable-area');
+                if (invoiceDiv) {
+                    invoiceDiv.style.width = '1000px';
+                    invoiceDiv.style.transform = 'none';
+                    invoiceDiv.style.position = 'relative';
+                }
+
                 const img = documentClone.createElement('img');
                 img.src = qrImgUrl;
                 img.style.width = '120px';
@@ -286,31 +293,33 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
     const { company, invoice, client, items, totals, payment } = parsedData;
 
     return (
-        <div ref={invoiceRef} className="bg-white text-black p-8 text-left" style={{ width: '1000px', minWidth: '1000px', fontFamily: 'Arial, sans-serif' }}>
+        <div id="invoice-printable-area" ref={invoiceRef} className="bg-white text-black p-10 text-left" style={{ width: '1000px', minWidth: '1000px', fontFamily: 'Arial, sans-serif', textSizeAdjust: 'none' }}>
             <style dangerouslySetInnerHTML={{ __html: `
                 @media print {
-                    @page { size: A4; margin: 0; }
-                    body { background: white !important; margin: 0 !important; padding: 0 !important; }
-                    .no-print { display: none !important; }
-                    dialog, [role="dialog"], .fixed { position: absolute !important; top: 0 !important; left: 0 !important; width: 100% !important; height: auto !important; overflow: visible !important; background: white !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
-                    button, .border-b, .border-t, .p-4 { display: none !important; }
-                    
-                    /* EL TRUCO PARA EL ANCHO FIJO: Escalar 1000px para que quepa en A4 */
-                    div[ref="invoiceRef"], .invoice-print-wrapper {
-                        display: block !important;
+                    @page { size: A4; margin: 10mm; }
+                    body { visibility: hidden; background: white !important; -webkit-print-color-adjust: exact; }
+                    #invoice-printable-area { 
+                        visibility: visible !important;
                         position: absolute !important;
                         left: 0 !important;
                         top: 0 !important;
-                        width: 1000px !important;
-                        transform: scale(0.72) !important;
-                        transform-origin: top left !important;
+                        width: 100% !important;
+                        min-width: 100% !important;
+                        max-width: 100% !important;
+                        transform: none !important;
+                        padding: 0 !important;
                         margin: 0 !important;
-                        padding: 20px !important;
-                        visibility: visible !important;
-                        page-break-after: avoid !important;
+                        box-shadow: none !important;
+                        border: none !important;
                     }
-                    
-                    #pdf-ruc-box { padding-bottom: 80px !important; display: flex !important; flex-direction: column !important; justify-content: flex-start !important; }
+                    .no-print, button, header, footer { display: none !important; }
+                    #pdf-ruc-box { 
+                        padding-bottom: 80px !important; 
+                        display: flex !important; 
+                        flex-direction: column !important; 
+                        justify-content: flex-start !important; 
+                        min-height: 140px !important;
+                    }
                 }
             `}} />
             
@@ -320,22 +329,22 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                         {company.logoBase64 ? <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain"/> : <div className="w-full h-full border-2 border-dashed border-gray-300 flex items-center justify-center text-gray-400 font-bold">LOGO</div>}
                     </div>
                     <div className="flex-1">
-                         <p className="font-bold text-2xl leading-none mb-1">{company.nombreComercial}</p>
-                         <p className="text-[11px] leading-tight m-0">{company.direccion}</p>
-                         <p className="text-[11px] leading-tight m-0">{company.distrito} - {company.provincia} - {company.departamento}</p>
-                         <p className="text-[11px] leading-tight m-0">Tel: {company.phone || '-'}</p>
-                         <p className="text-[11px] leading-tight m-0">Email: {company.email || '-'}</p>
+                         <p className="font-bold text-2xl leading-none mb-1" style={{ fontSize: '24px' }}>{company.nombreComercial}</p>
+                         <p className="text-[12px] leading-tight m-0" style={{ fontSize: '12px' }}>{company.direccion}</p>
+                         <p className="text-[12px] leading-tight m-0" style={{ fontSize: '12px' }}>{company.distrito} - {company.provincia} - {company.departamento}</p>
+                         <p className="text-[12px] leading-tight m-0" style={{ fontSize: '12px' }}>Tel: {company.phone || '-'}</p>
+                         <p className="text-[12px] leading-tight m-0" style={{ fontSize: '12px' }}>Email: {company.email || '-'}</p>
                     </div>
                 </div>
                 <div id="pdf-ruc-box" className="col-span-5 border-2 border-black text-center py-4 bg-white">
                     <p className="font-bold text-xl m-0" style={{fontSize: '20px'}}>R.U.C. N° {company.ruc}</p>
                     <p className="font-bold text-xl uppercase m-0 py-1" style={{fontSize: '20px'}}>{invoice.tipoDoc}</p>
-                    <p className="font-bold text-2xl m-0" style={{fontSize: '24px'}}>{invoice.serieCorrelativo}</p>
+                    <p className="font-bold text-2xl m-0" style={{fontSize: '26px'}}>{invoice.serieCorrelativo}</p>
                 </div>
             </div>
 
             {invoice.docAfectado && (
-              <div className="mt-4 border border-gray-400 text-[11px]">
+              <div className="mt-4 border border-gray-400 text-[12px]" style={{ fontSize: '12px' }}>
                   <div className="font-bold bg-gray-100 p-1">INFORMACIÓN DE REFERENCIA</div>
                   <div className="p-2 grid grid-cols-[140px_1fr] gap-x-2">
                     <span className="font-bold">Documento Afectado:</span><span>{invoice.docAfectado}</span>
@@ -345,17 +354,17 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             )}
             
             <div className="mt-6 grid grid-cols-2 gap-4">
-                <div className="border border-gray-400 text-[12px]">
+                <div className="border border-gray-400 text-[13px]" style={{ fontSize: '13px' }}>
                     <div className="font-bold bg-gray-100 p-1 px-2">DATOS DEL CLIENTE</div>
-                    <div className="p-3 grid grid-cols-[140px_1fr] gap-y-1 gap-x-2">
+                    <div className="p-3 grid grid-cols-[130px_1fr] gap-y-1 gap-x-2">
                         <span className="font-bold">Razón Social:</span><span className="uppercase">{client.rznSocial}</span>
                         <span className="font-bold">{invoice.tipoDocCod === '01' ? 'RUC' : 'DNI/DOC'}:</span><span>{client.numDoc}</span>
                         <span className="font-bold">Dirección:</span><span>{client.direccion || '-'}</span>
                     </div>
                 </div>
-                <div className="border border-gray-400 text-[12px]">
+                <div className="border border-gray-400 text-[13px]" style={{ fontSize: '13px' }}>
                      <div className="font-bold bg-gray-100 p-1 px-2">INFORMACIÓN DEL COMPROBANTE</div>
-                     <div className="p-3 grid grid-cols-[140px_1fr] gap-y-1 gap-x-2">
+                     <div className="p-3 grid grid-cols-[130px_1fr] gap-y-1 gap-x-2">
                         <span className="font-bold">Fecha Emisión:</span><span>{format(new Date(invoice.fechaEmision + 'T00:00:00'), 'dd/MM/yyyy')}</span>
                         <span className="font-bold">Forma de Pago:</span><span className="uppercase">{payment.formaPago || 'CONTADO'}</span>
                         <span className="font-bold">Fecha Venc.:</span><span>{format(new Date(invoice.fechaVencimiento + 'T00:00:00'), 'dd/MM/yyyy')}</span>
@@ -364,7 +373,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                 </div>
             </div>
 
-            <table className="w-full mt-6 border-collapse border border-gray-400 text-[12px]">
+            <table className="w-full mt-6 border-collapse border border-gray-400 text-[13px]" style={{ fontSize: '13px' }}>
                 <thead className="bg-gray-100 font-bold text-center">
                     <tr>
                         <th className="border border-gray-400 p-2 w-[8%]">CANT.</th>
@@ -391,23 +400,23 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                 </tbody>
             </table>
             
-            <div className="mt-4"><p className="text-[12px] uppercase"><span className="font-bold">SON:</span> {totals.leyenda}</p></div>
+            <div className="mt-4" style={{ fontSize: '12px' }}><p className="uppercase"><span className="font-bold">SON:</span> {totals.leyenda}</p></div>
 
             <div className="mt-6 grid grid-cols-[1fr,260px] gap-6 items-stretch">
                 <div className="border border-gray-400 p-4 flex items-center gap-6 h-full bg-white">
                     <canvas ref={qrCanvasRef} className="flex-shrink-0" />
-                    <div className="text-[9px] text-center space-y-1">
+                    <div className="text-[10px] text-center space-y-1" style={{ fontSize: '10px' }}>
                         <p>Representación Impresa de la {invoice.tipoDoc.toUpperCase()}. Consulte validez en www.sunat.gob.pe</p>
                         <p className="font-bold">Código Hash: {invoice.digestValue || 'N/A'}</p>
                         <p className="font-bold">{parsedData.sunatResolution}</p>
                     </div>
                 </div>
-                <div className="border border-gray-400 text-[13px] flex flex-col justify-center h-full px-4 py-2 bg-white">
+                <div className="border border-gray-400 text-[14px] flex flex-col justify-center h-full px-4 py-2 bg-white" style={{ fontSize: '14px' }}>
                      <div className="grid grid-cols-[1fr,auto] gap-x-4 gap-y-1">
                         <p>Op. Gravada:</p><p className="text-right tabular-nums">S/ {totals.gravada.toFixed(2)}</p>
                         <p>I.G.V. 18.00%:</p><p className="text-right tabular-nums">S/ {totals.igv.toFixed(2)}</p>
                         <div className="col-span-2 border-t-2 border-black my-1"></div>
-                        <p className="font-bold text-base">TOTAL:</p><p className="font-bold text-base text-right tabular-nums">S/ {totals.total.toFixed(2)}</p>
+                        <p className="font-bold text-base" style={{ fontSize: '16px' }}>TOTAL:</p><p className="font-bold text-base text-right tabular-nums" style={{ fontSize: '16px' }}>S/ {totals.total.toFixed(2)}</p>
                     </div>
                 </div>
             </div>
@@ -420,7 +429,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
       <DialogContent className="max-w-[95vw] sm:max-w-4xl p-0 overflow-hidden flex flex-col h-[90vh]">
         <DialogHeader className="p-4 border-b bg-background no-print"><DialogTitle>Vista Previa del Comprobante</DialogTitle></DialogHeader>
         <div className="flex-1 overflow-auto bg-slate-100 flex md:justify-center items-start">
-            <div className="shadow-2xl m-4 origin-top-left md:origin-top invoice-print-wrapper">
+            <div className="shadow-2xl m-4 origin-top-left md:origin-top">
                 {renderContent()}
             </div>
         </div>
