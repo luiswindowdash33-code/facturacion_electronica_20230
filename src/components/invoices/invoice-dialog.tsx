@@ -260,67 +260,89 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
     let qrImgHtml = '';
     if (qrCanvasRef.current) {
-        qrImgHtml = `<img src="${qrCanvasRef.current.toDataURL('image/png')}" style="width: 120px; display: block; margin: 0 auto;" />`;
+        qrImgHtml = `<img src="${qrCanvasRef.current.toDataURL('image/png')}" style="width: 120px; height: 120px; display: block; margin: 10px auto;" />`;
     }
 
-    const htmlToPrint = printContent.innerHTML.replace(/<canvas.*?><\/canvas>/, qrImgHtml);
+    let logoHtml = '';
+    if (parsedData?.company.logoBase64) {
+        logoHtml = `<img src="${parsedData.company.logoBase64}" style="width: 160px; height: 112px; object-fit: contain; display: block;" />`;
+    } else {
+        logoHtml = `<div style="width: 160px; height: 112px; border: 2px dashed #ccc; display: flex; align-items: center; justify-content: center; color: #999; font-weight: bold;">LOGO</div>`;
+    }
+
+    let htmlToPrint = printContent.innerHTML;
+    // Sustitución de componentes interactivos por HTML estático para la impresora
+    htmlToPrint = htmlToPrint.replace(/<div class="relative w-40 h-28 flex-shrink-0">.*?<\/div>/s, `<div style="width: 160px; height: 112px; flex-shrink: 0;">${logoHtml}</div>`);
+    htmlToPrint = htmlToPrint.replace(/<canvas.*?><\/canvas>/, qrImgHtml);
+
+    const printStyles = `
+      <style>
+        @page { size: A4; margin: 8mm; }
+        body { margin: 0; padding: 0; background: white; font-family: Arial, sans-serif; color: black; }
+        #print-wrapper { width: 190mm; margin: 0 auto; box-sizing: border-box; }
+        * { box-sizing: border-box; }
+        .grid { display: grid; }
+        .grid-cols-12 { grid-template-columns: repeat(12, 1fr); }
+        .grid-cols-2 { grid-template-columns: repeat(2, 1fr); }
+        .grid-cols-\\[130px_1fr\\] { grid-template-columns: 130px 1fr; }
+        .grid-cols-\\[140px_1fr\\] { grid-template-columns: 140px 1fr; }
+        .grid-cols-\\[1fr_260px\\] { grid-template-columns: 1fr 260px; }
+        .col-span-7 { grid-column: span 7 / span 7; }
+        .col-span-5 { grid-column: span 5 / span 5; }
+        .col-span-2 { grid-column: span 2 / span 2; }
+        .gap-4 { gap: 1rem; }
+        .gap-6 { gap: 1.5rem; }
+        .border { border: 1px solid black; }
+        .border-2 { border: 2px solid black; }
+        .border-t-2 { border-top: 2px solid black; }
+        .border-gray-400 { border-color: #999; }
+        .bg-gray-100 { background-color: #f3f4f6 !important; -webkit-print-color-adjust: exact; }
+        .p-1 { padding: 0.25rem; }
+        .p-2 { padding: 0.5rem; }
+        .p-3 { padding: 0.75rem; }
+        .p-4 { padding: 1rem; }
+        .p-10 { padding: 2.5rem; }
+        .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+        .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+        .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .text-xl { font-size: 1.25rem; }
+        .text-2xl { font-size: 1.5rem; }
+        .text-base { font-size: 1rem; }
+        .font-bold { font-weight: bold; }
+        .uppercase { text-transform: uppercase; }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+        .m-0 { margin: 0; }
+        .mb-1 { margin-bottom: 0.25rem; }
+        .mt-4 { margin-top: 1rem; }
+        .mt-6 { margin-top: 1.5rem; }
+        .w-full { width: 100%; }
+        .flex { display: flex; }
+        .flex-col { flex-direction: column; }
+        .items-start { align-items: flex-start; }
+        .items-center { align-items: center; }
+        .items-stretch { align-items: stretch; }
+        .justify-center { justify-content: center; }
+        .flex-shrink-0 { flex-shrink: 0; }
+        .flex-1 { flex: 1; }
+        .space-y-1 > * + * { margin-top: 0.25rem; }
+        .leading-none { line-height: 1; }
+        .leading-tight { line-height: 1.25; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #999; padding: 6px; }
+      </style>
+    `;
 
     doc.open();
     doc.write(`
       <html>
         <head>
-          <title>Factura ${parsedData?.invoice.serieCorrelativo}</title>
-          <style>
-            @page { size: A4; margin: 0; }
-            body { margin: 0; padding: 0; background: white; -webkit-print-color-adjust: exact; }
-            #invoice-container { 
-                width: 1000px; 
-                margin: 0;
-                padding: 40px;
-                box-sizing: border-box;
-                transform: scale(0.79);
-                transform-origin: top left;
-                position: relative;
-            }
-            * { box-sizing: border-box; font-family: Arial, sans-serif; }
-            .grid { display: grid; }
-            .grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-            .col-span-7 { grid-column: span 7 / span 7; }
-            .col-span-5 { grid-column: span 5 / span 5; }
-            .col-span-2 { grid-column: span 2 / span 2; }
-            .border { border: 1px solid #000; }
-            .border-2 { border: 2px solid #000; }
-            .border-t-2 { border-top: 2px solid #000; }
-            .border-gray-400 { border-color: #9ca3af; }
-            .border-collapse { border-collapse: collapse; }
-            .font-bold { font-weight: bold; }
-            .text-center { text-align: center; }
-            .text-right { text-align: right; }
-            .text-xl { font-size: 20px; }
-            .text-2xl { font-size: 24px; }
-            .text-base { font-size: 16px; }
-            .uppercase { text-transform: uppercase; }
-            .bg-gray-100 { background-color: #f3f4f6; }
-            .p-1 { padding: 4px; }
-            .p-2 { padding: 8px; }
-            .p-3 { padding: 12px; }
-            .p-4 { padding: 16px; }
-            .py-1 { padding-top: 4px; padding-bottom: 4px; }
-            .py-4 { padding-top: 16px; padding-bottom: 16px; }
-            .m-0 { margin: 0; }
-            .mb-1 { margin-bottom: 4px; }
-            .mt-4 { margin-top: 16px; }
-            .mt-6 { margin-top: 24px; }
-            .gap-4 { gap: 16px; }
-            .gap-6 { gap: 24px; }
-            .w-40 { width: 160px; }
-            .h-28 { height: 112px; }
-            table { width: 100%; border-collapse: collapse; }
-            th, td { border: 1px solid #9ca3af; padding: 8px; }
-          </style>
+          <title>Impresión de Comprobante</title>
+          ${printStyles}
         </head>
         <body>
-          <div id="invoice-container">
+          <div id="print-wrapper">
             ${htmlToPrint}
           </div>
         </body>
@@ -350,10 +372,12 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                 if (invoiceDiv) {
                     invoiceDiv.style.width = '1000px';
                     invoiceDiv.style.transform = 'none';
+                    invoiceDiv.style.padding = '40px';
                 }
                 const img = documentClone.createElement('img');
                 img.src = qrImgUrl;
                 img.style.width = '120px';
+                img.style.height = '120px';
                 documentClone.querySelector('canvas')?.parentNode?.replaceChild(img, documentClone.querySelector('canvas')!);
             }
         });
@@ -376,7 +400,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
     const { company, invoice, client, items, totals, payment } = parsedData;
 
     return (
-        <div id="invoice-view-area" ref={invoiceRef} className="bg-white text-black p-10 text-left" style={{ width: '1000px', minWidth: '1000px', fontFamily: 'Arial, sans-serif' }}>
+        <div id="invoice-view-area" ref={invoiceRef} className="bg-white text-black p-10 text-left shadow-sm" style={{ width: '1000px', minWidth: '1000px', fontFamily: 'Arial, sans-serif' }}>
             <div className="grid grid-cols-12 gap-6 items-center">
                  <div className="col-span-7 flex items-start gap-4">
                     <div className="relative w-40 h-28 flex-shrink-0">
@@ -390,7 +414,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                          <p className="text-[12px] leading-tight m-0">Email: {company.email || '-'}</p>
                     </div>
                 </div>
-                <div className="col-span-5 border-2 border-black text-center py-4 bg-white">
+                <div className="col-span-5 border-2 border-black text-center py-2 bg-white">
                     <p className="font-bold text-xl m-0">R.U.C. N° {company.ruc}</p>
                     <p className="font-bold text-xl uppercase m-0 py-1">{invoice.tipoDoc}</p>
                     <p className="font-bold text-2xl m-0">{invoice.serieCorrelativo}</p>
@@ -399,7 +423,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
             {invoice.docAfectado && (
               <div className="mt-4 border border-gray-400 text-[12px]">
-                  <div className="font-bold bg-gray-100 p-1">INFORMACIÓN DE REFERENCIA</div>
+                  <div className="font-bold bg-gray-100 p-1 px-2">INFORMACIÓN DE REFERENCIA</div>
                   <div className="p-2 grid grid-cols-[140px_1fr] gap-x-2">
                     <span className="font-bold">Documento Afectado:</span><span>{invoice.docAfectado}</span>
                     <span className="font-bold">Motivo:</span><span>{invoice.motivoEmision}</span>
@@ -410,7 +434,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             <div className="mt-6 grid grid-cols-2 gap-4">
                 <div className="border border-gray-400 text-[13px]">
                     <div className="font-bold bg-gray-100 p-1 px-2">DATOS DEL CLIENTE</div>
-                    <div className="p-3 grid grid-cols-[130px_1fr] gap-y-1 gap-x-2">
+                    <div className="p-3 grid grid-cols-[140px_1fr] gap-y-1 gap-x-2">
                         <span className="font-bold">Razón Social:</span><span className="uppercase">{client.rznSocial}</span>
                         <span className="font-bold">{invoice.tipoDocCod === '01' ? 'RUC' : 'DNI/DOC'}:</span><span>{client.numDoc}</span>
                         <span className="font-bold">Dirección:</span><span>{client.direccion || '-'}</span>
@@ -418,7 +442,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                 </div>
                 <div className="border border-gray-400 text-[13px]">
                      <div className="font-bold bg-gray-100 p-1 px-2">INFORMACIÓN DEL COMPROBANTE</div>
-                     <div className="p-3 grid grid-cols-[130px_1fr] gap-y-1 gap-x-2">
+                     <div className="p-3 grid grid-cols-[140px_1fr] gap-y-1 gap-x-2">
                         <span className="font-bold">Fecha Emisión:</span><span>{format(new Date(invoice.fechaEmision + 'T00:00:00'), 'dd/MM/yyyy')}</span>
                         <span className="font-bold">Forma de Pago:</span><span className="uppercase">{payment.formaPago || 'CONTADO'}</span>
                         <span className="font-bold">Fecha Venc.:</span><span>{format(new Date(invoice.fechaVencimiento + 'T00:00:00'), 'dd/MM/yyyy')}</span>
