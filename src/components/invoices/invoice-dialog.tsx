@@ -9,7 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import QRCode from 'qrcode';
 import Image from 'next/image';
 import { sunatUnits } from '@/lib/constants';
-import { jsPDF } from 'jspdf';
+import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -266,7 +266,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         .header-row { display: flex !important; justify-content: space-between !important; align-items: center !important; width: 100% !important; margin-bottom: 15px !important; }
         .company-info { display: flex !important; align-items: flex-start !important; gap: 15px !important; flex: 1 !important; }
         .company-details p { margin: 0 !important; font-size: 11px !important; line-height: 1.2 !important; color: #333 !important; }
-        .ruc-box { width: 280px !important; border: 1.5px solid #ccc !important; text-align: center !important; padding: 2px 0 !important; }
+        .ruc-box { width: 280px !important; border: 1.5px solid #ccc !important; text-align: center !important; padding: 4px 0 !important; }
         .ruc-box p { margin: 2px 0 !important; }
 
         .data-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 10px !important; margin-top: 15px !important; }
@@ -464,7 +464,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                          <p className="text-[12px] m-0">Email: {company.email || '-'}</p>
                     </div>
                 </div>
-                <div className="ruc-box-jsx border-2 border-black text-center pt-0.5 pb-1.5 bg-white w-[300px]">
+                <div className="ruc-box-jsx border-2 border-black text-center pt-0 pb-2 bg-white w-[300px]">
                     <p className="font-bold text-xl m-0">R.U.C. N° {company.ruc}</p>
                     <p className="font-bold text-lg uppercase m-0 py-0.5">{invoice.tipoDoc}</p>
                     <p className="font-bold text-2xl m-0">{invoice.serieCorrelativo}</p>
@@ -473,7 +473,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
             <div className="mt-6 grid grid-cols-2 gap-4">
                 <div className="border border-gray-400 text-[13px]">
-                    <div className="font-bold bg-gray-100 pt-0.5 pb-1.5 px-2">DATOS DEL CLIENTE</div>
+                    <div className="font-bold bg-gray-100 pt-0 pb-2 px-2">DATOS DEL CLIENTE</div>
                     <div className="p-3 grid grid-cols-[140px_1fr] gap-y-1 gap-x-2">
                         <span className="font-bold">Razón Social:</span><span className="uppercase">{client.rznSocial}</span>
                         <span className="font-bold">{invoice.tipoDocCod === '01' ? 'RUC' : 'DNI/DOC'}:</span><span>{client.numDoc}</span>
@@ -481,7 +481,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                     </div>
                 </div>
                 <div className="border border-gray-400 text-[13px]">
-                     <div className="font-bold bg-gray-100 pt-0.5 pb-1.5 px-2">INFORMACIÓN DEL COMPROBANTE</div>
+                     <div className="font-bold bg-gray-100 pt-0 pb-2 px-2">INFORMACIÓN DEL COMPROBANTE</div>
                      <div className="p-3 grid grid-cols-[140px_1fr] gap-y-1 gap-x-2">
                         <span className="font-bold">Fecha Emisión:</span><span>{format(new Date(invoice.fechaEmision + 'T00:00:00'), 'dd/MM/yyyy')}</span>
                         <span className="font-bold">Forma de Pago:</span><span className="uppercase">{parsedData.payment.formaPago || 'CONTADO'}</span>
@@ -529,9 +529,9 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                         <p className="font-bold">{parsedData.sunatResolution}</p>
                     </div>
                 </div>
-                <div className="border border-gray-400 text-[14px] flex flex-col justify-center px-6 py-4 bg-white w-[300px]">
-                     <div className="grid grid-cols-[1fr,auto] gap-x-4 gap-y-1">
-                        <p>Op. Gravada:</p><p className="text-right tabular-nums">S/ {totals.gravada.toFixed(2)}</p>
+                <div className="border border-gray-400 text-[14px] flex flex-col justify-start pt-6 px-6 py-4 bg-white w-[300px]">
+                     <div className="grid grid-cols-[1fr,auto] gap-x-4 gap-y-0.5">
+                        <p className="mt-2">Op. Gravada:</p><p className="mt-2 text-right tabular-nums">S/ {totals.gravada.toFixed(2)}</p>
                         <p>I.G.V. 18.00%:</p><p className="text-right tabular-nums">S/ {totals.igv.toFixed(2)}</p>
                         <div className="col-span-2 border-t-2 border-black my-1"></div>
                         <p className="font-bold text-base">TOTAL:</p><p className="font-bold text-base text-right tabular-nums">S/ {totals.total.toFixed(2)}</p>
