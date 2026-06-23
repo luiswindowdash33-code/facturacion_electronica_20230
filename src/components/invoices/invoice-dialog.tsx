@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useEffect, useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Loader2, Printer, AlertCircle, FileDown } from 'lucide-react';
+import { Loader2, Printer, FileDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import QRCode from 'qrcode';
 import Image from 'next/image';
@@ -271,66 +271,62 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
     }
 
     let htmlToPrint = printContent.innerHTML;
-    // Sustitución de componentes interactivos por HTML estático para la impresora
     htmlToPrint = htmlToPrint.replace(/<div class="relative w-40 h-28 flex-shrink-0">.*?<\/div>/s, `<div style="width: 160px; height: 112px; flex-shrink: 0;">${logoHtml}</div>`);
     htmlToPrint = htmlToPrint.replace(/<canvas.*?><\/canvas>/, qrImgHtml);
 
     const printStyles = `
       <style>
-        @page { size: A4; margin: 8mm; }
-        body { margin: 0; padding: 0; background: white; font-family: Arial, sans-serif; color: black; }
+        @page { size: A4; margin: 10mm; }
+        body { margin: 0; padding: 0; background: white; font-family: Arial, sans-serif; color: black; line-height: 1.2; }
         #print-wrapper { width: 190mm; margin: 0 auto; box-sizing: border-box; }
         * { box-sizing: border-box; }
-        .grid { display: grid; }
-        .grid-cols-12 { grid-template-columns: repeat(12, 1fr); }
-        .grid-cols-2 { grid-template-columns: repeat(2, 1fr); }
-        .grid-cols-\\[130px_1fr\\] { grid-template-columns: 130px 1fr; }
-        .grid-cols-\\[140px_1fr\\] { grid-template-columns: 140px 1fr; }
-        .grid-cols-\\[1fr_260px\\] { grid-template-columns: 1fr 260px; }
-        .col-span-7 { grid-column: span 7 / span 7; }
-        .col-span-5 { grid-column: span 5 / span 5; }
-        .col-span-2 { grid-column: span 2 / span 2; }
-        .gap-4 { gap: 1rem; }
-        .gap-6 { gap: 1.5rem; }
+        .grid { display: grid !important; }
+        .grid-cols-12 { grid-template-columns: repeat(12, 1fr) !important; }
+        .grid-cols-2 { grid-template-columns: repeat(2, 1fr) !important; }
+        .grid-cols-\\[130px_1fr\\] { grid-template-columns: 130px 1fr !important; }
+        .grid-cols-\\[140px_1fr\\] { grid-template-columns: 140px 1fr !important; }
+        
+        /* CORRECCION FILA QR Y TOTALES */
+        .grid-cols-\\[1fr\\,260px\\] { 
+            grid-template-columns: 1fr 260px !important; 
+            display: grid !important;
+            gap: 1.5rem !important;
+            align-items: stretch !important;
+        }
+
+        .col-span-7 { grid-column: span 7 / span 7 !important; }
+        .col-span-5 { grid-column: span 5 / span 5 !important; }
+        
         .border { border: 1px solid black; }
         .border-2 { border: 2px solid black; }
-        .border-t-2 { border-top: 2px solid black; }
-        .border-gray-400 { border-color: #999; }
         .bg-gray-100 { background-color: #f3f4f6 !important; -webkit-print-color-adjust: exact; }
         .p-1 { padding: 0.25rem; }
         .p-2 { padding: 0.5rem; }
         .p-3 { padding: 0.75rem; }
         .p-4 { padding: 1rem; }
-        .p-10 { padding: 2.5rem; }
-        .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
-        .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+        .px-4 { padding-left: 1rem; padding-right: 1rem; }
         .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
         .text-center { text-align: center; }
         .text-right { text-align: right; }
         .text-xl { font-size: 1.25rem; }
         .text-2xl { font-size: 1.5rem; }
-        .text-base { font-size: 1rem; }
         .font-bold { font-weight: bold; }
         .uppercase { text-transform: uppercase; }
-        .tabular-nums { font-variant-numeric: tabular-nums; }
-        .m-0 { margin: 0; }
-        .mb-1 { margin-bottom: 0.25rem; }
-        .mt-4 { margin-top: 1rem; }
         .mt-6 { margin-top: 1.5rem; }
         .w-full { width: 100%; }
-        .flex { display: flex; }
-        .flex-col { flex-direction: column; }
-        .items-start { align-items: flex-start; }
-        .items-center { align-items: center; }
-        .items-stretch { align-items: stretch; }
-        .justify-center { justify-content: center; }
-        .flex-shrink-0 { flex-shrink: 0; }
-        .flex-1 { flex: 1; }
-        .space-y-1 > * + * { margin-top: 0.25rem; }
-        .leading-none { line-height: 1; }
-        .leading-tight { line-height: 1.25; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { border: 1px solid #999; padding: 6px; }
+        .flex { display: flex !important; }
+        .flex-col { flex-direction: column !important; }
+        .items-center { align-items: center !important; }
+        .justify-center { justify-content: center !important; }
+        
+        /* AJUSTE DE FUENTES PARA ENCAJE PERFECTO */
+        .text-\\[10px\\] { font-size: 10px !important; }
+        .text-\\[12px\\] { font-size: 11px !important; }
+        .text-\\[13px\\] { font-size: 12px !important; }
+        .text-\\[14px\\] { font-size: 13px !important; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th, td { border: 1px solid #999; padding: 6px; font-size: 12px; }
       </style>
     `;
 
@@ -338,7 +334,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
     doc.write(`
       <html>
         <head>
-          <title>Impresión de Comprobante</title>
+          <title>Factura</title>
           ${printStyles}
         </head>
         <body>
