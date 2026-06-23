@@ -13,6 +13,8 @@ import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { supabaseClient } from '@/lib/supabaseClient';
+import { getSunatConfig } from '@/app/app/empresas/configuracion-sunat/actions';
 
 interface InvoiceDialogProps {
   isOpen: boolean;
@@ -252,38 +254,38 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
     let logoHtml = parsedData?.company.logoBase64 
         ? `<img src="${parsedData.company.logoBase64}" style="width: 160px; height: 112px; object-fit: contain; display: block;" />`
-        : `<div style="width: 160px; height: 112px; border: 2px dashed #ccc; display: flex; align-items: center; justify-content: center; color: #999; font-weight: bold;">LOGO</div>`;
+        : `<div style="width: 160px; height: 112px; border: 1.5px dashed #ccc; display: flex; align-items: center; justify-content: center; color: #999; font-weight: bold;">LOGO</div>`;
 
     const printStyles = `
       <style>
         @page { size: A4; margin: 10mm; }
-        body { margin: 0; padding: 0; background: white; font-family: Arial, sans-serif; color: black; line-height: 1.1; }
+        body { margin: 0; padding: 0; background: white; font-family: Arial, sans-serif; color: black; line-height: 1.1; max-height: 297mm; overflow: hidden; }
         #print-wrapper { width: 190mm; margin: 0 auto; box-sizing: border-box; }
         * { box-sizing: border-box; }
         
         .header-row { display: flex !important; justify-content: space-between !important; align-items: center !important; width: 100% !important; margin-bottom: 15px !important; }
         .company-info { display: flex !important; align-items: flex-start !important; gap: 15px !important; flex: 1 !important; }
         .company-details p { margin: 0 !important; font-size: 11px !important; line-height: 1.2 !important; color: #333 !important; }
-        .ruc-box { width: 280px !important; border: 2px solid black !important; text-align: center !important; padding: 4px 0 !important; }
+        .ruc-box { width: 280px !important; border: 1.5px solid #ccc !important; text-align: center !important; padding: 2px 0 !important; }
         .ruc-box p { margin: 2px 0 !important; }
 
         .data-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 10px !important; margin-top: 15px !important; }
-        .data-box { border: 1px solid #444 !important; font-size: 12px !important; }
-        .data-header { background: #f3f4f6 !important; font-weight: bold !important; padding: 3px 8px !important; border-bottom: 1px solid #444 !important; -webkit-print-color-adjust: exact; }
+        .data-box { border: 1px solid #ccc !important; font-size: 12px !important; }
+        .data-header { background: #f3f4f6 !important; font-weight: bold !important; padding: 3px 8px !important; border-bottom: 1px solid #ccc !important; -webkit-print-color-adjust: exact; }
         .data-content { padding: 6px 8px !important; display: grid !important; grid-template-columns: 110px 1fr !important; gap: 2px !important; }
 
         table { width: 100% !important; border-collapse: collapse !important; margin-top: 15px !important; font-size: 12px !important; }
-        th, td { border: 1px solid #444 !important; padding: 5px !important; }
+        th, td { border: 1px solid #ccc !important; padding: 5px !important; }
         th { background: #f3f4f6 !important; -webkit-print-color-adjust: exact; }
 
         .bottom-row { display: grid !important; grid-template-columns: 1fr 260px !important; gap: 15px !important; margin-top: 15px !important; align-items: stretch !important; }
-        .qr-box { border: 1px solid #444 !important; padding: 8px !important; display: flex !important; align-items: center !important; gap: 15px !important; }
+        .qr-box { border: 1px solid #ccc !important; padding: 8px !important; display: flex !important; align-items: center !important; gap: 15px !important; }
         .qr-text { font-size: 9px !important; text-align: center !important; line-height: 1.2 !important; }
-        .totals-box { border: 1px solid #444 !important; padding: 24px 12px 12px 12px !important; font-size: 13px !important; }
+        .totals-box { border: 1px solid #ccc !important; padding: 24px 12px 12px 12px !important; font-size: 13px !important; }
         .totals-grid-print { display: grid !important; grid-template-columns: 1fr auto !important; gap: 2px 15px !important; }
         .totals-grid-print p { margin: 0 !important; }
         .text-right-print { text-align: right !important; }
-        .total-final-row { grid-column: span 2; border-top: 1px solid black; margin: 4px 0; }
+        .total-final-row { grid-column: span 2; border-top: 1px solid #ccc; margin: 4px 0; }
         .total-final-label { font-weight: bold !important; font-size: 15px !important; }
         .total-final-value { font-weight: bold !important; font-size: 15px !important; text-align: right !important; }
         
@@ -320,7 +322,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                     <div class="data-header">DATOS DEL CLIENTE</div>
                     <div class="data-content">
                         <span class="font-bold">Razón Social:</span><span class="uppercase">${parsedData?.client.rznSocial}</span>
-                        <span class="font-bold">RUC/DNI:</span><span>${parsedData?.client.numDoc}</span>
+                        <span class="font-bold">${parsedData!.invoice.tipoDocCod === '01' ? 'RUC' : 'DNI/DOC'}:</span><span>${parsedData?.client.numDoc}</span>
                         <span class="font-bold">Dirección:</span><span>${parsedData?.client.direccion || '-'}</span>
                     </div>
                 </div>
