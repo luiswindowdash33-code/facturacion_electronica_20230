@@ -408,6 +408,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         const canvas = await html2canvas(invoiceRef.current, {
             scale: 2,
             useCORS: true,
+            logging: false,
             onclone: (documentClone) => {
                 const invoiceDiv = documentClone.getElementById('invoice-view-area');
                 if (invoiceDiv) {
@@ -430,6 +431,11 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         const imgWidth = pdf.internal.pageSize.getWidth() - 20;
         pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 10, 10, imgWidth, (canvas.height * imgWidth) / canvas.width);
         pdf.save(`${parsedData.invoice.ruc}-${parsedData.invoice.tipoDocCod}-${parsedData.invoice.serieCorrelativo}.pdf`);
+        
+        toast({
+          title: "PDF Generado",
+          description: "La descarga ha comenzado. Verifique su carpeta de descargas.",
+        });
     } catch (e) {
         toast({ variant: 'destructive', title: 'Error', description: 'Error al generar PDF.' });
     } finally {
@@ -450,15 +456,15 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                     <div className="relative w-40 h-28 flex-shrink-0">
                         {company.logoBase64 ? <Image src={company.logoBase64} alt="Logo" layout="fill" objectFit="contain"/> : <div className="w-full h-full border-2 border-dashed border-gray-300 flex items-center justify-center text-gray-400 font-bold">LOGO</div>}
                     </div>
-                    <div className="flex flex-col">
-                         <p className="font-bold text-2xl leading-tight mb-1" style={{ fontSize: '24px' }}>{company.nombreComercial}</p>
-                         <p className="text-[12px] leading-tight m-0">{company.direccion}</p>
-                         <p className="text-[12px] leading-tight m-0">{company.distrito} - {company.provincia} - {company.departamento}</p>
-                         <p className="text-[12px] leading-tight m-0">Tel: {company.phone || '-'}</p>
-                         <p className="text-[12px] leading-tight m-0">Email: {company.email || '-'}</p>
+                    <div className="flex flex-col" style={{ lineHeight: '1.2' }}>
+                         <p className="font-bold text-2xl mb-1" style={{ fontSize: '24px' }}>{company.nombreComercial}</p>
+                         <p className="text-[12px] m-0">{company.direccion}</p>
+                         <p className="text-[12px] m-0">{company.distrito} - {company.provincia} - {company.departamento}</p>
+                         <p className="text-[12px] m-0">Tel: {company.phone || '-'}</p>
+                         <p className="text-[12px] m-0">Email: {company.email || '-'}</p>
                     </div>
                 </div>
-                <div className="ruc-box-jsx border-2 border-black text-center py-1 bg-white w-[300px]">
+                <div className="ruc-box-jsx border-2 border-black text-center pt-0.5 pb-1.5 bg-white w-[300px]">
                     <p className="font-bold text-xl m-0">R.U.C. N° {company.ruc}</p>
                     <p className="font-bold text-lg uppercase m-0 py-0.5">{invoice.tipoDoc}</p>
                     <p className="font-bold text-2xl m-0">{invoice.serieCorrelativo}</p>
@@ -467,7 +473,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
             <div className="mt-6 grid grid-cols-2 gap-4">
                 <div className="border border-gray-400 text-[13px]">
-                    <div className="font-bold bg-gray-100 p-1 px-2">DATOS DEL CLIENTE</div>
+                    <div className="font-bold bg-gray-100 pt-0.5 pb-1.5 px-2">DATOS DEL CLIENTE</div>
                     <div className="p-3 grid grid-cols-[140px_1fr] gap-y-1 gap-x-2">
                         <span className="font-bold">Razón Social:</span><span className="uppercase">{client.rznSocial}</span>
                         <span className="font-bold">{invoice.tipoDocCod === '01' ? 'RUC' : 'DNI/DOC'}:</span><span>{client.numDoc}</span>
@@ -475,7 +481,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                     </div>
                 </div>
                 <div className="border border-gray-400 text-[13px]">
-                     <div className="font-bold bg-gray-100 p-1 px-2">INFORMACIÓN DEL COMPROBANTE</div>
+                     <div className="font-bold bg-gray-100 pt-0.5 pb-1.5 px-2">INFORMACIÓN DEL COMPROBANTE</div>
                      <div className="p-3 grid grid-cols-[140px_1fr] gap-y-1 gap-x-2">
                         <span className="font-bold">Fecha Emisión:</span><span>{format(new Date(invoice.fechaEmision + 'T00:00:00'), 'dd/MM/yyyy')}</span>
                         <span className="font-bold">Forma de Pago:</span><span className="uppercase">{parsedData.payment.formaPago || 'CONTADO'}</span>
@@ -523,7 +529,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                         <p className="font-bold">{parsedData.sunatResolution}</p>
                     </div>
                 </div>
-                <div className="border border-gray-400 text-[14px] flex flex-col justify-center px-6 py-2 bg-white w-[300px]">
+                <div className="border border-gray-400 text-[14px] flex flex-col justify-center px-6 py-4 bg-white w-[300px]">
                      <div className="grid grid-cols-[1fr,auto] gap-x-4 gap-y-1">
                         <p>Op. Gravada:</p><p className="text-right tabular-nums">S/ {totals.gravada.toFixed(2)}</p>
                         <p>I.G.V. 18.00%:</p><p className="text-right tabular-nums">S/ {totals.igv.toFixed(2)}</p>
@@ -546,8 +552,13 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             </div>
         </div>
         <DialogFooter className="p-4 border-t bg-background flex flex-col sm:flex-row gap-2">
-          <Button variant="secondary" onClick={handleDownloadPdf} disabled={loading || isExporting} className="w-full sm:w-auto">
-            {isExporting ? <Loader2 className="h-4 w-4 animate-spin mr-2"/> : <FileDown className="h-4 w-4 mr-2"/>} Descargar PDF A4
+          <Button 
+            onClick={handleDownloadPdf} 
+            disabled={loading || isExporting} 
+            className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-lg transition-all active:scale-95"
+          >
+            {isExporting ? <Loader2 className="h-4 w-4 animate-spin mr-2"/> : <FileDown className="h-4 w-4 mr-2"/>} 
+            Descargar PDF A4
           </Button>
           <Button onClick={handlePrint} disabled={loading} className="w-full sm:w-auto"><Printer className="h-4 w-4 mr-2"/>Imprimir</Button>
           <Button variant="outline" onClick={onClose} className="w-full sm:w-auto">Cerrar</Button>
