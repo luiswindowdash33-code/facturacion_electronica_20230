@@ -9,7 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import QRCode from 'qrcode';
 import Image from 'next/image';
 import { sunatUnits } from '@/lib/constants';
-import jsPDF from 'jspdf';
+import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -254,27 +254,12 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         ? `<img src="${parsedData.company.logoBase64}" style="width: 160px; height: 112px; object-fit: contain; display: block;" />`
         : `<div style="width: 160px; height: 112px; border: 2px dashed #ccc; display: flex; align-items: center; justify-content: center; color: #999; font-weight: bold;">LOGO</div>`;
 
-    const htmlToPrint = printContent.innerHTML;
-
     const printStyles = `
       <style>
         @page { size: A4; margin: 10mm; }
         body { margin: 0; padding: 0; background: white; font-family: Arial, sans-serif; color: black; line-height: 1.1; }
         #print-wrapper { width: 190mm; margin: 0 auto; box-sizing: border-box; }
         * { box-sizing: border-box; }
-        .grid { display: flex !important; flex-wrap: wrap !important; }
-        .flex { display: flex !important; }
-        .flex-col { flex-direction: column !important; }
-        .items-start { align-items: flex-start !important; }
-        .justify-between { justify-content: space-between !important; }
-        .w-full { width: 100% !important; }
-        .border { border: 1px solid black !important; }
-        .border-2 { border: 2px solid black !important; }
-        .bg-gray-100 { background-color: #f3f4f6 !important; -webkit-print-color-adjust: exact; }
-        .text-center { text-align: center !important; }
-        .text-right { text-align: right !important; }
-        .font-bold { font-weight: bold !important; }
-        .uppercase { text-transform: uppercase !important; }
         
         /* CABECERA COMPACTA */
         .header-row { display: flex !important; justify-content: space-between !important; align-items: center !important; width: 100% !important; margin-bottom: 15px !important; }
@@ -294,13 +279,17 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         th, td { border: 1px solid #444 !important; padding: 5px !important; }
         th { background: #f3f4f6 !important; -webkit-print-color-adjust: exact; }
 
-        /* QR Y TOTALES FILA COMPACTA */
+        /* QR Y TOTALES FILA COMPACTA CON ALINEACION COLUMNA */
         .bottom-row { display: grid !important; grid-template-columns: 1fr 260px !important; gap: 15px !important; margin-top: 15px !important; align-items: stretch !important; }
         .qr-box { border: 1px solid #444 !important; padding: 8px !important; display: flex !important; align-items: center !important; gap: 15px !important; }
         .qr-text { font-size: 9px !important; text-align: center !important; line-height: 1.2 !important; }
-        .totals-box { border: 1px solid #444 !important; padding: 8px 12px !important; font-size: 13px !important; display: flex !important; flex-direction: column !important; justify-content: center !important; }
-        .total-line { display: flex !important; justify-content: space-between !important; margin: 1px 0 !important; }
-        .total-final { border-top: 1px solid black !important; padding-top: 4px !important; margin-top: 4px !important; font-weight: bold !important; font-size: 15px !important; }
+        .totals-box { border: 1px solid #444 !important; padding: 8px 12px !important; font-size: 13px !important; }
+        .totals-grid-print { display: grid !important; grid-template-columns: 1fr auto !important; gap: 2px 15px !important; }
+        .totals-grid-print p { margin: 0 !important; }
+        .text-right-print { text-align: right !important; }
+        .total-final-row { grid-column: span 2; border-top: 1px solid black; margin: 4px 0; }
+        .total-final-label { font-weight: bold !important; font-size: 15px !important; }
+        .total-final-value { font-weight: bold !important; font-size: 15px !important; text-align: right !important; }
         
         canvas, img { max-width: 100% !important; }
       </style>
@@ -365,13 +354,13 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                 <tbody>
                     ${parsedData?.items.map(item => `
                         <tr>
-                            <td class="text-center">${item.quantity}</td>
-                            <td class="text-center">${sunatUnits.find(u => u.code === item.unitCode)?.abbreviation || item.unitCode}</td>
-                            <td class="text-center">${item.code}</td>
-                            <td class="uppercase">${item.description}</td>
-                            <td class="text-center">${item.vvu.toFixed(2)}</td>
-                            <td class="text-center">${item.pu.toFixed(2)}</td>
-                            <td class="text-right font-bold">${item.total.toFixed(2)}</td>
+                            <td style="text-align: center">${item.quantity}</td>
+                            <td style="text-align: center">${sunatUnits.find(u => u.code === item.unitCode)?.abbreviation || item.unitCode}</td>
+                            <td style="text-align: center">${item.code}</td>
+                            <td style="text-transform: uppercase">${item.description}</td>
+                            <td style="text-align: center">${item.vvu.toFixed(2)}</td>
+                            <td style="text-align: center">${item.pu.toFixed(2)}</td>
+                            <td style="text-align: right; font-weight: bold">${item.total.toFixed(2)}</td>
                         </tr>
                     `).join('')}
                 </tbody>
@@ -389,9 +378,13 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                     </div>
                 </div>
                 <div class="totals-box">
-                    <div class="total-line"><span>Op. Gravada:</span><span>S/ ${parsedData?.totals.gravada.toFixed(2)}</span></div>
-                    <div class="total-line"><span>I.G.V. 18%:</span><span>S/ ${parsedData?.totals.igv.toFixed(2)}</span></div>
-                    <div class="total-final"><span>TOTAL:</span><span>S/ ${parsedData?.totals.total.toFixed(2)}</span></div>
+                    <div class="totals-grid-print">
+                        <p>Op. Gravada:</p><p class="text-right-print">S/ ${parsedData?.totals.gravada.toFixed(2)}</p>
+                        <p>I.G.V. 18%:</p><p class="text-right-print">S/ ${parsedData?.totals.igv.toFixed(2)}</p>
+                        <div class="total-final-row"></div>
+                        <p class="total-final-label">TOTAL:</p>
+                        <p class="total-final-value">S/ ${parsedData?.totals.total.toFixed(2)}</p>
+                    </div>
                 </div>
             </div>
           </div>
@@ -423,22 +416,22 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                     invoiceDiv.style.width = '1000px';
                     invoiceDiv.style.transform = 'none';
                     invoiceDiv.style.padding = '40px';
-                    // Estilos espejo para asegurar compactación en el clon del canvas
-                    const rucBox = invoiceDiv.querySelector('.ruc-box-jsx');
-                    if (rucBox) (rucBox as HTMLElement).style.padding = '4px 0';
                 }
                 const img = documentClone.createElement('img');
                 img.src = qrImgUrl;
                 img.style.width = '120px';
                 img.style.height = '120px';
-                documentClone.querySelector('canvas')?.parentNode?.replaceChild(img, documentClone.querySelector('canvas')!);
+                const originalCanvas = documentClone.querySelector('canvas');
+                if (originalCanvas) {
+                    originalCanvas.parentNode?.replaceChild(img, originalCanvas);
+                }
             }
         });
 
         const pdf = new jsPDF('p', 'mm', 'a4');
         const imgWidth = pdf.internal.pageSize.getWidth() - 20;
         pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 10, 10, imgWidth, (canvas.height * imgWidth) / canvas.width);
-        pdf.save(`${parsedData.invoice.serieCorrelativo}.pdf`);
+        pdf.save(`${parsedData.invoice.ruc}-${parsedData.invoice.tipoDocCod}-${parsedData.invoice.serieCorrelativo}.pdf`);
     } catch (e) {
         toast({ variant: 'destructive', title: 'Error', description: 'Error al generar PDF.' });
     } finally {
@@ -474,16 +467,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                 </div>
             </div>
 
-            {invoice.docAfectado && (
-              <div className="mt-4 border border-gray-400 text-[12px]">
-                  <div className="font-bold bg-gray-100 p-1 px-2">INFORMACIÓN DE REFERENCIA</div>
-                  <div className="p-2 grid grid-cols-[140px_1fr] gap-x-2">
-                    <span className="font-bold">Documento Afectado:</span><span>{invoice.docAfectado}</span>
-                    <span className="font-bold">Motivo:</span><span>{invoice.motivoEmision}</span>
-                  </div>
-              </div>
-            )}
-            
             <div className="mt-6 grid grid-cols-2 gap-4">
                 <div className="border border-gray-400 text-[13px]">
                     <div className="font-bold bg-gray-100 p-1 px-2">DATOS DEL CLIENTE</div>
