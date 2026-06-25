@@ -1,3 +1,4 @@
+
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
@@ -11,11 +12,12 @@ export type SunatConfigPayload = {
     entorno: string;
     certificate_pem: string | null;
     logo_base64: string | null;
+    bancos_json?: any;
+    detraccion_codigo?: string | null;
 };
 
 /**
- * Obtiene la configuración de SUNAT usando createSupabaseServerClient(true)
- * para saltar el RLS y asegurar que la web cargue los datos (RUC, Logo).
+ * Obtiene la configuración de SUNAT usando Master Key para evitar bloqueos de RLS.
  */
 export async function getSunatConfig() {
     const supabase = createSupabaseServerClient(true);
@@ -49,7 +51,9 @@ export async function saveSunatConfig(configData: SunatConfigPayload) {
             sol_pass: configData.sol_pass,
             environment: configData.entorno,
             certificate_pem: configData.certificate_pem,
-            logo_base64: configData.logo_base64
+            logo_base64: configData.logo_base64,
+            bancos_json: configData.bancos_json || {},
+            detraccion_codigo: configData.detraccion_codigo || null
         };
 
         if (existingConfig) {
