@@ -13,12 +13,15 @@ export type SunatConfigPayload = {
     logo_base64: string | null;
 };
 
+/**
+ * Obtiene la configuración de SUNAT usando createSupabaseServerClient(true)
+ * para saltar el RLS y asegurar que la web cargue los datos (RUC, Logo).
+ */
 export async function getSunatConfig() {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     try {
-        // Asumimos que solo habrá una fila de configuración y la obtenemos.
         const { data, error } = await supabase.from('sunat_config').select('*').limit(1).single();
-        if (error && error.code !== 'PGRST116') throw error; // PGRST116: no rows found, es un caso válido al inicio.
+        if (error && error.code !== 'PGRST116') throw error;
         return { data };
     } catch (error: any) {
         console.error('Error fetching SUNAT config:', error);
@@ -27,16 +30,14 @@ export async function getSunatConfig() {
 }
 
 export async function saveSunatConfig(configData: SunatConfigPayload) {
-    const supabase = createSupabaseServerClient(true); // Usar la clave de servicio para tener permisos de escritura.
+    const supabase = createSupabaseServerClient(true);
     try {
-        // 1. Intentar obtener la configuración existente.
         const { data: existingConfig, error: fetchError } = await supabase
             .from('sunat_config')
             .select('id')
             .limit(1)
             .single();
 
-        // Si hay un error y NO es porque no se encontraron filas, detenemos la operación.
         if (fetchError && fetchError.code !== 'PGRST116') {
             throw fetchError;
         }
@@ -52,7 +53,6 @@ export async function saveSunatConfig(configData: SunatConfigPayload) {
         };
 
         if (existingConfig) {
-            // 2. Si existe, ACTUALIZAMOS usando su ID.
             const { error: updateError } = await supabase
                 .from('sunat_config')
                 .update(dataToSave)
@@ -60,7 +60,6 @@ export async function saveSunatConfig(configData: SunatConfigPayload) {
             
             if (updateError) throw updateError;
         } else {
-            // 3. Si no existe, INSERTAMOS la primera fila.
             const { error: insertError } = await supabase
                 .from('sunat_config')
                 .insert(dataToSave);
@@ -68,7 +67,7 @@ export async function saveSunatConfig(configData: SunatConfigPayload) {
             if (insertError) throw insertError;
         }
 
-        revalidatePath('/empresas/configuracion-sunat');
+        revalidatePath('/app/empresas/configuracion-sunat');
         return { success: true };
 
     } catch (error: any) {

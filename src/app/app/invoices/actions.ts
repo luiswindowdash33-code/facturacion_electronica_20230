@@ -6,9 +6,10 @@ import { startOfDay, endOfDay } from 'date-fns';
 
 /**
  * Obtiene la configuración de SUNAT (RUC, Sol, Entorno, etc.)
+ * SE USA createSupabaseServerClient(true) para usar la service_key y saltar el RLS
  */
 export async function getSunatConfig() {
-    const supabase = createSupabaseServerClient();
+    const supabase = createSupabaseServerClient(true);
     try {
         const { data, error } = await supabase.from('sunat_config').select('*').limit(1).single();
         if (error && error.code !== 'PGRST116') throw error;
@@ -339,12 +340,11 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
             }));
 
             if (pagosData.length > 0) {
-                const { error: error3 } = await supabase.from('DETALLE_PAGOS').insert(pagosData);
+                const { error: error3 = null } = await supabase.from('DETALLE_PAGOS').insert(pagosData);
                 if (error3) throw new Error(`Error en Tabla Pagos: ${error3.message}`);
             }
 
             // ACTUALIZACIÓN DE CORRELATIVO
-            // Extraemos el prefijo real (FS, BS, etc.) de la serie (FS01 -> FS)
             const realPrefix = doc.serie.substring(0, doc.serie.length - 2);
             await updateCorrelative(doc.tipoDoc, realPrefix, String(tienda_id));
         }
