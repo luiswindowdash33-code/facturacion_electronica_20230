@@ -1,3 +1,4 @@
+
 'use client';
 
 import { ArrowLeft, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, Trash2, Archive, MessageSquareWarning, ShieldCheck } from 'lucide-react';
@@ -30,6 +31,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { CreditNoteItem } from "@/components/invoices/credit-note-items-table";
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { transformInvoiceData } from '@/lib/sunat-mapper';
+
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -126,9 +128,17 @@ export default function POSPage() {
   }, [currentClient, isGenericClient, docType, total]);
 
   const fetchCorrelative = useCallback(async (branchId: string, forDocType: 'factura' | 'boleta') => {
-    if (!branchId || allBranches.length === 0) return;
+    if (!branchId) return;
     setIsLoadingCorrelative(true); setCorrelative(null); setFullSerieString('');
-    const branch = allBranches.find(b => b.id.toString() === branchId);
+    
+    // Si aún no cargan las tiendas, las cargamos rápido para no trabar el POS
+    let branches = allBranches;
+    if (branches.length === 0) {
+        const { data } = await supabaseClient.from('empresas').select('*');
+        if (data) branches = data;
+    }
+
+    const branch = branches.find(b => b.id.toString() === branchId);
     if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }
     
     const prefixForSearch = (forDocType === 'factura' ? 'F' : 'B') + branch.serie_prefijo;
@@ -136,19 +146,32 @@ export default function POSPage() {
     try {
         const result = await getCorrelative(forDocType === 'factura' ? '01' : '03', prefixForSearch, branchId);
         if (result.error) throw new Error(result.error);
+        
+        // LOGICA DE RESPALDO: Si no hay registro, iniciamos en 01-00000001
+        let curS = 1; let nCorr = 1;
         if (result.data) {
-            const fullSerie = result.data.serie_prefijo + String(result.data.serie).padStart(2, '0');
-            setFullSerieString(fullSerie);
-            setCorrelative(result.data.correlativo_actual + 1);
+            curS = result.data.serie;
+            nCorr = result.data.correlativo_actual + 1;
         }
+        
+        setFullSerieString(`${prefixForSearch}${String(curS).padStart(2, '0')}`);
+        setCorrelative(nCorr);
+        
     } catch (e: any) { toast({ variant: 'destructive', title: 'Error Correlativo', description: e.message }); }
     finally { setIsLoadingCorrelative(false); }
   }, [toast, allBranches]);
 
   const fetchNCCorrelative = useCallback(async (branchId: string, forAffectedDocType: 'factura' | 'boleta') => {
-      if (!branchId || allBranches.length === 0) return;
+      if (!branchId) return;
       setIsLoadingNcCorrelative(true); setNcCorrelative(null); setNcFullSerie('');
-      const branch = allBranches.find(b => b.id.toString() === branchId);
+      
+      let branches = allBranches;
+      if (branches.length === 0) {
+          const { data } = await supabaseClient.from('empresas').select('*');
+          if (data) branches = data;
+      }
+
+      const branch = branches.find(b => b.id.toString() === branchId);
       if (!branch?.serie_prefijo) { setIsLoadingNcCorrelative(false); return; }
       
       const prefixForSearch = (forAffectedDocType === 'factura' ? 'FF' : 'BB') + branch.serie_prefijo;
@@ -156,11 +179,16 @@ export default function POSPage() {
       try {
           const result = await getCorrelative('07', prefixForSearch, branchId);
           if (result.error) throw new Error(result.error);
+          
+          let curS = 1; let nCorr = 1;
           if (result.data) {
-            const fullSerie = result.data.serie_prefijo + String(result.data.serie).padStart(2, '0');
-            setNcFullSerie(fullSerie);
-            setNcCorrelative(result.data.correlativo_actual + 1);
+            curS = result.data.serie;
+            nCorr = result.data.correlativo_actual + 1;
           }
+          
+          setNcFullSerie(`${prefixForSearch}${String(curS).padStart(2, '0')}`);
+          setNcCorrelative(nCorr);
+
       } catch (e: any) { toast({ variant: 'destructive', title: 'Error Correlativo NC', description: e.message }); }
       finally { setIsLoadingNcCorrelative(false); }
   }, [toast, allBranches]);
@@ -171,10 +199,16 @@ export default function POSPage() {
         if (storedUser) {
             try {
                 const user = JSON.parse(storedUser); setUserData(user);
+                
+                // Establecer tienda de inmediato para el colaborador para que fetchCorrelative no espere
+                if (user.role === 'Colaborador' && user.tienda_id) {
+                    setSelectedBranchId(user.tienda_id.toString());
+                }
+
                 const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
                 if (error) throw new Error('No se pudieron cargar las tiendas.');
                 setAllBranches(branchesData || []);
-                if (user.role === 'Colaborador' && user.tienda_id) setSelectedBranchId(user.tienda_id.toString());
+                
                 const productsResult = await getProducts(user.role === 'Colaborador' ? user.tienda_id : undefined);
                 if(productsResult.error) throw new Error(productsResult.error);
                 setAllProducts(productsResult.data || []);
@@ -305,7 +339,7 @@ export default function POSPage() {
     }
     
     const rawData = {
-      tipoDoc: docType === 'factura' ? '01' : '03', serie: fullSerieString, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
+      tipoDoc: docType === 'factura' ? '01' : '03', serie: fullSerieString.substring(0, 4), correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
       legends: [{ code: "1000", value: numberToWords(total) }],
       client: { tipoDoc: isGenericClient ? '0' : (currentClient.num_doc?.length === 11 ? '6' : '1'), numDoc: currentClient.num_doc, rznSocial: currentClient.name, address: { direccion: currentClient.address || '-', ubigeo: currentClient.ubigeo } },
       company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name, address: { direccion: companyData.direccion, ubigeo: companyData.razon_social } },
@@ -370,7 +404,7 @@ export default function POSPage() {
         const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
         
         const rawData = {
-          tipoDoc: "07", serie: ncFullSerie, correlativo: String(ncCorrelative).padStart(8, '0'), fechaEmision: new Date().toISOString(),
+          tipoDoc: "07", serie: ncFullSerie.substring(0, 4), correlativo: String(ncCorrelative).padStart(8, '0'), fechaEmision: new Date().toISOString(),
           tipDocAfectado: ncAffectedInvoice.header.tipo_comprobante, numDocfectado: ncAffectedInvoice.header.serie_correlativo,
           codMotivo: ncMotive, desMotivo: creditNoteMotives[ncMotive],
           legends: [{ code: "1000", value: numberToWords(ncTotal) }],
@@ -466,6 +500,14 @@ export default function POSPage() {
     }
   };
 
+  const currentDisplayNumber = useMemo(() => {
+    if (isLoadingCorrelative || isLoadingNcCorrelative) return 'Cargando...';
+    if (docType === 'nota-credito') {
+        return ncFullSerie ? `${ncFullSerie}-${String(ncCorrelative).padStart(8, '0')}` : '—';
+    }
+    return fullSerieString ? `${fullSerieString}-${String(correlative).padStart(8, '0')}` : 'Seleccione tienda';
+  }, [isLoadingCorrelative, isLoadingNcCorrelative, docType, ncFullSerie, ncCorrelative, fullSerieString, correlative]);
+
   return (
     <>
     <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
@@ -487,7 +529,7 @@ export default function POSPage() {
                   <Button variant={docType === 'factura' ? 'default' : 'ghost'} onClick={() => setDocType('factura')} className="h-7 px-2 text-xs"><FileText className="mr-1 h-3 w-3"/> Factura</Button>
                   <Button variant={docType === 'nota-credito' ? 'default' : 'ghost'} onClick={() => setDocType('nota-credito')} className="h-7 px-2 text-xs"><FileMinus className="mr-1 h-3 w-3"/> N. Crédito</Button>
               </div>
-              <Input value={isLoadingCorrelative || isLoadingNcCorrelative ? 'Cargando...' : ((docType === 'nota-credito' ? ncFullSerie : fullSerieString) ? `${docType === 'nota-credito' ? ncFullSerie : fullSerieString}-${String(docType === 'nota-credito' ? ncCorrelative : correlative).padStart(8, '0')}` : 'Seleccione tienda')} readOnly className="text-center font-bold text-sm h-8 bg-muted/80 flex-1 min-w-[150px]" />
+              <Input value={currentDisplayNumber} readOnly className="text-center font-bold text-sm h-8 bg-muted/80 flex-1 min-w-[150px]" />
           </div>
           {docType === 'nota-credito' ? (
                <div className="flex-1 flex flex-col min-h-0 space-y-4">
