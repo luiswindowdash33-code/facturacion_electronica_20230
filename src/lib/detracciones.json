@@ -4,70 +4,60 @@
     "code": "022",
     "description": "Otros servicios empresariales",
     "percentage": 12,
-    "minAmount": 700,
-    "criteria": "Aplica a cualquier servicio profesional o técnico: desarrollo de software, consultorías, marketing, contabilidad, etc."
+    "minAmount": 700
   },
   {
     "code": "020",
     "description": "Mantenimiento y reparación",
     "percentage": 12,
-    "minAmount": 700,
-    "criteria": "Soporte técnico, reparación de computadoras, servidores, impresoras, mantenimiento de vehículos o maquinaria."
+    "minAmount": 700
   },
   {
     "code": "037",
     "description": "Demás servicios gravados con IGV",
     "percentage": 12,
-    "minAmount": 700,
-    "criteria": "Categoría 'comodín'. Si tu servicio tiene IGV y no encaja en otra lista, va aquí."
+    "minAmount": 700
   },
   {
     "code": "019",
     "description": "Arrendamiento de bienes",
     "percentage": 10,
-    "minAmount": 700,
-    "criteria": "Alquiler de cualquier bien mueble o inmueble corporativo (laptops, camionetas, almacenes)."
+    "minAmount": 700
   },
   {
     "code": "024",
     "description": "Comisión mercantil",
     "percentage": 10,
-    "minAmount": 700,
-    "criteria": "Cuando cobras un porcentaje o comisión por vender productos o servicios de otra empresa."
+    "minAmount": 700
   },
   {
     "code": "025",
     "description": "Fabricación de bienes por encargo",
     "percentage": 10,
-    "minAmount": 700,
-    "criteria": "Cuando un cliente da los materiales y tú fabricas el producto final."
+    "minAmount": 700
   },
   {
     "code": "004",
     "description": "Arena, piedra y gravilla",
     "percentage": 10,
-    "minAmount": 700,
-    "criteria": "Solo aplica a estos agregados sueltos de cantera. No aplica a ladrillos ni fierro."
+    "minAmount": 700
   },
   {
     "code": "027",
     "description": "Transporte de carga por carretera",
     "percentage": 4,
-    "minAmount": 400,
-    "criteria": "Fletes, mudanzas y distribución de mercadería en camiones dentro del país."
+    "minAmount": 400
   },
   {
     "code": "030",
     "description": "Contratos de construcción",
     "percentage": 4,
-    "minAmount": 700,
-    "criteria": "Mano de obra e instalación para edificaciones, remodelaciones, cableado estructurado, etc."
+    "minAmount": 700
   },
   {
     "code": "001",
     "description": "Madera",
     "percentage": 4,
-    "minAmount": 700,
-    "criteria": "Venta de madera en troncos o piezas en bruto. No aplica a muebles."
+    "minAmount": 700
   }
 ]

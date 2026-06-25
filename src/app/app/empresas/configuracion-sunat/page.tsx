@@ -18,16 +18,17 @@ import {
   Server, 
   Save, 
   Loader2, 
-  Fingerprint, 
   Wallet, 
   CheckSquare, 
   Square,
-  AlertCircle
+  AlertCircle,
+  Fingerprint
 } from 'lucide-react';
 import Image from 'next/image';
 import { getSunatConfig, saveSunatConfig } from './actions';
 import { cn } from '@/lib/utils';
 import detraccionesData from '@/lib/detracciones.json';
+import { Badge } from '@/components/ui/badge';
 
 import * as forge from 'node-forge';
 
@@ -237,7 +238,7 @@ export default function SunatConfigPage() {
               </CardContent>
           </Card>
 
-          {/* NUEVA SECCIÓN: CUADRANTE DE BANCOS */}
+          {/* CUADRANTE DE BANCOS */}
           <Card className="border-primary/20">
               <CardHeader className="bg-primary/5">
                   <CardTitle className="flex items-center gap-2"><Wallet className="h-5 w-5 text-primary"/> Cuentas Bancarias Comerciales</CardTitle>
@@ -274,7 +275,7 @@ export default function SunatConfigPage() {
               </CardContent>
           </Card>
 
-          {/* NUEVA SECCIÓN: DETRACCIONES */}
+          {/* DETRACCIONES */}
           <Card className="border-amber-200 bg-amber-50/30">
               <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-amber-700"><Building className="h-5 w-5"/> Banco de la Nación (Detracciones)</CardTitle>
