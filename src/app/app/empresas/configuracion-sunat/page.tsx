@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -56,7 +55,7 @@ export default function SunatConfigPage() {
     sol_pass: '',
     entorno: 'beta',
     pfx_pass: '',
-    logo_base64: '',
+    logo_base_64: '',
     certificate_pem: '',
     bancos_json: {} as Record<string, string>,
     detraccion_codigo: '',
@@ -75,7 +74,7 @@ export default function SunatConfigPage() {
                 sol_user: result.data.sol_user || '',
                 sol_pass: result.data.sol_pass || '',
                 entorno: result.data.environment || 'beta',
-                logo_base64: result.data.logo_base64 || '',
+                logo_base_64: result.data.logo_base64 || '',
                 certificate_pem: result.data.certificate_pem || '',
                 bancos_json: result.data.bancos_json || {},
                 detraccion_codigo: result.data.detraccion_codigo || '',
@@ -96,7 +95,7 @@ export default function SunatConfigPage() {
     reader.onload = (event) => {
       const result = event.target?.result as string;
       if (field === 'logo') {
-        setConfig(prev => ({ ...prev, logo_base64: result }));
+        setConfig(prev => ({ ...prev, logo_base_64: result }));
         toast({ title: 'Éxito', description: 'Logo cargado temporalmente.' });
       } else if (field === 'pfx') {
         setPfxFileContent(result);
@@ -185,7 +184,7 @@ export default function SunatConfigPage() {
         sol_pass: config.sol_pass,
         entorno: config.entorno,
         certificate_pem: config.certificate_pem,
-        logo_base64: config.logo_base64,
+        logo_base64: config.logo_base_64,
         bancos_json: config.bancos_json,
         detraccion_codigo: config.detraccion_codigo,
     });
@@ -298,15 +297,17 @@ export default function SunatConfigPage() {
                           onValueChange={(v) => setConfig(p => ({...p, detraccion_codigo: v}))}
                           disabled={!config.bancos_json['BN']}
                       >
-                          <SelectTrigger className="border-amber-200">
+                          <SelectTrigger className="border-amber-200 h-12">
                               <SelectValue placeholder="Seleccione actividad..." />
                           </SelectTrigger>
                           <SelectContent>
                               {detraccionesData.map(d => (
                                   <SelectItem key={d.code} value={d.code}>
-                                      <div className="flex flex-col text-left">
-                                          <span className="font-bold text-xs">{d.code} - {d.description}</span>
-                                          <span className="text-[10px] text-muted-foreground">Tasa: {d.percentage}% | Mínimo: S/ {d.minAmount}</span>
+                                      <div className="flex flex-col text-left py-1">
+                                          <span className="font-bold text-sm">{d.code} - {d.description}</span>
+                                          <span className="text-[11px] font-bold text-green-600 uppercase tracking-tight">
+                                            TASA: {d.percentage}% | MONTO MAYOR A S/ {d.minAmount}
+                                          </span>
                                       </div>
                                   </SelectItem>
                               ))}
@@ -331,7 +332,7 @@ export default function SunatConfigPage() {
               <CardHeader><CardTitle className="flex items-center gap-2"><ImageIcon className="h-5 w-5 text-primary"/> Logo</CardTitle></CardHeader>
               <CardContent className="flex items-center gap-6">
                   <div className="w-32 h-32 border-2 border-dashed rounded flex items-center justify-center bg-muted/50 overflow-hidden">
-                      {config.logo_base64 ? <Image src={config.logo_base64} alt="logo" width={120} height={120} className="object-contain" /> : <span className="text-xs text-muted-foreground">Sin logo</span>}
+                      {config.logo_base_64 ? <Image src={config.logo_base_64} alt="logo" width={120} height={120} className="object-contain" /> : <span className="text-xs text-muted-foreground">Sin logo</span>}
                   </div>
                   <div className="space-y-2"><Label>Cambiar Imagen</Label><Input type="file" accept="image/*" onChange={(e) => handleFileChange(e, 'logo')} /></div>
               </CardContent>
