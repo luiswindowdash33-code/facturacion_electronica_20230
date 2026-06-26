@@ -9,12 +9,11 @@ import { useToast } from '@/hooks/use-toast';
 import QRCode from 'qrcode';
 import Image from 'next/image';
 import { sunatUnits } from '@/lib/constants';
-import jsPDF from 'jspdf';
+import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { supabaseClient } from '@/lib/supabaseClient';
-import { getSunatConfig } from '@/app/app/empresas/configuracion-sunat/actions';
+import detraccionesData from '@/lib/detracciones.json';
 
 interface InvoiceDialogProps {
   isOpen: boolean;
@@ -73,6 +72,16 @@ interface ParsedData {
     formaPago: string;
     guiaRemision: string | null;
   };
+  detraction?: {
+    legend: string;
+    serviceCode: string;
+    serviceDescription: string;
+    paymentMethodCode: string;
+    paymentMethodDescription: string;
+    bankAccount: string;
+    percentage: number;
+    amount: number;
+  };
   qrData: string;
   sunatResolution: string;
 }
@@ -96,7 +105,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
       
       if (!xmlBase64) {
         setErrorMessage("Cargando documento...");
-        setLoading(true);
         return;
       }
 
@@ -168,15 +176,33 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         const [serie, numero] = serieCorrelativo.split('-');
         const issueDate = getTagValue(docNode, 'cbc:IssueDate');
         const digestValue = getTagValue(docNode.querySelector('ds\\:DigestValue, DigestValue'), 'ds:DigestValue');
-        const qrData = `${companyRuc}|${tipoDocCod}|${serie}|${numero}|${totalIgv.toFixed(2)}|${totalVenta.toFixed(2)}|${issueDate}|${clientTipoDocCod}|${clientNumDoc}|${digestValue}`;
         
-        let docAfectado, motivoEmision;
-        if (isCreditNote) {
-            const discNode = docNode.getElementsByTagName('cac:DiscrepancyResponse')[0];
-            docAfectado = getTagValue(discNode, 'cbc:ReferenceID');
-            motivoEmision = getTagValue(discNode, 'cbc:Description');
+        // --- DETRACCIÓN ---
+        const paymentTerms = Array.from(docNode.getElementsByTagName('cac:PaymentTerms'));
+        const detTerms = paymentTerms.find(node => getTagValue(node, 'cbc:ID') === 'Detraccion');
+        const paymentMeans = Array.from(docNode.getElementsByTagName('cac:PaymentMeans'));
+        const detMeans = paymentMeans.find(node => getTagValue(node, 'cbc:ID') === 'Detraccion');
+
+        let detraction;
+        if (detTerms) {
+            const sCode = getTagValue(detTerms, 'cbc:PaymentMeansID');
+            const activity = detraccionesData.find(d => d.code === sCode);
+            const pmCode = detMeans ? getTagValue(detMeans, 'cbc:PaymentMeansCode') : '001';
+            
+            detraction = {
+                legend: "Operación sujeta al Sistema de Pago de Obligaciones Tributarias con el Gobierno Central",
+                serviceCode: sCode,
+                serviceDescription: activity ? activity.description : "Otros servicios empresariales",
+                paymentMethodCode: pmCode,
+                paymentMethodDescription: pmCode === '001' ? 'Depósito en cuenta' : 'Transferencia de fondos',
+                bankAccount: detMeans ? getTagValue(detMeans, 'cac:PayeeFinancialAccount/cbc:ID') : '',
+                percentage: parseFloat(getTagValue(detTerms, 'cbc:PaymentPercent') || '0'),
+                amount: parseFloat(getTagValue(detTerms, 'cbc:Amount') || '0')
+            };
         }
 
+        const qrData = `${companyRuc}|${tipoDocCod}|${serie}|${numero}|${totalIgv.toFixed(2)}|${totalVenta.toFixed(2)}|${issueDate}|${clientTipoDocCod}|${clientNumDoc}|${digestValue}`;
+        
         setParsedData({
           company: {
             ruc: companyRuc,
@@ -199,8 +225,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             tipoDoc: tipoDocString,
             tipoDocCod,
             digestValue,
-            docAfectado,
-            motivoEmision,
             ruc: companyRuc,
           },
           client: {
@@ -214,6 +238,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             formaPago: getTagValue(docNode, 'cac:PaymentTerms/cbc:PaymentMeansID'),
             guiaRemision: null,
           },
+          detraction,
           qrData,
           sunatResolution: "Autorizado mediante Resolución de Intendencia N° 034-005-0005244/SUNAT"
         });
@@ -256,28 +281,42 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         ? `<img src="${parsedData.company.logoBase64}" style="width: 160px; height: 112px; object-fit: contain; display: block;" />`
         : `<div style="width: 160px; height: 112px; border: 1.5px dashed #ccc; display: flex; align-items: center; justify-content: center; color: #999; font-weight: bold;">LOGO</div>`;
 
+    const detHtml = parsedData?.detraction ? `
+      <div style="margin-top: 15px; border: 1px solid #000; padding: 0; font-size: 10px;">
+        <div style="background: #f3f4f6; font-weight: bold; padding: 3px 8px; border-bottom: 1px solid #000;">Información de la detracción</div>
+        <div style="padding: 8px; display: grid; gap: 4px;">
+            <div style="display: grid; grid-template-columns: 110px 1fr; gap: 4px;">
+                <span style="font-weight: bold;">Leyenda:</span><span>${parsedData.detraction.legend}</span>
+                <span style="font-weight: bold;">Bien o Servicio:</span><span>${parsedData.detraction.serviceCode} ${parsedData.detraction.serviceDescription}</span>
+                <span style="font-weight: bold;">Medio de pago:</span><span>${parsedData.detraction.paymentMethodCode} ${parsedData.detraction.paymentMethodDescription}</span>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 4px; border-top: 1px solid #eee; padding-top: 4px;">
+                <div><span style="font-weight: bold;">Nro. Cta. Banco de la Nación:</span> ${parsedData.detraction.bankAccount}</div>
+                <div style="text-align: center;"><span style="font-weight: bold;">Porcentaje de detracción:</span> ${parsedData.detraction.percentage.toFixed(2)}%</div>
+                <div style="text-align: right;"><span style="font-weight: bold;">Monto detracción:</span> S/ ${parsedData.detraction.amount.toFixed(2)}</div>
+            </div>
+        </div>
+      </div>
+    ` : '';
+
     const printStyles = `
       <style>
         @page { size: A4; margin: 10mm; }
         body { margin: 0; padding: 0; background: white; font-family: Arial, sans-serif; color: black; line-height: 1.1; max-height: 297mm; overflow: hidden; }
         #print-wrapper { width: 190mm; margin: 0 auto; box-sizing: border-box; }
         * { box-sizing: border-box; }
-        
         .header-row { display: flex !important; justify-content: space-between !important; align-items: center !important; width: 100% !important; margin-bottom: 15px !important; }
         .company-info { display: flex !important; align-items: flex-start !important; gap: 15px !important; flex: 1 !important; }
         .company-details p { margin: 0 !important; font-size: 11px !important; line-height: 1.2 !important; color: #333 !important; }
         .ruc-box { width: 280px !important; border: 1.5px solid #ccc !important; text-align: center !important; padding: 4px 0 !important; }
         .ruc-box p { margin: 2px 0 !important; }
-
         .data-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 10px !important; margin-top: 15px !important; }
         .data-box { border: 1px solid #ccc !important; font-size: 12px !important; }
         .data-header { background: #f3f4f6 !important; font-weight: bold !important; padding: 3px 8px !important; border-bottom: 1px solid #ccc !important; -webkit-print-color-adjust: exact; }
         .data-content { padding: 6px 8px !important; display: grid !important; grid-template-columns: 110px 1fr !important; gap: 2px !important; }
-
         table { width: 100% !important; border-collapse: collapse !important; margin-top: 15px !important; font-size: 12px !important; }
         th, td { border: 1px solid #ccc !important; padding: 5px !important; }
         th { background: #f3f4f6 !important; -webkit-print-color-adjust: exact; }
-
         .bottom-row { display: grid !important; grid-template-columns: 1fr 260px !important; gap: 15px !important; margin-top: 15px !important; align-items: stretch !important; }
         .qr-box { border: 1px solid #ccc !important; padding: 8px !important; display: flex !important; align-items: center !important; gap: 15px !important; }
         .qr-text { font-size: 9px !important; text-align: center !important; line-height: 1.2 !important; }
@@ -288,7 +327,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         .total-final-row { grid-column: span 2; border-top: 1px solid #ccc; margin: 4px 0; }
         .total-final-label { font-weight: bold !important; font-size: 15px !important; }
         .total-final-value { font-weight: bold !important; font-size: 15px !important; text-align: right !important; }
-        
         canvas, img { max-width: 100% !important; }
       </style>
     `;
@@ -366,6 +404,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
             <p style="font-size: 11px; margin-top: 10px; text-transform: uppercase;"><span class="font-bold">SON:</span> ${parsedData?.totals.leyenda}</p>
 
+            ${detHtml}
+
             <div class="bottom-row">
                 <div class="qr-box">
                     <div style="width: 120px; height: 120px;">${qrImgHtml}</div>
@@ -434,7 +474,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         
         toast({
           title: "PDF Generado",
-          description: "La descarga ha comenzado. Verifique su carpeta de descargas.",
+          description: "La descarga ha comenzado.",
         });
     } catch (e) {
         toast({ variant: 'destructive', title: 'Error', description: 'Error al generar PDF.' });
@@ -447,7 +487,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
     if (errorMessage) return <div className="p-8 text-center text-red-600 font-bold">{errorMessage}</div>;
     if (loading || !parsedData) return <div className="p-20 flex flex-col items-center gap-4"><Loader2 className="h-10 w-10 animate-spin text-primary"/><p className="text-sm font-medium">Procesando factura...</p></div>;
     
-    const { company, invoice, client, items, totals } = parsedData;
+    const { company, invoice, client, items, totals, detraction } = parsedData;
 
     return (
         <div id="invoice-view-area" ref={invoiceRef} className="bg-white text-black p-10 text-left shadow-sm" style={{ width: '1000px', minWidth: '1000px', fontFamily: 'Arial, sans-serif' }}>
@@ -484,7 +524,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                      <div className="font-bold bg-gray-100 pt-0 pb-2 px-2">INFORMACIÓN DEL COMPROBANTE</div>
                      <div className="p-3 grid grid-cols-[140px_1fr] gap-y-1 gap-x-2">
                         <span className="font-bold">Fecha Emisión:</span><span>{format(new Date(invoice.fechaEmision + 'T00:00:00'), 'dd/MM/yyyy')}</span>
-                        <span className="font-bold">Forma de Pago:</span><span className="uppercase">{parsedData.payment.formaPago || 'CONTADO'}</span>
+                        <span className="font-bold">Forma de Pago:</span><span className="uppercase">${parsedData.payment.formaPago || 'CONTADO'}</span>
                         <span className="font-bold">Fecha Venc.:</span><span>{format(new Date(invoice.fechaVencimiento + 'T00:00:00'), 'dd/MM/yyyy')}</span>
                         <span className="font-bold">Moneda:</span><span>SOLES</span>
                      </div>
@@ -519,6 +559,24 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             </table>
             
             <div className="mt-4 text-[12px]"><p className="uppercase"><span className="font-bold">SON:</span> {totals.leyenda}</p></div>
+
+            {detraction && (
+                <div className="mt-6 border border-black p-0 text-[13px] leading-snug">
+                    <div className="bg-gray-100 font-bold py-1 px-2 border-bottom border-black">Información de la detracción</div>
+                    <div className="p-2 space-y-1">
+                        <div className="grid grid-cols-[140px_1fr] gap-x-2">
+                            <span className="font-bold">Leyenda:</span><span>${detraction.legend}</span>
+                            <span className="font-bold">Bien o Servicio:</span><span>${detraction.serviceCode} ${detraction.serviceDescription}</span>
+                            <span className="font-bold">Medio de pago:</span><span>${detraction.paymentMethodCode} ${detraction.paymentMethodDescription}</span>
+                        </div>
+                        <div className="grid grid-cols-[1fr_auto_auto] gap-x-6 mt-2 pt-1 border-t border-gray-200">
+                            <div><span className="font-bold">Nro. Cta. Banco de la Nación:</span> ${detraction.bankAccount}</div>
+                            <div><span className="font-bold">Porcentaje de detracción:</span> ${detraction.percentage.toFixed(2)}%</div>
+                            <div><span className="font-bold">Monto detracción:</span> S/ ${detraction.amount.toFixed(2)}</div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             <div className="mt-6 flex justify-between items-stretch gap-6 w-full">
                 <div className="border border-gray-400 p-4 flex items-center gap-6 bg-white flex-1">

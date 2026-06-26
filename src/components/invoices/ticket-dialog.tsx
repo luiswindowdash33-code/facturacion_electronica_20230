@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -9,6 +8,7 @@ import { Loader2, Printer } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import QRCode from 'qrcode';
 import { supabaseClient } from '@/lib/supabaseClient';
+import detraccionesData from '@/lib/detracciones.json';
 
 interface TicketDialogProps {
   isOpen: boolean;
@@ -49,6 +49,13 @@ interface ParsedData {
     condVenta: string;
     payments: { method: string, amount: number }[];
   };
+  detraction?: {
+    serviceCode: string;
+    serviceDescription: string;
+    bankAccount: string;
+    percentage: number;
+    amount: number;
+  };
   qrData: string;
 }
 
@@ -74,9 +81,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const xmlDoc = parser.parseFromString(xmlBase64, "application/xml");
         
         const errorNode = xmlDoc.querySelector('parsererror');
-        if (errorNode) {
-            throw new Error("El formato del XML es inválido.");
-        }
+        if (errorNode) throw new Error("El formato del XML es inválido.");
         
         const getTagValue = (context: Document | Element | null, tag: string): string => {
             if (!context) return '';
@@ -93,422 +98,199 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const isCreditNote = xmlDoc.getElementsByTagName('CreditNote').length > 0;
         const docNode = isCreditNote ? xmlDoc.getElementsByTagName('CreditNote')[0] : xmlDoc.getElementsByTagName('Invoice')[0];
 
-        if (!docNode) {
-            throw new Error("No se pudo encontrar el nodo 'Invoice' o 'CreditNote' en el XML.");
-        }
+        if (!docNode) throw new Error("Documento no encontrado.");
         
         const tipoDocCod = getTagValue(docNode, isCreditNote ? 'cbc:CreditNoteTypeCode' : 'cbc:InvoiceTypeCode');
-        
-        let tipoDocString = 'COMPROBANTE ELECTRÓNICO';
-        if (isCreditNote) {
-            tipoDocString = 'NOTA DE CRÉDITO ELECTRÓNICA';
-        } else if (tipoDocCod === '01') {
-            tipoDocString = 'FACTURA DE VENTA ELECTRÓNICA';
-        } else if (tipoDocCod === '03') {
-            tipoDocString = 'BOLETA DE VENTA ELECTRÓNICA';
-        }
+        let tipoDocString = isCreditNote ? 'NOTA DE CRÉDITO ELECTRÓNICA' : (tipoDocCod === '01' ? 'FACTURA ELECTRÓNICA' : 'BOLETA ELECTRÓNICA');
 
         const supplierParty = docNode.getElementsByTagName('cac:AccountingSupplierParty')[0];
         const customerParty = docNode.getElementsByTagName('cac:AccountingCustomerParty')[0];
         const itemNodes = docNode.getElementsByTagName(isCreditNote ? 'cac:CreditNoteLine' : 'cac:InvoiceLine');
         
         const items = Array.from(itemNodes).map(item => {
-            const vvuNode = item.getElementsByTagName('cac:Price')[0];
-            const vvu = parseFloat(getTagValue(vvuNode, 'cbc:PriceAmount') || '0');
-
-            const quantity = parseFloat(getTagValue(item, isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || '0');
-            
+            const vvu = parseFloat(getTagValue(item, 'cac:Price/cbc:PriceAmount') || '0');
+            const qty = parseFloat(getTagValue(item, isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || '0');
             const pricingRef = item.getElementsByTagName('cac:PricingReference')[0];
-            const priceWithTaxNode = pricingRef?.getElementsByTagName('cac:AlternativeConditionPrice')[0];
-            const puWithTax = parseFloat(getTagValue(priceWithTaxNode, 'cbc:PriceAmount') || '0');
+            const puWithTax = parseFloat(getTagValue(pricingRef?.getElementsByTagName('cac:AlternativeConditionPrice')[0], 'cbc:PriceAmount') || '0');
 
             return {
-                quantity: quantity,
+                quantity: qty,
                 unit: getAttributeValue(item, 'unitCode', isCreditNote ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity') || 'NIU',
                 description: getTagValue(item.getElementsByTagName('cac:Item')[0], 'cbc:Description'),
                 unitPrice: vvu,
-                total: puWithTax * quantity,
+                total: puWithTax * qty,
             }
         });
         
         const serieCorrelativo = getTagValue(docNode, 'cbc:ID');
         const companyRuc = getTagValue(supplierParty?.getElementsByTagName('cac:PartyIdentification')[0], 'cbc:ID');
         const clientPartyIdNode = customerParty?.getElementsByTagName('cac:PartyIdentification')[0];
-        
-        const clientTipoDocCod = clientPartyIdNode ? getAttributeValue(clientPartyIdNode.getElementsByTagName('cbc:ID')[0], 'schemeID') : '';
         const clientNumDoc = clientPartyIdNode ? getTagValue(clientPartyIdNode, 'cbc:ID') : '';
+        const clientTipoDocCod = clientPartyIdNode ? getAttributeValue(clientPartyIdNode.getElementsByTagName('cbc:ID')[0], 'schemeID') : '';
         
-        let clientTipoDocString = 'DOC.';
-        if (clientTipoDocCod === '6') clientTipoDocString = 'RUC';
-        else if (clientTipoDocCod === '1') clientTipoDocString = 'DNI';
-        
-        const clientPartyNameNode = customerParty?.getElementsByTagName('cac:PartyLegalEntity')[0];
-        const clientRznSocial = clientPartyNameNode ? getTagValue(clientPartyNameNode, 'cbc:RegistrationName') : '';
+        const taxTotalNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
+        const monetaryTotalNode = docNode.getElementsByTagName(isCreditNote ? 'cac:RequestedMonetaryTotal' : 'cac:LegalMonetaryTotal')[0];
 
-
-        const issueDate = getTagValue(docNode, 'cbc:IssueDate');
-        const issueTime = getTagValue(docNode, 'cbc:IssueTime');
-        
-        const digestValue = getTagValue(xmlDoc, 'DigestValue');
-        
-        const totalTaxNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
-        const totalIgv = parseFloat(totalTaxNode ? getTagValue(totalTaxNode, 'cbc:TaxAmount') : '0');
-        
-        const monetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0];
-        
-        let totalVenta = 0;
-        if(monetaryTotalNode) {
-            totalVenta = parseFloat(getTagValue(monetaryTotalNode, 'cbc:PayableAmount') || '0');
-        }
-        
-        let totalGravada;
-        if(isCreditNote) {
-            const taxSubtotalNode = totalTaxNode?.getElementsByTagName('cac:TaxSubtotal')[0];
-            totalGravada = parseFloat(taxSubtotalNode ? getTagValue(taxSubtotalNode, 'cbc:TaxableAmount') : '0');
-        } else {
-            totalGravada = parseFloat(monetaryTotalNode ? getTagValue(monetaryTotalNode, 'cbc:LineExtensionAmount') : '0');
+        // --- DETRACCIÓN ---
+        const detTerms = Array.from(docNode.getElementsByTagName('cac:PaymentTerms')).find(n => getTagValue(n, 'cbc:ID') === 'Detraccion');
+        const detMeans = Array.from(docNode.getElementsByTagName('cac:PaymentMeans')).find(n => getTagValue(n, 'cbc:ID') === 'Detraccion');
+        let det;
+        if (detTerms) {
+            const sCode = getTagValue(detTerms, 'cbc:PaymentMeansID');
+            const act = detraccionesData.find(d => d.code === sCode);
+            det = {
+                serviceCode: sCode,
+                serviceDescription: act ? act.description : "Detracción",
+                bankAccount: detMeans ? getTagValue(detMeans, 'cac:PayeeFinancialAccount/cbc:ID') : '',
+                percentage: parseFloat(getTagValue(detTerms, 'cbc:PaymentPercent') || '0'),
+                amount: parseFloat(getTagValue(detTerms, 'cbc:Amount') || '0')
+            };
         }
 
-
-        const noteNodes = Array.from(docNode.getElementsByTagName('cbc:Note'));
-        const leyendaNode = noteNodes.find(node => getAttributeValue(node, 'languageLocaleID') === '1000');
-        const leyenda = leyendaNode?.textContent?.trim() || '';
-        
-        let docAfectado, motivoEmision;
-        if (isCreditNote) {
-            const discrepancyNode = docNode.getElementsByTagName('cac:DiscrepancyResponse')[0];
-            docAfectado = getTagValue(discrepancyNode, 'cbc:ReferenceID');
-            motivoEmision = getTagValue(discrepancyNode, 'cbc:Description');
-        }
-
-        const [serie, numero] = (serieCorrelativo || '').split('-');
-        
-        const qrData = `${companyRuc}|${tipoDocCod}|${serie}|${numero}|${totalIgv.toFixed(2)}|${totalVenta.toFixed(2)}|${issueDate}|${clientTipoDocCod}|${clientNumDoc}|${digestValue}`;
-        
         let paymentDetails: { method: string, amount: number }[] = [];
-        const { data: dbPayments, error: dbError } = await supabaseClient
-            .from('DETALLE_PAGOS')
-            .select('metodo_pago, monto')
-            .eq('serie_correlativo_factura', serieCorrelativo);
+        const { data: dbPayments } = await supabaseClient.from('DETALLE_PAGOS').select('metodo_pago, monto').eq('serie_correlativo_factura', serieCorrelativo);
+        if (dbPayments) paymentDetails = dbPayments.map(p => ({ method: p.metodo_pago, amount: p.monto }));
 
-        if (!dbError && dbPayments) {
-            paymentDetails = dbPayments.map(p => ({ method: p.metodo_pago, amount: p.monto }));
-        }
-
-        const data: ParsedData = {
+        setParsedData({
           company: {
             ruc: companyRuc,
             nombreComercial: getTagValue(supplierParty?.getElementsByTagName('cac:PartyName')[0], 'cbc:Name'),
             direccion: getTagValue(supplierParty?.getElementsByTagName('cac:RegistrationAddress')[0], 'cbc:Line'),
           },
           invoice: {
-            serieCorrelativo: serieCorrelativo,
-            fechaEmision: issueDate,
-            horaEmision: issueTime,
-            tipoDocCod: tipoDocCod,
+            serieCorrelativo,
+            fechaEmision: getTagValue(docNode, 'cbc:IssueDate'),
+            horaEmision: getTagValue(docNode, 'cbc:IssueTime'),
+            tipoDocCod,
             tipoDoc: tipoDocString,
-            docAfectado: docAfectado,
-            motivoEmision: motivoEmision,
-            digestValue: digestValue,
+            docAfectado: isCreditNote ? getTagValue(docNode.getElementsByTagName('cac:DiscrepancyResponse')[0], 'cbc:ReferenceID') : undefined,
+            motivoEmision: isCreditNote ? getTagValue(docNode.getElementsByTagName('cac:DiscrepancyResponse')[0], 'cbc:Description') : undefined,
+            digestValue: getTagValue(xmlDoc, 'DigestValue'),
           },
           client: {
             numDoc: clientNumDoc,
-            rznSocial: clientRznSocial,
-            tipoDoc: clientTipoDocString,
+            rznSocial: getTagValue(customerParty?.getElementsByTagName('cac:PartyLegalEntity')[0], 'cbc:RegistrationName'),
+            tipoDoc: clientTipoDocCod === '6' ? 'RUC' : 'DNI',
             tipoDocCod: clientTipoDocCod,
           },
-          items: items,
+          items,
           totals: {
-            mtoOperGravadas: totalGravada,
-            mtoIGV: totalIgv,
-            mtoImpVenta: totalVenta,
-            leyenda: leyenda,
+            mtoOperGravadas: isCreditNote ? parseFloat(getTagValue(taxTotalNode?.getElementsByTagName('cac:TaxSubtotal')[0], 'cbc:TaxableAmount') || '0') : parseFloat(getTagValue(monetaryTotalNode, 'cbc:LineExtensionAmount') || '0'),
+            mtoIGV: parseFloat(getTagValue(taxTotalNode, 'cbc:TaxAmount') || '0'),
+            mtoImpVenta: parseFloat(getTagValue(monetaryTotalNode, 'cbc:PayableAmount') || '0'),
+            leyenda: Array.from(docNode.getElementsByTagName('cbc:Note')).find(n => getAttributeValue(n, 'languageLocaleID') === '1000')?.textContent || '',
           },
           payment: {
             condVenta: getTagValue(docNode, 'cac:PaymentTerms/cbc:PaymentMeansID') || 'CONTADO',
             payments: paymentDetails,
           },
-          qrData: qrData,
-        };
-        
-        setParsedData(data);
+          detraction: det,
+          qrData: `${companyRuc}|${tipoDocCod}|${serieCorrelativo.split('-')[0]}|${serieCorrelativo.split('-')[1]}|${parseFloat(getTagValue(taxTotalNode, 'cbc:TaxAmount') || '0').toFixed(2)}|${parseFloat(getTagValue(monetaryTotalNode, 'cbc:PayableAmount') || '0').toFixed(2)}|${getTagValue(docNode, 'cbc:IssueDate')}|${clientTipoDocCod}|${clientNumDoc}|${getTagValue(xmlDoc, 'DigestValue')}`,
+        });
 
       } catch (error: any) {
-        toast({
-          variant: 'destructive',
-          title: 'Error de Lectura',
-          description: `No se pudo procesar el ticket: ${error.message}`,
-        });
-        setParsedData(null);
+        toast({ variant: 'destructive', title: 'Error', description: error.message });
       } finally {
         setLoading(false);
       }
     };
-
-    if (isOpen) {
-      parseXml();
-    }
+    if (isOpen) parseXml();
   }, [isOpen, xmlBase64, toast]);
 
   useEffect(() => {
     if (parsedData && qrCanvasRef.current) {
-      QRCode.toCanvas(qrCanvasRef.current, parsedData.qrData, { width: 120, margin: 1, errorCorrectionLevel: 'H' }, (error) => {
-        if (error) console.error("Error al generar QR:", error);
-      });
+      QRCode.toCanvas(qrCanvasRef.current, parsedData.qrData, { width: 120, margin: 1, errorCorrectionLevel: 'H' });
     }
   }, [parsedData]);
 
-
-    const handlePrint = () => {
-        const iframe = document.createElement('iframe');
-        iframe.style.display = 'none';
-        document.body.appendChild(iframe);
-
-        const printDocument = iframe.contentWindow?.document;
-        if (!printDocument || !ticketRef.current) {
-            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo crear el documento para imprimir.' });
-            if (iframe) document.body.removeChild(iframe);
-            return;
-        }
-
-        let qrImgHtml = '';
-        if (qrCanvasRef.current) {
-            try {
-                const qrImgDataUrl = qrCanvasRef.current.toDataURL('image/png');
-                if (qrImgDataUrl && qrImgDataUrl !== 'data:,') {
-                    qrImgHtml = `<img src="${qrImgDataUrl}" style="display: block; margin: 10px auto; width: 120px; height: 120px;" />`;
-                }
-            } catch (e) {
-                console.error("Error converting QR canvas to data URL:", e);
-            }
-        }
-        const ticketHtml = ticketRef.current.innerHTML.replace(/<canvas.*?><\/canvas>/, qrImgHtml);
-        
-        const printStyles = `
-            <style>
-                @media print {
-                    @page { 
-                        size: 80mm auto; 
-                        margin: 2mm; 
-                    }
-                    body { 
-                        font-family: 'Courier New', Courier, monospace;
-                        font-size: 9pt;
-                        color: #000;
-                        -webkit-print-color-adjust: exact !important;
-                        print-color-adjust: exact !important;
-                    }
-                    #ticket-content { width: 100%; }
-                    .text-center { text-align: center; }
-                    .text-right { text-align: right; }
-                    .font-bold { font-weight: bold; }
-                    .uppercase { text-transform: uppercase; }
-                    .divider { border-top: 1px dashed #000; margin: 5px 0; }
-                    .items-table { width: 100%; border-collapse: collapse; font-size: 8pt; margin-top: 5px; }
-                    .items-table th, .items-table td { padding: 1px 0; vertical-align: top; }
-                    .items-table .item-line td { padding-top: 5px; }
-                    .items-table .description-line td { font-size: 8pt; padding-bottom: 5px; }
-                    .totals-grid { display: flex; justify-content: space-between; font-size: 9pt; padding: 1px 0; }
-                    .totals-grid.total { font-weight: bold; font-size: 10pt; }
-                    .legal-text { font-size: 7pt; text-align: center; }
-                }
-            </style>
-        `;
-
-        printDocument.open();
-        printDocument.write(`
-            <html>
-                <head>
-                    <title>Imprimir Ticket</title>
-                    ${printStyles}
-                </head>
-                <body>
-                    ${ticketHtml}
-                </body>
-            </html>
-        `);
-        printDocument.close();
-
-        iframe.onload = () => {
-            try {
-                iframe.contentWindow?.focus();
-                iframe.contentWindow?.print();
-            } catch (e: any) {
-                toast({ variant: 'destructive', title: 'Error de Impresión', description: e.message });
-            } finally {
-                setTimeout(() => {
-                    document.body.removeChild(iframe);
-                }, 500);
-            }
-        };
-    };
-
-  const formatCurrency = (amount: number) => {
-      if (isNaN(amount)) return '0.00';
-      return `${amount.toFixed(2)}`;
-  }
-  const formatDate = (dateString: string) => {
-    if(!dateString) return 'N/A';
-    try {
-      const [year, month, day] = dateString.split('-');
-      return `${day}/${month}/${year}`;
-    } catch {
-      return dateString;
+  const handlePrint = () => {
+    const iframe = document.createElement('iframe');
+    iframe.style.display = 'none';
+    document.body.appendChild(iframe);
+    const printDoc = iframe.contentWindow?.document;
+    if (!printDoc || !ticketRef.current) {
+        if (iframe) document.body.removeChild(iframe);
+        return;
     }
+    const qrImg = qrCanvasRef.current ? `<img src="${qrCanvasRef.current.toDataURL('image/png')}" style="display: block; margin: 10px auto; width: 120px; height: 120px;" />` : '';
+    const html = ticketRef.current.innerHTML.replace(/<canvas.*?><\/canvas>/, qrImg);
+    
+    printDoc.open();
+    printDoc.write(`<html><head><style>
+        @media print { @page { size: 80mm auto; margin: 2mm; } body { font-family: 'Courier New', monospace; font-size: 9pt; color: #000; } }
+        .text-center { text-align: center; } .text-right { text-align: right; } .font-bold { font-weight: bold; } .uppercase { text-transform: uppercase; }
+        .divider { border-top: 1px dashed #000; margin: 5px 0; }
+        .det-box { border: 1px solid #000; padding: 2px; margin-top: 5px; font-size: 8pt; }
+    </style></head><body>${html}</body></html>`);
+    printDoc.close();
+    iframe.onload = () => { iframe.contentWindow?.focus(); iframe.contentWindow?.print(); setTimeout(() => document.body.removeChild(iframe), 500); };
   };
 
-   const formatTime = (timeString: string) => {
-    if(!timeString) return '';
-    try {
-      const [h, m] = timeString.split(':');
-      let hour = parseInt(h, 10);
-      const ampm = hour >= 12 ? 'PM' : 'AM';
-      hour = hour % 12;
-      hour = hour ? hour : 12;
-      return `${String(hour).padStart(2, '0')}:${m} ${ampm}`;
-    } catch {
-      return timeString;
-    }
-  }
-
-
   const renderContent = () => {
-    if (loading) {
-      return (
-        <div className="flex justify-center items-center h-64">
-          <Loader2 className="h-8 w-8 animate-spin" />
-        </div>
-      );
-    }
-
-    if (!parsedData) {
-      return (
-        <div className="text-center h-64 flex items-center justify-center">
-          <p>Procesando información del ticket...</p>
-        </div>
-      );
-    }
+    if (loading) return <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+    if (!parsedData) return <div className="text-center h-64 flex items-center justify-center"><p>Error al cargar.</p></div>;
     
-    const { company, invoice, client, items, totals, payment } = parsedData;
-    const sunatText = `Representación Impresa de la ${invoice.tipoDoc}, consulte su validez en www.sunat.gob.pe`;
+    const { company, invoice, client, items, totals, payment, detraction } = parsedData;
 
     return (
-        <div id="ticket-content" ref={ticketRef} className="font-mono text-xs p-2" style={{ fontFamily: "'Courier New', Courier, monospace", background: 'white', color: 'black' }}>
-            <div className="text-center space-y-px">
-                <p className="font-bold uppercase text-base">{company.nombreComercial}</p>
-                <p className="font-bold text-sm" style={{textShadow: '0.5px 0 0 #000'}}>RUC: {company.ruc}</p>
-                <p className="uppercase text-[8pt]">{company.direccion}</p>
-            </div>
-
-            <div className="divider my-2 border-t border-dashed border-black"></div>
-            
+        <div id="ticket-content" ref={ticketRef} className="font-mono text-xs p-1" style={{ background: 'white', color: 'black' }}>
             <div className="text-center">
-                <p className="font-bold text-sm uppercase" style={{ textShadow: '0.5px 0 0 #000' }}>{invoice.tipoDoc}</p>
-                <p className="font-bold text-sm" style={{ textShadow: '0.5px 0 0 #000' }}>{invoice.serieCorrelativo}</p>
+                <p className="font-bold uppercase text-base">{company.nombreComercial}</p>
+                <p className="font-bold">RUC: {company.ruc}</p>
+                <p className="uppercase" style={{fontSize: '7pt'}}>{company.direccion}</p>
             </div>
-
-            {invoice.docAfectado && (
-              <>
-                 <div className="divider my-2 border-t border-dashed border-black"></div>
-                 <p className="font-bold uppercase">MODIFICA: {invoice.docAfectado}</p>
-                 <p className="uppercase">MOTIVO: {invoice.motivoEmision}</p>
-              </>
-            )}
-            
-            <div className="divider my-2 border-t border-dashed border-black"></div>
-
-            <div className="space-y-px">
-                 <p className="uppercase"><span style={{textShadow: '0.5px 0 0 #000'}} className="font-bold">CLIENTE:</span><span> {client.rznSocial}</span></p>
-                 <p className="uppercase"><span style={{textShadow: '0.5px 0 0 #000'}} className="font-bold">{client.tipoDoc}:</span> {client.numDoc}</p>
+            <div className="divider border-t border-dashed border-black my-2"></div>
+            <div className="text-center uppercase font-bold">
+                <p>{invoice.tipoDoc}</p>
+                <p>{invoice.serieCorrelativo}</p>
             </div>
-
-            <div className="grid grid-cols-2 mt-2">
-                 <span><span style={{textShadow: '0.5px 0 0 #000'}} className="font-bold">FECHA:</span> {formatDate(invoice.fechaEmision)}</span>
-                 <span className="text-right">HORA: {formatTime(invoice.horaEmision)}</span>
+            {invoice.docAfectado && <p className="mt-1">MODIFICA: ${invoice.docAfectado}</p>}
+            <div className="divider border-t border-dashed border-black my-2"></div>
+            <p className="uppercase"><span className="font-bold">CLIENTE:</span> {client.rznSocial}</p>
+            <p className="uppercase"><span className="font-bold">{client.tipoDoc}:</span> {client.numDoc}</p>
+            <div className="grid grid-cols-2 mt-1">
+                <span>FECHA: {invoice.fechaEmision}</span>
+                <span className="text-right">{invoice.horaEmision}</span>
             </div>
-
-            <div className="divider mt-1 mb-1 border-t border-dashed border-black"></div>
+            <div className="divider border-t border-dashed border-black my-2"></div>
             <table className="w-full">
-                <thead>
-                    <tr className="font-bold">
-                        <th className="text-left w-[15%]">CANT</th>
-                        <th className="text-left">DESCRIPCION</th>
-                        <th className="text-right w-[30%]">PRECIO</th>
-                    </tr>
-                </thead>
+                <thead><tr className="font-bold border-b border-black"><th className="text-left">CANT</th><th className="text-left">DESCRIPCIÓN</th><th className="text-right">TOTAL</th></tr></thead>
+                <tbody>{items.map((it, i) => <tr key={i}><td className="align-top">{it.quantity}</td><td className="uppercase">{it.description}</td><td className="text-right">{it.total.toFixed(2)}</td></tr>)}</tbody>
             </table>
-            <div className="divider mt-1 border-t border-dashed border-black"></div>
-
-            <table className="items-table w-full">
-                <tbody>
-                    {items.map((item, index) => (
-                        <React.Fragment key={index}>
-                          <tr className="item-line">
-                              <td className="align-top pr-1">{item.quantity}</td>
-                              <td className="uppercase align-top pr-1">{item.description}</td>
-                              <td className="text-right align-top">{formatCurrency(item.total)}</td>
-                          </tr>
-                        </React.Fragment>
-                    ))}
-                </tbody>
-            </table>
-
-            <div className="divider my-2 border-t border-dashed border-black"></div>
-            
-            <div className="space-y-1 mt-2 font-mono">
-              <div className="flex justify-between">
-                  <span className="font-bold">TOTAL GRAVADO:</span>
-                  <span className="font-bold">(S/) {formatCurrency(totals.mtoOperGravadas)}</span>
-              </div>
-              <div className="flex justify-between">
-                  <span className="font-bold">I.G.V:</span>
-                  <span className="font-bold">(S/) {formatCurrency(totals.mtoIGV)}</span>
-              </div>
-              <div className="flex justify-between font-bold text-base">
-                  <span>TOTAL:</span>
-                  <span>(S/) {formatCurrency(totals.mtoImpVenta)}</span>
-              </div>
+            <div className="divider border-t border-dashed border-black my-2"></div>
+            <div className="space-y-1 font-bold">
+                <div className="flex justify-between"><span>GRAVADO:</span><span>S/ {totals.mtoOperGravadas.toFixed(2)}</span></div>
+                <div className="flex justify-between"><span>I.G.V:</span><span>S/ {totals.mtoIGV.toFixed(2)}</span></div>
+                <div className="flex justify-between text-base"><span>TOTAL:</span><span>S/ {totals.mtoImpVenta.toFixed(2)}</span></div>
             </div>
-            
-            <p className="mt-2 text-xs uppercase">SON: {totals.leyenda}</p>
-            
-            <div className="divider my-2 border-t border-dashed border-black"></div>
-            <div className="mt-2 space-y-px">
-                <p>COND.VENTA: {payment.condVenta}</p>
-                 {payment.payments.map((p, i) => (
-                    <p key={i} className="uppercase">{p.method}: S/ {p.amount.toFixed(2)}</p>
-                ))}
-                <p>Observaciones: </p>
-            </div>
-            
-            <div className="flex flex-col items-center justify-center my-2">
-                <canvas ref={qrCanvasRef} />
-            </div>
-
-            <div className="text-center text-xs legal-text space-y-1">
-                <p>{sunatText}</p>
-                <p>Autorizado mediante Resolución 034-005-0007241</p>
+            {detraction && (
+                <div className="det-box border border-black p-1 mt-2 text-[7pt]">
+                    <p className="font-bold text-center border-b border-black mb-1">INFO DETRACCIÓN</p>
+                    <p>Cta BN: {detraction.bankAccount}</p>
+                    <div className="flex justify-between">
+                        <span>Tasa: {detraction.percentage.toFixed(2)}%</span>
+                        <span className="font-bold">Monto: S/ {detraction.amount.toFixed(2)}</span>
+                    </div>
+                </div>
+            )}
+            <p className="mt-2 uppercase" style={{fontSize: '7pt'}}>{totals.leyenda}</p>
+            <div className="divider border-t border-dashed border-black my-2"></div>
+            <p>CONDICIÓN: {payment.condVenta}</p>
+            {payment.payments.map((p, i) => <p key={i} className="uppercase">{p.method}: S/ {p.amount.toFixed(2)}</p>)}
+            <div className="flex flex-col items-center justify-center my-4"><canvas ref={qrCanvasRef} /></div>
+            <div className="text-center" style={{fontSize: '6pt'}}>
+                <p>Representación impresa, consulte validez en SUNAT.</p>
+                <p>Hash: {invoice.digestValue}</p>
             </div>
         </div>
     );
   };
 
-
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-xs p-0" id="ticket-dialog-content">
-        <DialogHeader className="p-4 pb-0">
-          <DialogTitle>Ticket de Venta</DialogTitle>
-        </DialogHeader>
-        <div className="p-4 max-h-[70vh] overflow-y-auto">
-            {renderContent()}
-        </div>
-        <DialogFooter className="p-4 pt-0">
-          <Button onClick={handlePrint} disabled={loading || !parsedData} className="w-full">
-            <Printer className="mr-2 h-4 w-4" />
-            Imprimir
-          </Button>
-        </DialogFooter>
+      <DialogContent className="sm:max-w-xs p-0 overflow-hidden"><DialogHeader className="p-4 pb-0"><DialogTitle>Ticket</DialogTitle></DialogHeader>
+        <div className="p-4 max-h-[70vh] overflow-y-auto">{renderContent()}</div>
+        <DialogFooter className="p-4 pt-0"><Button onClick={handlePrint} className="w-full"><Printer className="mr-2 h-4 w-4" />Imprimir</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
