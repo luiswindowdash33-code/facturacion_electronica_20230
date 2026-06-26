@@ -244,7 +244,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                 <p>{invoice.tipoDoc}</p>
                 <p>{invoice.serieCorrelativo}</p>
             </div>
-            {invoice.docAfectado && <p className="mt-1">MODIFICA: ${invoice.docAfectado}</p>}
+            {invoice.docAfectado && <p className="mt-1">MODIFICA: {invoice.docAfectado}</p>}
             <div className="divider border-t border-dashed border-black my-2"></div>
             <p className="uppercase"><span className="font-bold">CLIENTE:</span> {client.rznSocial}</p>
             <p className="uppercase"><span className="font-bold">{client.tipoDoc}:</span> {client.numDoc}</p>
@@ -268,7 +268,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                     <p className="font-bold text-center border-b border-black mb-1">INFO DETRACCIÓN</p>
                     <p>Cta BN: {detraction.bankAccount}</p>
                     <div className="flex justify-between">
-                        <span>Tasa: {detraction.percentage.toFixed(2)}%</span>
+                        <span>Tasa: {detraction.percentage.toFixed(2)}</span>
                         <span className="font-bold">Monto: S/ {detraction.amount.toFixed(2)}</span>
                     </div>
                 </div>

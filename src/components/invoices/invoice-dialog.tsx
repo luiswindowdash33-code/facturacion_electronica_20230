@@ -292,7 +292,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             </div>
             <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 4px; border-top: 1px solid #eee; padding-top: 4px;">
                 <div><span style="font-weight: bold;">Nro. Cta. Banco de la Nación:</span> ${parsedData.detraction.bankAccount}</div>
-                <div style="text-align: center;"><span style="font-weight: bold;">Porcentaje de detracción:</span> ${parsedData.detraction.percentage.toFixed(2)}%</div>
+                <div style="text-align: center;"><span style="font-weight: bold;">Porcentaje de detracción:</span> ${parsedData.detraction.percentage.toFixed(2)}</div>
                 <div style="text-align: right;"><span style="font-weight: bold;">Monto detracción:</span> S/ ${parsedData.detraction.amount.toFixed(2)}</div>
             </div>
         </div>
@@ -524,7 +524,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                      <div className="font-bold bg-gray-100 pt-0 pb-2 px-2">INFORMACIÓN DEL COMPROBANTE</div>
                      <div className="p-3 grid grid-cols-[140px_1fr] gap-y-1 gap-x-2">
                         <span className="font-bold">Fecha Emisión:</span><span>{format(new Date(invoice.fechaEmision + 'T00:00:00'), 'dd/MM/yyyy')}</span>
-                        <span className="font-bold">Forma de Pago:</span><span className="uppercase">${parsedData.payment.formaPago || 'CONTADO'}</span>
+                        <span className="font-bold">Forma de Pago:</span><span className="uppercase">{parsedData.payment.formaPago || 'CONTADO'}</span>
                         <span className="font-bold">Fecha Venc.:</span><span>{format(new Date(invoice.fechaVencimiento + 'T00:00:00'), 'dd/MM/yyyy')}</span>
                         <span className="font-bold">Moneda:</span><span>SOLES</span>
                      </div>
@@ -562,17 +562,17 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
 
             {detraction && (
                 <div className="mt-6 border border-black p-0 text-[13px] leading-snug">
-                    <div className="bg-gray-100 font-bold py-1 px-2 border-bottom border-black">Información de la detracción</div>
+                    <div className="bg-gray-100 font-bold py-1 px-2 border-b border-black">Información de la detracción</div>
                     <div className="p-2 space-y-1">
                         <div className="grid grid-cols-[140px_1fr] gap-x-2">
-                            <span className="font-bold">Leyenda:</span><span>${detraction.legend}</span>
-                            <span className="font-bold">Bien o Servicio:</span><span>${detraction.serviceCode} ${detraction.serviceDescription}</span>
-                            <span className="font-bold">Medio de pago:</span><span>${detraction.paymentMethodCode} ${detraction.paymentMethodDescription}</span>
+                            <span className="font-bold">Leyenda:</span><span>{detraction.legend}</span>
+                            <span className="font-bold">Bien o Servicio:</span><span>{detraction.serviceCode} {detraction.serviceDescription}</span>
+                            <span className="font-bold">Medio de pago:</span><span>{detraction.paymentMethodCode} {detraction.paymentMethodDescription}</span>
                         </div>
                         <div className="grid grid-cols-[1fr_auto_auto] gap-x-6 mt-2 pt-1 border-t border-gray-200">
-                            <div><span className="font-bold">Nro. Cta. Banco de la Nación:</span> ${detraction.bankAccount}</div>
-                            <div><span className="font-bold">Porcentaje de detracción:</span> ${detraction.percentage.toFixed(2)}%</div>
-                            <div><span className="font-bold">Monto detracción:</span> S/ ${detraction.amount.toFixed(2)}</div>
+                            <div><span className="font-bold">Nro. Cta. Banco de la Nación:</span> {detraction.bankAccount}</div>
+                            <div><span className="font-bold">Porcentaje de detracción:</span> {detraction.percentage.toFixed(2)}</div>
+                            <div><span className="font-bold">Monto detracción:</span> S/ {detraction.amount.toFixed(2)}</div>
                         </div>
                     </div>
                 </div>
