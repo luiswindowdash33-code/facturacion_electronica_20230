@@ -3,6 +3,7 @@
 import { createSupabaseServerClient } from '@/lib/supabaseClient';
 import { revalidatePath } from 'next/cache';
 import { startOfDay, endOfDay } from 'date-fns';
+import { transformInvoiceData } from '@/lib/sunat-mapper';
 
 /**
  * Obtiene la configuración de SUNAT (RUC, Sol, Entorno, etc.)
@@ -259,14 +260,15 @@ export async function updateCorrelative(tipo_documento: string, prefix: string, 
 /**
  * Función Maestra para Emitir Documentos Directamente a las APIs PHP
  */
-export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
+export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
     try {
-        const targetUrl = "http://localhost/FACTURACION-SUNAT/public/api_gateway.php";
+        const mapped = transformInvoiceData(rawPayload);
+        const targetUrl = mapped.urlsApi.send;
 
         const response = await fetch(targetUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
+            body: JSON.stringify(mapped)
         });
 
         if (!response.ok) {
@@ -283,8 +285,9 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
             });
         } 
         else {
-            const doc = payload.documentoSunat;
+            const doc = mapped.documentoSunat;
             const isNC = doc.tipoDoc === "07";
+            const isDetraccion = doc.tipoOperacion === "1001";
             const signo = isNC ? -1 : 1;
             const serie_correlativo = `${doc.serie}-${doc.correlativo}`;
 
@@ -305,10 +308,14 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
                 pdf_url: null,
                 doc_afectado: isNC ? doc.numDocfectado : null,
                 fecha_emision: doc.fechaEmision,
-                Ruc: doc.client.numDoc
+                Ruc: doc.client.numDoc,
+                // NUEVOS CAMPOS DE DETRACCIÓN
+                detraccion_monto: isDetraccion ? doc.detraccion.mount : 0,
+                detraccion_porcentaje: isDetraccion ? doc.detraccion.percent : 0,
+                detraccion_codigo: isDetraccion ? doc.detraccion.codBienDetraccion : null
             };
 
-            const { error: error1 } = await supabase.from('FACTURACION_SUNAT').insert(headerData);
+            const { error: error1 } = await supabase.from('FACTURACION_SUNAT').upsert(headerData, { onConflict: 'serie_correlativo' });
             if (error1) throw new Error(`Error en Tabla Facturación: ${error1.message}`);
 
             // 2. TABLA: DETALLE_PRODUCTOS
@@ -331,7 +338,7 @@ export async function emitInvoiceDirectly(payload: any, tienda_id: number) {
             }
 
             // 3. TABLA: DETALLE_PAGOS
-            const pagosData = (payload.pagos || []).map((p: any) => ({
+            const pagosData = (mapped.pagos || []).map((p: any) => ({
                 fecha_emision: p.fecha_emision,
                 serie_correlativo_factura: serie_correlativo,
                 metodo_pago: p.metodo_pago,

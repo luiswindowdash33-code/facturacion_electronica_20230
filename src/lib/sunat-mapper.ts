@@ -1,7 +1,7 @@
 /**
  * @fileOverview Transformador de datos fiel al script JS proporcionado por el usuario.
  * Procesa el JSON del frontend y devuelve la estructura final (documentoSunat, urlsApi, pagos).
- * Incluye redondeo a 2 decimales para compatibilidad estricta con SUNAT.
+ * Incluye redondeo a 2 decimales y lógica especial para DETRACCIONES (1001).
  */
 
 export function transformInvoiceData(query: any) {
@@ -9,8 +9,14 @@ export function transformInvoiceData(query: any) {
   const round = (num: number) => Math.round((num + Number.EPSILON) * 100) / 100;
 
   // --- CONFIGURACIÓN DE URLs ---
-  const getUrls = (tipoDoc: string) => {
+  const getUrls = (tipoDoc: string, tipoOperacion: string) => {
     const baseUrl = "http://localhost/FACTURACION-SUNAT/public";
+    
+    // Si es una factura con detracción (1001)
+    if (tipoDoc === "01" && tipoOperacion === "1001") {
+        return { send: `${baseUrl}/factura_detraccion.php` };
+    }
+
     if (tipoDoc === "01") {
       return { send: `${baseUrl}/factura.php` };
     } else if (tipoDoc === "03") {
@@ -37,7 +43,8 @@ export function transformInvoiceData(query: any) {
   const tipoDoc = query.tipoDoc;
   const serie = query.serie;
   const correlativo = query.correlativo;
-  const urls = getUrls(tipoDoc);
+  const tipoOperacion = query.tipoOperacion || "0101";
+  const urls = getUrls(tipoDoc, tipoOperacion);
 
   // --- FECHAS ---
   const fechaEmision = formatToPeruTime(query.fechaEmision || new Date());
@@ -50,7 +57,7 @@ export function transformInvoiceData(query: any) {
 
   const client = {
     "tipoDoc": tipoDocCliente,
-    "numDoc": numDoc,
+    "numDoc": String(numDoc),
     "rznSocial": clientData.rznSocial || "",
     "address": {
       "direccion": clientData.address?.direccion || "Direccion cliente",
@@ -64,7 +71,7 @@ export function transformInvoiceData(query: any) {
   // --- EMPRESA ---
   const companyData = query.company || {};
   const company = {
-    "ruc": companyData.ruc || "20415800369",
+    "ruc": String(companyData.ruc || "20415800369"),
     "razonSocial": companyData.razonSocial || "LUIS LOPEZ SAC",
     "nombreComercial": companyData.nombreComercial || "LUIS LOPEZ SAC",
     "address": {
@@ -78,7 +85,7 @@ export function transformInvoiceData(query: any) {
 
   const configData = query.config || {};
 
-  // --- DETALLES ---
+  // --- DETLLES ---
   const inputDetails = Array.isArray(query.details) ? query.details : [];
   if (inputDetails.length === 0) throw new Error("Debe proporcionar al menos un ítem en los detalles");
 
@@ -126,10 +133,19 @@ export function transformInvoiceData(query: any) {
   const subTotal = round(valorVenta + mtoIGV);
   const mtoImpVenta = subTotal;
 
+  // --- LEYENDAS ---
   const legends = [{
     "code": "1000",
-    "value": query.legends?.[0]?.value || `SON ${mtoImpVenta.toFixed(2)} SOLES`
+    "value": query.legends?.find((l: any) => l.code === "1000")?.value || `SON ${mtoImpVenta.toFixed(2)} SOLES`
   }];
+
+  // Si es detracción, agregar leyenda obligatoria 2006
+  if (tipoOperacion === "1001") {
+      legends.push({
+          "code": "2006",
+          "value": "Operación sujeta al Sistema de Pago de Obligaciones Tributarias con el Gobierno Central"
+      });
+  }
 
   // --- DOCUMENTO SUNAT ---
   let documentoSunat: any;
@@ -138,7 +154,7 @@ export function transformInvoiceData(query: any) {
     documentoSunat = {
       "ublVersion": "2.1",
       "fecVencimiento": fecVencimientoFormatted,
-      "tipoOperacion": "0101",
+      "tipoOperacion": tipoOperacion, // Dinámico
       "tipoDoc": tipoDoc,
       "serie": serie,
       "correlativo": correlativo,
@@ -158,6 +174,17 @@ export function transformInvoiceData(query: any) {
       "legends": legends,
       "config": configData
     };
+
+    // Agregar objeto detracción si corresponde
+    if (tipoOperacion === "1001" && query.detraccion) {
+        documentoSunat.detraccion = {
+            "codBienDetraccion": query.detraccion.codBienDetraccion,
+            "codMedioPago": "001",
+            "ctaBanco": String(query.detraccion.ctaBanco).replace(/[^0-9]/g, ''), // Limpiar guiones
+            "percent": parseInt(query.detraccion.percent, 10),
+            "mount": Math.round(query.detraccion.mount) // Redondeado a entero según deseo del usuario
+        };
+    }
   } else if (tipoDoc === "03") {
     documentoSunat = {
       "ublVersion": "2.1",

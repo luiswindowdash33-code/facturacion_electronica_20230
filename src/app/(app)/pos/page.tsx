@@ -1,7 +1,6 @@
-
 'use client';
 
-import { ArrowLeft, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, Trash2, Archive, MessageSquareWarning, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, Trash2, Archive, MessageSquareWarning, ShieldCheck, AlertCircle } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from "@/components/ui/input";
@@ -30,8 +29,7 @@ import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { CreditNoteItem } from "@/components/invoices/credit-note-items-table";
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { transformInvoiceData } from '@/lib/sunat-mapper';
-
+import detraccionesData from '@/lib/detracciones.json';
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -87,6 +85,7 @@ export default function POSPage() {
   const [allBranches, setAllBranches] = useState<any[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
   const [logoForPrint, setLogoForPrint] = useState<string | null>(null);
+  const [sunatConfig, setSunatConfig] = useState<any>(null);
 
   // NC State
   const [ncAffectedDocType, setNcAffectedDocType] = useState<'factura' | 'boleta'>('factura');
@@ -112,6 +111,15 @@ export default function POSPage() {
     const currentTotal = Math.round((gravadas * 1.18 + exoneradas + inafectas) * 100) / 100;
     return { total: currentTotal };
   }, [cartItems]);
+
+  const detractionInfo = useMemo(() => {
+    if (docType !== 'factura' || !sunatConfig?.detraccion_codigo || !sunatConfig?.bancos_json?.BN) return null;
+    const activity = detraccionesData.find(d => d.code === sunatConfig.detraccion_codigo);
+    if (!activity || total <= activity.minAmount) return null;
+    
+    const amount = Math.round(total * (activity.percentage / 100));
+    return { ...activity, amount };
+  }, [total, docType, sunatConfig]);
   
     const { ncTotal } = useMemo(() => {
         if (creditNoteItems.length === 0) return { ncTotal: 0 };
@@ -128,31 +136,48 @@ export default function POSPage() {
   }, [currentClient, isGenericClient, docType, total]);
 
   const fetchCorrelative = useCallback(async (branchId: string, forDocType: 'factura' | 'boleta') => {
-    if (!branchId || allBranches.length === 0) return;
+    if (!branchId) return;
     setIsLoadingCorrelative(true); setCorrelative(null); setFullSerieString('');
-    const branch = allBranches.find(b => b.id.toString() === branchId);
+    
+    let branches = allBranches;
+    if (branches.length === 0) {
+        const { data } = await supabaseClient.from('empresas').select('*');
+        if (data) branches = data;
+    }
+
+    const branch = branches.find(b => b.id.toString() === branchId);
     if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }
     
-    // El prefijo en la tabla series_correlativos es FS, BS, etc.
     const prefixForSearch = (forDocType === 'factura' ? 'F' : 'B') + branch.serie_prefijo;
 
     try {
         const result = await getCorrelative(forDocType === 'factura' ? '01' : '03', prefixForSearch, branchId);
         if (result.error) throw new Error(result.error);
+        
+        let curS = 1; let nCorr = 1;
         if (result.data) {
-            // Construimos la serie completa para mostrar (ej: FS01)
-            const fullSerie = result.data.serie_prefijo + String(result.data.serie).padStart(2, '0');
-            setFullSerieString(fullSerie);
-            setCorrelative(result.data.correlativo_actual + 1);
+            curS = result.data.serie;
+            nCorr = result.data.correlativo_actual + 1;
         }
+        
+        setFullSerieString(`${prefixForSearch}${String(curS).padStart(2, '0')}`);
+        setCorrelative(nCorr);
+        
     } catch (e: any) { toast({ variant: 'destructive', title: 'Error Correlativo', description: e.message }); }
     finally { setIsLoadingCorrelative(false); }
   }, [toast, allBranches]);
 
   const fetchNCCorrelative = useCallback(async (branchId: string, forAffectedDocType: 'factura' | 'boleta') => {
-      if (!branchId || allBranches.length === 0) return;
+      if (!branchId) return;
       setIsLoadingNcCorrelative(true); setNcCorrelative(null); setNcFullSerie('');
-      const branch = allBranches.find(b => b.id.toString() === branchId);
+      
+      let branches = allBranches;
+      if (branches.length === 0) {
+          const { data } = await supabaseClient.from('empresas').select('*');
+          if (data) branches = data;
+      }
+
+      const branch = branches.find(b => b.id.toString() === branchId);
       if (!branch?.serie_prefijo) { setIsLoadingNcCorrelative(false); return; }
       
       const prefixForSearch = (forAffectedDocType === 'factura' ? 'FF' : 'BB') + branch.serie_prefijo;
@@ -160,11 +185,16 @@ export default function POSPage() {
       try {
           const result = await getCorrelative('07', prefixForSearch, branchId);
           if (result.error) throw new Error(result.error);
+          
+          let curS = 1; let nCorr = 1;
           if (result.data) {
-            const fullSerie = result.data.serie_prefijo + String(result.data.serie).padStart(2, '0');
-            setNcFullSerie(fullSerie);
-            setNcCorrelative(result.data.correlativo_actual + 1);
+            curS = result.data.serie;
+            nCorr = result.data.correlativo_actual + 1;
           }
+          
+          setNcFullSerie(`${prefixForSearch}${String(curS).padStart(2, '0')}`);
+          setNcCorrelative(nCorr);
+
       } catch (e: any) { toast({ variant: 'destructive', title: 'Error Correlativo NC', description: e.message }); }
       finally { setIsLoadingNcCorrelative(false); }
   }, [toast, allBranches]);
@@ -175,10 +205,17 @@ export default function POSPage() {
         if (storedUser) {
             try {
                 const user = JSON.parse(storedUser); setUserData(user);
-                const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
-                if (error) throw new Error('No se pudieron cargar las tiendas.');
-                setAllBranches(branchesData || []);
                 if (user.role === 'Colaborador' && user.tienda_id) setSelectedBranchId(user.tienda_id.toString());
+
+                const [branchesRes, configRes] = await Promise.all([
+                    supabaseClient.from('empresas').select('*'),
+                    getSunatConfig()
+                ]);
+
+                if (branchesRes.error) throw new Error('No se pudieron cargar las tiendas.');
+                setAllBranches(branchesRes.data || []);
+                if (configRes.data) setSunatConfig(configRes.data);
+                
                 const productsResult = await getProducts(user.role === 'Colaborador' ? user.tienda_id : undefined);
                 if(productsResult.error) throw new Error(productsResult.error);
                 setAllProducts(productsResult.data || []);
@@ -289,14 +326,9 @@ export default function POSPage() {
     setConfirmationData({ documentType: docType === 'factura' ? 'Factura' : 'Boleta', documentNumber });
     setIsConfirmationModalOpen(true);
     
-    const sunatConfigResult = await getSunatConfig();
-    const sunatConfig = sunatConfigResult.data;
     const companyData = allBranches.find(b => b.id.toString() === branchId);
     const formattedDate = formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
     
-    // ============================================================
-    // NORMALIZACIÓN DE PAGOS: Asegurar que sumen exactamente el total
-    // ============================================================
     const rawPayments = payments.map(p => ({ monto: parseFloat(p.amount || '0'), metodo_pago: p.method })).filter(p => p.monto > 0);
     let totalAcumulado = 0;
     const finalPayments = [];
@@ -307,13 +339,13 @@ export default function POSPage() {
         finalPayments.push({ ...p, monto: montoAplicar });
         totalAcumulado += montoAplicar;
     }
-    // Ajuste final por precisión de decimales
     if (totalAcumulado < total && finalPayments.length > 0) {
         finalPayments[finalPayments.length - 1].monto = Math.round((finalPayments[finalPayments.length - 1].monto + (total - totalAcumulado)) * 100) / 100;
     }
     
-    const rawData = {
-      tipoDoc: docType === 'factura' ? '01' : '03', serie: fullSerieString, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
+    const rawData: any = {
+      tipoOperacion: detractionInfo ? "1001" : "0101",
+      tipoDoc: docType === 'factura' ? '01' : '03', serie: fullSerieString.substring(0, 4), correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
       legends: [{ code: "1000", value: numberToWords(total) }],
       client: { tipoDoc: isGenericClient ? '0' : (currentClient.num_doc?.length === 11 ? '6' : '1'), numDoc: currentClient.num_doc, rznSocial: currentClient.name, address: { direccion: currentClient.address || '-', ubigeo: currentClient.ubigeo } },
       company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name, address: { direccion: companyData.direccion, ubigeo: companyData.razon_social } },
@@ -321,8 +353,17 @@ export default function POSPage() {
       payments: finalPayments, config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }
     };
 
+    if (detractionInfo) {
+        rawData.detraccion = {
+            codBienDetraccion: detractionInfo.code,
+            ctaBanco: sunatConfig.bancos_json.BN,
+            percent: detractionInfo.percentage,
+            mount: detractionInfo.amount
+        };
+    }
+
     try {
-        const result = await emitInvoiceDirectly(transformInvoiceData(rawData), Number(branchId));
+        const result = await emitInvoiceDirectly(rawData, Number(branchId));
         if (result.error) { 
             setProcessingStatus('error'); 
             setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); 
@@ -373,12 +414,12 @@ export default function POSPage() {
         setIsLoading(true); setProcessingStatus('processing');
         const documentNumber = `${ncFullSerie}-${String(ncCorrelative).padStart(8, '0')}`;
         setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' }); setIsConfirmationModalOpen(true);
-        const sunatConfig = (await getSunatConfig()).data;
         const companyData = allBranches.find(b => b.id.toString() === branchId);
         const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
         
         const rawData = {
-          tipoDoc: "07", serie: ncFullSerie, correlativo: String(ncCorrelative).padStart(8, '0'), fechaEmision: new Date().toISOString(),
+          tipoOperacion: "0101",
+          tipoDoc: "07", serie: ncFullSerie.substring(0, 4), correlativo: String(ncCorrelative).padStart(8, '0'), fechaEmision: new Date().toISOString(),
           tipDocAfectado: ncAffectedInvoice.header.tipo_comprobante, numDocfectado: ncAffectedInvoice.header.serie_correlativo,
           codMotivo: ncMotive, desMotivo: creditNoteMotives[ncMotive],
           legends: [{ code: "1000", value: numberToWords(ncTotal) }],
@@ -390,7 +431,7 @@ export default function POSPage() {
         };
 
         try {
-            const result = await emitInvoiceDirectly(transformInvoiceData(rawData), Number(branchId));
+            const result = await emitInvoiceDirectly(rawData, Number(branchId));
             if (result.error) { 
                 setProcessingStatus('error'); 
                 setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); 
@@ -474,6 +515,14 @@ export default function POSPage() {
     }
   };
 
+  const currentDisplayNumber = useMemo(() => {
+    if (isLoadingCorrelative || isLoadingNcCorrelative) return 'Cargando...';
+    if (docType === 'nota-credito') {
+        return ncFullSerie ? `${ncFullSerie}-${String(ncCorrelative).padStart(8, '0')}` : '—';
+    }
+    return fullSerieString ? `${fullSerieString}-${String(correlative).padStart(8, '0')}` : 'Seleccione tienda';
+  }, [isLoadingCorrelative, isLoadingNcCorrelative, docType, ncFullSerie, ncCorrelative, fullSerieString, correlative]);
+
   return (
     <>
     <div className="grid grid-cols-1 lg:grid-cols-5 h-screen bg-slate-100 dark:bg-slate-900 text-foreground">
@@ -495,7 +544,7 @@ export default function POSPage() {
                   <Button variant={docType === 'factura' ? 'default' : 'ghost'} onClick={() => setDocType('factura')} className="h-7 px-2 text-xs"><FileText className="mr-1 h-3 w-3"/> Factura</Button>
                   <Button variant={docType === 'nota-credito' ? 'default' : 'ghost'} onClick={() => setDocType('nota-credito')} className="h-7 px-2 text-xs"><FileMinus className="mr-1 h-3 w-3"/> N. Crédito</Button>
               </div>
-              <Input value={isLoadingCorrelative || isLoadingNcCorrelative ? 'Cargando...' : ((docType === 'nota-credito' ? ncFullSerie : fullSerieString) ? `${docType === 'nota-credito' ? ncFullSerie : fullSerieString}-${String(docType === 'nota-credito' ? ncCorrelative : correlative).padStart(8, '0')}` : 'Seleccione tienda')} readOnly className="text-center font-bold text-sm h-8 bg-muted/80 flex-1 min-w-[150px]" />
+              <Input value={currentDisplayNumber} readOnly className="text-center font-bold text-sm h-8 bg-muted/80 flex-1 min-w-[150px]" />
           </div>
           {docType === 'nota-credito' ? (
                <div className="flex-1 flex flex-col min-h-0 space-y-4">
@@ -519,13 +568,33 @@ export default function POSPage() {
                   <div className="space-y-2 flex-shrink-0"><Label>Reembolso</Label><Select value={ncReimbursementMethod} onValueChange={setNcReimbursementMethod} required disabled={ncMotive === '01'}><SelectTrigger><SelectValue placeholder={ncMotive === '01' ? 'Anulación' : "Reembolso..."}/></SelectTrigger><SelectContent>{Object.entries(reimbursementMethods).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent></Select></div>
               </div>
           ) : (
-            <><div className="flex-shrink-0 space-y-1"><div className="flex items-center justify-between"><Label className="text-xs">Cliente</Label></div><div className="flex items-center gap-2 flex-wrap sm:flex-nowrap"><Input placeholder="DNI/RUC" className="w-28 flex-shrink-0 h-9" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient} /><Input placeholder="Nombre" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-grow h-9" /><Button variant="outline" size="icon" onClick={handleOpenClientModal} disabled={isSearchingClient || isGenericClient} className="h-9 w-9 flex-shrink-0">{isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}</Button><div className="flex items-center space-x-1 pl-1"><Switch id="generic-client-switch" checked={isGenericClient} onCheckedChange={setIsGenericClient} /><Label htmlFor="generic-client-switch" className="text-xs">Varios</Label></div></div></div>
-            <div className="flex-1 border rounded-md min-h-0 flex flex-col"><div className="flex-shrink-0"><Table><TableHeader className="sticky top-0 bg-muted z-10"><TableRow><TableHead className="p-1 w-[70px]">Cant.</TableHead><TableHead className="p-1">Producto</TableHead><TableHead className="p-1 text-right w-[85px]">Total S/</TableHead><TableHead className="p-1 text-center w-[40px]">-</TableHead></TableRow></TableHeader></Table></div>
-              <div className="overflow-y-auto flex-1"><Table><TableBody>{cartItems.length > 0 ? cartItems.map(item => (
-                              <TableRow key={item.id}><TableCell className="p-1 w-[70px]"><Input type="number" value={item.quantity === 0 ? '' : item.quantity} onChange={(e) => handleItemChange(item.id, e.target.value)} className="h-8 w-16 text-center" /></TableCell><TableCell className="p-1"><p className="font-semibold text-sm leading-tight">{item.description}</p><p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p></TableCell><TableCell className="p-1 font-bold text-right w-[85px]">{ (item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell><TableCell className="p-1 text-center w-[40px]"><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}><XCircle className="h-4 w-4"/></Button></TableCell></TableRow>
-                          )) : (<TableRow><TableCell colSpan={4} className="h-32 text-center text-muted-foreground"><div className="flex flex-col items-center justify-center gap-2"><ShoppingCart className="h-8 w-8" /><span>Carrito vacío</span></div></TableCell></TableRow>)}</TableBody></Table></div></div>
-            <div className="border-t mt-auto pt-2 space-y-2 flex-shrink-0"><Label className="font-semibold text-xs">Pago</Label>{payments.map((p, i) => (<div key={p.id} className="flex gap-2 items-center"><Select value={p.method} onValueChange={(v) => setPayments(prev => prev.map(pay => pay.id === p.id ? { ...pay, method: v } : pay))}><SelectTrigger className="h-9"><SelectValue /></SelectTrigger><SelectContent>{paymentMethods.map(pm => <SelectItem key={pm.id} value={pm.id}>{pm.label}</SelectItem>)}</SelectContent></Select><Input type="number" placeholder="Monto" value={p.amount} onChange={(e) => setPayments(prev => prev.map(pay => pay.id === p.id ? { ...pay, amount: e.target.value } : pay))} className="w-full h-9"/>{payments.length > 1 ? (<Button variant="ghost" size="icon" onClick={() => setPayments(prev => prev.filter(pay => pay.id !== p.id))} className="h-9 w-9"><XCircle className="h-4 w-4 text-destructive" /></Button>) : (<Button variant="outline" size="icon" onClick={() => setPayments([...payments, { id: Date.now(), method: 'Tarjeta', amount: '' }])} className="h-9 w-9 flex-shrink-0"><Plus className="h-4 w-4" /></Button>)}</div>))}</div>
-          </>)}
+            <>
+              <div className="flex-shrink-0 space-y-1">
+                <div className="flex items-center justify-between"><Label className="text-xs">Cliente</Label></div>
+                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                  <Input placeholder="DNI/RUC" className="w-28 flex-shrink-0 h-9" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient} />
+                  <Input placeholder="Nombre" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-grow h-9" />
+                  <Button variant="outline" size="icon" onClick={handleOpenClientModal} disabled={isSearchingClient || isGenericClient} className="h-9 w-9 flex-shrink-0">{isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}</Button>
+                  <div className="flex items-center space-x-1 pl-1"><Switch id="generic-client-switch" checked={isGenericClient} onCheckedChange={setIsGenericClient} /><Label htmlFor="generic-client-switch" className="text-xs">Varios</Label></div>
+                </div>
+              </div>
+              
+              {detractionInfo && (
+                <div className="bg-amber-50 border border-amber-200 p-2 rounded-md flex items-start gap-2 animate-in fade-in zoom-in duration-300">
+                    <AlertCircle className="h-4 w-4 text-amber-600 mt-0.5" />
+                    <div className="text-[10px] leading-tight text-amber-800">
+                        <p className="font-bold">FACTURA SUJETA A DETRACCIÓN ({detractionInfo.percentage}%)</p>
+                        <p>Monto: S/ {detractionInfo.amount.toFixed(2)} | Actividad: {detractionInfo.code}</p>
+                    </div>
+                </div>
+              )}
+
+              <div className="flex-1 border rounded-md min-h-0 flex flex-col"><div className="flex-shrink-0"><Table><TableHeader className="sticky top-0 bg-muted z-10"><TableRow><TableHead className="p-1 w-[70px]">Cant.</TableHead><TableHead className="p-1">Producto</TableHead><TableHead className="p-1 text-right w-[85px]">Total S/</TableHead><TableHead className="p-1 text-center w-[40px]">-</TableHead></TableRow></TableHeader></Table></div>
+                <div className="overflow-y-auto flex-1"><Table><TableBody>{cartItems.length > 0 ? cartItems.map(item => (
+                                <TableRow key={item.id}><TableCell className="p-1 w-[70px]"><Input type="number" value={item.quantity === 0 ? '' : item.quantity} onChange={(e) => handleItemChange(item.id, e.target.value)} className="h-8 w-16 text-center" /></TableCell><TableCell className="p-1"><p className="font-semibold text-sm leading-tight">{item.description}</p><p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p></TableCell><TableCell className="p-1 font-bold text-right w-[85px]">{ (item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell><TableCell className="p-1 text-center w-[40px]"><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}><XCircle className="h-4 w-4"/></Button></TableCell></TableRow>
+                            )) : (<TableRow><TableCell colSpan={4} className="h-32 text-center text-muted-foreground"><div className="flex flex-col items-center justify-center gap-2"><ShoppingCart className="h-8 w-8" /><span>Carrito vacío</span></div></TableCell></TableRow>)}</TableBody></Table></div></div>
+              <div className="border-t mt-auto pt-2 space-y-2 flex-shrink-0"><Label className="font-semibold text-xs">Pago</Label>{payments.map((p, i) => (<div key={p.id} className="flex gap-2 items-center"><Select value={p.method} onValueChange={(v) => setPayments(prev => prev.map(pay => pay.id === p.id ? { ...pay, method: v } : pay))}><SelectTrigger className="h-9"><SelectValue /></SelectTrigger><SelectContent>{paymentMethods.map(pm => <SelectItem key={pm.id} value={pm.id}>{pm.label}</SelectItem>)}</SelectContent></Select><Input type="number" placeholder="Monto" value={p.amount} onChange={(e) => setPayments(prev => prev.map(pay => pay.id === p.id ? { ...pay, amount: e.target.value } : pay))} className="w-full h-9"/>{payments.length > 1 ? (<Button variant="ghost" size="icon" onClick={() => setPayments(prev => prev.filter(pay => pay.id !== p.id))} className="h-9 w-9"><XCircle className="h-4 w-4 text-destructive" /></Button>) : (<Button variant="outline" size="icon" onClick={() => setPayments([...payments, { id: Date.now(), method: 'Tarjeta', amount: '' }])} className="h-9 w-9 flex-shrink-0"><Plus className="h-4 w-4" /></Button>)}</div>))}</div>
+            </>)}
           <div className="border-t pt-1 space-y-1 flex-shrink-0">{docType === 'nota-credito' ? (<><div className="flex justify-between font-bold text-2xl text-primary"><span>TOTAL</span><span>S/ {ncTotal.toFixed(2)}</span></div></>) : (<><div className="flex justify-between font-bold text-2xl text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>{cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-1 rounded-md text-lg", paymentStatus.color)}><span className="capitalize">{paymentStatus.label}</span><span className="font-mono">{paymentStatus.text}</span></div>}</>)}<Button className="w-full h-12 text-base" size="lg" disabled={isEmissionButtonDisabled} onClick={handleSubmit}>{isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : `Procesar ${docType === 'nota-credito' ? 'N.C.' : 'Venta'}`}</Button></div>
       </div>
       <div className={cn("lg:col-span-3 p-2 md:p-4 flex flex-col h-screen", docType === 'nota-credito' && "opacity-20 pointer-events-none")}>

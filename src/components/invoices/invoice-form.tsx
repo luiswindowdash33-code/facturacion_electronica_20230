@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -30,8 +29,7 @@ import { createClient as createClientAction, getNextClientCode, updateClient, qu
 import { ProductSelectionModal } from './product-selection-modal';
 import { Checkbox } from '../ui/checkbox';
 import type { Client } from '@/app/app/clients/page';
-import { transformInvoiceData } from '@/lib/sunat-mapper';
-
+import detraccionesData from '@/lib/detracciones.json';
 
 interface InvoiceFormProps {
   type: 'factura' | 'boleta';
@@ -75,6 +73,7 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
   const [isGenericClient, setIsGenericClient] = useState(false);
   const [logoForPrint, setLogoForPrint] = useState<string | null>(null);
+  const [sunatConfig, setSunatConfig] = useState<any>(null);
   
   const mtoOperGravadas = items.filter(item => item.igv_type.startsWith('Gravado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
   const mtoOperExoneradas = items.filter(item => item.igv_type.startsWith('Exonerado')).reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
@@ -82,6 +81,15 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
   const mtoIGV = mtoOperGravadas * 0.18;
   const total = Math.round((mtoOperGravadas * 1.18 + mtoOperExoneradas + mtoOperInafectas) * 100) / 100;
   const tipoDocCod = type === 'factura' ? '01' : '03';
+
+  const detractionInfo = useMemo(() => {
+    if (type !== 'factura' || !sunatConfig?.detraccion_codigo || !sunatConfig?.bancos_json?.BN) return null;
+    const activity = detraccionesData.find(d => d.code === sunatConfig.detraccion_codigo);
+    if (!activity || total <= activity.minAmount) return null;
+    
+    const amount = Math.round(total * (activity.percentage / 100));
+    return { ...activity, amount };
+  }, [total, type, sunatConfig]);
   
   const totalPaid = useMemo(() => {
     return selectedPayments.reduce((acc, method) => acc + (parseFloat(paymentAmounts[method] || '0') || 0), 0);
@@ -125,10 +133,16 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         if (storedUser) {
             try {
                 const user = JSON.parse(storedUser); setUserData(user);
-                const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
-                if (error) throw new Error('No se pudieron cargar las tiendas.');
-                setAllBranches(branchesData || []);
-            } catch (e) { toast({ variant: 'destructive', title: 'Error de Sesión', description: 'Error al leer usuario.' }); }
+                const [branchesData, sunatConfData] = await Promise.all([
+                    supabaseClient.from('empresas').select('*'),
+                    getSunatConfig()
+                ]);
+
+                if (branchesData.error) throw new Error('No se pudieron cargar las tiendas.');
+                setAllBranches(branchesData.data || []);
+                if (sunatConfData.data) setSunatConfig(sunatConfData.data);
+
+            } catch (e: any) { toast({ variant: 'destructive', title: 'Error de Sesión', description: e.message }); }
         }
     };
     loadInitialData();
@@ -243,14 +257,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const documentNumber = `${fullSerie}-${String(correlative).padStart(8, '0')}`;
     setConfirmationData({ documentType: type === 'factura' ? 'Factura' : 'Boleta', documentNumber: documentNumber });
     setIsConfirmationModalOpen(true);
-
-    const sunatConfigResult = await getSunatConfig();
-    const sunatConfig = sunatConfigResult.data;
-    const companyData = allBranches.find(b => b.id.toString() === branchIdStr);
     
-    // ============================================================
-    // NORMALIZACIÓN DE PAGOS: Asegurar que sumen exactamente el total
-    // ============================================================
+    const companyData = allBranches.find(b => b.id.toString() === branchIdStr);
     const rawPayments = selectedPayments.map(m => ({ monto: parseFloat(paymentAmounts[m] || '0'), metodo_pago: m })).filter(p => p.monto > 0);
     let totalAcumulado = 0;
     const finalPayments = [];
@@ -261,7 +269,6 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
         finalPayments.push({ ...p, monto: montoAplicar });
         totalAcumulado += montoAplicar;
     }
-    // Ajuste final por precisión de decimales
     if (totalAcumulado < total && finalPayments.length > 0) {
         finalPayments[finalPayments.length - 1].monto = Math.round((finalPayments[finalPayments.length - 1].monto + (total - totalAcumulado)) * 100) / 100;
     }
@@ -269,7 +276,8 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
     const formattedDate = date ? formatInTimeZone(date, 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX") : formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
     const totalWords = numberToWords(total);
 
-    const rawData = {
+    const rawData: any = {
+      tipoOperacion: detractionInfo ? "1001" : "0101",
       tipoDoc: tipoDocCod, serie: fullSerie, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
       legends: [{ code: "1000", value: totalWords }],
       client: { tipoDoc: clientDocType, numDoc: currentClient.num_doc, rznSocial: currentClient.name, address: { direccion: currentClient.address || '-', ubigeo: currentClient.ubigeo } },
@@ -278,10 +286,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
       payments: finalPayments, config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }
     };
 
-    const finalPayload = transformInvoiceData(rawData);
+    if (detractionInfo) {
+        rawData.detraccion = {
+            codBienDetraccion: detractionInfo.code,
+            ctaBanco: sunatConfig.bancos_json.BN,
+            percent: detractionInfo.percentage,
+            mount: detractionInfo.amount
+        };
+    }
 
     try {
-        const result = await emitInvoiceDirectly(finalPayload, Number(branchIdStr));
+        const result = await emitInvoiceDirectly(rawData, Number(branchIdStr));
         if (result.error) { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); }
         else if (result.data?.sunat_success) { 
           setProcessingStatus('success'); 
@@ -346,6 +361,17 @@ export function InvoiceForm({ type }: InvoiceFormProps) {
                     <Button type="button" onClick={handleOpenClientModal} disabled={isLoading || isSearchingClient || isGenericClient} className="h-10">{isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}</Button>
                 </div>
                 {!isGenericClient && !!currentClient.num_doc && (<div className={cn("p-3 rounded-md border text-sm", areClientDetailsComplete ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800')}><div className="flex items-center gap-2 font-bold">{areClientDetailsComplete ? <CheckCircle className="h-4 w-4 text-green-600" /> : <AlertCircleIcon className="h-4 w-4 text-red-600" />}<span>{areClientDetailsComplete ? "Información Completa" : "Incompleto"}</span></div></div>)}
+                
+                {detractionInfo && (
+                  <div className="bg-amber-50 border border-amber-200 p-3 rounded-lg flex items-start gap-3 animate-in fade-in slide-in-from-top-2">
+                      <AlertCircleIcon className="h-5 w-5 text-amber-600 mt-0.5" />
+                      <div className="text-xs text-amber-800">
+                          <p className="font-black uppercase tracking-tight">Atención: Factura sujeta a detracción</p>
+                          <p className="mt-1">Monto a detraer: <span className="font-bold">S/ {detractionInfo.amount.toFixed(2)} ({detractionInfo.percentage}%)</span></p>
+                          <p>Actividad: {detractionInfo.code} - {detractionInfo.description}</p>
+                      </div>
+                  </div>
+                )}
             </CardContent></Card>
           <Card><CardHeader><CardTitle>Detalle</CardTitle></CardHeader>
               <CardContent className="space-y-4"><Button type="button" variant="outline" className="w-full" onClick={() => setIsProductModalOpen(true)}><Search className="mr-2 h-4 w-4" /> Buscar Producto</Button>
