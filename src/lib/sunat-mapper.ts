@@ -139,7 +139,7 @@ export function transformInvoiceData(query: any) {
     "value": query.legends?.find((l: any) => l.code === "1000")?.value || `SON ${mtoImpVenta.toFixed(2)} SOLES`
   }];
 
-  // Si es detracción, agregar leyenda obligatoria 2006
+  // Si es detracción, agregar leyenda obligatoria 2006 (SPOT)
   if (tipoOperacion === "1001") {
       legends.push({
           "code": "2006",
@@ -154,7 +154,7 @@ export function transformInvoiceData(query: any) {
     documentoSunat = {
       "ublVersion": "2.1",
       "fecVencimiento": fecVencimientoFormatted,
-      "tipoOperacion": tipoOperacion, // Dinámico
+      "tipoOperacion": tipoOperacion,
       "tipoDoc": tipoDoc,
       "serie": serie,
       "correlativo": correlativo,
@@ -180,9 +180,9 @@ export function transformInvoiceData(query: any) {
         documentoSunat.detraccion = {
             "codBienDetraccion": query.detraccion.codBienDetraccion,
             "codMedioPago": "001",
-            "ctaBanco": String(query.detraccion.ctaBanco).replace(/[^0-9]/g, ''), // Limpiar guiones
+            "ctaBanco": String(query.detraccion.ctaBanco).replace(/[^0-9]/g, ''), // Limpieza estricta de guiones
             "percent": parseInt(query.detraccion.percent, 10),
-            "mount": Math.round(query.detraccion.mount) // Redondeado a entero según deseo del usuario
+            "mount": Math.round(query.detraccion.mount) // Redondeo a entero exacto según solicitud
         };
     }
   } else if (tipoDoc === "03") {

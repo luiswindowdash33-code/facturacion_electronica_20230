@@ -7,7 +7,6 @@ import { transformInvoiceData } from '@/lib/sunat-mapper';
 
 /**
  * Obtiene la configuración de SUNAT (RUC, Sol, Entorno, etc.)
- * SE USA createSupabaseServerClient(true) para usar la service_key y saltar el RLS
  */
 export async function getSunatConfig() {
     const supabase = createSupabaseServerClient(true);
@@ -21,9 +20,6 @@ export async function getSunatConfig() {
     }
 }
 
-/**
- * Busca el correlativo actual en base al prefijo (FS, BS, etc.) y sucursal
- */
 export async function getCorrelative(tipoDocCod: string, prefix: string, activeBranchId: string) {
     const supabase = createSupabaseServerClient();
     try {
@@ -309,12 +305,13 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
                 doc_afectado: isNC ? doc.numDocfectado : null,
                 fecha_emision: doc.fechaEmision,
                 Ruc: doc.client.numDoc,
-                // NUEVOS CAMPOS DE DETRACCIÓN
-                detraccion_monto: isDetraccion ? doc.detraccion.mount : 0,
-                detraccion_porcentaje: isDetraccion ? doc.detraccion.percent : 0,
-                detraccion_codigo: isDetraccion ? doc.detraccion.codBienDetraccion : null
+                // NUEVOS CAMPOS DE DETRACCIÓN (SE GUARDAN AQUÍ)
+                detraccion_monto: isDetraccion ? (doc.detraccion?.mount || 0) : 0,
+                detraccion_porcentaje: isDetraccion ? (doc.detraccion?.percent || 0) : 0,
+                detraccion_codigo: isDetraccion ? (doc.detraccion?.codBienDetraccion || null) : null
             };
 
+            // ES VITAL QUE serie_correlativo TENGA UN UNIQUE CONSTRAINT EN SUPABASE PARA EL ON CONFLICT
             const { error: error1 } = await supabase.from('FACTURACION_SUNAT').upsert(headerData, { onConflict: 'serie_correlativo' });
             if (error1) throw new Error(`Error en Tabla Facturación: ${error1.message}`);
 
@@ -347,7 +344,7 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
             }));
 
             if (pagosData.length > 0) {
-                const { error: error3 = null } = await supabase.from('DETALLE_PAGOS').insert(pagosData);
+                const { error: error3 } = await supabase.from('DETALLE_PAGOS').insert(pagosData);
                 if (error3) throw new Error(`Error en Tabla Pagos: ${error3.message}`);
             }
 
