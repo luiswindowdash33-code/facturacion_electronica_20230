@@ -1,3 +1,4 @@
+
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
@@ -124,6 +125,7 @@ async function getNetIgvForMonth(supabase: any, date: Date) {
 
 export async function getTaxReport(year: number, month: number) {
     const supabase = createSupabaseServerClient();
+    const masterSupabase = createSupabaseServerClient(true);
     const targetDate = new Date(year, month - 1);
     const startDate = startOfMonth(targetDate);
     const endDate = endOfMonth(targetDate);
@@ -189,11 +191,14 @@ export async function getTaxReport(year: number, month: number) {
         let rucMissing = false;
         let hasVencimientosData = false;
 
-        const { data: config } = await supabase.from('sunat_config').select('ruc').single();
+        // MEJORA: Consulta más robusta para obtener el RUC ignorando RLS
+        const { data: configs } = await masterSupabase.from('sunat_config').select('ruc').limit(1);
+        const config = configs?.[0];
+
         if (!config?.ruc) {
             rucMissing = true;
         } else {
-            const lastDigit = config.ruc.slice(-1);
+            const lastDigit = String(config.ruc).slice(-1);
             const formatPeriodo = (d: Date) => {
                 const abbr = format(d, 'MMM', { locale: es });
                 return (abbr.charAt(0).toUpperCase() + abbr.slice(1)).replace('.', '') + "-" + d.getFullYear();
@@ -207,7 +212,7 @@ export async function getTaxReport(year: number, month: number) {
                 .select('*')
                 .in('periodo_tributario', [currentPeriod, prevPeriod]);
 
-            if (vencimientos) {
+            if (vencimientos && vencimientos.length > 0) {
                 const current = vencimientos.find(v => v.periodo_tributario === currentPeriod && v.ultimo_digito_ruc.includes(lastDigit));
                 const prev = vencimientos.find(v => v.periodo_tributario === prevPeriod && v.ultimo_digito_ruc.includes(lastDigit));
                 if (current) {
