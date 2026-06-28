@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -554,10 +553,10 @@ export default function ManualPurchasePage() {
                                 <TableRow className="bg-slate-900 hover:bg-slate-800">
                                     <TableHead className="text-white text-[10px] uppercase font-bold w-[100px]">CÓDIGO</TableHead>
                                     <TableHead className="text-white text-[10px] uppercase font-bold">DESCRIPCIÓN</TableHead>
-                                    <TableHead className="w-[80px] text-center text-white text-[10px] uppercase font-bold">CANT.</TableHead>
-                                    <TableHead className="w-[110px] text-right text-white text-[10px] uppercase font-bold">V/U (BASE)</TableHead>
-                                    <TableHead className="w-[110px] text-right text-white text-[10px] uppercase font-bold">P/U (IGV)</TableHead>
-                                    <TableHead className="w-[130px] text-right text-white text-[10px] uppercase font-bold">TOTAL</TableHead>
+                                    <TableHead className="w-[70px] text-center text-white text-[10px] uppercase font-bold">CANT.</TableHead>
+                                    <TableHead className="w-[100px] text-right text-white text-[10px] uppercase font-bold">V/U</TableHead>
+                                    <TableHead className="w-[100px] text-right text-white text-[10px] uppercase font-bold">P/U</TableHead>
+                                    <TableHead className="w-[120px] text-right text-white text-[10px] uppercase font-bold">TOTAL</TableHead>
                                     <TableHead className="w-10 text-center text-white"></TableHead>
                                 </TableRow>
                                 </TableHeader>
@@ -571,7 +570,7 @@ export default function ManualPurchasePage() {
                                                         value={item.descripcion} 
                                                         onChange={(e) => handleDetalleChange(item.id, 'descripcion', e.target.value)}
                                                         placeholder="Descripción..."
-                                                        className="h-10 text-lg font-bold w-full"
+                                                        className="h-10 text-sm font-bold w-full"
                                                     />
                                                     {item.nc_previas && item.nc_previas.length > 0 && (
                                                         <p className="text-[9px] text-red-600 font-bold uppercase">Afectado por: {item.nc_previas.join(', ')}</p>
@@ -586,7 +585,7 @@ export default function ManualPurchasePage() {
                                                     type="number" 
                                                     value={item.cantidad === 0 ? '' : item.cantidad} 
                                                     onChange={(e) => handleDetalleChange(item.id, 'cantidad', parseFloat(e.target.value) || 0)} 
-                                                    className="h-10 text-center text-lg font-bold" 
+                                                    className="h-10 text-center text-sm font-bold" 
                                                 />
                                             </TableCell>
                                             <TableCell className="py-2">
@@ -595,14 +594,14 @@ export default function ManualPurchasePage() {
                                                     step="0.0001"
                                                     value={item.costo_unitario_base === 0 ? '' : item.costo_unitario_base} 
                                                     onChange={(e) => handleDetalleChange(item.id, 'costo_unitario_base', parseFloat(e.target.value) || 0)} 
-                                                    className="h-10 text-right text-lg font-bold font-mono"
+                                                    className="h-10 text-right text-sm font-bold font-mono"
                                                     readOnly={docType === 'nota-credito'}
                                                 />
                                             </TableCell>
-                                            <TableCell className="py-2 text-right text-xs font-bold text-muted-foreground tabular-nums">
+                                            <TableCell className="py-2 text-right text-sm font-bold text-muted-foreground tabular-nums">
                                                 S/ {item.precio_unitario_con_igv.toFixed(2)}
                                             </TableCell>
-                                            <TableCell className="py-2 text-right font-black text-base font-mono tabular-nums">
+                                            <TableCell className="py-2 text-right font-bold text-sm font-mono tabular-nums">
                                                 S/ {item.total_linea.toFixed(2)}
                                             </TableCell>
                                             <TableCell className="py-2"><Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); handleRemoveRow(item.id);}} className="h-8 w-8"><Trash2 className="h-4 w-4 text-destructive"/></Button></TableCell>
