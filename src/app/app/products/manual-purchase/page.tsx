@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -14,15 +15,15 @@ import Link from 'next/link';
 import { supabaseClient } from '@/lib/supabaseClient';
 import type { Branch } from '@/app/app/empresas/sucursales/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { getNextProductCode, bulkUpsertProducts } from '../actions';
+import { getNextProductCode } from '../actions';
 import Image from 'next/image';
 import { sunatUnits } from '@/lib/constants';
 import { Separator } from '@/components/ui/separator';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { getProducts } from '../queries';
 import type { Product } from '../page';
 import { ProductPackagesModal } from '@/components/products/product-packages-modal';
+import { Badge } from '@/components/ui/badge';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -32,6 +33,7 @@ interface CompraDetalleItem {
   codigo_producto: string;
   descripcion: string;
   cantidad: number;
+  availableQuantity?: number; // Cantidad original menos devoluciones previas
   costo_unitario_base: number; // V/U (Sin IGV)
   precio_unitario_con_igv: number; // P/U (Con IGV)
   total_linea: number;
@@ -47,6 +49,7 @@ interface CompraDetalleItem {
   box_units: number | null;
   box_price: number | null;
   isNew: boolean;
+  nc_previas?: string[]; // Lista de series de NC que ya afectaron este item
 }
 
 export default function ManualPurchasePage() {
@@ -128,11 +131,129 @@ export default function ManualPurchasePage() {
           return;
       }
       setIsSearchingInvoice(true);
-      // Simulación de búsqueda (luego se conectará a supabase)
-      setTimeout(() => {
+      setAffectedInvoice(null);
+      setDetalleItems([]);
+
+      const fullSerie = `${invoiceSearch.serie.toUpperCase()}-${invoiceSearch.correlativo}`;
+
+      try {
+          // 1. Buscar la cabecera de la compra
+          const { data: header, error: headerError } = await supabaseClient
+              .from('facturacion_compras')
+              .select('*')
+              .eq('serie_correlativo', fullSerie)
+              .single();
+
+          if (headerError) {
+              if (headerError.code === 'PGRST116') throw new Error('No se encontró ninguna factura con ese número.');
+              throw headerError;
+          }
+
+          // 2. Buscar los items relacionados en los movimientos de inventario
+          const { data: movements, error: movementsError } = await supabaseClient
+              .from('inventory_movements')
+              .select(`
+                  id,
+                  quantity,
+                  costo_unitario_al_momento,
+                  product_id,
+                  products (
+                      id,
+                      code,
+                      description,
+                      unit_cod,
+                      igv_type,
+                      category,
+                      url_imagen
+                  )
+              `)
+              .eq('related_invoice', fullSerie)
+              .in('movement_type', ['compra', 'stock_inicial']);
+
+          if (movementsError) throw movementsError;
+
+          if (!movements || movements.length === 0) {
+              throw new Error('La factura existe pero no tiene productos registrados en el inventario.');
+          }
+
+          // 3. Buscar Notas de Crédito previas que afecten a esta factura para calcular el saldo real disponible
+          const { data: previousNCs } = await supabaseClient
+              .from('facturacion_compras')
+              .select('serie_correlativo')
+              .eq('doc_afectado', fullSerie);
+
+          let ncMovements: any[] = [];
+          if (previousNCs && previousNCs.length > 0) {
+              const ncSerials = previousNCs.map(nc => nc.serie_correlativo);
+              const { data: ncm } = await supabaseClient
+                  .from('inventory_movements')
+                  .select('quantity, product_id, related_invoice')
+                  .in('related_invoice', ncSerials);
+              if (ncm) ncMovements = ncm;
+          }
+
+          setAffectedInvoice(header);
+          
+          // Llenar datos de cabecera automáticamente
+          setHeaderData({
+              proveedor_ruc: header.proveedor_ruc || '',
+              proveedor_razon_social: header.proveedor_razon_social || '',
+              factura_serie: invoiceSearch.serie.toUpperCase(),
+              factura_correlativo: invoiceSearch.correlativo,
+              fecha_factura: new Date().toISOString().split('T')[0], // Hoy para la NC
+              tienda_id: String(header.tienda_id || '')
+          });
+
+          // 4. Mapear los movimientos a los items de la tabla con lógica de "vivos"
+          const items: CompraDetalleItem[] = movements.map(m => {
+              const p = m.products as any;
+              const p_u = m.costo_unitario_al_momento || 0; // P/U (Con IGV)
+              const v_u = p_u / 1.18; // V/U (Base)
+              
+              // Calcular cantidad ya devuelta en NCs anteriores
+              const itemsDevueltos = ncMovements
+                .filter(nm => nm.product_id === m.product_id)
+                .reduce((acc, nm) => acc + Math.abs(nm.quantity), 0);
+              
+              const ncRelacionadas = [...new Set(ncMovements
+                .filter(nm => nm.product_id === m.product_id)
+                .map(nm => nm.related_invoice))];
+
+              const available = m.quantity - itemsDevueltos;
+
+              return {
+                  id: `db_${m.id}`,
+                  db_id: p.id,
+                  codigo_producto: p.code,
+                  descripcion: p.description,
+                  cantidad: available, // Sugerimos devolver lo que queda disponible
+                  availableQuantity: available,
+                  costo_unitario_base: v_u,
+                  precio_unitario_con_igv: p_u,
+                  total_linea: available * p_u,
+                  code: p.code,
+                  category: p.category || '',
+                  unit_cod: p.unit_cod || 'NIU',
+                  igv_type: p.igv_type || 'Gravado - Operación Onerosa',
+                  basePrice: '',
+                  price: '',
+                  url_imagen: p.url_imagen,
+                  new_image_data_url: null,
+                  box_units: null,
+                  box_price: null,
+                  isNew: false,
+                  nc_previas: ncRelacionadas as string[]
+              };
+          });
+
+          setDetalleItems(items);
+          toast({ title: 'Factura Encontrada', description: `Se cargaron ${items.length} productos y se calculó el saldo disponible.` });
+
+      } catch (e: any) {
+          toast({ variant: 'destructive', title: 'Búsqueda fallida', description: e.message });
+      } finally {
           setIsSearchingInvoice(false);
-          toast({ title: 'Búsqueda', description: 'Función de búsqueda lista para conectar con Supabase.' });
-      }, 1000);
+      }
   }
 
   const handleAddNewRow = async () => {
@@ -341,7 +462,7 @@ export default function ManualPurchasePage() {
             
             {/* Columna Izquierda */}
             <div className="lg:col-span-3 flex flex-col gap-6">
-                <Card className={cn(docType === 'nota-credito' && "border-orange-200")}>
+                <Card className={cn(docType === 'nota-credito' && "border-orange-200 shadow-orange-100/50")}>
                     <CardHeader className={cn("flex flex-row items-center justify-between", docType === 'nota-credito' && "bg-orange-50/50")}>
                         <div>
                             <CardTitle>1. Tipo y Datos del Documento</CardTitle>
@@ -377,7 +498,7 @@ export default function ManualPurchasePage() {
                                 <div className="flex gap-2">
                                     <Input 
                                         placeholder="Serie (Ej: F001)" 
-                                        className="bg-white border-orange-200"
+                                        className="bg-white border-orange-200 uppercase"
                                         value={invoiceSearch.serie}
                                         onChange={(e) => setInvoiceSearch(p => ({...p, serie: e.target.value}))}
                                     />
@@ -387,12 +508,12 @@ export default function ManualPurchasePage() {
                                         value={invoiceSearch.correlativo}
                                         onChange={(e) => setInvoiceSearch(p => ({...p, correlativo: e.target.value}))}
                                     />
-                                    <Button type="button" onClick={handleSearchAffectedInvoice} disabled={isSearchingInvoice}>
+                                    <Button type="button" onClick={handleSearchAffectedInvoice} disabled={isSearchingInvoice} className="bg-orange-600 hover:bg-orange-700">
                                         {isSearchingInvoice ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
                                     </Button>
                                 </div>
                                 {affectedInvoice && (
-                                    <div className="flex items-center gap-2 text-xs font-bold text-green-700 bg-white p-2 rounded border border-green-200 animate-in fade-in zoom-in duration-300">
+                                    <div className="flex items-center gap-2 text-xs font-bold text-green-700 bg-white p-3 rounded-lg border border-green-200 animate-in fade-in zoom-in duration-300">
                                         <CheckCircle2 className="h-4 w-4" /> FACTURA ENCONTRADA: {affectedInvoice.proveedor_razon_social} | Total: S/ {affectedInvoice.total.toFixed(2)}
                                     </div>
                                 )}
@@ -411,7 +532,7 @@ export default function ManualPurchasePage() {
                             <div className="space-y-2">
                                 <Label>Número de Documento</Label>
                                 <div className="flex gap-2">
-                                    <Input id="factura_serie" placeholder={docType === 'factura' ? 'F001' : 'FF01'} value={headerData.factura_serie} onChange={handleHeaderChange} />
+                                    <Input id="factura_serie" placeholder={docType === 'factura' ? 'F001' : 'FF01'} value={headerData.factura_serie} onChange={handleHeaderChange} className="uppercase" />
                                     <Input id="factura_correlativo" placeholder="Correlativo" value={headerData.factura_correlativo} onChange={handleHeaderChange}/>
                                 </div>
                             </div>
@@ -438,7 +559,7 @@ export default function ManualPurchasePage() {
                         <CardDescription>
                             {docType === 'factura' 
                                 ? 'Añada los productos que ingresan al stock.' 
-                                : 'Ajuste las cantidades a devolver. El sistema las restará automáticamente.'}
+                                : 'Ajuste las cantidades a devolver. El sistema muestra saldos reales descontando NC previas.'}
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -446,31 +567,55 @@ export default function ManualPurchasePage() {
                             <Table>
                                 <TableHeader>
                                 <TableRow className="bg-slate-900 hover:bg-slate-800">
-                                    <TableHead className="text-white text-xs">CÓDIGO / DESCRIPCIÓN</TableHead>
-                                    <TableHead className="w-20 text-center text-white text-xs">CANT.</TableHead>
-                                    <TableHead className="w-28 text-right text-white text-xs">V/U (SIN IGV)</TableHead>
-                                    <TableHead className="w-28 text-right text-white text-xs">P/U (CON IGV)</TableHead>
-                                    <TableHead className="w-28 text-right text-white text-xs">TOTAL</TableHead>
-                                    <TableHead className="w-12 text-center text-white text-xs"></TableHead>
+                                    <TableHead className="text-white text-[10px] uppercase font-bold w-[100px]">CÓDIGO</TableHead>
+                                    <TableHead className="text-white text-[10px] uppercase font-bold">DESCRIPCIÓN</TableHead>
+                                    <TableHead className="w-20 text-center text-white text-[10px] uppercase font-bold">CANT.</TableHead>
+                                    <TableHead className="w-24 text-right text-white text-[10px] uppercase font-bold">V/U (BASE)</TableHead>
+                                    <TableHead className="w-24 text-right text-white text-[10px] uppercase font-bold">P/U (CON IGV)</TableHead>
+                                    <TableHead className="w-24 text-right text-white text-[10px] uppercase font-bold">TOTAL</TableHead>
+                                    <TableHead className="w-10 text-center text-white"></TableHead>
                                 </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {detalleItems.map(item => (
                                         <TableRow key={item.id} onClick={() => setSelectedItemId(item.id)} className={cn("cursor-pointer", selectedItemId === item.id && "bg-primary/10")}>
+                                            <TableCell className="py-2 font-mono text-[10px]">{item.codigo_producto}</TableCell>
                                             <TableCell className="py-2">
-                                                <p className="font-bold text-sm leading-none">{item.descripcion || '(Sin nombre)'}</p>
-                                                <p className="text-[10px] text-muted-foreground mt-1 uppercase font-mono">{item.codigo_producto}</p>
+                                                <p className="font-bold text-xs">{item.descripcion || '(Sin nombre)'}</p>
+                                                {item.nc_previas && item.nc_previas.length > 0 && (
+                                                    <p className="text-[9px] text-red-600 font-bold mt-1">
+                                                        Afectado por: {item.nc_previas.join(', ')}
+                                                    </p>
+                                                )}
+                                                {docType === 'nota-credito' && (
+                                                    <p className="text-[9px] text-blue-600 font-medium">Disponible: {item.availableQuantity}</p>
+                                                )}
                                             </TableCell>
-                                            <TableCell className="py-2"><Input type="number" value={item.cantidad} onChange={(e) => handleDetalleChange(item.id, 'cantidad', parseFloat(e.target.value) || 0)} className="h-8 text-center" /></TableCell>
-                                            <TableCell className="py-2"><Input type="number" value={item.costo_unitario_base} onChange={(e) => handleDetalleChange(item.id, 'costo_unitario_base', parseFloat(e.target.value) || 0)} className="h-8 text-right text-xs"/></TableCell>
-                                            <TableCell className="py-2 text-right text-xs font-medium">S/ {item.precio_unitario_con_igv.toFixed(2)}</TableCell>
-                                            <TableCell className="py-2 text-right font-bold text-sm">S/ {item.total_linea.toFixed(2)}</TableCell>
-                                            <TableCell className="py-2"><Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); handleRemoveRow(item.id);}} className="h-8 w-8"><Trash2 className="h-4 w-4 text-destructive"/></Button></TableCell>
+                                            <TableCell className="py-2">
+                                                <Input 
+                                                    type="number" 
+                                                    value={item.cantidad} 
+                                                    onChange={(e) => handleDetalleChange(item.id, 'cantidad', parseFloat(e.target.value) || 0)} 
+                                                    className={cn("h-8 text-center text-xs", docType === 'nota-credito' && "border-orange-300 focus-visible:ring-orange-500")} 
+                                                />
+                                            </TableCell>
+                                            <TableCell className="py-2">
+                                                <Input 
+                                                    type="number" 
+                                                    value={item.costo_unitario_base.toFixed(4)} 
+                                                    onChange={(e) => handleDetalleChange(item.id, 'costo_unitario_base', parseFloat(e.target.value) || 0)} 
+                                                    className="h-8 text-right text-[10px] font-mono"
+                                                    readOnly={docType === 'nota-credito'}
+                                                />
+                                            </TableCell>
+                                            <TableCell className="py-2 text-right text-[11px] font-medium font-mono text-muted-foreground">S/ {item.precio_unitario_con_igv.toFixed(2)}</TableCell>
+                                            <TableCell className="py-2 text-right font-black text-xs font-mono">S/ {item.total_linea.toFixed(2)}</TableCell>
+                                            <TableCell className="py-2"><Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); handleRemoveRow(item.id);}} className="h-7 w-7"><Trash2 className="h-3 w-3 text-destructive"/></Button></TableCell>
                                         </TableRow>
                                     ))}
                                     {detalleItems.length === 0 && (
                                         <TableRow>
-                                            <TableCell colSpan={6} className="h-24 text-center text-muted-foreground italic">
+                                            <TableCell colSpan={7} className="h-24 text-center text-muted-foreground italic">
                                                 No hay productos en el detalle.
                                             </TableCell>
                                         </TableRow>
@@ -479,18 +624,18 @@ export default function ManualPurchasePage() {
                             </Table>
                          </div>
                         {docType === 'factura' && (
-                            <Button variant="outline" onClick={handleAddNewRow} className="mt-4 w-full">
+                            <Button variant="outline" onClick={handleAddNewRow} className="mt-4 w-full border-dashed">
                                 <PlusCircle className="mr-2 h-4 w-4" /> Añadir Producto
                             </Button>
                         )}
                     </CardContent>
                      <CardFooter className="flex flex-col items-end gap-2 bg-muted/50 p-4">
-                        <div className="w-full max-w-xs space-y-1 text-sm">
-                            <div className="flex justify-between"><span>Base Imponible:</span><span>{formatCurrency(subtotal)}</span></div>
-                            <div className="flex justify-between"><span>IGV (18%):</span><span>{formatCurrency(igv)}</span></div>
-                            <div className="flex justify-between font-bold text-base border-t pt-1 mt-1 border-slate-300">
+                        <div className="w-full max-w-xs space-y-1 text-xs">
+                            <div className="flex justify-between"><span>Base Imponible:</span><span className="font-mono">{formatCurrency(subtotal)}</span></div>
+                            <div className="flex justify-between"><span>IGV (18%):</span><span className="font-mono">{formatCurrency(igv)}</span></div>
+                            <div className="flex justify-between font-black text-sm border-t pt-1 mt-1 border-slate-300">
                                 <span>TOTAL {docType === 'factura' ? 'COMPRA' : 'NC'}:</span>
-                                <span className={cn(docType === 'nota-credito' && "text-red-600")}>
+                                <span className={cn("font-mono", docType === 'nota-credito' && "text-red-600")}>
                                     {docType === 'nota-credito' && '-'}{formatCurrency(total)}
                                 </span>
                             </div>
@@ -501,7 +646,7 @@ export default function ManualPurchasePage() {
 
             {/* Columna Derecha */}
             <div className="lg:col-span-2">
-                <Card className={cn("sticky top-4", docType === 'nota-credito' && "opacity-50 grayscale pointer-events-none")}>
+                <Card className={cn("sticky top-4 transition-all duration-300", docType === 'nota-credito' && "opacity-50 grayscale pointer-events-none")}>
                     <CardHeader>
                         <CardTitle>3. Configuración de Venta</CardTitle>
                         <CardDescription>
@@ -592,10 +737,10 @@ export default function ManualPurchasePage() {
                     ) : (
                         <CardContent className="h-96 flex flex-col items-center justify-center text-center text-muted-foreground p-8">
                             <ArrowRight className="h-10 w-10 mb-4 opacity-20" />
-                            <p className="font-bold uppercase text-xs tracking-widest">
-                                {docType === 'nota-credito' ? 'Modo Devolución Activo' : 'Seleccione un producto'}
+                            <p className="font-bold uppercase text-[10px] tracking-widest">
+                                {docType === 'nota-credito' ? 'MODO DEVOLUCIÓN ACTIVO' : 'SELECCIONE UN PRODUCTO'}
                             </p>
-                            <p className="text-xs mt-2">
+                            <p className="text-[11px] mt-2">
                                 {docType === 'nota-credito' 
                                     ? 'En una NC no se pueden editar los precios de venta ni imágenes.' 
                                     : 'Haga clic en una fila del detalle para configurar su venta.'}
@@ -613,7 +758,7 @@ export default function ManualPurchasePage() {
                     <p className="text-sm font-semibold">Faltan datos obligatorios para registrar el documento.</p>
                 </div>
             )}
-            <Button size="lg" onClick={handleSavePurchase} disabled={!isFormValid || isSubmitting} className={cn(docType === 'nota-credito' ? "bg-orange-600 hover:bg-orange-700" : "bg-primary")}>
+            <Button size="lg" onClick={handleSavePurchase} disabled={!isFormValid || isSubmitting} className={cn(docType === 'nota-credito' ? "bg-orange-600 hover:bg-orange-700 shadow-orange-200" : "bg-primary")}>
                 {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/>}
                 {docType === 'factura' ? 'Guardar Compra Completa' : 'Emitir Nota de Crédito'}
             </Button>
