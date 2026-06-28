@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, Loader2, Save, Trash2, UploadCloud, X, PackagePlus, ArrowRight, AlertTriangle, Search, FileText, FileMinus, CheckCircle2 } from 'lucide-react';
+import { PlusCircle, Loader2, Save, Trash2, PackagePlus, ArrowRight, AlertTriangle, Search, FileText, FileMinus, CheckCircle2 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import Link from 'next/link';
 import { supabaseClient } from '@/lib/supabaseClient';
@@ -23,6 +23,7 @@ import { getProducts } from '../queries';
 import type { Product } from '../page';
 import { ProductPackagesModal } from '@/components/products/product-packages-modal';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
@@ -37,7 +38,7 @@ interface CompraDetalleItem {
   costo_unitario_base: number; 
   precio_unitario_con_igv: number; 
   total_linea: number;
-  code: string; // Este es el que se edita en el paso 3 (deben estar sincronizados)
+  code: string; // Sincronizado con codigo_producto
   category: string;
   unit_cod: string;
   igv_type: string;
@@ -48,6 +49,7 @@ interface CompraDetalleItem {
   box_units: number | null;
   box_price: number | null;
   isNew: boolean;
+  isLocked: boolean; // <-- NUEVO: Control manual de bloqueo de código
   nc_previas?: string[]; 
 }
 
@@ -218,6 +220,7 @@ export default function ManualPurchasePage() {
                   box_units: null,
                   box_price: null,
                   isNew: false,
+                  isLocked: true, // Por defecto bloqueamos si viene de la base de datos
                   nc_previas: ncRelacionadas as string[]
               };
           });
@@ -266,7 +269,8 @@ export default function ManualPurchasePage() {
       new_image_data_url: null,
       box_units: null,
       box_price: null,
-      isNew: true
+      isNew: true,
+      isLocked: false // Nuevo producto comienza desbloqueado
     }]);
     setSelectedItemId(tempId);
   };
@@ -298,6 +302,11 @@ export default function ManualPurchasePage() {
     
     setDetalleItems(prev => prev.map(item => {
         if (item.id === itemId) {
+            // LÓGICA DE BLOQUEO MANUAL: Si está bloqueado y no hay coincidencia exacta, NO resetear código
+            if (item.isLocked && !existing) {
+                return { ...item, descripcion: productName };
+            }
+
             if (existing) {
                 return {
                     ...item,
@@ -310,15 +319,16 @@ export default function ManualPurchasePage() {
                     igv_type: existing.igv_type || 'Gravado - Operación Onerosa',
                     url_imagen: existing.url_imagen,
                     isNew: false
+                    // isLocked se mantiene como esté
                 };
             } else {
-                // SI SE BORRA O ES TEXTO NUEVO -> RESTABLECER AL CÓDIGO ORIGINAL RESERVADO
+                // SI SE BORRA O ES TEXTO NUEVO (Y NO ESTÁ BLOQUEADO) -> RESTABLECER AL CÓDIGO ORIGINAL RESERVADO
                 return {
                     ...item,
                     db_id: null,
                     descripcion: productName,
-                    codigo_producto: item.default_new_code, // <--- Aquí recupera su "P015"
-                    code: item.default_new_code, // <--- Aquí también para Step 3
+                    codigo_producto: item.default_new_code,
+                    code: item.default_new_code,
                     isNew: true
                 };
             }
@@ -493,7 +503,7 @@ export default function ManualPurchasePage() {
                             <Table>
                                 <TableHeader>
                                 <TableRow className="bg-slate-900 hover:bg-slate-800">
-                                    <TableHead className="text-white text-[10px] uppercase font-bold w-[70px] text-center px-1">COD</TableHead>
+                                    <TableHead className="text-white text-[10px] uppercase font-bold w-[75px] text-center px-1">COD</TableHead>
                                     <TableHead className="text-white text-[10px] uppercase font-bold">DESCRIPCIÓN</TableHead>
                                     <TableHead className="w-[60px] text-center text-white text-[10px] uppercase font-bold px-1">CANT.</TableHead>
                                     <TableHead className="w-[85px] text-center text-white text-[10px] uppercase font-bold px-1">V/U</TableHead>
@@ -505,7 +515,18 @@ export default function ManualPurchasePage() {
                                 <TableBody>
                                     {detalleItems.map(item => (
                                         <TableRow key={item.id} onClick={() => setSelectedItemId(item.id)} className={cn("cursor-pointer", selectedItemId === item.id && "bg-primary/10")}>
-                                            <TableCell className="py-2 text-center font-bold text-sm px-1 border-r">{item.codigo_producto}</TableCell>
+                                            <TableCell className="py-2 text-center border-r">
+                                                <div className="flex flex-col items-center gap-1">
+                                                    <span className="font-bold text-sm">{item.codigo_producto}</span>
+                                                    <Checkbox 
+                                                        checked={item.isLocked} 
+                                                        onCheckedChange={(val) => handleDetalleChange(item.id, 'isLocked', !!val)}
+                                                        className="h-4 w-4 border-primary"
+                                                        title="Bloquear código para este producto"
+                                                        onClick={(e) => e.stopPropagation()}
+                                                    />
+                                                </div>
+                                            </TableCell>
                                             <TableCell className="py-2 px-2">
                                                 <div className="space-y-1">
                                                     <Input 
