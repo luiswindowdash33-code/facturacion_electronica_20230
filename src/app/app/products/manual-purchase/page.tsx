@@ -444,7 +444,7 @@ export default function ManualPurchasePage() {
             <h1 className="text-3xl font-bold tracking-tight mt-4 text-foreground">Gestión de Compras (Proveedores)</h1>
         </header>
 
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
             
             <div className="lg:col-span-3 flex flex-col gap-6">
                 <Card className={cn(docType === 'nota-credito' && "border-orange-200 shadow-orange-100/50")}>
@@ -484,7 +484,7 @@ export default function ManualPurchasePage() {
                             <Table>
                                 <TableHeader>
                                 <TableRow className="bg-slate-900 hover:bg-slate-800">
-                                    <TableHead className="text-white text-[10px] uppercase font-bold w-[80px]">COD</TableHead>
+                                    <TableHead className="text-white text-[10px] uppercase font-bold w-[70px]">COD</TableHead>
                                     <TableHead className="text-white text-[10px] uppercase font-bold">DESCRIPCIÓN</TableHead>
                                     <TableHead className="w-[60px] text-center text-white text-[10px] uppercase font-bold px-1">CANT.</TableHead>
                                     <TableHead className="w-[85px] text-center text-white text-[10px] uppercase font-bold px-1">V/U</TableHead>
@@ -530,45 +530,26 @@ export default function ManualPurchasePage() {
                 </Card>
             </div>
 
-            <div className="lg:col-span-2">
+            <div className="lg:col-span-1">
                 <Card className={cn("sticky top-4 transition-all duration-300", docType === 'nota-credito' && "opacity-50 grayscale pointer-events-none")}>
-                    <CardHeader><CardTitle>3. Configuración de Venta</CardTitle></CardHeader>
+                    <CardHeader><CardTitle className="text-lg">3. Venta</CardTitle></CardHeader>
                     {selectedItem && docType === 'factura' ? (
                         <CardContent className="space-y-4">
-                             <div className="space-y-2"><Label>Producto Seleccionado</Label><Input value={selectedItem.descripcion} readOnly className="bg-muted/50 font-bold" /></div>
-                             <div className="space-y-2"><Label>Código</Label><Input value={selectedItem.code} onChange={(e) => handleDetalleChange(selectedItemId!, 'code', e.target.value)} /></div>
-                            <div className="grid grid-cols-2 gap-4">
-                               <div className="space-y-2"><Label>Unidad Medida</Label><Select value={selectedItem.unit_cod} onValueChange={(value) => handleDetalleChange(selectedItemId!, 'unit_cod', value)}><SelectTrigger><SelectValue placeholder="Elegir..." /></SelectTrigger><SelectContent>{sunatUnits.map(u => (<SelectItem key={u.code} value={u.code}><span className="font-bold">{u.code}</span> - {u.description}</SelectItem>))}</SelectContent></Select></div>
-                                <div className="space-y-2"><Label>Categoría</Label><Input value={selectedItem.category} onChange={(e) => handleDetalleChange(selectedItemId!, 'category', e.target.value)} /></div>
-                            </div>
-                             <div className="space-y-2"><Label>Afectación IGV</Label><Select value={selectedItem.igv_type} onValueChange={handleIgvTypeChange}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Gravado - Operación Onerosa">Gravado</SelectItem><SelectItem value="Exonerado - Operación Onerosa">Exonerado</SelectItem><SelectItem value="Inafecto - Operación Onerosa">Inafecto</SelectItem></SelectContent></Select></div>
+                             <div className="space-y-1.5"><Label className="text-xs">Seleccionado</Label><Input value={selectedItem.descripcion} readOnly className="bg-muted/50 font-bold h-8 text-xs" /></div>
+                             <div className="space-y-1.5"><Label className="text-xs">Código</Label><Input value={selectedItem.code} onChange={(e) => handleDetalleChange(selectedItemId!, 'code', e.target.value)} className="h-8 text-xs" /></div>
+                             <div className="space-y-1.5"><Label className="text-xs">Unidad Medida</Label><Select value={selectedItem.unit_cod} onValueChange={(value) => handleDetalleChange(selectedItemId!, 'unit_cod', value)}><SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Elegir..." /></SelectTrigger><SelectContent>{sunatUnits.map(u => (<SelectItem key={u.code} value={u.code}><span className="font-bold text-xs">{u.code}</span></SelectItem>))}</SelectContent></Select></div>
+                             <div className="space-y-1.5"><Label className="text-xs">Categoría</Label><Input value={selectedItem.category} onChange={(e) => handleDetalleChange(selectedItemId!, 'category', e.target.value)} className="h-8 text-xs" /></div>
+                             <div className="space-y-1.5"><Label className="text-xs">Afectación IGV</Label><Select value={selectedItem.igv_type} onValueChange={handleIgvTypeChange}><SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Gravado - Operación Onerosa">Gravado</SelectItem><SelectItem value="Exonerado - Operación Onerosa">Exonerado</SelectItem><SelectItem value="Inafecto - Operación Onerosa">Inafecto</SelectItem></SelectContent></Select></div>
                             <Separator />
-                             <div className="grid grid-cols-2 gap-4">
-                               <div className="space-y-2"><Label>P. Venta (Base)</Label><Input type="number" value={selectedItem.basePrice} onChange={(e) => handlePriceChange(e.target.value, 'base')} /></div>
-                               <div className="space-y-2"><Label>P. Venta (Final)</Label><Input type="number" value={selectedItem.price} onChange={(e) => handlePriceChange(e.target.value, 'final')} className="font-bold border-primary"/></div>
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Imagen</Label>
-                                 {selectedItem.url_imagen ? (
-                                    <div className="relative w-full h-32 rounded-lg overflow-hidden border">
-                                        <Image src={selectedItem.url_imagen} alt="Vista previa" layout="fill" objectFit="cover" />
-                                        <Button type="button" variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 rounded-full" onClick={handleRemoveImage}><X className="h-4 w-4" /></Button>
-                                    </div>
-                                ) : (
-                                    <Label htmlFor="file-upload" className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer bg-muted/50 hover:bg-muted/80">
-                                        <div className="text-center p-4"><UploadCloud className="w-6 h-6 mx-auto mb-1 text-gray-400" /><p className="text-[10px] text-muted-foreground uppercase font-bold">Subir Imagen</p></div>
-                                        <Input id="file-upload" type="file" className="hidden" accept="image/png, image/jpeg" onChange={handleFileChange}/>
-                                    </Label>
-                                )}
-                            </div>
-                             <Separator className="my-2"/>
-                            <div className="md:col-span-2"><Button type="button" className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold h-10" onClick={handleOpenPackageManager} disabled={selectedItem.isNew}><PackagePlus className="mr-2 h-4 w-4" /> GESTIONAR PAQUETES</Button></div>
+                             <div className="space-y-1.5"><Label className="text-xs">P. Venta (Base)</Label><Input type="number" value={selectedItem.basePrice} onChange={(e) => handlePriceChange(e.target.value, 'base')} className="h-8 text-xs" /></div>
+                             <div className="space-y-1.5"><Label className="text-xs">P. Venta (Final)</Label><Input type="number" value={selectedItem.price} onChange={(e) => handlePriceChange(e.target.value, 'final')} className="h-8 text-xs font-bold border-primary"/></div>
+                             <Separator className="my-1"/>
+                            <Button type="button" className="w-full bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold h-8" onClick={handleOpenPackageManager} disabled={selectedItem.isNew}><PackagePlus className="mr-1.5 h-3 w-3" /> PAQUETES</Button>
                         </CardContent>
                     ) : (
-                        <CardContent className="h-96 flex flex-col items-center justify-center text-center text-muted-foreground p-8">
-                            <ArrowRight className="h-10 w-10 mb-4 opacity-20" />
-                            <p className="font-bold uppercase text-[10px] tracking-widest">{docType === 'nota-credito' ? 'MODO DEVOLUCIÓN ACTIVO' : 'SELECCIONE UN PRODUCTO'}</p>
-                            <p className="text-[11px] mt-2">Haga clic en una fila del detalle para configurar su venta.</p>
+                        <CardContent className="h-64 flex flex-col items-center justify-center text-center text-muted-foreground p-4">
+                            <ArrowRight className="h-8 w-8 mb-2 opacity-20" />
+                            <p className="font-bold uppercase text-[9px] tracking-widest">{docType === 'nota-credito' ? 'DEVOLUCIÓN' : 'SELECCIONE'}</p>
                         </CardContent>
                     )}
                 </Card>
