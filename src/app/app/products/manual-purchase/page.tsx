@@ -14,7 +14,7 @@ import Link from 'next/link';
 import { supabaseClient } from '@/lib/supabaseClient';
 import type { Branch } from '@/app/app/empresas/sucursales/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { getNextProductCode } from '../actions';
+import { getNextProductCode, bulkUpsertProducts } from '../actions';
 import Image from 'next/image';
 import { sunatUnits } from '@/lib/constants';
 import { Separator } from '@/components/ui/separator';
@@ -30,15 +30,15 @@ const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 interface CompraDetalleItem {
   id: string; 
   db_id: number | null; 
-  codigo_producto: string; // Este es el que se muestra en la tabla
-  default_new_code: string; // Código reservado si es nuevo (ej P015)
+  codigo_producto: string; 
+  default_new_code: string; 
   descripcion: string;
   cantidad: number;
   availableQuantity?: number; 
   costo_unitario_base: number; 
   precio_unitario_con_igv: number; 
   total_linea: number;
-  code: string; // Sincronizado con codigo_producto
+  code: string; 
   category: string;
   unit_cod: string;
   igv_type: string;
@@ -49,7 +49,7 @@ interface CompraDetalleItem {
   box_units: number | null;
   box_price: number | null;
   isNew: boolean;
-  isLocked: boolean; // <-- NUEVO: Control manual de bloqueo de código
+  isLocked: boolean;
   nc_previas?: string[]; 
 }
 
@@ -150,7 +150,7 @@ export default function ManualPurchasePage() {
               .from('inventory_movements')
               .select(`
                   id, quantity, costo_unitario_al_momento, product_id,
-                  products ( id, code, description, unit_cod, igv_type, category, url_imagen )
+                  products ( id, code, description, unit_cod, igv_type, category, url_imagen, price, box_units, box_price )
               `)
               .eq('related_invoice', fullSerie)
               .in('movement_type', ['compra', 'stock_inicial']);
@@ -213,14 +213,14 @@ export default function ManualPurchasePage() {
                   category: p.category || '',
                   unit_cod: p.unit_cod || 'NIU',
                   igv_type: p.igv_type || 'Gravado - Operación Onerosa',
-                  basePrice: '',
-                  price: '',
+                  basePrice: p.igv_type.startsWith('Gravado') ? (p.price / 1.18).toFixed(4) : String(p.price),
+                  price: String(p.price),
                   url_imagen: p.url_imagen,
                   new_image_data_url: null,
-                  box_units: null,
-                  box_price: null,
+                  box_units: p.box_units,
+                  box_price: p.box_price,
                   isNew: false,
-                  isLocked: true, // Por defecto bloqueamos si viene de la base de datos
+                  isLocked: true,
                   nc_previas: ncRelacionadas as string[]
               };
           });
@@ -270,7 +270,7 @@ export default function ManualPurchasePage() {
       box_units: null,
       box_price: null,
       isNew: true,
-      isLocked: false // Nuevo producto comienza desbloqueado
+      isLocked: false
     }]);
     setSelectedItemId(tempId);
   };
@@ -280,7 +280,6 @@ export default function ManualPurchasePage() {
         if (item.id === id) {
             const updatedItem = { ...item, [field]: value };
             
-            // Sincronizar codigo_producto con code si uno de los dos cambia
             if (field === 'code') updatedItem.codigo_producto = value;
             if (field === 'codigo_producto') updatedItem.code = value;
 
@@ -302,7 +301,6 @@ export default function ManualPurchasePage() {
     
     setDetalleItems(prev => prev.map(item => {
         if (item.id === itemId) {
-            // LÓGICA DE BLOQUEO MANUAL: Si está bloqueado y no hay coincidencia exacta, NO resetear código
             if (item.isLocked && !existing) {
                 return { ...item, descripcion: productName };
             }
@@ -318,11 +316,13 @@ export default function ManualPurchasePage() {
                     unit_cod: existing.unit_cod || 'NIU',
                     igv_type: existing.igv_type || 'Gravado - Operación Onerosa',
                     url_imagen: existing.url_imagen,
+                    box_units: existing.box_units,
+                    box_price: existing.box_price,
+                    basePrice: existing.igv_type.startsWith('Gravado') ? (existing.price / 1.18).toFixed(4) : String(existing.price),
+                    price: String(existing.price),
                     isNew: false
-                    // isLocked se mantiene como esté
                 };
             } else {
-                // SI SE BORRA O ES TEXTO NUEVO (Y NO ESTÁ BLOQUEADO) -> RESTABLECER AL CÓDIGO ORIGINAL RESERVADO
                 return {
                     ...item,
                     db_id: null,
@@ -392,25 +392,6 @@ export default function ManualPurchasePage() {
       }
   };
   
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if(!selectedItemId) return;
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const dataUrl = reader.result as string;
-      handleDetalleChange(selectedItemId, 'new_image_data_url', dataUrl);
-      handleDetalleChange(selectedItemId, 'url_imagen', dataUrl);
-    }
-    reader.readAsDataURL(file);
-  };
-
-  const handleRemoveImage = () => {
-    if(!selectedItemId) return;
-    handleDetalleChange(selectedItemId, 'new_image_data_url', '');
-    handleDetalleChange(selectedItemId, 'url_imagen', null);
-  };
-  
   const formatCurrency = (amount: number | null | undefined) => {
     if (amount === null || amount === undefined) return '0.00';
     return `${amount.toFixed(2)}`;
@@ -424,7 +405,66 @@ export default function ManualPurchasePage() {
   }, [detalleItems]);
 
   const handleSavePurchase = async () => {
-      toast({ title: 'Simulación', description: 'Registro listo para guardar en Supabase.' });
+    if (!isFormValid) return;
+
+    setIsSubmitting(true);
+    const fullSerieCorrelativo = `${headerData.factura_serie.toUpperCase()}-${headerData.factura_correlativo}`;
+
+    const compraHeader = {
+        factura_serie_correlativo: fullSerieCorrelativo,
+        proveedor_ruc: headerData.proveedor_ruc,
+        proveedor_razon_social: headerData.proveedor_razon_social,
+        fecha_factura: headerData.fecha_factura,
+        subtotal: subtotal,
+        igv: igv,
+        total: total,
+        tienda_id: Number(headerData.tienda_id)
+    };
+
+    // EL COSTO UNITARIO SE TOMA DE P/U (precio_unitario_con_igv)
+    const compraDetalle = detalleItems.map(item => ({
+        factura_serie_correlativo: fullSerieCorrelativo,
+        tienda_id: Number(headerData.tienda_id),
+        descripcion: item.descripcion,
+        codigo: item.code,
+        stock: item.cantidad,
+        costo_unitario: item.precio_unitario_con_igv, // <-- TOMA DE COLUMNA P/U
+        precio_venta: parseFloat(item.price) || 0,
+        tipo_afectacion_igv: item.igv_type,
+        categoria: item.category,
+        unidades_2: item.box_units,
+        precio_2: item.box_price,
+        unidad_medida: item.unit_cod
+    }));
+
+    try {
+        const result = await bulkUpsertProducts([compraHeader], compraDetalle);
+        
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error al Guardar', description: result.error });
+        } else {
+            const errors = result.data?.filter(r => r.status === 'ERROR');
+            if (errors && errors.length > 0) {
+                toast({ variant: 'destructive', title: 'Carga con errores parciales', description: 'Revise los registros guardados.' });
+            } else {
+                toast({ title: 'Éxito', description: 'Compra y productos registrados correctamente.' });
+                setHeaderData({
+                    proveedor_ruc: '',
+                    proveedor_razon_social: '',
+                    factura_serie: '',
+                    factura_correlativo: '',
+                    fecha_factura: new Date().toISOString().split('T')[0],
+                    tienda_id: currentUser?.role === 'Colaborador' ? String(currentUser.tienda_id) : ''
+                });
+                setDetalleItems([]);
+                setSelectedItemId(null);
+            }
+        }
+    } catch (e: any) {
+        toast({ variant: 'destructive', title: 'Error Crítico', description: e.message });
+    } finally {
+        setIsSubmitting(false);
+    }
   };
 
   const handleOpenPackageManager = () => {
