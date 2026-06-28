@@ -29,15 +29,15 @@ const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 interface CompraDetalleItem {
   id: string; 
   db_id: number | null; 
-  codigo_producto: string;
-  default_new_code: string; // Código reservado si es nuevo
+  codigo_producto: string; // Este es el que se muestra en la tabla
+  default_new_code: string; // Código reservado si es nuevo (ej P015)
   descripcion: string;
   cantidad: number;
   availableQuantity?: number; 
   costo_unitario_base: number; 
   precio_unitario_con_igv: number; 
   total_linea: number;
-  code: string;
+  code: string; // Este es el que se edita en el paso 3 (deben estar sincronizados)
   category: string;
   unit_cod: string;
   igv_type: string;
@@ -276,6 +276,10 @@ export default function ManualPurchasePage() {
         if (item.id === id) {
             const updatedItem = { ...item, [field]: value };
             
+            // Sincronizar codigo_producto con code si uno de los dos cambia
+            if (field === 'code') updatedItem.codigo_producto = value;
+            if (field === 'codigo_producto') updatedItem.code = value;
+
             if (field === 'cantidad' || field === 'costo_unitario_base') {
                 const qty = field === 'cantidad' ? (value === '' ? 0 : value) : item.cantidad;
                 const v_u = field === 'costo_unitario_base' ? (value === '' ? 0 : value) : item.costo_unitario_base;
@@ -308,13 +312,13 @@ export default function ManualPurchasePage() {
                     isNew: false
                 };
             } else {
-                // Si se borra o es texto nuevo, RESTABLECER al código reservado
+                // SI SE BORRA O ES TEXTO NUEVO -> RESTABLECER AL CÓDIGO ORIGINAL RESERVADO
                 return {
                     ...item,
                     db_id: null,
                     descripcion: productName,
-                    codigo_producto: item.default_new_code,
-                    code: item.default_new_code,
+                    codigo_producto: item.default_new_code, // <--- Aquí recupera su "P015"
+                    code: item.default_new_code, // <--- Aquí también para Step 3
                     isNew: true
                 };
             }
