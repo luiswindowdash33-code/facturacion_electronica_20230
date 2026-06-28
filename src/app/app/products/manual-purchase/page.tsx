@@ -8,11 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, Loader2, Save, Trash2, UploadCloud, X, PackagePlus, ArrowRight, AlertTriangle } from 'lucide-react';
+import { PlusCircle, Loader2, Save, Trash2, UploadCloud, X, PackagePlus, ArrowRight, AlertTriangle, Search, FileText, FileMinus, CheckCircle2 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import Link from 'next/link';
 import { supabaseClient } from '@/lib/supabaseClient';
-import type { Branch } from '@/app/(app)/empresas/sucursales/page';
+import type { Branch } from '@/app/app/empresas/sucursales/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getNextProductCode, bulkUpsertProducts } from '../actions';
 import Image from 'next/image';
@@ -24,23 +24,24 @@ import { getProducts } from '../queries';
 import type { Product } from '../page';
 import { ProductPackagesModal } from '@/components/products/product-packages-modal';
 
-
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
 
 interface CompraDetalleItem {
-  id: string; // ID temporal para el estado
-  db_id: number | null; // ID real de la base de datos si el producto existe
-  // Datos de la compra (izquierda)
+  id: string; 
+  db_id: number | null; 
+  codigo_producto: string;
   descripcion: string;
   cantidad: number;
-  costo_unitario: number;
+  costo_unitario_base: number; // V/U (Sin IGV)
+  precio_unitario_con_igv: number; // P/U (Con IGV)
+  total_linea: number;
   // Datos del producto (derecha)
   code: string;
   category: string;
   unit_cod: string;
   igv_type: string;
-  basePrice: string; // Precio de venta sin IGV
-  price: string;     // Precio de venta con IGV
+  basePrice: string; 
+  price: string;     
   url_imagen: string | null;
   new_image_data_url: string | null;
   box_units: number | null;
@@ -55,7 +56,13 @@ export default function ManualPurchasePage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   
+  const [docType, setDocType] = useState<'factura' | 'nota-credito'>('factura');
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+
+  // Estados para búsqueda de NC
+  const [isSearchingInvoice, setIsSearchingInvoice] = useState(false);
+  const [invoiceSearch, setInvoiceSearch] = useState({ serie: '', correlativo: '' });
+  const [affectedInvoice, setAffectedInvoice] = useState<any | null>(null);
 
   const [headerData, setHeaderData] = useState({
     proveedor_ruc: '',
@@ -115,6 +122,19 @@ export default function ManualPurchasePage() {
      setHeaderData(prev => ({ ...prev, [id]: value }));
   };
 
+  const handleSearchAffectedInvoice = async () => {
+      if (!invoiceSearch.serie || !invoiceSearch.correlativo) {
+          toast({ variant: 'destructive', title: 'Error', description: 'Ingrese serie y correlativo para buscar.' });
+          return;
+      }
+      setIsSearchingInvoice(true);
+      // Simulación de búsqueda (luego se conectará a supabase)
+      setTimeout(() => {
+          setIsSearchingInvoice(false);
+          toast({ title: 'Búsqueda', description: 'Función de búsqueda lista para conectar con Supabase.' });
+      }, 1000);
+  }
+
   const handleAddNewRow = async () => {
     const tempId = `temp_${Date.now()}`;
     const { data: nextCode, error } = await getNextProductCode();
@@ -126,9 +146,12 @@ export default function ManualPurchasePage() {
     setDetalleItems(prev => [...prev, {
       id: tempId,
       db_id: null,
+      codigo_producto: nextCode || `P-ERR`,
       descripcion: '',
       cantidad: 1,
-      costo_unitario: 0,
+      costo_unitario_base: 0,
+      precio_unitario_con_igv: 0,
+      total_linea: 0,
       code: nextCode || `P-ERR`,
       category: '',
       unit_cod: 'NIU',
@@ -145,7 +168,22 @@ export default function ManualPurchasePage() {
   };
   
   const handleDetalleChange = (id: string, field: keyof CompraDetalleItem, value: any) => {
-    setDetalleItems(prev => prev.map(item => item.id === id ? { ...item, [field]: value } : item));
+    setDetalleItems(prev => prev.map(item => {
+        if (item.id === id) {
+            const updatedItem = { ...item, [field]: value };
+            
+            // Recalcular montos si cambian cantidad o costos
+            if (field === 'cantidad' || field === 'costo_unitario_base') {
+                const qty = field === 'cantidad' ? value : item.cantidad;
+                const v_u = field === 'costo_unitario_base' ? value : item.costo_unitario_base;
+                updatedItem.precio_unitario_con_igv = v_u * 1.18;
+                updatedItem.total_linea = qty * updatedItem.precio_unitario_con_igv;
+            }
+            
+            return updatedItem;
+        }
+        return item;
+    }));
   };
   
   const handleRemoveRow = (id: string) => {
@@ -230,59 +268,26 @@ export default function ManualPurchasePage() {
   };
   
   const { subtotal, igv, total } = useMemo(() => {
-    const sub = detalleItems.reduce((acc, item) => acc + (item.costo_unitario * item.cantidad), 0);
+    const sub = detalleItems.reduce((acc, item) => acc + (item.costo_unitario_base * item.cantidad), 0);
     const tax = sub * 0.18;
     const tot = sub + tax;
     return { subtotal: sub, igv: tax, total: tot };
   }, [detalleItems]);
 
+  const handleFullReset = () => {
+    setHeaderData({
+        proveedor_ruc: '', proveedor_razon_social: '', factura_serie: '',
+        factura_correlativo: '', fecha_factura: new Date().toISOString().split('T')[0],
+        tienda_id: currentUser?.role === 'Colaborador' ? String(currentUser.tienda_id) : ''
+    });
+    setDetalleItems([]);
+    setSelectedItemId(null);
+    setAffectedInvoice(null);
+    setInvoiceSearch({ serie: '', correlativo: '' });
+  };
+
   const handleSavePurchase = async () => {
-      setIsSubmitting(true);
-
-      const facturaCompleta = `${headerData.factura_serie}-${headerData.factura_correlativo}`;
-      
-      const compraData = {
-          ...headerData,
-          factura_serie_correlativo: facturaCompleta,
-          subtotal,
-          igv,
-          total
-      };
-      
-      const detalleData = detalleItems.map(item => ({
-        factura_serie_correlativo: facturaCompleta,
-        codigo: item.code,
-        descripcion: item.descripcion,
-        stock: item.cantidad,
-        costo_unitario: item.costo_unitario,
-        precio_venta: parseFloat(item.price),
-        tipo_afectacion_igv: item.igv_type,
-        categoria: item.category,
-        tienda_id: Number(headerData.tienda_id),
-        unidades_2: item.box_units,
-        precio_2: item.box_price,
-        unidad_medida: item.unit_cod,
-      }));
-
-      const result = await bulkUpsertProducts([compraData], detalleData);
-      
-      if(result.error) {
-        toast({ variant: 'destructive', title: 'Error en la Carga', description: result.error });
-      } else {
-        toast({ title: 'Éxito', description: 'La compra ha sido registrada correctamente.' });
-        
-        const productsResult = await getProducts();
-        if(productsResult.data) setAllProducts(productsResult.data as Product[]);
-
-        setHeaderData({
-          proveedor_ruc: '', proveedor_razon_social: '', factura_serie: '',
-          factura_correlativo: '', fecha_factura: new Date().toISOString().split('T')[0],
-          tienda_id: currentUser?.role === 'Colaborador' ? String(currentUser.tienda_id) : ''
-        });
-        setDetalleItems([]);
-        setSelectedItemId(null);
-      }
-      setIsSubmitting(false);
+      toast({ title: 'Simulación', description: 'Cascarón listo. Lógica de guardado suspendida para pruebas de diseño.' });
   };
 
   const handleOpenPackageManager = () => {
@@ -304,7 +309,7 @@ export default function ManualPurchasePage() {
       headerData.factura_correlativo &&
       headerData.tienda_id &&
       detalleItems.length > 0 &&
-      detalleItems.every(item => item.descripcion && item.cantidad > 0 && item.costo_unitario >= 0 && item.price)
+      detalleItems.every(item => item.descripcion && item.cantidad > 0 && item.costo_unitario_base >= 0)
     );
   }, [headerData, detalleItems]);
 
@@ -324,21 +329,76 @@ export default function ManualPurchasePage() {
                 </BreadcrumbItem>
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
-                <BreadcrumbPage>Registrar Compra Manual</BreadcrumbPage>
+                <BreadcrumbPage>Registro de Compra / NC</BreadcrumbPage>
                 </BreadcrumbItem>
             </BreadcrumbList>
             </Breadcrumb>
-            <h1 className="text-3xl font-bold tracking-tight mt-4">Registro Manual de Compra</h1>
-            <p className="text-muted-foreground">Registre una factura de compra y sus productos detallados.</p>
+            <h1 className="text-3xl font-bold tracking-tight mt-4">Gestión de Compras (Proveedores)</h1>
+            <p className="text-muted-foreground">Registre facturas de sus proveedores o gestione devoluciones mediante notas de crédito.</p>
         </header>
 
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
             
             {/* Columna Izquierda */}
             <div className="lg:col-span-3 flex flex-col gap-6">
-                <Card>
-                    <CardHeader><CardTitle>1. Datos de la Factura de Compra</CardTitle></CardHeader>
-                    <CardContent className="space-y-4">
+                <Card className={cn(docType === 'nota-credito' && "border-orange-200")}>
+                    <CardHeader className={cn("flex flex-row items-center justify-between", docType === 'nota-credito' && "bg-orange-50/50")}>
+                        <div>
+                            <CardTitle>1. Tipo y Datos del Documento</CardTitle>
+                            <CardDescription>Seleccione si registrará una nueva factura o una nota de crédito.</CardDescription>
+                        </div>
+                        <div className="flex bg-muted p-1 rounded-lg">
+                            <Button 
+                                type="button" 
+                                variant={docType === 'factura' ? 'default' : 'ghost'} 
+                                size="sm" 
+                                onClick={() => { setDocType('factura'); handleFullReset(); }}
+                                className="h-8 text-xs"
+                            >
+                                <FileText className="mr-2 h-3 w-3" /> Factura
+                            </Button>
+                            <Button 
+                                type="button" 
+                                variant={docType === 'nota-credito' ? 'default' : 'ghost'} 
+                                size="sm" 
+                                onClick={() => { setDocType('nota-credito'); handleFullReset(); }}
+                                className="h-8 text-xs"
+                            >
+                                <FileMinus className="mr-2 h-3 w-3" /> Nota de Crédito
+                            </Button>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="space-y-4 pt-6">
+                        {docType === 'nota-credito' && (
+                            <div className="p-4 bg-orange-50 border border-orange-200 rounded-xl mb-4 space-y-3">
+                                <Label className="text-orange-800 font-bold flex items-center gap-2">
+                                    <Search className="h-4 w-4" /> BUSCAR FACTURA A AFECTAR
+                                </Label>
+                                <div className="flex gap-2">
+                                    <Input 
+                                        placeholder="Serie (Ej: F001)" 
+                                        className="bg-white border-orange-200"
+                                        value={invoiceSearch.serie}
+                                        onChange={(e) => setInvoiceSearch(p => ({...p, serie: e.target.value}))}
+                                    />
+                                    <Input 
+                                        placeholder="Correlativo" 
+                                        className="bg-white border-orange-200"
+                                        value={invoiceSearch.correlativo}
+                                        onChange={(e) => setInvoiceSearch(p => ({...p, correlativo: e.target.value}))}
+                                    />
+                                    <Button type="button" onClick={handleSearchAffectedInvoice} disabled={isSearchingInvoice}>
+                                        {isSearchingInvoice ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                                    </Button>
+                                </div>
+                                {affectedInvoice && (
+                                    <div className="flex items-center gap-2 text-xs font-bold text-green-700 bg-white p-2 rounded border border-green-200 animate-in fade-in zoom-in duration-300">
+                                        <CheckCircle2 className="h-4 w-4" /> FACTURA ENCONTRADA: {affectedInvoice.proveedor_razon_social} | Total: S/ {affectedInvoice.total.toFixed(2)}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                              <div className="space-y-2">
                                 <Label htmlFor="proveedor_ruc">RUC del Proveedor</Label>
@@ -351,7 +411,7 @@ export default function ManualPurchasePage() {
                             <div className="space-y-2">
                                 <Label>Número de Documento</Label>
                                 <div className="flex gap-2">
-                                    <Input id="factura_serie" placeholder="Serie (F001)" value={headerData.factura_serie} onChange={handleHeaderChange} />
+                                    <Input id="factura_serie" placeholder={docType === 'factura' ? 'F001' : 'FF01'} value={headerData.factura_serie} onChange={handleHeaderChange} />
                                     <Input id="factura_correlativo" placeholder="Correlativo" value={headerData.factura_correlativo} onChange={handleHeaderChange}/>
                                 </div>
                             </div>
@@ -361,7 +421,7 @@ export default function ManualPurchasePage() {
                             </div>
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="tienda_id">Tienda de Destino</Label>
+                            <Label htmlFor="tienda_id">Tienda Destino / Origen</Label>
                             <Select value={headerData.tienda_id} onValueChange={(v) => handleSelectChange('tienda_id', v)} disabled={currentUser?.role === 'Colaborador'}>
                                 <SelectTrigger id="tienda_id"><SelectValue placeholder="Seleccione una tienda..." /></SelectTrigger>
                                 <SelectContent>
@@ -374,41 +434,66 @@ export default function ManualPurchasePage() {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>2. Detalle de Productos en la Factura</CardTitle>
-                        <CardDescription>Añada aquí cada producto que figura en el documento de compra.</CardDescription>
+                        <CardTitle>2. Detalle de Productos</CardTitle>
+                        <CardDescription>
+                            {docType === 'factura' 
+                                ? 'Añada los productos que ingresan al stock.' 
+                                : 'Ajuste las cantidades a devolver. El sistema las restará automáticamente.'}
+                        </CardDescription>
                     </CardHeader>
                     <CardContent>
-                         <div className="border rounded-md">
+                         <div className="border rounded-md overflow-hidden">
                             <Table>
                                 <TableHeader>
-                                <TableRow>
-                                    <TableHead>Descripción</TableHead>
-                                    <TableHead className="w-28 text-center">Cantidad</TableHead>
-                                    <TableHead className="w-36 text-right">Costo Unitario</TableHead>
-                                    <TableHead className="w-12 text-center">Acción</TableHead>
+                                <TableRow className="bg-slate-900 hover:bg-slate-800">
+                                    <TableHead className="text-white text-xs">CÓDIGO / DESCRIPCIÓN</TableHead>
+                                    <TableHead className="w-20 text-center text-white text-xs">CANT.</TableHead>
+                                    <TableHead className="w-28 text-right text-white text-xs">V/U (SIN IGV)</TableHead>
+                                    <TableHead className="w-28 text-right text-white text-xs">P/U (CON IGV)</TableHead>
+                                    <TableHead className="w-28 text-right text-white text-xs">TOTAL</TableHead>
+                                    <TableHead className="w-12 text-center text-white text-xs"></TableHead>
                                 </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {detalleItems.map(item => (
                                         <TableRow key={item.id} onClick={() => setSelectedItemId(item.id)} className={cn("cursor-pointer", selectedItemId === item.id && "bg-primary/10")}>
-                                            <TableCell><Input value={item.descripcion} onChange={(e) => handleDetalleChange(item.id, 'descripcion', e.target.value)} className="h-8"/></TableCell>
-                                            <TableCell><Input type="number" value={item.cantidad} onChange={(e) => handleDetalleChange(item.id, 'cantidad', parseFloat(e.target.value) || 0)} className="h-8 text-center" /></TableCell>
-                                            <TableCell><Input type="number" value={item.costo_unitario} onChange={(e) => handleDetalleChange(item.id, 'costo_unitario', parseFloat(e.target.value) || 0)} className="h-8 text-right"/></TableCell>
-                                            <TableCell><Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); handleRemoveRow(item.id);}}><Trash2 className="h-4 w-4 text-destructive"/></Button></TableCell>
+                                            <TableCell className="py-2">
+                                                <p className="font-bold text-sm leading-none">{item.descripcion || '(Sin nombre)'}</p>
+                                                <p className="text-[10px] text-muted-foreground mt-1 uppercase font-mono">{item.codigo_producto}</p>
+                                            </TableCell>
+                                            <TableCell className="py-2"><Input type="number" value={item.cantidad} onChange={(e) => handleDetalleChange(item.id, 'cantidad', parseFloat(e.target.value) || 0)} className="h-8 text-center" /></TableCell>
+                                            <TableCell className="py-2"><Input type="number" value={item.costo_unitario_base} onChange={(e) => handleDetalleChange(item.id, 'costo_unitario_base', parseFloat(e.target.value) || 0)} className="h-8 text-right text-xs"/></TableCell>
+                                            <TableCell className="py-2 text-right text-xs font-medium">S/ {item.precio_unitario_con_igv.toFixed(2)}</TableCell>
+                                            <TableCell className="py-2 text-right font-bold text-sm">S/ {item.total_linea.toFixed(2)}</TableCell>
+                                            <TableCell className="py-2"><Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); handleRemoveRow(item.id);}} className="h-8 w-8"><Trash2 className="h-4 w-4 text-destructive"/></Button></TableCell>
                                         </TableRow>
                                     ))}
+                                    {detalleItems.length === 0 && (
+                                        <TableRow>
+                                            <TableCell colSpan={6} className="h-24 text-center text-muted-foreground italic">
+                                                No hay productos en el detalle.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
                                 </TableBody>
                             </Table>
                          </div>
-                        <Button variant="outline" onClick={handleAddNewRow} className="mt-4 w-full">
-                            <PlusCircle className="mr-2 h-4 w-4" /> Añadir Fila de Producto
-                        </Button>
+                        {docType === 'factura' && (
+                            <Button variant="outline" onClick={handleAddNewRow} className="mt-4 w-full">
+                                <PlusCircle className="mr-2 h-4 w-4" /> Añadir Producto
+                            </Button>
+                        )}
                     </CardContent>
                      <CardFooter className="flex flex-col items-end gap-2 bg-muted/50 p-4">
                         <div className="w-full max-w-xs space-y-1 text-sm">
-                            <div className="flex justify-between"><span>Subtotal:</span><span>{formatCurrency(subtotal)}</span></div>
+                            <div className="flex justify-between"><span>Base Imponible:</span><span>{formatCurrency(subtotal)}</span></div>
                             <div className="flex justify-between"><span>IGV (18%):</span><span>{formatCurrency(igv)}</span></div>
-                            <div className="flex justify-between font-bold text-base"><span>Total Compra:</span><span>{formatCurrency(total)}</span></div>
+                            <div className="flex justify-between font-bold text-base border-t pt-1 mt-1 border-slate-300">
+                                <span>TOTAL {docType === 'factura' ? 'COMPRA' : 'NC'}:</span>
+                                <span className={cn(docType === 'nota-credito' && "text-red-600")}>
+                                    {docType === 'nota-credito' && '-'}{formatCurrency(total)}
+                                </span>
+                            </div>
                         </div>
                     </CardFooter>
                 </Card>
@@ -416,17 +501,21 @@ export default function ManualPurchasePage() {
 
             {/* Columna Derecha */}
             <div className="lg:col-span-2">
-                <Card className="sticky top-4">
+                <Card className={cn("sticky top-4", docType === 'nota-credito' && "opacity-50 grayscale pointer-events-none")}>
                     <CardHeader>
-                        <CardTitle>3. Configuración del Producto Seleccionado</CardTitle>
-                        <CardDescription>Ajuste los detalles de venta, categoría e imagen del producto seleccionado en la tabla.</CardDescription>
+                        <CardTitle>3. Configuración de Venta</CardTitle>
+                        <CardDescription>
+                            {docType === 'nota-credito' 
+                                ? 'No disponible para Notas de Crédito.' 
+                                : 'Configure cómo se venderá este producto en su catálogo.'}
+                        </CardDescription>
                     </CardHeader>
-                    {selectedItem ? (
+                    {selectedItem && docType === 'factura' ? (
                         <>
                         <CardContent className="space-y-4">
                              <div className="space-y-2">
-                                <Label>Descripción</Label>
-                                <Input value={selectedItem.descripcion} readOnly className="bg-muted/50 font-semibold" />
+                                <Label>Producto Seleccionado</Label>
+                                <Input value={selectedItem.descripcion} readOnly className="bg-muted/50 font-bold" />
                             </div>
                              <div className="space-y-2">
                                 <Label>Código</Label>
@@ -434,9 +523,9 @@ export default function ManualPurchasePage() {
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                <div className="space-y-2">
-                                    <Label>Unidad Medida (SUNAT)</Label> 
+                                    <Label>Unidad Medida</Label> 
                                     <Select value={selectedItem.unit_cod} onValueChange={(value) => handleDetalleChange(selectedItemId!, 'unit_cod', value)}>
-                                        <SelectTrigger><SelectValue placeholder="Seleccionar unidad..." /></SelectTrigger>
+                                        <SelectTrigger><SelectValue placeholder="Elegir..." /></SelectTrigger>
                                         <SelectContent>
                                             {sunatUnits.map(u => (
                                                 <SelectItem key={u.code} value={u.code}>
@@ -465,60 +554,52 @@ export default function ManualPurchasePage() {
                             <Separator />
                              <div className="grid grid-cols-2 gap-4">
                                <div className="space-y-2">
-                                    <Label>Precio Venta Unitario (Base)</Label>
+                                    <Label>P. Venta (Base)</Label>
                                     <Input type="number" value={selectedItem.basePrice} onChange={(e) => handlePriceChange(e.target.value, 'base')} />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label>Precio Venta Unitario (Final)</Label>
-                                    <Input type="number" value={selectedItem.price} onChange={(e) => handlePriceChange(e.target.value, 'final')} className="font-bold"/>
+                                    <Label>P. Venta (Final)</Label>
+                                    <Input type="number" value={selectedItem.price} onChange={(e) => handlePriceChange(e.target.value, 'final')} className="font-bold border-primary"/>
                                 </div>
                             </div>
                             <div className="space-y-2">
-                                <Label>Imagen del Producto</Label>
+                                <Label>Imagen</Label>
                                  {selectedItem.url_imagen ? (
-                                    <div className="relative w-40 h-40 mx-auto rounded-lg overflow-hidden border">
+                                    <div className="relative w-full h-32 rounded-lg overflow-hidden border">
                                         <Image src={selectedItem.url_imagen} alt="Vista previa" layout="fill" objectFit="cover" />
                                         <Button type="button" variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 rounded-full" onClick={handleRemoveImage}><X className="h-4 w-4" /></Button>
                                     </div>
                                 ) : (
-                                    <Label htmlFor="file-upload" className="mx-auto flex flex-col items-center justify-center w-full h-40 border-2 border-dashed rounded-lg cursor-pointer bg-muted/50 hover:bg-muted/80">
-                                        <div className="text-center p-4"><UploadCloud className="w-8 h-8 mx-auto mb-2 text-gray-400" /><p className="text-xs text-muted-foreground">Subir Imagen</p></div>
+                                    <Label htmlFor="file-upload" className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer bg-muted/50 hover:bg-muted/80">
+                                        <div className="text-center p-4"><UploadCloud className="w-6 h-6 mx-auto mb-1 text-gray-400" /><p className="text-[10px] text-muted-foreground uppercase font-bold">Subir Imagen</p></div>
                                         <Input id="file-upload" type="file" className="hidden" accept="image/png, image/jpeg" onChange={handleFileChange}/>
                                     </Label>
                                 )}
                             </div>
                              <Separator className="my-2"/>
                             <div className="md:col-span-2">
-                                <TooltipProvider>
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <div className="w-full">
-                                                <Button 
-                                                    type="button" 
-                                                    className="w-full bg-blue-600 hover:bg-blue-700 text-white" 
-                                                    onClick={handleOpenPackageManager}
-                                                    disabled={selectedItem.isNew}
-                                                >
-                                                    <PackagePlus className="mr-2 h-4 w-4" />
-                                                    Gestionar Paquetes de Venta
-                                                </Button>
-                                            </div>
-                                        </TooltipTrigger>
-                                        {selectedItem.isNew && (
-                                            <TooltipContent>
-                                                <p>Guarde la compra primero para poder añadir paquetes a este nuevo producto.</p>
-                                            </TooltipContent>
-                                        )}
-                                    </Tooltip>
-                                </TooltipProvider>
+                                <Button 
+                                    type="button" 
+                                    className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold h-10" 
+                                    onClick={handleOpenPackageManager}
+                                    disabled={selectedItem.isNew}
+                                >
+                                    <PackagePlus className="mr-2 h-4 w-4" /> GESTIONAR PAQUETES
+                                </Button>
                             </div>
                         </CardContent>
                         </>
                     ) : (
-                        <CardContent className="h-96 flex flex-col items-center justify-center text-center text-muted-foreground">
-                            <ArrowRight className="h-10 w-10 mb-4" />
-                            <p className="font-semibold">Seleccione un producto</p>
-                            <p className="text-sm">Haga clic en una fila de la tabla de la izquierda para configurar sus detalles de venta aquí.</p>
+                        <CardContent className="h-96 flex flex-col items-center justify-center text-center text-muted-foreground p-8">
+                            <ArrowRight className="h-10 w-10 mb-4 opacity-20" />
+                            <p className="font-bold uppercase text-xs tracking-widest">
+                                {docType === 'nota-credito' ? 'Modo Devolución Activo' : 'Seleccione un producto'}
+                            </p>
+                            <p className="text-xs mt-2">
+                                {docType === 'nota-credito' 
+                                    ? 'En una NC no se pueden editar los precios de venta ni imágenes.' 
+                                    : 'Haga clic en una fila del detalle para configurar su venta.'}
+                            </p>
                         </CardContent>
                     )}
                 </Card>
@@ -529,12 +610,12 @@ export default function ManualPurchasePage() {
              {!isFormValid && (
                 <div className="flex-1 flex items-center gap-2 text-amber-600">
                     <AlertTriangle className="h-5 w-5" />
-                    <p className="text-sm font-semibold">Faltan datos en el encabezado o en los detalles del producto para poder guardar.</p>
+                    <p className="text-sm font-semibold">Faltan datos obligatorios para registrar el documento.</p>
                 </div>
             )}
-            <Button size="lg" onClick={handleSavePurchase} disabled={!isFormValid || isSubmitting}>
+            <Button size="lg" onClick={handleSavePurchase} disabled={!isFormValid || isSubmitting} className={cn(docType === 'nota-credito' ? "bg-orange-600 hover:bg-orange-700" : "bg-primary")}>
                 {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/>}
-                Guardar Compra Completa
+                {docType === 'factura' ? 'Guardar Compra Completa' : 'Emitir Nota de Crédito'}
             </Button>
         </div>
     </div>
