@@ -8,14 +8,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, Loader2, Save, Trash2, PackagePlus, ArrowRight, AlertTriangle, Search, FileText, FileMinus, CheckCircle2 } from 'lucide-react';
+import { PlusCircle, Loader2, Save, Trash2, PackagePlus, ArrowRight, AlertTriangle, Search, FileText, FileMinus, CheckCircle2, Coins } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import Link from 'next/link';
 import { supabaseClient } from '@/lib/supabaseClient';
 import type { Branch } from '@/app/app/empresas/sucursales/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getNextProductCode, bulkUpsertProducts } from '../actions';
-import Image from 'next/image';
 import { sunatUnits } from '@/lib/constants';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
@@ -73,7 +72,9 @@ export default function ManualPurchasePage() {
     factura_serie: '',
     factura_correlativo: '',
     fecha_factura: new Date().toISOString().split('T')[0],
-    tienda_id: ''
+    tienda_id: '',
+    moneda: 'PEN',
+    tipo_cambio: '1.000'
   });
 
   const [detalleItems, setDetalleItems] = useState<CompraDetalleItem[]>([]);
@@ -180,7 +181,9 @@ export default function ManualPurchasePage() {
               factura_serie: invoiceSearch.serie.toUpperCase(),
               factura_correlativo: invoiceSearch.correlativo,
               fecha_factura: new Date().toISOString().split('T')[0],
-              tienda_id: String(header.tienda_id || '')
+              tienda_id: String(header.tienda_id || ''),
+              moneda: header.moneda || 'PEN',
+              tipo_cambio: String(header.tipo_cambio || '1.000')
           });
 
           const items: CompraDetalleItem[] = movements.map(m => {
@@ -418,17 +421,20 @@ export default function ManualPurchasePage() {
         subtotal: subtotal,
         igv: igv,
         total: total,
-        tienda_id: Number(headerData.tienda_id)
+        tienda_id: Number(headerData.tienda_id),
+        tipo_doc: docType === 'factura' ? '01' : '07',
+        moneda: headerData.moneda,
+        tipo_cambio: parseFloat(headerData.tipo_cambio) || 1,
+        doc_afectado: docType === 'nota-credito' ? `${affectedInvoice?.serie_correlativo}` : null
     };
 
-    // EL COSTO UNITARIO SE TOMA DE P/U (precio_unitario_con_igv)
     const compraDetalle = detalleItems.map(item => ({
         factura_serie_correlativo: fullSerieCorrelativo,
         tienda_id: Number(headerData.tienda_id),
         descripcion: item.descripcion,
         codigo: item.code,
         stock: item.cantidad,
-        costo_unitario: item.precio_unitario_con_igv, // <-- TOMA DE COLUMNA P/U
+        costo_unitario: item.precio_unitario_con_igv,
         precio_venta: parseFloat(item.price) || 0,
         tipo_afectacion_igv: item.igv_type,
         categoria: item.category,
@@ -447,17 +453,20 @@ export default function ManualPurchasePage() {
             if (errors && errors.length > 0) {
                 toast({ variant: 'destructive', title: 'Carga con errores parciales', description: 'Revise los registros guardados.' });
             } else {
-                toast({ title: 'Éxito', description: 'Compra y productos registrados correctamente.' });
+                toast({ title: 'Éxito', description: 'Documento registrado correctamente.' });
                 setHeaderData({
                     proveedor_ruc: '',
                     proveedor_razon_social: '',
                     factura_serie: '',
                     factura_correlativo: '',
                     fecha_factura: new Date().toISOString().split('T')[0],
-                    tienda_id: currentUser?.role === 'Colaborador' ? String(currentUser.tienda_id) : ''
+                    tienda_id: currentUser?.role === 'Colaborador' ? String(currentUser.tienda_id) : '',
+                    moneda: 'PEN',
+                    tipo_cambio: '1.000'
                 });
                 setDetalleItems([]);
                 setSelectedItemId(null);
+                setAffectedInvoice(null);
             }
         }
     } catch (e: any) {
@@ -482,6 +491,7 @@ export default function ManualPurchasePage() {
       headerData.factura_serie &&
       headerData.factura_correlativo &&
       headerData.tienda_id &&
+      headerData.tipo_cambio &&
       detalleItems.length > 0 &&
       detalleItems.every(item => item.descripcion && item.cantidad > 0 && item.costo_unitario_base >= 0)
     );
@@ -526,13 +536,38 @@ export default function ManualPurchasePage() {
                             </div>
                         )}
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                             <div className="space-y-2"><Label>RUC del Proveedor</Label><Input id="proveedor_ruc" value={headerData.proveedor_ruc} onChange={handleHeaderChange} /></div>
-                            <div className="space-y-2"><Label>Razón Social</Label><Input id="proveedor_razon_social" value={headerData.proveedor_razon_social} onChange={handleHeaderChange} /></div>
-                            <div className="space-y-2"><Label>Número de Documento</Label><div className="flex gap-2"><Input id="factura_serie" placeholder={docType === 'factura' ? 'F001' : 'FF01'} value={headerData.factura_serie} onChange={handleHeaderChange} className="uppercase" /><Input id="factura_correlativo" placeholder="Correlativo" value={headerData.factura_correlativo} onChange={handleHeaderChange}/></div></div>
-                            <div className="space-y-2"><Label>Fecha de Emisión</Label><Input id="fecha_factura" type="date" value={headerData.fecha_factura} onChange={handleHeaderChange} /></div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div className="space-y-2 lg:col-span-1"><Label>RUC del Proveedor</Label><Input id="proveedor_ruc" value={headerData.proveedor_ruc} onChange={handleHeaderChange} /></div>
+                            <div className="space-y-2 lg:col-span-1"><Label>Razón Social</Label><Input id="proveedor_razon_social" value={headerData.proveedor_razon_social} onChange={handleHeaderChange} /></div>
+                            <div className="space-y-2 lg:col-span-1"><Label>Número de Documento</Label><div className="flex gap-2"><Input id="factura_serie" placeholder={docType === 'factura' ? 'F001' : 'FF01'} value={headerData.factura_serie} onChange={handleHeaderChange} className="uppercase" /><Input id="factura_correlativo" placeholder="Correlativo" value={headerData.factura_correlativo} onChange={handleHeaderChange}/></div></div>
+                            <div className="space-y-2 lg:col-span-1"><Label>Fecha de Emisión</Label><Input id="fecha_factura" type="date" value={headerData.fecha_factura} onChange={handleHeaderChange} /></div>
+                            
+                            <div className="space-y-2 lg:col-span-1">
+                                <Label>Moneda</Label>
+                                <Select value={headerData.moneda} onValueChange={(v) => handleSelectChange('moneda', v)}>
+                                    <SelectTrigger><SelectValue /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="PEN">Soles (S/)</SelectItem>
+                                        <SelectItem value="USD">Dólares ($)</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            
+                            {headerData.moneda === 'USD' && (
+                                <div className="space-y-2 lg:col-span-1 animate-in fade-in slide-in-from-left-2 duration-300">
+                                    <Label className="flex items-center gap-2 text-indigo-600 font-bold"><Coins className="h-4 w-4" /> Tipo de Cambio SBS</Label>
+                                    <Input id="tipo_cambio" type="number" step="0.001" value={headerData.tipo_cambio} onChange={handleHeaderChange} className="border-indigo-200 focus-visible:ring-indigo-500" />
+                                </div>
+                            )}
+
+                            <div className="space-y-2 lg:col-span-2">
+                                <Label>Tienda Destino / Origen</Label>
+                                <Select value={headerData.tienda_id} onValueChange={(v) => handleSelectChange('tienda_id', v)} disabled={currentUser?.role === 'Colaborador'}>
+                                    <SelectTrigger id="tienda_id"><SelectValue placeholder="Seleccione una tienda..." /></SelectTrigger>
+                                    <SelectContent>{branches.map(b => <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>)}</SelectContent>
+                                </Select>
+                            </div>
                         </div>
-                        <div className="space-y-2"><Label>Tienda Destino / Origen</Label><Select value={headerData.tienda_id} onValueChange={(v) => handleSelectChange('tienda_id', v)} disabled={currentUser?.role === 'Colaborador'}><SelectTrigger id="tienda_id"><SelectValue placeholder="Seleccione una tienda..." /></SelectTrigger><SelectContent>{branches.map(b => <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>)}</SelectContent></Select></div>
                     </CardContent>
                 </Card>
 
@@ -601,7 +636,7 @@ export default function ManualPurchasePage() {
                             <div className="flex justify-between"><span>Base Imponible:</span><span className="font-bold">{formatCurrency(subtotal)}</span></div>
                             <div className="flex justify-between"><span>IGV (18%):</span><span className="font-bold">{formatCurrency(igv)}</span></div>
                             <div className="flex justify-between font-black text-sm border-t pt-1 mt-1 border-slate-300">
-                                <span>TOTAL {docType === 'factura' ? 'COMPRA' : 'NC'}:</span>
+                                <span>TOTAL {docType === 'factura' ? 'COMPRA' : 'NC'} ({headerData.moneda}):</span>
                                 <span className={cn("font-bold", docType === 'nota-credito' && "text-red-600")}>{docType === 'nota-credito' && '-'}{formatCurrency(total)}</span>
                             </div>
                         </div>
