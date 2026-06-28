@@ -137,7 +137,6 @@ export default function ManualPurchasePage() {
       const fullSerie = `${invoiceSearch.serie.toUpperCase()}-${invoiceSearch.correlativo}`;
 
       try {
-          // 1. Buscar la cabecera de la compra
           const { data: header, error: headerError } = await supabaseClient
               .from('facturacion_compras')
               .select('*')
@@ -149,7 +148,6 @@ export default function ManualPurchasePage() {
               throw headerError;
           }
 
-          // 2. Buscar los items relacionados en los movimientos de inventario
           const { data: movements, error: movementsError } = await supabaseClient
               .from('inventory_movements')
               .select(`
@@ -176,7 +174,6 @@ export default function ManualPurchasePage() {
               throw new Error('La factura existe pero no tiene productos registrados en el inventario.');
           }
 
-          // 3. Buscar Notas de Crédito previas que afecten a esta factura para calcular el saldo real disponible
           const { data: previousNCs } = await supabaseClient
               .from('facturacion_compras')
               .select('serie_correlativo')
@@ -194,23 +191,20 @@ export default function ManualPurchasePage() {
 
           setAffectedInvoice(header);
           
-          // Llenar datos de cabecera automáticamente
           setHeaderData({
               proveedor_ruc: header.proveedor_ruc || '',
               proveedor_razon_social: header.proveedor_razon_social || '',
               factura_serie: invoiceSearch.serie.toUpperCase(),
               factura_correlativo: invoiceSearch.correlativo,
-              fecha_factura: new Date().toISOString().split('T')[0], // Hoy para la NC
+              fecha_factura: new Date().toISOString().split('T')[0],
               tienda_id: String(header.tienda_id || '')
           });
 
-          // 4. Mapear los movimientos a los items de la tabla con lógica de "vivos"
           const items: CompraDetalleItem[] = movements.map(m => {
               const p = m.products as any;
-              const p_u = m.costo_unitario_al_momento || 0; // P/U (Con IGV)
-              const v_u = p_u / 1.18; // V/U (Base)
+              const p_u = m.costo_unitario_al_momento || 0; 
+              const v_u = p_u / 1.18; 
               
-              // Calcular cantidad ya devuelta en NCs anteriores
               const itemsDevueltos = ncMovements
                 .filter(nm => nm.product_id === m.product_id)
                 .reduce((acc, nm) => acc + Math.abs(nm.quantity), 0);
@@ -226,7 +220,7 @@ export default function ManualPurchasePage() {
                   db_id: p.id,
                   codigo_producto: p.code,
                   descripcion: p.description,
-                  cantidad: available, // Sugerimos devolver lo que queda disponible
+                  cantidad: available, 
                   availableQuantity: available,
                   costo_unitario_base: v_u,
                   precio_unitario_con_igv: p_u,
@@ -247,7 +241,7 @@ export default function ManualPurchasePage() {
           });
 
           setDetalleItems(items);
-          toast({ title: 'Factura Encontrada', description: `Se cargaron ${items.length} productos y se calculó el saldo disponible.` });
+          toast({ title: 'Factura Encontrada', description: `Se cargaron ${items.length} productos.` });
 
       } catch (e: any) {
           toast({ variant: 'destructive', title: 'Búsqueda fallida', description: e.message });
@@ -260,7 +254,7 @@ export default function ManualPurchasePage() {
     const tempId = `temp_${Date.now()}`;
     const { data: nextCode, error } = await getNextProductCode();
     if(error) {
-      toast({ variant: 'destructive', title: 'Error', description: 'No se pudo generar un código para el nuevo producto.' });
+      toast({ variant: 'destructive', title: 'Error', description: 'No se pudo generar un código.' });
       return;
     }
     
@@ -293,10 +287,9 @@ export default function ManualPurchasePage() {
         if (item.id === id) {
             const updatedItem = { ...item, [field]: value };
             
-            // Recalcular montos si cambian cantidad o costos
             if (field === 'cantidad' || field === 'costo_unitario_base') {
-                const qty = field === 'cantidad' ? value : item.cantidad;
-                const v_u = field === 'costo_unitario_base' ? value : item.costo_unitario_base;
+                const qty = field === 'cantidad' ? (isNaN(value) ? 0 : value) : item.cantidad;
+                const v_u = field === 'costo_unitario_base' ? (isNaN(value) ? 0 : value) : item.costo_unitario_base;
                 updatedItem.precio_unitario_con_igv = v_u * 1.18;
                 updatedItem.total_linea = qty * updatedItem.precio_unitario_con_igv;
             }
@@ -309,9 +302,7 @@ export default function ManualPurchasePage() {
   
   const handleRemoveRow = (id: string) => {
     setDetalleItems(prev => prev.filter(item => item.id !== id));
-    if(selectedItemId === id) {
-        setSelectedItemId(null);
-    }
+    if(selectedItemId === id) setSelectedItemId(null);
   };
 
   const selectedItem = useMemo(() => {
@@ -339,7 +330,7 @@ export default function ManualPurchasePage() {
         } else if (source === 'base') {
             newBasePrice = value;
             newPrice = (numValue * 1.18).toFixed(2);
-        } else { // source === 'final'
+        } else { 
             newPrice = value;
             newBasePrice = (numValue / 1.18).toFixed(4);
         }
@@ -408,7 +399,7 @@ export default function ManualPurchasePage() {
   };
 
   const handleSavePurchase = async () => {
-      toast({ title: 'Simulación', description: 'Cascarón listo. Lógica de guardado suspendida para pruebas de diseño.' });
+      toast({ title: 'Simulación', description: 'Lógica de guardado suspendida para pruebas de diseño.' });
   };
 
   const handleOpenPackageManager = () => {
@@ -417,12 +408,9 @@ export default function ManualPurchasePage() {
     if (fullProduct) {
         setProductForPackageManager(fullProduct);
         setIsPackagesModalOpen(true);
-    } else {
-        toast({ variant: 'destructive', title: 'Error', description: 'No se encontró el producto completo para gestionar paquetes.' });
     }
   }
 
-  
   const isFormValid = useMemo(() => {
     return (
       headerData.proveedor_ruc &&
@@ -455,12 +443,11 @@ export default function ManualPurchasePage() {
             </BreadcrumbList>
             </Breadcrumb>
             <h1 className="text-3xl font-bold tracking-tight mt-4">Gestión de Compras (Proveedores)</h1>
-            <p className="text-muted-foreground">Registre facturas de sus proveedores o gestione devoluciones mediante notas de crédito.</p>
+            <p className="text-muted-foreground">Registre facturas de sus proveedores o gestione devoluciones.</p>
         </header>
 
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
             
-            {/* Columna Izquierda */}
             <div className="lg:col-span-3 flex flex-col gap-6">
                 <Card className={cn(docType === 'nota-credito' && "border-orange-200 shadow-orange-100/50")}>
                     <CardHeader className={cn("flex flex-row items-center justify-between", docType === 'nota-credito' && "bg-orange-50/50")}>
@@ -557,9 +544,7 @@ export default function ManualPurchasePage() {
                     <CardHeader>
                         <CardTitle>2. Detalle de Productos</CardTitle>
                         <CardDescription>
-                            {docType === 'factura' 
-                                ? 'Añada los productos que ingresan al stock.' 
-                                : 'Ajuste las cantidades a devolver. El sistema muestra saldos reales descontando NC previas.'}
+                            {docType === 'factura' ? 'Añada los productos que ingresan al stock.' : 'Ajuste las cantidades a devolver.'}
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -567,65 +552,65 @@ export default function ManualPurchasePage() {
                             <Table>
                                 <TableHeader>
                                 <TableRow className="bg-slate-900 hover:bg-slate-800">
-                                    <TableHead className="text-white text-[10px] uppercase font-bold w-[120px]">CÓDIGO</TableHead>
+                                    <TableHead className="text-white text-[10px] uppercase font-bold w-[90px]">CÓDIGO</TableHead>
                                     <TableHead className="text-white text-[10px] uppercase font-bold">DESCRIPCIÓN</TableHead>
-                                    <TableHead className="w-24 text-center text-white text-[10px] uppercase font-bold">CANT.</TableHead>
-                                    <TableHead className="w-28 text-right text-white text-[10px] uppercase font-bold">V/U (BASE)</TableHead>
-                                    <TableHead className="w-28 text-right text-white text-[10px] uppercase font-bold">P/U (CON IGV)</TableHead>
-                                    <TableHead className="w-28 text-right text-white text-[10px] uppercase font-bold">TOTAL</TableHead>
+                                    <TableHead className="w-[70px] text-center text-white text-[10px] uppercase font-bold">CANT.</TableHead>
+                                    <TableHead className="w-[100px] text-right text-white text-[10px] uppercase font-bold">V/U</TableHead>
+                                    <TableHead className="w-[100px] text-right text-white text-[10px] uppercase font-bold">P/U</TableHead>
+                                    <TableHead className="w-[120px] text-right text-white text-[10px] uppercase font-bold">TOTAL</TableHead>
                                     <TableHead className="w-10 text-center text-white"></TableHead>
                                 </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {detalleItems.map(item => (
                                         <TableRow key={item.id} onClick={() => setSelectedItemId(item.id)} className={cn("cursor-pointer", selectedItemId === item.id && "bg-primary/10")}>
-                                            <TableCell className="py-2 font-mono text-xs">{item.codigo_producto}</TableCell>
+                                            <TableCell className="py-2 font-mono text-sm font-bold">{item.codigo_producto}</TableCell>
                                             <TableCell className="py-2">
                                                 <div className="space-y-1">
                                                     <Input 
                                                         value={item.descripcion} 
                                                         onChange={(e) => handleDetalleChange(item.id, 'descripcion', e.target.value)}
-                                                        placeholder="Descripción del producto"
-                                                        className="h-10 text-base font-bold"
+                                                        placeholder="Descripción..."
+                                                        className="h-10 text-lg font-bold w-full"
                                                     />
                                                     {item.nc_previas && item.nc_previas.length > 0 && (
-                                                        <p className="text-[9px] text-red-600 font-bold mt-1 uppercase">
-                                                            Afectado por: {item.nc_previas.join(', ')}
-                                                        </p>
+                                                        <p className="text-[9px] text-red-600 font-bold uppercase">Afectado por: {item.nc_previas.join(', ')}</p>
                                                     )}
                                                     {docType === 'nota-credito' && (
                                                         <p className="text-[9px] text-blue-600 font-bold uppercase">Disponible: {item.availableQuantity}</p>
                                                     )}
                                                 </div>
                                             </TableCell>
-                                            <TableCell className="py-2">
+                                            <TableCell className="py-2 px-1">
                                                 <Input 
                                                     type="number" 
                                                     value={item.cantidad === 0 ? '' : item.cantidad} 
                                                     onChange={(e) => handleDetalleChange(item.id, 'cantidad', parseFloat(e.target.value) || 0)} 
-                                                    className={cn("h-10 text-center text-base font-bold", docType === 'nota-credito' && "border-orange-300 focus-visible:ring-orange-500")} 
+                                                    className="h-10 text-center text-lg font-bold px-1" 
                                                 />
                                             </TableCell>
-                                            <TableCell className="py-2">
+                                            <TableCell className="py-2 px-1">
                                                 <Input 
                                                     type="number" 
                                                     step="0.0001"
                                                     value={item.costo_unitario_base === 0 ? '' : item.costo_unitario_base} 
                                                     onChange={(e) => handleDetalleChange(item.id, 'costo_unitario_base', parseFloat(e.target.value) || 0)} 
-                                                    className="h-10 text-right text-base font-mono"
+                                                    className="h-10 text-right text-lg font-bold font-mono px-1"
                                                     readOnly={docType === 'nota-credito'}
                                                 />
                                             </TableCell>
-                                            <TableCell className="py-2 text-right text-xs font-bold text-muted-foreground">S/ {item.precio_unitario_con_igv.toFixed(2)}</TableCell>
-                                            <TableCell className="py-2 text-right font-black text-sm font-mono">S/ {item.total_linea.toFixed(2)}</TableCell>
-                                            <TableCell className="py-2"><Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); handleRemoveRow(item.id);}} className="h-8 w-8"><Trash2 className="h-4 w-4 text-destructive"/></Button></TableCell>
+                                            <TableCell className="py-2 text-right text-xs font-bold text-muted-foreground tabular-nums px-1">
+                                                S/ {item.precio_unitario_con_igv.toFixed(2)}
+                                            </TableCell>
+                                            <TableCell className="py-2 text-right font-black text-base font-mono tabular-nums px-1">
+                                                S/ {item.total_linea.toFixed(2)}
+                                            </TableCell>
+                                            <TableCell className="py-2 px-1"><Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); handleRemoveRow(item.id);}} className="h-8 w-8"><Trash2 className="h-4 w-4 text-destructive"/></Button></TableCell>
                                         </TableRow>
                                     ))}
                                     {detalleItems.length === 0 && (
                                         <TableRow>
-                                            <TableCell colSpan={7} className="h-24 text-center text-muted-foreground italic">
-                                                No hay productos en el detalle.
-                                            </TableCell>
+                                            <TableCell colSpan={7} className="h-24 text-center text-muted-foreground italic">No hay productos.</TableCell>
                                         </TableRow>
                                     )}
                                 </TableBody>
@@ -652,15 +637,12 @@ export default function ManualPurchasePage() {
                 </Card>
             </div>
 
-            {/* Columna Derecha */}
             <div className="lg:col-span-2">
                 <Card className={cn("sticky top-4 transition-all duration-300", docType === 'nota-credito' && "opacity-50 grayscale pointer-events-none")}>
                     <CardHeader>
                         <CardTitle>3. Configuración de Venta</CardTitle>
                         <CardDescription>
-                            {docType === 'nota-credito' 
-                                ? 'No disponible para Notas de Crédito.' 
-                                : 'Configure cómo se venderá este producto en su catálogo.'}
+                            Configure cómo se venderá este producto.
                         </CardDescription>
                     </CardHeader>
                     {selectedItem && docType === 'factura' ? (
@@ -749,9 +731,7 @@ export default function ManualPurchasePage() {
                                 {docType === 'nota-credito' ? 'MODO DEVOLUCIÓN ACTIVO' : 'SELECCIONE UN PRODUCTO'}
                             </p>
                             <p className="text-[11px] mt-2">
-                                {docType === 'nota-credito' 
-                                    ? 'En una NC no se pueden editar los precios de venta ni imágenes.' 
-                                    : 'Haga clic en una fila del detalle para configurar su venta.'}
+                                Haga clic en una fila del detalle para configurar su venta.
                             </p>
                         </CardContent>
                     )}
