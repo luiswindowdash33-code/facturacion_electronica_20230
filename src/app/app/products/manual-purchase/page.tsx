@@ -484,7 +484,7 @@ export default function ManualPurchasePage() {
                             <Table>
                                 <TableHeader>
                                 <TableRow className="bg-slate-900 hover:bg-slate-800">
-                                    <TableHead className="text-white text-[10px] uppercase font-bold w-[100px]">CÓDIGO</TableHead>
+                                    <TableHead className="text-white text-[10px] uppercase font-bold w-[80px]">COD</TableHead>
                                     <TableHead className="text-white text-[10px] uppercase font-bold">DESCRIPCIÓN</TableHead>
                                     <TableHead className="w-[60px] text-center text-white text-[10px] uppercase font-bold px-1">CANT.</TableHead>
                                     <TableHead className="w-[85px] text-center text-white text-[10px] uppercase font-bold px-1">V/U</TableHead>
