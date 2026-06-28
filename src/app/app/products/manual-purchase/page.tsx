@@ -32,10 +32,11 @@ interface CompraDetalleItem {
   codigo_producto: string;
   descripcion: string;
   cantidad: number;
-  availableQuantity?: number;
-  costo_unitario_base: number;
-  precio_unitario_con_igv: number;
+  availableQuantity?: number; // Cantidad original menos devoluciones previas
+  costo_unitario_base: number; // V/U (Sin IGV)
+  precio_unitario_con_igv: number; // P/U (Con IGV)
   total_linea: number;
+  // Datos del producto (derecha)
   code: string;
   category: string;
   unit_cod: string;
@@ -47,7 +48,7 @@ interface CompraDetalleItem {
   box_units: number | null;
   box_price: number | null;
   isNew: boolean;
-  nc_previas?: string[];
+  nc_previas?: string[]; // Lista de series de NC que ya afectaron este item
 }
 
 export default function ManualPurchasePage() {
@@ -60,6 +61,7 @@ export default function ManualPurchasePage() {
   const [docType, setDocType] = useState<'factura' | 'nota-credito'>('factura');
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
 
+  // Estados para búsqueda de NC
   const [isSearchingInvoice, setIsSearchingInvoice] = useState(false);
   const [invoiceSearch, setInvoiceSearch] = useState({ serie: '', correlativo: '' });
   const [affectedInvoice, setAffectedInvoice] = useState<any | null>(null);
@@ -74,6 +76,7 @@ export default function ManualPurchasePage() {
   });
 
   const [detalleItems, setDetalleItems] = useState<CompraDetalleItem[]>([]);
+  
   const [isPackagesModalOpen, setIsPackagesModalOpen] = useState(false);
   const [productForPackageManager, setProductForPackageManager] = useState<Product | null>(null);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
@@ -90,15 +93,19 @@ export default function ManualPurchasePage() {
                 setHeaderData(prev => ({ ...prev, tienda_id: user.tienda_id.toString() }));
             }
         }
+        
         try {
             const [branchesResult, productsResult] = await Promise.all([
                 supabaseClient.from('empresas').select('*'),
                 getProducts()
             ]);
+
             if (branchesResult.error) throw new Error('No se pudieron cargar las tiendas.');
             if (productsResult.error) throw new Error('No se pudieron cargar los productos.');
+
             setBranches(branchesResult.data || []);
             setAllProducts((productsResult.data as Product[]) || []);
+
         } catch(e: any) {
             toast({ variant: 'destructive', title: 'Error de Carga', description: e.message });
         } finally {
@@ -125,37 +132,64 @@ export default function ManualPurchasePage() {
       setIsSearchingInvoice(true);
       setAffectedInvoice(null);
       setDetalleItems([]);
+
       const fullSerie = `${invoiceSearch.serie.toUpperCase()}-${invoiceSearch.correlativo}`;
+
       try {
           const { data: header, error: headerError } = await supabaseClient
               .from('facturacion_compras')
               .select('*')
               .eq('serie_correlativo', fullSerie)
               .single();
+
           if (headerError) {
               if (headerError.code === 'PGRST116') throw new Error('No se encontró ninguna factura con ese número.');
               throw headerError;
           }
+
           const { data: movements, error: movementsError } = await supabaseClient
               .from('inventory_movements')
               .select(`
-                  id, quantity, costo_unitario_al_momento, product_id,
-                  products (id, code, description, unit_cod, igv_type, category, url_imagen)
+                  id,
+                  quantity,
+                  costo_unitario_al_momento,
+                  product_id,
+                  products (
+                      id,
+                      code,
+                      description,
+                      unit_cod,
+                      igv_type,
+                      category,
+                      url_imagen
+                  )
               `)
               .eq('related_invoice', fullSerie)
               .in('movement_type', ['compra', 'stock_inicial']);
-          if (movementsError) throw movementsError;
-          if (!movements || movements.length === 0) throw new Error('La factura no tiene productos registrados.');
 
-          const { data: previousNCs } = await supabaseClient.from('facturacion_compras').select('serie_correlativo').eq('doc_afectado', fullSerie);
+          if (movementsError) throw movementsError;
+
+          if (!movements || movements.length === 0) {
+              throw new Error('La factura existe pero no tiene productos registrados en el inventario.');
+          }
+
+          const { data: previousNCs } = await supabaseClient
+              .from('facturacion_compras')
+              .select('serie_correlativo')
+              .eq('doc_afectado', fullSerie);
+
           let ncMovements: any[] = [];
           if (previousNCs && previousNCs.length > 0) {
               const ncSerials = previousNCs.map(nc => nc.serie_correlativo);
-              const { data: ncm } = await supabaseClient.from('inventory_movements').select('quantity, product_id, related_invoice').in('related_invoice', ncSerials);
+              const { data: ncm } = await supabaseClient
+                  .from('inventory_movements')
+                  .select('quantity, product_id, related_invoice')
+                  .in('related_invoice', ncSerials);
               if (ncm) ncMovements = ncm;
           }
 
           setAffectedInvoice(header);
+          
           setHeaderData({
               proveedor_ruc: header.proveedor_ruc || '',
               proveedor_razon_social: header.proveedor_razon_social || '',
@@ -169,20 +203,45 @@ export default function ManualPurchasePage() {
               const p = m.products as any;
               const p_u = m.costo_unitario_al_momento || 0; 
               const v_u = p_u / 1.18; 
-              const itemsDevueltos = ncMovements.filter(nm => nm.product_id === m.product_id).reduce((acc, nm) => acc + Math.abs(nm.quantity), 0);
-              const ncRelacionadas = [...new Set(ncMovements.filter(nm => nm.product_id === m.product_id).map(nm => nm.related_invoice))];
+              
+              const itemsDevueltos = ncMovements
+                .filter(nm => nm.product_id === m.product_id)
+                .reduce((acc, nm) => acc + Math.abs(nm.quantity), 0);
+              
+              const ncRelacionadas = [...new Set(ncMovements
+                .filter(nm => nm.product_id === m.product_id)
+                .map(nm => nm.related_invoice))];
+
               const available = m.quantity - itemsDevueltos;
 
               return {
-                  id: `db_${m.id}`, db_id: p.id, codigo_producto: p.code, descripcion: p.description,
-                  cantidad: available, availableQuantity: available, costo_unitario_base: v_u, precio_unitario_con_igv: p_u, total_linea: available * p_u,
-                  code: p.code, category: p.category || '', unit_cod: p.unit_cod || 'NIU', igv_type: p.igv_type || 'Gravado - Operación Onerosa',
-                  basePrice: '', price: '', url_imagen: p.url_imagen, new_image_data_url: null, box_units: null, box_price: null, isNew: false,
+                  id: `db_${m.id}`,
+                  db_id: p.id,
+                  codigo_producto: p.code,
+                  descripcion: p.description,
+                  cantidad: available, 
+                  availableQuantity: available,
+                  costo_unitario_base: v_u,
+                  precio_unitario_con_igv: p_u,
+                  total_linea: available * p_u,
+                  code: p.code,
+                  category: p.category || '',
+                  unit_cod: p.unit_cod || 'NIU',
+                  igv_type: p.igv_type || 'Gravado - Operación Onerosa',
+                  basePrice: '',
+                  price: '',
+                  url_imagen: p.url_imagen,
+                  new_image_data_url: null,
+                  box_units: null,
+                  box_price: null,
+                  isNew: false,
                   nc_previas: ncRelacionadas as string[]
               };
           });
+
           setDetalleItems(items);
           toast({ title: 'Factura Encontrada', description: `Se cargaron ${items.length} productos.` });
+
       } catch (e: any) {
           toast({ variant: 'destructive', title: 'Búsqueda fallida', description: e.message });
       } finally {
@@ -197,10 +256,27 @@ export default function ManualPurchasePage() {
       toast({ variant: 'destructive', title: 'Error', description: 'No se pudo generar un código.' });
       return;
     }
+    
     setDetalleItems(prev => [...prev, {
-      id: tempId, db_id: null, codigo_producto: nextCode || `P-ERR`, descripcion: '', cantidad: 1, costo_unitario_base: 0,
-      precio_unitario_con_igv: 0, total_linea: 0, code: nextCode || `P-ERR`, category: '', unit_cod: 'NIU',
-      igv_type: 'Gravado - Operación Onerosa', basePrice: '', price: '', url_imagen: null, new_image_data_url: null, box_units: null, box_price: null, isNew: true
+      id: tempId,
+      db_id: null,
+      codigo_producto: nextCode || `P-ERR`,
+      descripcion: '',
+      cantidad: 1,
+      costo_unitario_base: 0,
+      precio_unitario_con_igv: 0,
+      total_linea: 0,
+      code: nextCode || `P-ERR`,
+      category: '',
+      unit_cod: 'NIU',
+      igv_type: 'Gravado - Operación Onerosa',
+      basePrice: '',
+      price: '',
+      url_imagen: null,
+      new_image_data_url: null,
+      box_units: null,
+      box_price: null,
+      isNew: true
     }]);
     setSelectedItemId(tempId);
   };
@@ -209,12 +285,14 @@ export default function ManualPurchasePage() {
     setDetalleItems(prev => prev.map(item => {
         if (item.id === id) {
             const updatedItem = { ...item, [field]: value };
+            
             if (field === 'cantidad' || field === 'costo_unitario_base') {
                 const qty = field === 'cantidad' ? (isNaN(value) ? 0 : value) : item.cantidad;
                 const v_u = field === 'costo_unitario_base' ? (isNaN(value) ? 0 : value) : item.costo_unitario_base;
                 updatedItem.precio_unitario_con_igv = v_u * 1.18;
                 updatedItem.total_linea = qty * updatedItem.precio_unitario_con_igv;
             }
+            
             return updatedItem;
         }
         return item;
@@ -226,22 +304,37 @@ export default function ManualPurchasePage() {
     if(selectedItemId === id) setSelectedItemId(null);
   };
 
-  const selectedItem = useMemo(() => detalleItems.find(item => item.id === selectedItemId), [selectedItemId, detalleItems]);
+  const selectedItem = useMemo(() => {
+    return detalleItems.find(item => item.id === selectedItemId);
+  }, [selectedItemId, detalleItems]);
 
   const handlePriceChange = (value: string, source: 'base' | 'final') => {
     if (!selectedItemId) return;
     const item = detalleItems.find(i => i.id === selectedItemId);
     if (!item) return;
+
     const isGravado = item.igv_type.startsWith('Gravado');
     const numValue = parseFloat(value);
+    
     let newBasePrice = item.basePrice;
     let newPrice = item.price;
-    if (isNaN(numValue)) { newBasePrice = ''; newPrice = ''; } 
-    else {
-        if (!isGravado) { newBasePrice = value; newPrice = value; } 
-        else if (source === 'base') { newBasePrice = value; newPrice = (numValue * 1.18).toFixed(2); } 
-        else { newPrice = value; newBasePrice = (numValue / 1.18).toFixed(4); }
+
+    if (isNaN(numValue)) {
+        newBasePrice = '';
+        newPrice = '';
+    } else {
+        if (!isGravado) {
+            newBasePrice = value;
+            newPrice = value;
+        } else if (source === 'base') {
+            newBasePrice = value;
+            newPrice = (numValue * 1.18).toFixed(2);
+        } else { 
+            newPrice = value;
+            newBasePrice = (numValue / 1.18).toFixed(4);
+        }
     }
+    
     handleDetalleChange(selectedItemId, 'basePrice', newBasePrice);
     handleDetalleChange(selectedItemId, 'price', newPrice);
   };
@@ -249,6 +342,7 @@ export default function ManualPurchasePage() {
   const handleIgvTypeChange = (value: string) => {
       if (!selectedItemId) return;
       handleDetalleChange(selectedItemId, 'igv_type', value);
+      
       const item = detalleItems.find(i => i.id === selectedItemId);
       if(item && item.basePrice) {
           const isNowGravado = value.startsWith('Gravado');
@@ -280,8 +374,8 @@ export default function ManualPurchasePage() {
   };
   
   const formatCurrency = (amount: number | null | undefined) => {
-    if (amount === null || amount === undefined) return 'S/ 0.00';
-    return `S/ ${amount.toFixed(2)}`;
+    if (amount === null || amount === undefined) return '0.00';
+    return `${amount.toFixed(2)}`;
   };
   
   const { subtotal, igv, total } = useMemo(() => {
@@ -297,39 +391,61 @@ export default function ManualPurchasePage() {
         factura_correlativo: '', fecha_factura: new Date().toISOString().split('T')[0],
         tienda_id: currentUser?.role === 'Colaborador' ? String(currentUser.tienda_id) : ''
     });
-    setDetalleItems([]); setSelectedItemId(null); setAffectedInvoice(null); setInvoiceSearch({ serie: '', correlativo: '' });
+    setDetalleItems([]);
+    setSelectedItemId(null);
+    setAffectedInvoice(null);
+    setInvoiceSearch({ serie: '', correlativo: '' });
+  };
+
+  const handleSavePurchase = async () => {
+      toast({ title: 'Simulación', description: 'Lógica de guardado suspendida para pruebas de diseño.' });
   };
 
   const handleOpenPackageManager = () => {
     if (!selectedItem || !selectedItem.db_id) return;
     const fullProduct = allProducts.find(p => p.id === selectedItem.db_id);
-    if (fullProduct) { setProductForPackageManager(fullProduct); setIsPackagesModalOpen(true); }
+    if (fullProduct) {
+        setProductForPackageManager(fullProduct);
+        setIsPackagesModalOpen(true);
+    }
   }
 
   const isFormValid = useMemo(() => {
     return (
-      headerData.proveedor_ruc && headerData.factura_serie && headerData.factura_correlativo && headerData.tienda_id &&
-      detalleItems.length > 0 && detalleItems.every(item => item.descripcion && item.cantidad > 0 && item.costo_unitario_base >= 0)
+      headerData.proveedor_ruc &&
+      headerData.factura_serie &&
+      headerData.factura_correlativo &&
+      headerData.tienda_id &&
+      detalleItems.length > 0 &&
+      detalleItems.every(item => item.descripcion && item.cantidad > 0 && item.costo_unitario_base >= 0)
     );
   }, [headerData, detalleItems]);
+
 
   return (
     <>
     <div className="flex flex-col gap-6 p-4 md:p-8">
         <header>
             <Breadcrumb>
-                <BreadcrumbList>
-                    <BreadcrumbItem><BreadcrumbLink asChild><Link href="/app/dashboard">Dashboard</Link></BreadcrumbLink></BreadcrumbItem>
-                    <BreadcrumbSeparator />
-                    <BreadcrumbItem><BreadcrumbLink asChild><Link href="/app/products">Productos</Link></BreadcrumbLink></BreadcrumbItem>
-                    <BreadcrumbSeparator />
-                    <BreadcrumbItem><BreadcrumbPage>Registro de Compra / NC</BreadcrumbPage></BreadcrumbItem>
-                </BreadcrumbList>
+            <BreadcrumbList>
+                <BreadcrumbItem>
+                <BreadcrumbLink asChild><Link href="/app/dashboard">Dashboard</Link></BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                <BreadcrumbLink asChild><Link href="/app/products">Productos</Link></BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                <BreadcrumbPage>Registro de Compra / NC</BreadcrumbPage>
+                </BreadcrumbItem>
+            </BreadcrumbList>
             </Breadcrumb>
-            <h1 className="text-3xl font-bold tracking-tight mt-4">Gestión de Compras (Proveedores)</h1>
+            <h1 className="text-3xl font-bold tracking-tight mt-4 text-foreground">Gestión de Compras (Proveedores)</h1>
         </header>
 
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+            
             <div className="lg:col-span-3 flex flex-col gap-6">
                 <Card className={cn(docType === 'nota-credito' && "border-orange-200 shadow-orange-100/50")}>
                     <CardHeader className={cn("flex flex-row items-center justify-between", docType === 'nota-credito' && "bg-orange-50/50")}>
@@ -348,7 +464,7 @@ export default function ManualPurchasePage() {
                                     <Input placeholder="Correlativo" className="bg-white border-orange-200" value={invoiceSearch.correlativo} onChange={(e) => setInvoiceSearch(p => ({...p, correlativo: e.target.value}))}/>
                                     <Button type="button" onClick={handleSearchAffectedInvoice} disabled={isSearchingInvoice} className="bg-orange-600 hover:bg-orange-700">{isSearchingInvoice ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}</Button>
                                 </div>
-                                {affectedInvoice && <div className="flex items-center gap-2 text-xs font-bold text-green-700 bg-white p-3 rounded-lg border border-green-200 animate-in fade-in zoom-in duration-300"><CheckCircle2 className="h-4 w-4" /> FACTURA ENCONTRADA: {affectedInvoice.proveedor_razon_social} | Total: S/ {affectedInvoice.total.toFixed(2)}</div>}
+                                {affectedInvoice && <div className="flex items-center gap-2 text-xs font-bold text-green-700 bg-white p-3 rounded-lg border border-green-200 animate-in fade-in zoom-in duration-300"><CheckCircle2 className="h-4 w-4" /> FACTURA ENCONTRADA: {affectedInvoice.proveedor_razon_social} | Total: {affectedInvoice.total.toFixed(2)}</div>}
                             </div>
                         )}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -357,7 +473,7 @@ export default function ManualPurchasePage() {
                             <div className="space-y-2"><Label>Número de Documento</Label><div className="flex gap-2"><Input id="factura_serie" placeholder={docType === 'factura' ? 'F001' : 'FF01'} value={headerData.factura_serie} onChange={handleHeaderChange} className="uppercase" /><Input id="factura_correlativo" placeholder="Correlativo" value={headerData.factura_correlativo} onChange={handleHeaderChange}/></div></div>
                             <div className="space-y-2"><Label>Fecha de Emisión</Label><Input id="fecha_factura" type="date" value={headerData.fecha_factura} onChange={handleHeaderChange} /></div>
                         </div>
-                        <div className="space-y-2"><Label>Tienda Destino / Origen</Label><Select value={headerData.tienda_id} onValueChange={(v) => handleSelectChange('tienda_id', v)} disabled={currentUser?.role === 'Colaborador'}><SelectTrigger><SelectValue placeholder="Seleccione una tienda..." /></SelectTrigger><SelectContent>{branches.map(b => <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>)}</SelectContent></Select></div>
+                        <div className="space-y-2"><Label>Tienda Destino / Origen</Label><Select value={headerData.tienda_id} onValueChange={(v) => handleSelectChange('tienda_id', v)} disabled={currentUser?.role === 'Colaborador'}><SelectTrigger id="tienda_id"><SelectValue placeholder="Seleccione una tienda..." /></SelectTrigger><SelectContent>{branches.map(b => <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>)}</SelectContent></Select></div>
                     </CardContent>
                 </Card>
 
@@ -371,7 +487,7 @@ export default function ManualPurchasePage() {
                                     <TableHead className="text-white text-[10px] uppercase font-bold w-[100px]">CÓDIGO</TableHead>
                                     <TableHead className="text-white text-[10px] uppercase font-bold">DESCRIPCIÓN</TableHead>
                                     <TableHead className="w-[60px] text-center text-white text-[10px] uppercase font-bold px-1">CANT.</TableHead>
-                                    <TableHead className="w-[85px] text-right text-white text-[10px] uppercase font-bold px-1">V/U</TableHead>
+                                    <TableHead className="w-[85px] text-center text-white text-[10px] uppercase font-bold px-1">V/U</TableHead>
                                     <TableHead className="w-[85px] text-right text-white text-[10px] uppercase font-bold px-1">P/U</TableHead>
                                     <TableHead className="w-[100px] text-right text-white text-[10px] uppercase font-bold px-1">TOTAL</TableHead>
                                     <TableHead className="w-10 text-center text-white"></TableHead>
@@ -389,9 +505,9 @@ export default function ManualPurchasePage() {
                                                 </div>
                                             </TableCell>
                                             <TableCell className="py-2 px-1"><Input type="number" value={item.cantidad === 0 ? '' : item.cantidad} onChange={(e) => handleDetalleChange(item.id, 'cantidad', parseFloat(e.target.value) || 0)} className="h-10 text-center text-sm font-bold px-1" /></TableCell>
-                                            <TableCell className="py-2 px-1"><Input type="number" step="0.0001" value={item.costo_unitario_base === 0 ? '' : item.costo_unitario_base} onChange={(e) => handleDetalleChange(item.id, 'costo_unitario_base', parseFloat(e.target.value) || 0)} className="h-10 text-right text-sm font-bold px-1" readOnly={docType === 'nota-credito'}/></TableCell>
-                                            <TableCell className="py-2 px-1 text-right text-sm font-bold text-muted-foreground tabular-nums">S/ {item.precio_unitario_con_igv.toFixed(2)}</TableCell>
-                                            <TableCell className="py-2 px-1 text-right font-bold text-sm tabular-nums">S/ {item.total_linea.toFixed(2)}</TableCell>
+                                            <TableCell className="py-2 px-1"><Input type="number" step="0.0001" value={item.costo_unitario_base === 0 ? '' : item.costo_unitario_base} onChange={(e) => handleDetalleChange(item.id, 'costo_unitario_base', parseFloat(e.target.value) || 0)} className="h-10 text-center text-sm font-bold px-1" readOnly={docType === 'nota-credito'}/></TableCell>
+                                            <TableCell className="py-2 px-1 text-right text-sm font-bold text-muted-foreground tabular-nums">{item.precio_unitario_con_igv.toFixed(2)}</TableCell>
+                                            <TableCell className="py-2 px-1 text-right font-bold text-sm tabular-nums">{item.total_linea.toFixed(2)}</TableCell>
                                             <TableCell className="py-2"><Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); handleRemoveRow(item.id);}} className="h-8 w-8"><Trash2 className="h-4 w-4 text-destructive"/></Button></TableCell>
                                         </TableRow>
                                     ))}
