@@ -251,10 +251,10 @@ export default function TaxesReportPage() {
                                 <div className="space-y-1">
                                     <p className="text-[10px] font-bold text-red-400 uppercase tracking-tighter">IGV Ventas Pendiente</p>
                                     <p className="text-2xl font-black tabular-nums">{formatCurrency(liquidation.igvVentasPendiente)}</p>
-                                    <div className="flex flex-wrap gap-2 mt-1 opacity-80">
-                                        {liquidation.counts.sales.f > 0 && <span className="text-[9px] font-bold bg-white/10 px-1.5 py-0.5 rounded border border-white/5">{liquidation.counts.sales.f} Fact.</span>}
-                                        {liquidation.counts.sales.b > 0 && <span className="text-[9px] font-bold bg-white/10 px-1.5 py-0.5 rounded border border-white/5">{liquidation.counts.sales.b} Bol.</span>}
-                                        {liquidation.counts.sales.nc > 0 && <span className="text-[9px] font-bold bg-red-900/40 px-1.5 py-0.5 rounded border border-red-500/20">{liquidation.counts.sales.nc} NC.</span>}
+                                    <div className="flex flex-col gap-1 mt-2">
+                                        {liquidation.counts.sales.f > 0 && <span className="text-[11px] font-bold text-red-200">● {liquidation.counts.sales.f} Facturas</span>}
+                                        {liquidation.counts.sales.b > 0 && <span className="text-[11px] font-bold text-red-200">● {liquidation.counts.sales.b} Boletas</span>}
+                                        {liquidation.counts.sales.nc > 0 && <span className="text-[11px] font-bold text-red-300">● {liquidation.counts.sales.nc} Notas de Crédito</span>}
                                     </div>
                                 </div>
                                 
@@ -262,9 +262,9 @@ export default function TaxesReportPage() {
                                 <div className="space-y-1">
                                     <p className="text-[10px] font-bold text-emerald-400 uppercase tracking-tighter">(-) Compras Disponible</p>
                                     <p className="text-2xl font-black tabular-nums">{formatCurrency(liquidation.igvComprasDisponible)}</p>
-                                    <div className="flex flex-wrap gap-2 mt-1 opacity-80">
-                                        {liquidation.counts.purchases.f > 0 && <span className="text-[9px] font-bold bg-white/10 px-1.5 py-0.5 rounded border border-white/5">{liquidation.counts.purchases.f} Fact.</span>}
-                                        {liquidation.counts.purchases.nc > 0 && <span className="text-[9px] font-bold bg-red-900/40 px-1.5 py-0.5 rounded border border-red-500/20">{liquidation.counts.purchases.nc} NC.</span>}
+                                    <div className="flex flex-col gap-1 mt-2">
+                                        {liquidation.counts.purchases.f > 0 && <span className="text-[11px] font-bold text-emerald-200">● {liquidation.counts.purchases.f} Facturas</span>}
+                                        {liquidation.counts.purchases.nc > 0 && <span className="text-[11px] font-bold text-emerald-300">● {liquidation.counts.purchases.nc} Notas de Crédito</span>}
                                     </div>
                                 </div>
 
@@ -272,8 +272,8 @@ export default function TaxesReportPage() {
                                 <div className="space-y-1">
                                     <p className="text-[10px] font-bold text-blue-400 uppercase tracking-tighter">(-) Detracciones Dispo.</p>
                                     <p className="text-2xl font-black tabular-nums">{formatCurrency(liquidation.detraccionDisponible)}</p>
-                                    <div className="flex mt-1 opacity-80">
-                                        {liquidation.counts.detractions > 0 && <span className="text-[9px] font-bold bg-blue-900/40 px-2 py-0.5 rounded border border-blue-500/20">{liquidation.counts.detractions} Depósitos BN</span>}
+                                    <div className="flex mt-2">
+                                        {liquidation.counts.detractions > 0 && <span className="text-[11px] font-bold text-blue-200">● {liquidation.counts.detractions} Depósitos BN</span>}
                                     </div>
                                 </div>
 
@@ -291,13 +291,28 @@ export default function TaxesReportPage() {
 
             {reportData && !isLoading && (
                 <Tabs defaultValue="ventas" className="w-full">
-                    <TabsList className="grid grid-cols-3 w-full max-w-md h-12 bg-muted/50 p-1 rounded-xl">
-                        <TabsTrigger value="ventas" className="rounded-lg font-black uppercase text-[10px]"><TrendingUp className="h-3 w-3 mr-2"/> Ventas</TabsTrigger>
-                        <TabsTrigger value="compras" className="rounded-lg font-black uppercase text-[10px]"><ShoppingBag className="h-3 w-3 mr-2"/> Compras</TabsTrigger>
-                        <TabsTrigger value="detracciones" className="rounded-lg font-black uppercase text-[10px]"><Wallet className="h-3 w-3 mr-2"/> Detracciones</TabsTrigger>
+                    <TabsList className="grid grid-cols-3 w-full max-w-lg h-14 bg-slate-200/60 dark:bg-slate-800/60 p-1.5 rounded-2xl shadow-inner border border-slate-300/50 dark:border-slate-700/50">
+                        <TabsTrigger 
+                            value="ventas" 
+                            className="rounded-xl font-black uppercase text-[11px] tracking-tight transition-all duration-300 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xl data-[state=active]:scale-[1.02]"
+                        >
+                            <TrendingUp className="h-4 w-4 mr-2"/> Ventas
+                        </TabsTrigger>
+                        <TabsTrigger 
+                            value="compras" 
+                            className="rounded-xl font-black uppercase text-[11px] tracking-tight transition-all duration-300 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xl data-[state=active]:scale-[1.02]"
+                        >
+                            <ShoppingBag className="h-4 w-4 mr-2"/> Compras
+                        </TabsTrigger>
+                        <TabsTrigger 
+                            value="detracciones" 
+                            className="rounded-xl font-black uppercase text-[11px] tracking-tight transition-all duration-300 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xl data-[state=active]:scale-[1.02]"
+                        >
+                            <Wallet className="h-4 w-4 mr-2"/> Detracciones
+                        </TabsTrigger>
                     </TabsList>
 
-                    <TabsContent value="ventas" className="mt-6">
+                    <TabsContent value="ventas" className="mt-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <Card className="border-none shadow-md overflow-hidden">
                             <Table>
                                 <TableHeader>
@@ -346,7 +361,7 @@ export default function TaxesReportPage() {
                         </Card>
                     </TabsContent>
 
-                    <TabsContent value="compras" className="mt-6">
+                    <TabsContent value="compras" className="mt-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <Card className="border-none shadow-md overflow-hidden">
                             <Table>
                                 <TableHeader>
@@ -420,7 +435,7 @@ export default function TaxesReportPage() {
                         </Card>
                     </TabsContent>
 
-                    <TabsContent value="detracciones" className="mt-6">
+                    <TabsContent value="detracciones" className="mt-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <Card className="border-none shadow-md overflow-hidden">
                             <Table>
                                 <TableHeader>
