@@ -118,7 +118,7 @@ export async function getTaxReport(year: number, month: number) {
             if (!typeCode) {
                 if (doc.serie_correlativo.startsWith('F')) typeCode = '01';
                 else if (doc.serie_correlativo.startsWith('B')) typeCode = '03';
-                else if (doc.serie_correlativo.startsWith('FF') || doc.serie_correlativo.startsWith('BB')) typeCode = '07';
+                else if (doc.serie_correlativo.startsWith('FF') || doc.serie_correlativo.startsWith('BB') || doc.serie_correlativo.startsWith('NF') || doc.serie_correlativo.startsWith('NB')) typeCode = '07';
             }
 
             salesBase += (doc.subtotal || 0) * factor;
@@ -158,7 +158,7 @@ export async function getTaxReport(year: number, month: number) {
             return {
                 id: doc.id,
                 date: doc.fecha_emision,
-                type: doc.tipo_doc || (doc.serie_correlativo.includes('-') && (doc.serie_correlativo.startsWith('FF') || doc.serie_correlativo.startsWith('BB')) ? '07' : '01'),
+                type: doc.tipo_doc || (doc.serie_correlativo.includes('-') && (doc.serie_correlativo.startsWith('FF') || doc.serie_correlativo.startsWith('BB') || doc.serie_correlativo.startsWith('NF')) ? '07' : '01'),
                 document: doc.serie_correlativo,
                 proveedor: doc.proveedor_razon_social,
                 base: (doc.subtotal || 0) * factor,

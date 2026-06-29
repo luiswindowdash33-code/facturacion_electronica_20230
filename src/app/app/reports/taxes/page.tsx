@@ -219,7 +219,7 @@ export default function TaxesReportPage() {
                                 <p className="text-[10px] text-red-600 font-bold bg-red-50 p-2 rounded border border-red-100">RUC NO CONFIGURADO</p>
                             ) : !reportData.hasVencimientosData ? (
                                 <Button onClick={handleSyncCronograma} disabled={isSyncing} variant="outline" className="w-full text-[10px] font-black uppercase h-12 border-dashed">
-                                    {isSyncing ? <Loader2 className="h-3 w-3 animate-spin mr-2" /> : <RefreshCw className="h-3 w-3 mr-2" />}
+                                    {isSyncing ? <Loader2 className="h-3 w-3 animate-spin mr-2" /> : <RefreshCw className="mr-2 h-3 w-3 mr-2" />}
                                     Cargar Cronograma {selectedYear}
                                 </Button>
                             ) : (
@@ -290,22 +290,22 @@ export default function TaxesReportPage() {
 
             {reportData && !isLoading && (
                 <Tabs defaultValue="ventas" className="w-full">
-                    <TabsList className="grid grid-cols-3 w-full max-w-lg h-14 bg-slate-200/60 dark:bg-slate-800/60 p-1.5 rounded-2xl shadow-inner border border-slate-300/50 dark:border-slate-700/50">
+                    <TabsList className="grid grid-cols-3 w-full max-lg h-14 bg-slate-200/60 dark:bg-slate-800/60 p-1.5 rounded-2xl shadow-inner border border-slate-300/50 dark:border-slate-700/50">
                         <TabsTrigger 
                             value="ventas" 
-                            className="rounded-xl font-black uppercase text-[11px] tracking-tight transition-all duration-300 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xl data-[state=active]:scale-[1.02]"
+                            className="rounded-xl font-black uppercase text-[11px] tracking-tight transition-all duration-300 data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-xl data-[state=active]:scale-[1.02]"
                         >
                             <TrendingUp className="h-4 w-4 mr-2"/> Ventas
                         </TabsTrigger>
                         <TabsTrigger 
                             value="compras" 
-                            className="rounded-xl font-black uppercase text-[11px] tracking-tight transition-all duration-300 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xl data-[state=active]:scale-[1.02]"
+                            className="rounded-xl font-black uppercase text-[11px] tracking-tight transition-all duration-300 data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-xl data-[state=active]:scale-[1.02]"
                         >
                             <ShoppingBag className="h-4 w-4 mr-2"/> Compras
                         </TabsTrigger>
                         <TabsTrigger 
                             value="detracciones" 
-                            className="rounded-xl font-black uppercase text-[11px] tracking-tight transition-all duration-300 data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-xl data-[state=active]:scale-[1.02]"
+                            className="rounded-xl font-black uppercase text-[11px] tracking-tight transition-all duration-300 data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-xl data-[state=active]:scale-[1.02]"
                         >
                             <Wallet className="h-4 w-4 mr-2"/> Detracciones
                         </TabsTrigger>

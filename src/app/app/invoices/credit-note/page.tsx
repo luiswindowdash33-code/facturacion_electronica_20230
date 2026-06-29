@@ -55,11 +55,10 @@ export default function CreditNotePage() {
     const [userData, setUserData] = useState<any>(null);
     const [allBranches, setAllBranches] = useState<Branch[]>([]);
     const [selectedBranchId, setSelectedBranchId] = useState<string>('');
-    const [creditNoteSerie, setCreditNoteSerie] = useState('');
-    const [creditNoteCorrelativo, setCreditNoteCorrelativo] = useState<number | null>(null);
     const [creditNoteSeriePrefix, setCreditNoteSeriePrefix] = useState('');
+    const [creditNoteCorrelativo, setCreditNoteCorrelativo] = useState<number | null>(null);
     const [isLoadingCorrelative, setIsLoadingCorrelative] = useState(false);
-    const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null, lastErrorId: number | null } | null>(null);
+    const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState<{ serie_correlativo: string, xml_request_base64: string | null } | null>(null);
     const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('idle');
     const [isConfirmationModalOpen, setIsConfirmationModalOpen] = useState(false);
     const [confirmationData, setConfirmationData] = useState<{documentType: string, documentNumber: string, errorDetails?: any} | null>(null);
@@ -81,12 +80,12 @@ export default function CreditNotePage() {
 
     const fetchCorrelative = useCallback(async (user: any, docType: string, branchId: string) => {
         if (!allBranches.length) return;
-        setIsLoadingCorrelative(true); setCreditNoteCorrelativo(null); setCreditNoteSerie(''); setCreditNoteSeriePrefix('');
+        setIsLoadingCorrelative(true); setCreditNoteCorrelativo(null); setCreditNoteSeriePrefix('');
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }
-        const baseDocPrefix = docType === 'factura' ? 'FF' : 'BB';
         
-        // CORRECCIÓN SUNAT: Serie de exactamente 4 caracteres
+        // Series de 4 caracteres: NF01 o NB01
+        const baseDocPrefix = docType === 'factura' ? 'NF' : 'NB';
         const finalSeriePrefix = (baseDocPrefix + branch.serie_prefijo).substring(0, 4);
         
         try {
@@ -94,9 +93,7 @@ export default function CreditNotePage() {
             if (result.error) throw new Error(result.error);
             let nCorr = 1;
             if (result.data) { nCorr = result.data.correlativo_actual + 1; }
-            
             setCreditNoteSeriePrefix(finalSeriePrefix); 
-            setCreditNoteSerie(""); // La serie ya es completa con el prefijo
             setCreditNoteCorrelativo(nCorr);
         } catch (error: any) { toast({ variant: 'destructive', title: 'Error Correlativo', description: error.message }); }
         finally { setIsLoadingCorrelative(false); }
@@ -184,8 +181,7 @@ export default function CreditNotePage() {
         }
         
         setIsLoading(true); setProcessingStatus('processing');
-        // Aseguramos serie de 4 caracteres
-        const fullSerie = (creditNoteSeriePrefix + creditNoteSerie).substring(0, 4);
+        const fullSerie = creditNoteSeriePrefix.substring(0, 4);
         const documentNumber = `${fullSerie}-${String(creditNoteCorrelativo).padStart(8, '0')}`;
         setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' }); setIsConfirmationModalOpen(true);
         
@@ -239,7 +235,7 @@ export default function CreditNotePage() {
             }
             else if (result.data?.sunat_success) { 
                 setProcessingStatus('success'); 
-                setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: null, lastErrorId: null }); 
+                setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: null }); 
                 if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64);
                 fetchCorrelative(userData, affectedDocType, branchIdStr); 
             }
@@ -265,7 +261,7 @@ export default function CreditNotePage() {
                 </div>
                 <div className="space-y-6">
                     {userData?.role === 'Administrador' && ( <div className="space-y-2"><Label><Store className="h-4 w-4 inline mr-2"/>Tienda</Label><Select value={selectedBranchId} onValueChange={setSelectedBranchId}><SelectTrigger><SelectValue placeholder="Tienda..." /></SelectTrigger><SelectContent>{allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>)}</SelectContent></Select></div> )}
-                    <Card><CardHeader><CardTitle>Emisión</CardTitle></CardHeader><CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end"><div className="space-y-2"><Label>Fecha</Label><Popover><PopoverTrigger asChild><Button type="button" variant="outline" className="w-full text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{date ? format(date, "dd/MM/yyyy") : 'Fecha'}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent></Popover></div><div className="space-y-2"><Label>Número</Label><div className="flex gap-2"><Input value={isLoadingCorrelative ? '...' : (creditNoteSeriePrefix ? (creditNoteSeriePrefix + creditNoteSerie).substring(0, 4) : '—')} readOnly className="bg-muted/50"/><Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo ? String(creditNoteCorrelativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/></div></div></CardContent></Card>
+                    <Card><CardHeader><CardTitle>Emisión</CardTitle></CardHeader><CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end"><div className="space-y-2"><Label>Fecha</Label><Popover><PopoverTrigger asChild><Button type="button" variant="outline" className="w-full text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{date ? format(date, "dd/MM/yyyy") : 'Fecha'}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent></Popover></div><div className="space-y-2"><Label>Número</Label><div className="flex gap-2"><Input value={isLoadingCorrelative ? '...' : creditNoteSeriePrefix} readOnly className="bg-muted/50"/><Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo ? String(creditNoteCorrelativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/></div></div></CardContent></Card>
                     <Card><CardHeader><CardTitle>Totales</CardTitle></CardHeader><CardContent className="space-y-2"><div className="flex justify-between text-sm"><span>Base:</span><span>S/ {subTotal.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span>IGV (18%):</span><span>S/ {igv.toFixed(2)}</span></div><div className="border-t my-2"></div><div className="flex justify-between font-bold text-base"><span>TOTAL:</span><span>S/ {total.toFixed(2)}</span></div></CardContent></Card>
                     <Button type="submit" className="w-full" size="lg" disabled={isEmissionButtonDisabled}>{isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Emitir Nota de Crédito'}</Button>
                 </div>

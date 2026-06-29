@@ -4,9 +4,6 @@
  */
 
 export function transformInvoiceData(query: any) {
-  // --- FUNCIÓN DE REDONDEO A 2 DECIMALES ---
-  const round = (num: number) => Math.round((num + Number.EPSILON) * 100) / 100;
-
   // --- CONFIGURACIÓN DE URLs SEGÚN TIPO DE DOCUMENTO ---
   const getUrls = (tipoDoc: string) => {
     const baseUrl = "http://localhost/FACTURACION-SUNAT/public";
@@ -26,8 +23,7 @@ export function transformInvoiceData(query: any) {
   };
 
   // --- VALIDACIÓN INICIAL ---
-  const tipoDoc = query.tipoDoc;
-  if (!tipoDoc) {
+  if (!query.tipoDoc) {
     throw new Error("El campo 'tipoDoc' es requerido");
   }
 
@@ -35,6 +31,9 @@ export function transformInvoiceData(query: any) {
     throw new Error("Los campos 'serie' y 'correlativo' son requeridos");
   }
 
+  const tipoDoc = query.tipoDoc;
+  const serie = query.serie;
+  const correlativo = query.correlativo;
   const urls = getUrls(tipoDoc);
 
   // --- GENERACIÓN DE FECHAS ---
@@ -57,14 +56,14 @@ export function transformInvoiceData(query: any) {
       "provincia": clientData.address?.provincia || "LIMA",
       "departamento": clientData.address?.departamento || "LIMA",
       "distrito": clientData.address?.distrito || "LIMA",
-      "ubigueo": clientData.address?.ubigueo || "150101"
+      "ubigueo": clientData.address?.ubigeo || "150101"
     }
   };
 
   // --- DATOS DE LA EMPRESA ---
   const companyData = query.company || {};
   const company = {
-    "ruc": companyData.ruc || "20415800369",
+    "ruc": companyData.ruc || 20415800369,
     "razonSocial": companyData.razonSocial || "LUIS LOPEZ SAC",
     "nombreComercial": companyData.nombreComercial || "LUIS LOPEZ SAC",
     "address": {
@@ -130,21 +129,21 @@ export function transformInvoiceData(query: any) {
   const legends = [
     {
       "code": "1000",
-      "value": query.legends?.[0]?.value || `SON ${round(mtoImpVenta).toFixed(2)} SOLES`
+      "value": query.legends?.[0]?.value || `SON ${mtoImpVenta.toFixed(2)} SOLES`
     }
   ];
 
   // --- ESTRUCTURAS ESPECÍFICAS SEGÚN TIPO DE DOCUMENTO ---
   let documentoSunat: any;
 
-  if (tipoDoc === "01" || tipoDoc === "03") {
+  if (tipoDoc === "01") {
     documentoSunat = {
       "ublVersion": "2.1",
       "fecVencimiento": fecVencimientoFormatted,
       "tipoOperacion": query.tipoOperacion || "0101",
       "tipoDoc": tipoDoc,
-      "serie": query.serie,
-      "correlativo": query.correlativo,
+      "serie": serie,
+      "correlativo": correlativo,
       "fechaEmision": fechaEmision,
       "formaPago": { "moneda": "PEN", "tipo": "Contado" },
       "tipoMoneda": "PEN",
@@ -161,6 +160,28 @@ export function transformInvoiceData(query: any) {
       "legends": legends,
       "config": configData
     };
+  } else if (tipoDoc === "03") {
+    documentoSunat = {
+      "ublVersion": "2.1",
+      "tipoOperacion": query.tipoOperacion || "0101",
+      "tipoDoc": tipoDoc,
+      "serie": serie,
+      "correlativo": correlativo,
+      "fechaEmision": fechaEmision,
+      "formaPago": { "moneda": "PEN", "tipo": "Contado" },
+      "tipoMoneda": "PEN",
+      "client": client,
+      "company": company,
+      "mtoOperGravadas": mtoOperGravadas,
+      "mtoIGV": mtoIGV,
+      "valorVenta": valorVenta,
+      "totalImpuestos": mtoIGV,
+      "subTotal": subTotal,
+      "mtoImpVenta": mtoImpVenta,
+      "details": details,
+      "legends": legends,
+      "config": configData
+    };
   } else if (tipoDoc === "07") {
     const guias = query.guias ? query.guias.map((guia: any) => ({
       "tipoDoc": guia.tipoDoc || "09",
@@ -170,8 +191,8 @@ export function transformInvoiceData(query: any) {
     documentoSunat = {
       "ublVersion": "2.1",
       "tipoDoc": tipoDoc,
-      "serie": query.serie,
-      "correlativo": query.correlativo,
+      "serie": serie,
+      "correlativo": correlativo,
       "fechaEmision": fechaEmision,
       "tipDocAfectado": query.tipDocAfectado || "01",
       "numDocfectado": query.numDocfectado || `${query.serieReferencia || "F001"}-${query.correlativoReferencia || "1"}`,
@@ -193,7 +214,7 @@ export function transformInvoiceData(query: any) {
 
   // --- PROCESAMIENTO DE PAGOS ---
   const pagosData: any[] = [];
-  const serie_correlativo = `${query.serie}-${query.correlativo}`;
+  const serie_correlativo = `${serie}-${correlativo}`;
 
   if (tipoDoc === "01" || tipoDoc === "03") {
     const payments = query.payments || [];

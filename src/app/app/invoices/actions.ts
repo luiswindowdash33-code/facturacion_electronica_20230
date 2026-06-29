@@ -343,7 +343,7 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
                 if (error3) throw new Error(`Error en Tabla Pagos: ${error3.message}`);
             }
 
-            // Usamos la serie exacta (4 caracteres) para actualizar el correlativo en la base de datos
+            // Actualización de correlativo usando la serie de 4 caracteres
             await updateCorrelative(doc.tipoDoc, doc.serie, String(tienda_id));
         }
 

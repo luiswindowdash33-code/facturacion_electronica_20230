@@ -148,7 +148,7 @@ export default function POSPage() {
     const branch = branches.find(b => b.id.toString() === branchId);
     if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }
     
-    // CORRECCIÓN SUNAT: Serie de exactamente 4 caracteres
+    // Series de 4 caracteres
     const prefixForSearch = ((forDocType === 'factura' ? 'F' : 'B') + branch.serie_prefijo).substring(0, 4);
 
     try {
@@ -180,8 +180,9 @@ export default function POSPage() {
       const branch = branches.find(b => b.id.toString() === branchId);
       if (!branch?.serie_prefijo) { setIsLoadingNcCorrelative(false); return; }
       
-      // CORRECCIÓN SUNAT: Serie de exactamente 4 caracteres
-      const prefixForSearch = ((forAffectedDocType === 'factura' ? 'FF' : 'BB') + branch.serie_prefijo).substring(0, 4);
+      // Series de 4 caracteres: NF01 o NB01
+      const baseDocPrefix = forAffectedDocType === 'factura' ? 'NF' : 'NB';
+      const prefixForSearch = (baseDocPrefix + branch.serie_prefijo).substring(0, 4);
 
       try {
           const result = await getCorrelative('07', prefixForSearch, branchId);
@@ -233,7 +234,6 @@ export default function POSPage() {
     setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
     setCartItems([]); setPayments([{ id: Date.now(), method: 'Efectivo', amount: '' }]);
     setIsGenericClient(false); setLastSubmittedInvoice(null); setProcessingStatus('idle'); setConfirmationData(null); setLogoForPrint(null);
-    setNcAffectedInvoice(null); setCreditNoteItems([]); setNcSearchValues({ serie: '', correlativo: '' }); setNcMotive(''); setNcReimbursementMethod('');
     if (selectedBranchId) { if (docType === 'nota-credito') fetchNCCorrelative(selectedBranchId, ncAffectedDocType); else fetchCorrelative(selectedBranchId, docType as 'factura' | 'boleta'); }
   }, [selectedBranchId, docType, ncAffectedDocType, fetchCorrelative, fetchNCCorrelative]);
 
