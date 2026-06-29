@@ -84,9 +84,10 @@ export default function CreditNotePage() {
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }
         
-        // FORMATO EXACTO: NF01 o NB01 (4 caracteres)
-        const basePrefix = docType === 'factura' ? 'NF' : 'NB';
-        const finalSerie = (basePrefix + branch.serie_prefijo).substring(0, 4);
+        // SERIE DINÁMICA: PrefijoSucursal + F/B + CorrelativoSerie (ej. SF01)
+        const branchLetter = branch.serie_prefijo.charAt(0).toUpperCase();
+        const docLetter = docType === 'factura' ? 'F' : 'B';
+        const finalSerie = (branchLetter + docLetter + "01").substring(0, 4);
         
         try {
             const result = await getCorrelative("07", finalSerie, branchId);

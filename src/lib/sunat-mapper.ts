@@ -6,6 +6,7 @@
 export function transformInvoiceData(query: any) {
   // --- CONFIGURACIÓN DE URLs SEGÚN TIPO DE DOCUMENTO ---
   const getUrls = (tipoDoc: string) => {
+    // Usamos localhost para las rutas locales de PHP
     const baseUrl = "http://localhost/FACTURACION-SUNAT/public";
     if (tipoDoc === "01") return { send: `${baseUrl}/factura.php` };
     if (tipoDoc === "03") return { send: `${baseUrl}/boleta.php` };
@@ -71,7 +72,7 @@ export function transformInvoiceData(query: any) {
       "provincia": companyData.address?.provincia || "LIMA",
       "departamento": companyData.address?.departamento || "LIMA",
       "distrito": companyData.address?.distrito || "LIMA",
-      "ubigueo": companyData.address?.ubigueo || "150101"
+      "ubigueo": companyData.address?.ubigeo || "150101"
     }
   };
 
@@ -96,8 +97,8 @@ export function transformInvoiceData(query: any) {
     const tipAfeIgv = parseInt(item.tipAfeIgv || "10");
 
     if (tipAfeIgv === 10) {
-      igvItem = mtoValorVenta * 0.18;
-      mtoPrecioUnitario = mtoValorUnitario * 1.18;
+      igvItem = Math.round((mtoValorVenta * 0.18) * 100) / 100;
+      mtoPrecioUnitario = Math.round((mtoValorUnitario * 1.18) * 100) / 100;
       mtoOperGravadas += mtoValorVenta;
     } else if (tipAfeIgv === 20) {
       mtoOperExoneradas += mtoValorVenta;
@@ -123,7 +124,7 @@ export function transformInvoiceData(query: any) {
 
   // --- CÁLCULOS FINALES ---
   const valorVenta = mtoOperGravadas + mtoOperExoneradas;
-  const subTotal = valorVenta + mtoIGV;
+  const subTotal = Math.round((valorVenta + mtoIGV) * 100) / 100;
   const mtoImpVenta = subTotal;
 
   const legends = [
@@ -183,11 +184,6 @@ export function transformInvoiceData(query: any) {
       "config": configData
     };
   } else if (tipoDoc === "07") {
-    const guias = query.guias ? query.guias.map((guia: any) => ({
-      "tipoDoc": guia.tipoDoc || "09",
-      "nroDoc": guia.nroDoc || "0001-213"
-    })) : [];
-
     documentoSunat = {
       "ublVersion": "2.1",
       "tipoDoc": tipoDoc,
@@ -199,7 +195,6 @@ export function transformInvoiceData(query: any) {
       "codMotivo": query.codMotivo || "01",
       "desMotivo": query.desMotivo || "ANULACION DE LA OPERACION",
       "tipoMoneda": "PEN",
-      "guias": guias,
       "client": client,
       "company": company,
       "mtoOperGravadas": mtoOperGravadas,

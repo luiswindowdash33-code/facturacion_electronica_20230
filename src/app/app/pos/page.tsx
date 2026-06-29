@@ -148,7 +148,6 @@ export default function POSPage() {
     const branch = branches.find(b => b.id.toString() === branchId);
     if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }
     
-    // Series de 4 caracteres para F/B
     const prefixForSearch = ((forDocType === 'factura' ? 'F' : 'B') + branch.serie_prefijo).substring(0, 4);
 
     try {
@@ -180,9 +179,10 @@ export default function POSPage() {
       const branch = branches.find(b => b.id.toString() === branchId);
       if (!branch?.serie_prefijo) { setIsLoadingNcCorrelative(false); return; }
       
-      // FORMATO EXACTO REQUERIDO: NF01 o NB01 (4 caracteres)
-      const basePrefix = forAffectedDocType === 'factura' ? 'NF' : 'NB';
-      const prefixForSearch = (basePrefix + branch.serie_prefijo).substring(0, 4);
+      // SERIE DINÁMICA: LetraSucursal + F/B + 01 (ej. SF01 o SB01)
+      const branchLetter = branch.serie_prefijo.charAt(0).toUpperCase();
+      const docLetter = forAffectedDocType === 'factura' ? 'F' : 'B';
+      const prefixForSearch = (branchLetter + docLetter + "01").substring(0, 4);
 
       try {
           const result = await getCorrelative('07', prefixForSearch, branchId);
@@ -398,7 +398,7 @@ export default function POSPage() {
                  existingCNItems.forEach(cnItem => { const code = cnItem.codigo_producto; returnedQuantities[code] = (returnedQuantities[code] || 0) + Math.abs(cnItem.cantidad); });
                  const originalItems = items.map(item => { const oQ = item.cantidad || 0; const rQ = returnedQuantities[item.codigo_producto] || 0; return { ...item, id: `orig-${item.codigo_producto}`, isCreditNoteItem: false, cantidad: oQ, availableQuantity: oQ - rQ, originalQuantity: oQ, igv_type: 'Gravado - Operación Onerosa', valor_unitario: item.valor_unitario } });
                  const combined = [...originalItems, ...existingCNItems.map(cnI => ({ ...cnI, id: `cn-${cnI.serie_correlativo_factura}-${cnI.codigo_producto}`, isCreditNoteItem: true, creditNoteOrigin: cnI.serie_correlativo_factura, cantidad: -Math.abs(cnI.cantidad), valor_unitario: Math.abs(cnI.valor_unitario), total_linea: -Math.abs(cnI.total_linea), motive: cnI.motive || 'Devuelto', igv_type: 'Gravado - Operación Onerosa' }))];
-                 setAffectedInvoice({ header, items: combined }); setCreditNoteItems(combined); toast({ title: 'Encontrado', description: 'Comprobante cargado.' });
+                 setNcAffectedInvoice({ header, items: combined }); setCreditNoteItems(combined); toast({ title: 'Encontrado', description: 'Comprobante cargado.' });
             }
         } catch (error: any) { toast({ variant: 'destructive', title: 'Error', description: error.message }); }
         finally { setIsSearchingNc(false); }
@@ -595,7 +595,7 @@ export default function POSPage() {
                             )) : (<TableRow><TableCell colSpan={4} className="h-32 text-center text-muted-foreground"><div className="flex flex-col items-center justify-center gap-2"><ShoppingCart className="h-8 w-8" /><span>Carrito vacío</span></div></TableCell></TableRow>)}</TableBody></Table></div></div>
               <div className="border-t mt-auto pt-2 space-y-2 flex-shrink-0"><Label className="font-semibold text-xs">Pago</Label>{payments.map((p, i) => (<div key={p.id} className="flex gap-2 items-center"><Select value={p.method} onValueChange={(v) => setPayments(prev => prev.map(pay => pay.id === p.id ? { ...pay, method: v } : pay))}><SelectTrigger className="h-9"><SelectValue /></SelectTrigger><SelectContent>{paymentMethods.map(pm => <SelectItem key={pm.id} value={pm.id}>{pm.label}</SelectItem>)}</SelectContent></Select><Input type="number" placeholder="Monto" value={p.amount} onChange={(e) => setPayments(prev => prev.map(pay => pay.id === p.id ? { ...pay, amount: e.target.value } : pay))} className="w-full h-9"/>{payments.length > 1 ? (<Button variant="ghost" size="icon" onClick={() => setPayments(prev => prev.filter(pay => pay.id !== p.id))} className="h-9 w-9"><XCircle className="h-4 w-4 text-destructive" /></Button>) : (<Button variant="outline" size="icon" onClick={() => setPayments([...payments, { id: Date.now(), method: 'Tarjeta', amount: '' }])} className="h-9 w-9 flex-shrink-0"><Plus className="h-4 w-4" /></Button>)}</div>))}</div>
             </>)}
-          <div className="border-t pt-1 space-y-1 flex-shrink-0">{docType === 'nota-credito' ? (<><div className="flex justify-between font-bold text-2xl text-primary"><span>TOTAL</span><span>S/ {ncTotal.toFixed(2)}</span></div></>) : (<><div className="flex justify-between font-bold text-2xl text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>{cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-1 rounded-md text-lg", paymentStatus.color)}><span className="capitalize">{paymentStatus.label}</span><span className="font-mono">{paymentStatus.text}</span></div>}</>)}<Button className="w-full h-12 text-base" size="lg" disabled={isEmissionButtonDisabled} onClick={handleSubmit}>{isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : `Procesar ${docType === 'nota-credito' ? 'N.C.' : 'Venta'}`}</Button></div>
+          <div className="border-t pt-1 space-y-1 flex-shrink-0">{docType === 'nota-credito' ? (<><div className="flex justify-between font-bold text-2xl text-primary"><span>TOTAL</span><span>S/ {ncTotal.toFixed(2)}</span></div></>) : (<><div className="flex justify-between font-bold text-2xl text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>{cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-1 rounded-md text-lg", paymentStatus.color)}><span className="capitalize">{paymentStatus.label}</span><span className="font-mono">{paymentStatus.text}</span></div>}</>)}<Button className="w-full h-12 text-base" size="lg" disabled={isEmissionButtonDisabled} onClick={handleSubmit}>{isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : `Procesar ${docType === 'nota-credito' ? 'N.C.' : 'Venta'}`}</Button></div>
       </div>
       <div className={cn("lg:col-span-3 p-2 md:p-4 flex flex-col h-screen", docType === 'nota-credito' && "opacity-20 pointer-events-none")}>
         <Card className="h-full flex-1 flex flex-col shadow-lg"><CardHeader className="p-2 md:p-4 flex-shrink-0"><Input placeholder="Buscar producto..." className="w-full" value={productSearchTerm} onChange={(e) => setProductSearchTerm(e.target.value)}/></CardHeader>
