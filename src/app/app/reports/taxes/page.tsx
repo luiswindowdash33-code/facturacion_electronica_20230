@@ -252,9 +252,9 @@ export default function TaxesReportPage() {
                                     <p className="text-[10px] font-bold text-red-400 uppercase tracking-tighter">IGV Ventas Pendiente</p>
                                     <p className="text-2xl font-black tabular-nums">{formatCurrency(liquidation.igvVentasPendiente)}</p>
                                     <div className="flex flex-wrap gap-2 mt-2">
-                                        {liquidation.counts.sales.f > 0 && <span className="text-[11px] font-bold bg-white/10 px-2 py-0.5 rounded border border-white/10">{liquidation.counts.sales.f} Facturas</span>}
-                                        {liquidation.counts.sales.b > 0 && <span className="text-[11px] font-bold bg-white/10 px-2 py-0.5 rounded border border-white/10">{liquidation.counts.sales.b} Boletas</span>}
-                                        {liquidation.counts.sales.nc > 0 && <span className="text-[11px] font-bold bg-red-900/40 px-2 py-0.5 rounded border border-red-500/20">{liquidation.counts.sales.nc} Notas de Crédito</span>}
+                                        {liquidation.counts.sales.f > 0 && <span className="text-[11px] font-bold bg-white/10 px-2 py-0.5 rounded border border-white/10">Facturas</span>}
+                                        {liquidation.counts.sales.b > 0 && <span className="text-[11px] font-bold bg-white/10 px-2 py-0.5 rounded border border-white/10">Boletas</span>}
+                                        {liquidation.counts.sales.nc > 0 && <span className="text-[11px] font-bold bg-red-900/40 px-2 py-0.5 rounded border border-red-500/20">Notas de Crédito</span>}
                                     </div>
                                 </div>
                                 
@@ -263,8 +263,8 @@ export default function TaxesReportPage() {
                                     <p className="text-[10px] font-bold text-emerald-400 uppercase tracking-tighter">(-) Compras Disponible</p>
                                     <p className="text-2xl font-black tabular-nums">{formatCurrency(liquidation.igvComprasDisponible)}</p>
                                     <div className="flex flex-wrap gap-2 mt-2">
-                                        {liquidation.counts.purchases.f > 0 && <span className="text-[11px] font-bold bg-white/10 px-2 py-0.5 rounded border border-white/10">{liquidation.counts.purchases.f} Facturas</span>}
-                                        {liquidation.counts.purchases.nc > 0 && <span className="text-[11px] font-bold bg-red-900/40 px-2 py-0.5 rounded border border-red-500/20">{liquidation.counts.purchases.nc} Notas de Crédito</span>}
+                                        {liquidation.counts.purchases.f > 0 && <span className="text-[11px] font-bold bg-white/10 px-2 py-0.5 rounded border border-white/10">Facturas</span>}
+                                        {liquidation.counts.purchases.nc > 0 && <span className="text-[11px] font-bold bg-red-900/40 px-2 py-0.5 rounded border border-red-500/20">Notas de Crédito</span>}
                                     </div>
                                 </div>
 
@@ -291,13 +291,28 @@ export default function TaxesReportPage() {
 
             {reportData && !isLoading && (
                 <Tabs defaultValue="ventas" className="w-full">
-                    <TabsList className="grid grid-cols-3 w-full max-w-md h-12 bg-muted/50 p-1 rounded-xl">
-                        <TabsTrigger value="ventas" className="rounded-lg font-black uppercase text-[10px]"><TrendingUp className="h-3 w-3 mr-2"/> Ventas</TabsTrigger>
-                        <TabsTrigger value="compras" className="rounded-lg font-black uppercase text-[10px]"><ShoppingBag className="h-3 w-3 mr-2"/> Compras</TabsTrigger>
-                        <TabsTrigger value="detracciones" className="rounded-lg font-black uppercase text-[10px]"><Wallet className="h-3 w-3 mr-2"/> Detracciones</TabsTrigger>
+                    <TabsList className="grid grid-cols-3 w-full max-w-lg h-14 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl border border-slate-200 shadow-inner">
+                        <TabsTrigger 
+                            value="ventas" 
+                            className="rounded-xl font-black uppercase text-[11px] tracking-tight transition-all duration-300 data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-lg"
+                        >
+                            <TrendingUp className="h-4 w-4 mr-2"/> Ventas
+                        </TabsTrigger>
+                        <TabsTrigger 
+                            value="compras" 
+                            className="rounded-xl font-black uppercase text-[11px] tracking-tight transition-all duration-300 data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-lg"
+                        >
+                            <ShoppingBag className="h-4 w-4 mr-2"/> Compras
+                        </TabsTrigger>
+                        <TabsTrigger 
+                            value="detracciones" 
+                            className="rounded-xl font-black uppercase text-[11px] tracking-tight transition-all duration-300 data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-lg"
+                        >
+                            <Wallet className="h-4 w-4 mr-2"/> Detracciones
+                        </TabsTrigger>
                     </TabsList>
 
-                    <TabsContent value="ventas" className="mt-6">
+                    <TabsContent value="ventas" className="mt-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <Card className="border-none shadow-md overflow-hidden">
                             <Table>
                                 <TableHeader>
@@ -346,7 +361,7 @@ export default function TaxesReportPage() {
                         </Card>
                     </TabsContent>
 
-                    <TabsContent value="compras" className="mt-6">
+                    <TabsContent value="compras" className="mt-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <Card className="border-none shadow-md overflow-hidden">
                             <Table>
                                 <TableHeader>
@@ -420,7 +435,7 @@ export default function TaxesReportPage() {
                         </Card>
                     </TabsContent>
 
-                    <TabsContent value="detracciones" className="mt-6">
+                    <TabsContent value="detracciones" className="mt-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <Card className="border-none shadow-md overflow-hidden">
                             <Table>
                                 <TableHeader>
