@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -13,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
     Loader2, Search, RefreshCw, AlertTriangle, CalendarDays, 
     TrendingUp, ShoppingBag, CheckCircle2, AlertCircle, Clock, 
-    Trash2, Save, Wallet, ArrowRightLeft, FileCheck, Plus, Minus, Info
+    Trash2, Save, Wallet, ArrowRightLeft, FileCheck, Plus, Minus, Info, FileText, Receipt, FileMinus
 } from "lucide-react";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -129,23 +128,52 @@ export default function TaxesReportPage() {
     };
 
     const liquidation = useMemo(() => {
-        if (!reportData) return { igvVentasPendiente: 0, igvComprasDisponible: 0, detraccionDisponible: 0, netoPagar: 0 };
+        if (!reportData) return { 
+            igvVentasPendiente: 0, 
+            igvComprasDisponible: 0, 
+            detraccionDisponible: 0, 
+            netoPagar: 0,
+            counts: {
+                sales: { f: 0, b: 0, nc: 0 },
+                purchases: { f: 0, nc: 0 },
+                detractions: 0
+            }
+        };
         
-        const igvVentasPendiente = reportData.details.sales
-            .filter(s => !s.estado_igv)
-            .reduce((acc, s) => acc + s.igv, 0);
-            
-        const igvComprasDisponible = reportData.details.purchases
-            .filter(p => !p.estado_igv)
-            .reduce((acc, p) => acc + (p.igv_soles || p.igv), 0);
-            
-        const detraccionDisponible = reportData.details.sales
-            .filter(s => s.detraccion_monto > 0 && !s.estado_detraccion)
-            .reduce((acc, s) => acc + s.detraccion_monto, 0);
+        const pendingSales = reportData.details.sales.filter(s => !s.estado_igv);
+        const igvVentasPendiente = pendingSales.reduce((acc, s) => acc + s.igv, 0);
+        const salesCounts = pendingSales.reduce((acc, s) => {
+            if (s.type === '01') acc.f++;
+            else if (s.type === '03') acc.b++;
+            else if (s.type === '07') acc.nc++;
+            return acc;
+        }, { f: 0, b: 0, nc: 0 });
+
+        const availablePurchases = reportData.details.purchases.filter(p => !p.estado_igv);
+        const igvComprasDisponible = availablePurchases.reduce((acc, p) => acc + (p.igv_soles || p.igv), 0);
+        const purchaseCounts = availablePurchases.reduce((acc, p) => {
+            if (p.type === '01') acc.f++;
+            else if (p.type === '07') acc.nc++;
+            return acc;
+        }, { f: 0, nc: 0 });
+
+        const availableDetractions = reportData.details.sales.filter(s => s.detraccion_monto > 0 && !s.estado_detraccion);
+        const detraccionDisponible = availableDetractions.reduce((acc, s) => acc + s.detraccion_monto, 0);
+        const detractionsCount = availableDetractions.length;
 
         const netoPagar = igvVentasPendiente - igvComprasDisponible - detraccionDisponible;
         
-        return { igvVentasPendiente, igvComprasDisponible, detraccionDisponible, netoPagar };
+        return { 
+            igvVentasPendiente, 
+            igvComprasDisponible, 
+            detraccionDisponible, 
+            netoPagar,
+            counts: {
+                sales: salesCounts,
+                purchases: purchaseCounts,
+                detractions: detractionsCount
+            }
+        };
     }, [reportData]);
 
     return (
@@ -217,12 +245,39 @@ export default function TaxesReportPage() {
                             <CardTitle className="text-xs font-black uppercase tracking-widest text-slate-400">Panel de Liquidación (Equivalente en Soles)</CardTitle>
                         </CardHeader>
                         <CardContent className="pt-6">
-                            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-center text-center md:text-left">
-                                <div className="space-y-1"><p className="text-[10px] font-bold text-red-400 uppercase">IGV Ventas Pendiente</p><p className="text-2xl font-black tabular-nums">{formatCurrency(liquidation.igvVentasPendiente)}</p></div>
-                                <div className="space-y-1"><p className="text-[10px] font-bold text-emerald-400 uppercase">(-) Compras Disponible</p><p className="text-2xl font-black tabular-nums">{formatCurrency(liquidation.igvComprasDisponible)}</p></div>
-                                <div className="space-y-1"><p className="text-[10px] font-bold text-blue-400 uppercase">(-) Detracciones Dispo.</p><p className="text-2xl font-black tabular-nums">{formatCurrency(liquidation.detraccionDisponible)}</p></div>
+                            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-start text-center md:text-left">
+                                {/* SECCIÓN VENTAS */}
+                                <div className="space-y-1">
+                                    <p className="text-[10px] font-bold text-red-400 uppercase tracking-tighter">IGV Ventas Pendiente</p>
+                                    <p className="text-2xl font-black tabular-nums">{formatCurrency(liquidation.igvVentasPendiente)}</p>
+                                    <div className="flex flex-wrap gap-2 mt-1 opacity-80">
+                                        {liquidation.counts.sales.f > 0 && <span className="text-[9px] font-bold bg-white/10 px-1.5 py-0.5 rounded border border-white/5">{liquidation.counts.sales.f} Fact.</span>}
+                                        {liquidation.counts.sales.b > 0 && <span className="text-[9px] font-bold bg-white/10 px-1.5 py-0.5 rounded border border-white/5">{liquidation.counts.sales.b} Bol.</span>}
+                                        {liquidation.counts.sales.nc > 0 && <span className="text-[9px] font-bold bg-red-900/40 px-1.5 py-0.5 rounded border border-red-500/20">{liquidation.counts.sales.nc} NC.</span>}
+                                    </div>
+                                </div>
+                                
+                                {/* SECCIÓN COMPRAS */}
+                                <div className="space-y-1">
+                                    <p className="text-[10px] font-bold text-emerald-400 uppercase tracking-tighter">(-) Compras Disponible</p>
+                                    <p className="text-2xl font-black tabular-nums">{formatCurrency(liquidation.igvComprasDisponible)}</p>
+                                    <div className="flex flex-wrap gap-2 mt-1 opacity-80">
+                                        {liquidation.counts.purchases.f > 0 && <span className="text-[9px] font-bold bg-white/10 px-1.5 py-0.5 rounded border border-white/5">{liquidation.counts.purchases.f} Fact.</span>}
+                                        {liquidation.counts.purchases.nc > 0 && <span className="text-[9px] font-bold bg-red-900/40 px-1.5 py-0.5 rounded border border-red-500/20">{liquidation.counts.purchases.nc} NC.</span>}
+                                    </div>
+                                </div>
+
+                                {/* SECCIÓN DETRACCIONES */}
+                                <div className="space-y-1">
+                                    <p className="text-[10px] font-bold text-blue-400 uppercase tracking-tighter">(-) Detracciones Dispo.</p>
+                                    <p className="text-2xl font-black tabular-nums">{formatCurrency(liquidation.detraccionDisponible)}</p>
+                                    <div className="flex mt-1 opacity-80">
+                                        {liquidation.counts.detractions > 0 && <span className="text-[9px] font-bold bg-blue-900/40 px-2 py-0.5 rounded border border-blue-500/20">{liquidation.counts.detractions} Depósitos BN</span>}
+                                    </div>
+                                </div>
+
                                 <div className="bg-white/10 p-4 rounded-2xl border border-white/20 text-center">
-                                    <p className="text-[10px] font-black uppercase mb-1">{liquidation.netoPagar > 0 ? "TOTAL A PAGAR SUNAT" : "SALDO A FAVOR DEL MES"}</p>
+                                    <p className="text-[10px] font-black uppercase mb-1 tracking-tighter">{liquidation.netoPagar > 0 ? "TOTAL A PAGAR SUNAT" : "SALDO A FAVOR DEL MES"}</p>
                                     <p className={cn("text-3xl font-black tabular-nums tracking-tighter", liquidation.netoPagar > 0 ? "text-primary" : "text-emerald-400")}>
                                         {formatCurrency(Math.abs(liquidation.netoPagar))}
                                     </p>
@@ -341,7 +396,6 @@ export default function TaxesReportPage() {
                                                     )}
                                                 </TableCell>
                                             </TableRow>
-                                            {/* FILA ESPEJO PARA DOLARES (TOTALMENTE IDENTICA EXCEPTO VALORES) */}
                                             {item.moneda === 'USD' && expandedRows.has(item.id) && (
                                                 <TableRow className="bg-indigo-50/30 border-l-4 border-indigo-400 animate-in fade-in slide-in-from-top-1 duration-200">
                                                     <TableCell className="text-[10px] font-black text-indigo-600 py-2"><div className="flex items-center gap-1"><ArrowRightLeft className="h-3 w-3" /> CONVERSIÓN</div></TableCell>
