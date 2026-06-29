@@ -66,6 +66,7 @@ export default function CreditNotePage() {
     const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
     const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
     const [logoForPrint, setLogoForPrint] = useState<string | null>(null);
+    const [sunatConfig, setSunatConfig] = useState<any>(null);
 
     const { total, subTotal, igv } = useMemo(() => {
         if (creditNoteItems.length === 0) return { total: 0, subTotal: 0, igv: 0 };
@@ -121,9 +122,13 @@ export default function CreditNotePage() {
             if (storedUser) {
                 try {
                     const user = JSON.parse(storedUser); setUserData(user);
-                    const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
-                    if (error) throw new Error('No se pudieron cargar las tiendas.');
-                    setAllBranches(branchesData || []);
+                    const [branchesResult, configResult] = await Promise.all([
+                        supabaseClient.from('empresas').select('*'),
+                        getSunatConfig()
+                    ]);
+                    if (branchesResult.error) throw new Error('No se pudieron cargar las tiendas.');
+                    setAllBranches(branchesResult.data || []);
+                    if (configResult.data) setSunatConfig(configResult.data);
                     if (user.role === 'Colaborador' && user.tienda_id) setSelectedBranchId(user.tienda_id.toString());
                 } catch (e) { toast({ variant: 'destructive', title: 'Error de Sesión', description: 'Error al leer usuario.' }); }
             }
@@ -167,7 +172,10 @@ export default function CreditNotePage() {
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
         const branchIdStr = userData?.role === 'Administrador' ? selectedBranchId : String(userData?.tienda_id || '');
-        if (!affectedInvoice || !motive || !branchIdStr || !creditNoteCorrelativo) { toast({ variant: "destructive", title: "Incompleto", description: "Faltan datos." }); return; }
+        if (!affectedInvoice || !motive || !branchIdStr || !creditNoteCorrelativo || !sunatConfig) { 
+            toast({ variant: "destructive", title: "Incompleto", description: "Faltan datos de configuración o factura." }); 
+            return; 
+        }
         
         setIsLoading(true); setProcessingStatus('processing');
         const fullSerie = `${creditNoteSeriePrefix}${creditNoteSerie}`;
@@ -178,12 +186,11 @@ export default function CreditNotePage() {
         const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
         const totalWords = numberToWords(total);
 
-        // PASAR RAW DATA (CON tipoDoc EXPLICITO)
         const rawData = {
           tipoDoc: "07", 
           serie: fullSerie, 
           correlativo: String(creditNoteCorrelativo).padStart(8, '0'), 
-          fechaEmision: new Date().toISOString(),
+          fechaEmision: date ? formatInTimeZone(date, 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX") : new Date().toISOString(),
           tipDocAfectado: affectedInvoice.header.tipo_comprobante, 
           numDocfectado: affectedInvoice.header.serie_correlativo,
           codMotivo: motive, 
@@ -195,6 +202,12 @@ export default function CreditNotePage() {
             rznSocial: affectedInvoice.header.cliente_nombre, 
             address: { direccion: '-', ubigeo: affectedInvoice.header.Ruc === '-' ? companyData?.razon_social : affectedInvoice.header.cliente_ubigeo } 
           },
+          company: { 
+            ruc: sunatConfig.ruc, 
+            razonSocial: sunatConfig.razon_social, 
+            nombreComercial: companyData?.name, 
+            address: { direccion: companyData?.direccion, ubigeo: companyData?.razon_social } 
+          },
           details: itemsToSubmit.map(item => ({ 
             codProducto: item.codigo_producto, 
             descripcion: item.descripcion_producto, 
@@ -202,7 +215,13 @@ export default function CreditNotePage() {
             mtoValorUnitario: item.valor_unitario, 
             tipAfeIgv: "10" 
           })),
-          payments: [{ monto: total, metodo_pago: motive === '01' ? 'Anulacion' : reimbursementMethod }]
+          payments: [{ monto: total, metodo_pago: motive === '01' ? 'Anulacion' : reimbursementMethod }],
+          config: { 
+            certificado: sunatConfig.certificate_pem, 
+            usuario_sol: sunatConfig.sol_user, 
+            clave_sol: sunatConfig.sol_pass, 
+            entorno: sunatConfig.environment 
+          }
         };
 
         try {
@@ -214,11 +233,12 @@ export default function CreditNotePage() {
             else if (result.data?.sunat_success) { 
                 setProcessingStatus('success'); 
                 setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: null, lastErrorId: null }); 
+                if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64);
                 fetchCorrelative(userData, affectedDocType, branchIdStr); 
             }
             else { 
                 setProcessingStatus('error'); 
-                setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data })); 
+                setConfirmationData(prev => ({ ...prev!, errorDetails: result.data })); 
             }
         } catch (error: any) { 
             setProcessingStatus('error'); 
@@ -232,7 +252,7 @@ export default function CreditNotePage() {
        <header><Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/app/dashboard">Dashboard</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbLink href="/app/invoices">Comprobantes</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>Nota de Crédito</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb><h1 className="text-3xl font-bold tracking-tight mt-4">Nueva Nota de Crédito</h1></header>
         <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
                 <div className="md:col-span-2 space-y-6">
-                    <Card><CardHeader><CardTitle>Documento a Modificar</CardTitle></CardHeader><CardContent><div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-end"><div className="space-y-2"><Label>Tipo Doc.</Label><Select value={affectedDocType} onValueChange={(v) => { setAffectedDocType(v); handleFullReset(); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="factura">Factura</SelectItem><SelectItem value="boleta">Boleta</SelectItem></SelectContent></Select></div><div className="space-y-2 lg:col-span-2"><Label>Serie y Correlativo</Label><div className="flex gap-2"><Input placeholder="Serie" value={searchValues.serie} onChange={(e) => setSearchValues(prev => ({ ...prev, serie: e.target.value }))} /><Input placeholder="Correlativo" value={searchValues.correlativo} onChange={(e) => setSearchValues(prev => ({ ...prev, correlativo: e.target.value }))} /><Button type="button" variant="outline" size="icon" className="bg-primary text-primary-foreground flex-shrink-0" onClick={handleSearchInvoice}>{isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}</Button></div></div></div><div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 items-end"><div className="space-y-2"><Label>Motivo</Label><Select value={motive} onValueChange={setMotive} disabled={!affectedInvoice}><SelectTrigger><SelectValue placeholder="Motivo"/></SelectTrigger><SelectContent>{Object.entries(creditNoteMotives).map(([code, desc]) => ( <SelectItem key={code} value={code}>{desc}</SelectItem> ))}</SelectContent></Select></div><div className="space-y-2"><Label>Reembolso</Label><Select value={reimbursementMethod} onValueChange={setReimbursementMethod} disabled={!motive || motive === '01'}><SelectTrigger><SelectValue placeholder={motive === '01' ? 'Anulación' : "Reembolso..."} /></SelectTrigger><SelectContent>{Object.entries(reimbursementMethods).map(([key, label]) => ( <SelectItem key={key} value={key}>{label}</SelectItem> ))}</SelectContent></Select></div></div></CardContent></Card>
+                    <Card><CardHeader><CardTitle>Documento a Modificar</CardTitle></CardHeader><CardContent><div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-end"><div className="space-y-2"><Label>Tipo Doc.</Label><Select value={affectedDocType} onValueChange={(v) => { setAffectedDocType(v); handleFullReset(); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="factura">Factura</SelectItem><SelectItem value="boleta">Boleta</SelectItem></SelectContent></Select></div><div className="space-y-2 lg:col-span-2"><Label>Serie y Correlativo</Label><div className="flex gap-2"><Input placeholder="Serie" value={searchValues.serie} onChange={(e) => setSearchValues(prev => ({ ...prev, serie: e.target.value }))} className="uppercase" /><Input placeholder="Correlativo" value={searchValues.correlativo} onChange={(e) => setSearchValues(prev => ({ ...prev, correlativo: e.target.value }))} /><Button type="button" variant="outline" size="icon" className="bg-primary text-primary-foreground flex-shrink-0" onClick={handleSearchInvoice}>{isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4" />}</Button></div></div></div><div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 items-end"><div className="space-y-2"><Label>Motivo</Label><Select value={motive} onValueChange={setMotive} disabled={!affectedInvoice}><SelectTrigger><SelectValue placeholder="Motivo"/></SelectTrigger><SelectContent>{Object.entries(creditNoteMotives).map(([code, desc]) => ( <SelectItem key={code} value={code}>{desc}</SelectItem> ))}</SelectContent></Select></div><div className="space-y-2"><Label>Reembolso</Label><Select value={reimbursementMethod} onValueChange={setReimbursementMethod} disabled={!motive || motive === '01'}><SelectTrigger><SelectValue placeholder={motive === '01' ? 'Anulación' : "Reembolso..."} /></SelectTrigger><SelectContent>{Object.entries(reimbursementMethods).map(([key, label]) => ( <SelectItem key={key} value={key}>{label}</SelectItem> ))}</SelectContent></Select></div></div></CardContent></Card>
                     <Card><CardHeader><CardTitle>Datos del Cliente</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid grid-cols-1 md:grid-cols-2 gap-4"><div><Label>Cliente</Label><Input readOnly value={affectedInvoice?.header?.cliente_nombre || ''} className="bg-muted/50"/></div><div><Label>RUC/DNI</Label><Input readOnly value={affectedInvoice?.header?.Ruc || ''} className="bg-muted/50"/></div></div></CardContent></Card>
                     <Card><CardHeader><CardTitle>Productos</CardTitle></CardHeader><CardContent>{creditNoteItems.length > 0 ? ( <CreditNoteItemsTable items={creditNoteItems} onItemDelete={(item) => setCreditNoteItems(prev => prev.filter(i => i.id !== item.id))} /> ) : ( <div className="flex flex-col items-center justify-center h-48 border-2 border-dashed rounded-lg"><Archive className="h-10 w-10 text-muted-foreground mb-4" /><p className="text-muted-foreground">Busque un comprobante.</p></div> )}</CardContent></Card>
                 </div>
@@ -249,7 +269,7 @@ export default function CreditNotePage() {
                     {confirmationData.errorDetails?.mensaje_sunat && <div className="flex items-start gap-3"><MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" /><div><p className="font-bold text-red-800">SUNAT:</p><p className="text-red-700">{confirmationData.errorDetails.mensaje_sunat}</p></div></div>}
                     {confirmationData.errorDetails?.analisis_detallado?.solucion_automatica && <div className="flex items-start gap-3"><ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" /><div><p className="font-bold text-green-800">Solución:</p><p className="text-green-700">{confirmationData.errorDetails.analisis_detallado.solucion_automatica}</p></div></div>}
                 </div>
-            )}</div><DialogFooter className="flex-col sm:flex-col gap-2">{processingStatus === 'success' && (<><Button onClick={() => setIsInvoiceModalOpen(true)} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => setIsTicketModalOpen(true)} className="w-full"><Receipt className="mr-2 h-4 w-4" />Ticket</Button></>)}{processingStatus === 'error' && <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar</Button>}<Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Cerrar</Button></DialogFooter></DialogContent></Dialog> )}
+            )}</div><DialogFooter className="flex-col sm:flex-col gap-2">{processingStatus === 'success' && (<><Button onClick={() => handleOpenPrint('a4')} className="w-full"><FileText className="mr-2 h-4 w-4" />Imprimir A4</Button><Button variant="secondary" onClick={() => handleOpenPrint('ticket')} className="w-full"><Receipt className="mr-2 h-4 w-4" />Ticket</Button></>)}{processingStatus === 'error' && <Button onClick={handleRetrySubmit} className="w-full bg-orange-500 hover:bg-orange-600">Reintentar</Button>}<Button onClick={handleCloseConfirmationModal} variant="outline" className="w-full">Cerrar</Button></DialogFooter></DialogContent></Dialog> )}
             {isTicketModalOpen && lastSubmittedInvoice && (<TicketDialog isOpen={isTicketModalOpen} onClose={() => setIsTicketModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64}/>)}
             {isInvoiceModalOpen && lastSubmittedInvoice && (<InvoiceDialog isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} xmlBase64={lastSubmittedInvoice.xml_request_base64} logoBase64={logoForPrint} />)}
       </div>
