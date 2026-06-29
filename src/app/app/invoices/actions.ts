@@ -258,6 +258,7 @@ export async function updateCorrelative(tipo_documento: string, prefix: string, 
  */
 export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
     try {
+        // LA TRANSFORMACIÓN SE HACE AQUÍ EN EL SERVIDOR UNA SOLA VEZ
         const mapped = transformInvoiceData(rawPayload);
         const targetUrl = mapped.urlsApi.send;
 
@@ -311,7 +312,6 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
                 detraccion_codigo: isDetraccion ? (doc.detraccion?.codBienDetraccion || null) : null
             };
 
-            // ES VITAL QUE serie_correlativo TENGA UN UNIQUE CONSTRAINT EN SUPABASE PARA EL ON CONFLICT
             const { error: error1 } = await supabase.from('FACTURACION_SUNAT').upsert(headerData, { onConflict: 'serie_correlativo' });
             if (error1) throw new Error(`Error en Tabla Facturación: ${error1.message}`);
 

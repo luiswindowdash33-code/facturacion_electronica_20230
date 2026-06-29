@@ -22,8 +22,6 @@ import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import type { Branch } from "@/app/app/empresas/sucursales/page";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { CreditNoteItemsTable, type CreditNoteItem } from "@/components/invoices/credit-note-items-table";
-import { transformInvoiceData } from '@/lib/sunat-mapper';
-
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -182,10 +180,16 @@ export default function CreditNotePage() {
         const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
         const totalWords = numberToWords(total);
 
+        // PASAR RAW DATA (SIN TRANSFORMAR) PARA QUE EL SERVIDOR LO HAGA UNA SOLA VEZ
         const rawData = {
-          tipoDoc: "07", serie: fullSerie, correlativo: String(creditNoteCorrelativo).padStart(8, '0'), fechaEmision: new Date().toISOString(),
-          tipDocAfectado: affectedInvoice.header.tipo_comprobante, numDocfectado: affectedInvoice.header.serie_correlativo,
-          codMotivo: motive, desMotivo: creditNoteMotives[motive],
+          tipoDoc: "07", 
+          serie: fullSerie, 
+          correlativo: String(creditNoteCorrelativo).padStart(8, '0'), 
+          fechaEmision: new Date().toISOString(),
+          tipDocAfectado: affectedInvoice.header.tipo_comprobante, 
+          numDocfectado: affectedInvoice.header.serie_correlativo,
+          codMotivo: motive, 
+          desMotivo: creditNoteMotives[motive],
           legends: [{ code: "1000", value: totalWords }],
           client: { 
             tipoDoc: affectedInvoice.header.Ruc === '-' ? '0' : (affectedInvoice.header.Ruc.length === 11 ? '6' : '1'), 
@@ -194,7 +198,9 @@ export default function CreditNotePage() {
             address: { direccion: '-', ubigeo: affectedInvoice.header.Ruc === '-' ? companyData?.razon_social : affectedInvoice.header.cliente_ubigeo } 
           },
           company: { 
-            ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData?.name, 
+            ruc: sunatConfig.ruc, 
+            razonSocial: sunatConfig.razon_social, 
+            nombreComercial: companyData?.name, 
             address: { direccion: companyData?.direccion, ubigeo: companyData?.razon_social } 
           },
           details: itemsToSubmit.map(item => ({ 
@@ -205,23 +211,34 @@ export default function CreditNotePage() {
             tipAfeIgv: "10" 
           })),
           payments: [{ monto: total, metodo_pago: motive === '01' ? 'Anulacion' : reimbursementMethod }],
-          config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }
+          config: { 
+            certificado: sunatConfig.certificate_pem, 
+            usuario_sol: sunatConfig.sol_user, 
+            clave_sol: sunatConfig.sol_pass, 
+            entorno: sunatConfig.environment 
+          }
         };
 
-        const finalPayload = transformInvoiceData(rawData);
-        console.log("=== JSON FINAL PARA PHP (LIMPIO) ===", finalPayload);
-
         try {
-            const result = await emitInvoiceDirectly(finalPayload, Number(branchIdStr));
-            if (result.error) { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); }
+            const result = await emitInvoiceDirectly(rawData, Number(branchIdStr));
+            if (result.error) { 
+                setProcessingStatus('error'); 
+                setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); 
+            }
             else if (result.data?.sunat_success) { 
                 setProcessingStatus('success'); 
                 setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null }); 
                 if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); 
                 fetchCorrelative(userData, affectedDocType, branchIdStr); 
             }
-            else { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data })); }
-        } catch (error: any) { setProcessingStatus('error'); toast({ variant: "destructive", title: "Error", description: error.message }); }
+            else { 
+                setProcessingStatus('error'); 
+                setConfirmationData(prev => ({ ...prev!, errorDetails: result.data?.error_details || result.data })); 
+            }
+        } catch (error: any) { 
+            setProcessingStatus('error'); 
+            toast({ variant: "destructive", title: "Error", description: error.message }); 
+        }
         finally { setIsLoading(false); }
     };
 
