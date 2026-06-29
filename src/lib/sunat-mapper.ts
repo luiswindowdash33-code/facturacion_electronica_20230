@@ -1,5 +1,5 @@
 /**
- * @fileOverview Transformador de datos fiel al script JS proporcionado por el usuario.
+ * @fileOverview Transformador de datos fiel al script JS de n8n proporcionado por el usuario.
  * Procesa el JSON del frontend y devuelve la estructura final (documentoSunat, urlsApi, pagos).
  */
 
@@ -46,7 +46,7 @@ export function transformInvoiceData(query: any) {
   // --- DATOS DEL CLIENTE ---
   const clientData = query.client || {};
   const numDoc = clientData.numDoc || "";
-  const tipoDocCliente = clientData.tipoDoc || (numDoc.length === 8 ? "1" : "6");
+  const tipoDocCliente = clientData.tipoDoc || (typeof numDoc === 'string' && numDoc.length === 8 ? "1" : "6");
 
   const client = {
     "tipoDoc": tipoDocCliente,
@@ -57,7 +57,7 @@ export function transformInvoiceData(query: any) {
       "provincia": clientData.address?.provincia || "LIMA",
       "departamento": clientData.address?.departamento || "LIMA",
       "distrito": clientData.address?.distrito || "LIMA",
-      "ubigueo": clientData.address?.ubigeo || "150101"
+      "ubigueo": clientData.address?.ubigueo || "150101"
     }
   };
 
@@ -72,7 +72,7 @@ export function transformInvoiceData(query: any) {
       "provincia": companyData.address?.provincia || "LIMA",
       "departamento": companyData.address?.departamento || "LIMA",
       "distrito": companyData.address?.distrito || "LIMA",
-      "ubigueo": companyData.address?.ubigeo || "150101"
+      "ubigueo": companyData.address?.ubigueo || "150101"
     }
   };
 
@@ -91,14 +91,14 @@ export function transformInvoiceData(query: any) {
   inputDetails.forEach((item, index) => {
     const mtoValorUnitario = parseFloat(item.mtoValorUnitario || 0);
     const cantidad = parseFloat(item.cantidad || 0);
-    const mtoValorVenta = round(cantidad * mtoValorUnitario);
+    const mtoValorVenta = cantidad * mtoValorUnitario;
     let igvItem = 0;
     let mtoPrecioUnitario = mtoValorUnitario;
     const tipAfeIgv = parseInt(item.tipAfeIgv || "10");
 
     if (tipAfeIgv === 10) {
-      igvItem = round(mtoValorVenta * 0.18);
-      mtoPrecioUnitario = round(mtoValorUnitario * 1.18);
+      igvItem = mtoValorVenta * 0.18;
+      mtoPrecioUnitario = mtoValorUnitario * 1.18;
       mtoOperGravadas += mtoValorVenta;
     } else if (tipAfeIgv === 20) {
       mtoOperExoneradas += mtoValorVenta;
@@ -111,26 +111,26 @@ export function transformInvoiceData(query: any) {
       "unidad": item.unidad || "NIU",
       "descripcion": item.descripcion || `Producto ${index + 1}`,
       "cantidad": cantidad,
-      "mtoValorUnitario": round(mtoValorUnitario),
-      "mtoValorVenta": round(mtoValorVenta),
-      "mtoBaseIgv": round(mtoValorVenta),
+      "mtoValorUnitario": mtoValorUnitario,
+      "mtoValorVenta": mtoValorVenta,
+      "mtoBaseIgv": mtoValorVenta,
       "porcentajeIgv": tipAfeIgv === 10 ? 18 : 0,
-      "igv": round(igvItem),
+      "igv": igvItem,
       "tipAfeIgv": tipAfeIgv,
-      "totalImpuestos": round(igvItem),
-      "mtoPrecioUnitario": round(mtoPrecioUnitario)
+      "totalImpuestos": igvItem,
+      "mtoPrecioUnitario": mtoPrecioUnitario
     });
   });
 
   // --- CÁLCULOS FINALES ---
-  const valorVenta = round(mtoOperGravadas + mtoOperExoneradas);
-  const subTotal = round(valorVenta + mtoIGV);
+  const valorVenta = mtoOperGravadas + mtoOperExoneradas;
+  const subTotal = valorVenta + mtoIGV;
   const mtoImpVenta = subTotal;
 
   const legends = [
     {
       "code": "1000",
-      "value": query.legends?.[0]?.value || `SON ${mtoImpVenta.toFixed(2)} SOLES`
+      "value": query.legends?.[0]?.value || `SON ${round(mtoImpVenta).toFixed(2)} SOLES`
     }
   ];
 
@@ -150,18 +150,23 @@ export function transformInvoiceData(query: any) {
       "tipoMoneda": "PEN",
       "client": client,
       "company": company,
-      "mtoOperGravadas": round(mtoOperGravadas),
-      "mtoOperExoneradas": round(mtoOperExoneradas),
-      "mtoIGV": round(mtoIGV),
-      "totalImpuestos": round(mtoIGV),
-      "valorVenta": round(valorVenta),
-      "subTotal": round(subTotal),
-      "mtoImpVenta": round(mtoImpVenta),
+      "mtoOperGravadas": mtoOperGravadas,
+      "mtoOperExoneradas": mtoOperExoneradas,
+      "mtoIGV": mtoIGV,
+      "totalImpuestos": mtoIGV,
+      "valorVenta": valorVenta,
+      "subTotal": subTotal,
+      "mtoImpVenta": mtoImpVenta,
       "details": details,
       "legends": legends,
       "config": configData
     };
   } else if (tipoDoc === "07") {
+    const guias = query.guias ? query.guias.map((guia: any) => ({
+      "tipoDoc": guia.tipoDoc || "09",
+      "nroDoc": guia.nroDoc || "0001-213"
+    })) : [];
+
     documentoSunat = {
       "ublVersion": "2.1",
       "tipoDoc": tipoDoc,
@@ -173,12 +178,13 @@ export function transformInvoiceData(query: any) {
       "codMotivo": query.codMotivo || "01",
       "desMotivo": query.desMotivo || "ANULACION DE LA OPERACION",
       "tipoMoneda": "PEN",
+      "guias": guias,
       "client": client,
       "company": company,
-      "mtoOperGravadas": round(mtoOperGravadas),
-      "mtoIGV": round(mtoIGV),
-      "totalImpuestos": round(mtoIGV),
-      "mtoImpVenta": round(mtoImpVenta),
+      "mtoOperGravadas": mtoOperGravadas,
+      "mtoIGV": mtoIGV,
+      "totalImpuestos": mtoIGV,
+      "mtoImpVenta": mtoImpVenta,
       "details": details,
       "legends": legends,
       "config": configData
@@ -197,7 +203,7 @@ export function transformInvoiceData(query: any) {
           fecha_emision: fechaEmision,
           serie_correlativo: serie_correlativo,
           metodo_pago: p.metodo_pago,
-          monto: round(p.monto),
+          monto: p.monto,
           doc_afectado: null
         });
       });
@@ -206,22 +212,31 @@ export function transformInvoiceData(query: any) {
         fecha_emision: fechaEmision,
         serie_correlativo: serie_correlativo,
         metodo_pago: "Contado",
-        monto: round(mtoImpVenta),
+        monto: mtoImpVenta,
         doc_afectado: null
       });
     }
   } else if (tipoDoc === "07") {
     const payments = query.payments || [];
-    const mainAmount = payments.length > 0 ? payments[0].monto : mtoImpVenta;
-    const mainMethod = payments.length > 0 ? payments[0].metodo_pago : 'Contado';
-    
-    pagosData.push({
-      fecha_emision: fechaEmision,
-      serie_correlativo: serie_correlativo,
-      metodo_pago: mainMethod,
-      monto: -Math.abs(round(mainAmount)),
-      doc_afectado: query.numDocfectado || null
-    });
+    if (payments.length > 0) {
+        payments.forEach((payment: any) => {
+          pagosData.push({
+            fecha_emision: fechaEmision,
+            serie_correlativo: serie_correlativo,
+            metodo_pago: payment.metodo_pago || 'Contado',
+            monto: -Math.abs(payment.monto || mtoImpVenta),
+            doc_afectado: query.numDocfectado || null
+          });
+        });
+      } else {
+        pagosData.push({
+          fecha_emision: fechaEmision,
+          serie_correlativo: serie_correlativo,
+          metodo_pago: 'Contado',
+          monto: -Math.abs(mtoImpVenta),
+          doc_afectado: query.numDocfectado || null
+        });
+      }
   }
 
   return {

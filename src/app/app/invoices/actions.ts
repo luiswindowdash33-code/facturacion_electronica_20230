@@ -258,11 +258,6 @@ export async function updateCorrelative(tipo_documento: string, prefix: string, 
  */
 export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
     try {
-        // Aseguramos que la serie del payload no exceda los 4 caracteres permitidos por SUNAT
-        if (rawPayload.serie) {
-            rawPayload.serie = rawPayload.serie.substring(0, 4);
-        }
-
         const mapped = transformInvoiceData(rawPayload);
         const targetUrl = mapped.urlsApi.send;
 
@@ -348,7 +343,7 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
                 if (error3) throw new Error(`Error en Tabla Pagos: ${error3.message}`);
             }
 
-            // Usamos la serie completa de 4 caracteres para actualizar el correlativo
+            // Usamos la serie exacta (4 caracteres) para actualizar el correlativo en la base de datos
             await updateCorrelative(doc.tipoDoc, doc.serie, String(tienda_id));
         }
 

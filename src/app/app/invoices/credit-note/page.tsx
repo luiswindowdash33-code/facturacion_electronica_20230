@@ -86,8 +86,7 @@ export default function CreditNotePage() {
         if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }
         const baseDocPrefix = docType === 'factura' ? 'FF' : 'BB';
         
-        // CORRECCIÓN SUNAT: La serie debe ser exactamente de 4 caracteres.
-        // Truncamos el prefijo de sucursal si es necesario.
+        // CORRECCIÓN SUNAT: Serie de exactamente 4 caracteres
         const finalSeriePrefix = (baseDocPrefix + branch.serie_prefijo).substring(0, 4);
         
         try {
@@ -97,7 +96,7 @@ export default function CreditNotePage() {
             if (result.data) { nCorr = result.data.correlativo_actual + 1; }
             
             setCreditNoteSeriePrefix(finalSeriePrefix); 
-            setCreditNoteSerie(""); // No usamos serie numérica adicional para no exceder 4 caracteres
+            setCreditNoteSerie(""); // La serie ya es completa con el prefijo
             setCreditNoteCorrelativo(nCorr);
         } catch (error: any) { toast({ variant: 'destructive', title: 'Error Correlativo', description: error.message }); }
         finally { setIsLoadingCorrelative(false); }
@@ -185,7 +184,7 @@ export default function CreditNotePage() {
         }
         
         setIsLoading(true); setProcessingStatus('processing');
-        // Aseguramos que la serie final sea exactamente de 4 caracteres
+        // Aseguramos serie de 4 caracteres
         const fullSerie = (creditNoteSeriePrefix + creditNoteSerie).substring(0, 4);
         const documentNumber = `${fullSerie}-${String(creditNoteCorrelativo).padStart(8, '0')}`;
         setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' }); setIsConfirmationModalOpen(true);

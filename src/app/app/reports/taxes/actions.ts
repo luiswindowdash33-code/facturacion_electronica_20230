@@ -1,4 +1,3 @@
-
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
@@ -115,7 +114,6 @@ export async function getTaxReport(year: number, month: number) {
         const salesDetails = (sales || []).map((doc: any) => {
             const factor = doc.tipo_comprobante === '07' ? -1 : 1;
             
-            // Determinar código inteligente si tipo_comprobante está vacío
             let typeCode = doc.tipo_comprobante;
             if (!typeCode) {
                 if (doc.serie_correlativo.startsWith('F')) typeCode = '01';
@@ -149,7 +147,6 @@ export async function getTaxReport(year: number, month: number) {
             const factor = doc.tipo_doc === '07' ? -1 : 1;
             const tc = parseFloat(doc.tipo_cambio) || 1;
             
-            // Valores convertidos para liquidación y fila espejo
             const subtotalSoles = (doc.subtotal || 0) * tc;
             const igvSoles = (doc.igv || 0) * tc;
             const totalSoles = (doc.total || 0) * tc;
