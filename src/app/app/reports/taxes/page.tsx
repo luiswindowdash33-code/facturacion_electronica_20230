@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -119,7 +120,6 @@ export default function TaxesReportPage() {
     };
     
     const formatCurrency = (amount: number) => `S/ ${amount.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    const formatForeign = (amount: number, symbol: string) => `${symbol} ${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
     const checkIsDatePast = (dateStr: string | null) => {
         if (!dateStr) return false;
@@ -131,12 +131,10 @@ export default function TaxesReportPage() {
     const liquidation = useMemo(() => {
         if (!reportData) return { igvVentasPendiente: 0, igvComprasDisponible: 0, detraccionDisponible: 0, netoPagar: 0 };
         
-        // Sumamos ventas (asumiendo que están en PEN o convertidas si hiciera falta)
         const igvVentasPendiente = reportData.details.sales
             .filter(s => !s.estado_igv)
             .reduce((acc, s) => acc + s.igv, 0);
             
-        // Sumamos compras USANDO EL VALOR CONVERTIDO A SOLES
         const igvComprasDisponible = reportData.details.purchases
             .filter(p => !p.estado_igv)
             .reduce((acc, p) => acc + (p.igv_soles || p.igv), 0);
@@ -248,15 +246,15 @@ export default function TaxesReportPage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow className="bg-slate-900 hover:bg-slate-800">
-                                        <TableHead className="text-white text-[10px] font-black uppercase h-12">1. FECHA</TableHead>
-                                        <TableHead className="text-white text-[10px] font-black uppercase text-center">2. TIPO</TableHead>
-                                        <TableHead className="text-white text-[10px] font-black uppercase">3. COMPROBANTE</TableHead>
-                                        <TableHead className="text-white text-[10px] font-black uppercase">4. CLIENTE</TableHead>
-                                        <TableHead className="text-white text-[10px] font-black uppercase text-right">5. BASE IMP.</TableHead>
-                                        <TableHead className="text-white text-[10px] font-black uppercase text-right">6. IGV</TableHead>
-                                        <TableHead className="text-white text-[10px] font-black uppercase text-right">7. TOTAL</TableHead>
-                                        <TableHead className="text-white text-[10px] font-black uppercase text-center">8. MON.</TableHead>
-                                        <TableHead className="text-white text-[10px] font-black uppercase">10. CDP MODIF.</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase h-12">FECHA</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase text-center">TIPO</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase">COMPROBANTE</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase">CLIENTE / RAZÓN SOCIAL</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase text-right">BASE IMPONIBLE</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase text-right">IGV / IPM</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase text-right">IMPORTE TOTAL</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase text-center">MONEDA</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase">CDP MODIFICADO</TableHead>
                                         <TableHead className="text-white text-[10px] font-black uppercase text-center">ESTADO</TableHead>
                                         <TableHead className="text-white text-[10px] font-black uppercase text-center">ACCIÓN</TableHead>
                                     </TableRow>
@@ -297,15 +295,15 @@ export default function TaxesReportPage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow className="bg-slate-900 hover:bg-slate-800">
-                                        <TableHead className="text-white text-[10px] font-black uppercase h-12">1. FECHA</TableHead>
-                                        <TableHead className="text-white text-[10px] font-black uppercase text-center">2. TIPO</TableHead>
-                                        <TableHead className="text-white text-[10px] font-black uppercase">3. COMPROBANTE</TableHead>
-                                        <TableHead className="text-white text-[10px] font-black uppercase">4. PROVEEDOR</TableHead>
-                                        <TableHead className="text-white text-[10px] font-black uppercase text-right">5. BASE IMP.</TableHead>
-                                        <TableHead className="text-white text-[10px] font-black uppercase text-right">6. IGV</TableHead>
-                                        <TableHead className="text-white text-[10px] font-black uppercase text-right">7. TOTAL</TableHead>
-                                        <TableHead className="text-white text-[10px] font-black uppercase text-center">8. MON.</TableHead>
-                                        <TableHead className="text-white text-[10px] font-black uppercase">10. CDP MODIF.</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase h-12">FECHA</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase text-center">TIPO</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase">COMPROBANTE</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase">PROVEEDOR / RAZÓN SOCIAL</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase text-right">BASE IMPONIBLE</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase text-right">IGV / IPM</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase text-right">IMPORTE TOTAL</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase text-center">MONEDA</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase">CDP MODIFICADO</TableHead>
                                         <TableHead className="text-white text-[10px] font-black uppercase text-center">ESTADO</TableHead>
                                         <TableHead className="text-white text-[10px] font-black uppercase text-center">ACCIÓN</TableHead>
                                     </TableRow>
@@ -343,10 +341,10 @@ export default function TaxesReportPage() {
                                                     )}
                                                 </TableCell>
                                             </TableRow>
-                                            {/* FILA ESPEJO PARA DOLARES */}
+                                            {/* FILA ESPEJO PARA DOLARES (TOTALMENTE IDENTICA EXCEPTO VALORES) */}
                                             {item.moneda === 'USD' && expandedRows.has(item.id) && (
                                                 <TableRow className="bg-indigo-50/30 border-l-4 border-indigo-400 animate-in fade-in slide-in-from-top-1 duration-200">
-                                                    <TableCell className="text-[9px] font-black text-indigo-600 py-2"><div className="flex items-center gap-1"><ArrowRightLeft className="h-3 w-3" /> CONVERSIÓN</div></TableCell>
+                                                    <TableCell className="text-[10px] font-black text-indigo-600 py-2"><div className="flex items-center gap-1"><ArrowRightLeft className="h-3 w-3" /> CONVERSIÓN</div></TableCell>
                                                     <TableCell className="text-center font-bold text-[10px]">{item.type}</TableCell>
                                                     <TableCell className="text-[10px] font-mono font-bold opacity-50">{item.document}</TableCell>
                                                     <TableCell className="text-[10px] font-bold uppercase truncate max-w-[150px] opacity-50">{item.proveedor}</TableCell>
@@ -354,8 +352,9 @@ export default function TaxesReportPage() {
                                                     <TableCell className="text-right font-black tabular-nums text-indigo-700 text-[11px]">{item.igv_soles.toFixed(2)}</TableCell>
                                                     <TableCell className="text-right font-black tabular-nums text-indigo-700 text-[11px]">{item.total_soles.toFixed(2)}</TableCell>
                                                     <TableCell className="text-center font-black text-indigo-600 text-[10px]">PEN</TableCell>
-                                                    <TableCell className="text-[9px] text-indigo-500 font-bold" colSpan={3}>
-                                                        <div className="flex items-center gap-2"><Info className="h-3 w-3" /> Tipo de Cambio aplicado: {item.tipo_cambio.toFixed(3)}</div>
+                                                    <TableCell className="text-[10px] font-mono text-muted-foreground opacity-50">{item.doc_afectado || '—'}</TableCell>
+                                                    <TableCell colSpan={2} className="text-[9px] text-indigo-500 font-bold text-center">
+                                                        TC Aplicado: {item.tipo_cambio.toFixed(3)}
                                                     </TableCell>
                                                 </TableRow>
                                             )}

@@ -1,3 +1,4 @@
+
 'use server';
 
 import { createSupabaseServerClient } from "@/lib/supabaseClient";
@@ -97,7 +98,6 @@ export async function getTaxReport(year: number, month: number) {
     const endDate = endOfMonth(targetDate);
 
     try {
-        // 1. Obtener ventas del mes con columnas adicionales
         const { data: sales } = await supabase
             .from('FACTURACION_SUNAT')
             .select('id, fecha_emision, serie_correlativo, cliente_nombre, subtotal, igv, total, tipo_comprobante, detraccion_monto, estado_igv, estado_detraccion, moneda, doc_afectado')
@@ -105,7 +105,6 @@ export async function getTaxReport(year: number, month: number) {
             .lte('fecha_emision', endDate.toISOString())
             .in('tipo_comprobante', ['01', '03', '07']);
 
-        // 2. Obtener compras del mes con columnas adicionales
         const { data: purchases } = await supabase
             .from('facturacion_compras')
             .select('id, fecha_emision, serie_correlativo, proveedor_razon_social, subtotal, igv, total, estado_igv, tipo_doc, moneda, tipo_cambio, doc_afectado')
@@ -116,8 +115,14 @@ export async function getTaxReport(year: number, month: number) {
         const salesDetails = (sales || []).map((doc: any) => {
             const factor = doc.tipo_comprobante === '07' ? -1 : 1;
             
-            // Para el reporte de liquidación SIEMPRE necesitamos soles
-            // Si en ventas hubiera USD, aquí se aplicaría la conversión (pero asumimos PEN por ahora en ventas)
+            // Determinar código inteligente si tipo_comprobante está vacío
+            let typeCode = doc.tipo_comprobante;
+            if (!typeCode) {
+                if (doc.serie_correlativo.startsWith('F')) typeCode = '01';
+                else if (doc.serie_correlativo.startsWith('B')) typeCode = '03';
+                else if (doc.serie_correlativo.startsWith('FF') || doc.serie_correlativo.startsWith('BB')) typeCode = '07';
+            }
+
             salesBase += (doc.subtotal || 0) * factor;
             salesIgv += (doc.igv || 0) * factor;
             salesTotal += (doc.total || 0) * factor;
@@ -125,7 +130,7 @@ export async function getTaxReport(year: number, month: number) {
             return {
                 id: doc.id,
                 date: doc.fecha_emision,
-                type: doc.tipo_comprobante, // Usamos el código 01, 03, 07
+                type: typeCode || '01',
                 document: doc.serie_correlativo,
                 cliente: doc.cliente_nombre,
                 base: (doc.subtotal || 0) * factor,
@@ -144,8 +149,7 @@ export async function getTaxReport(year: number, month: number) {
             const factor = doc.tipo_doc === '07' ? -1 : 1;
             const tc = parseFloat(doc.tipo_cambio) || 1;
             
-            // LOS MONTOS EN LA TABLA SE GUARDAN EN MONEDA ORIGINAL
-            // Pero para la LIQUIDACIÓN calculamos el equivalente en SOLES
+            // Valores convertidos para liquidación y fila espejo
             const subtotalSoles = (doc.subtotal || 0) * tc;
             const igvSoles = (doc.igv || 0) * tc;
             const totalSoles = (doc.total || 0) * tc;
@@ -157,7 +161,7 @@ export async function getTaxReport(year: number, month: number) {
             return {
                 id: doc.id,
                 date: doc.fecha_emision,
-                type: doc.tipo_doc || '01',
+                type: doc.tipo_doc || (doc.serie_correlativo.includes('-') && (doc.serie_correlativo.startsWith('FF') || doc.serie_correlativo.startsWith('BB')) ? '07' : '01'),
                 document: doc.serie_correlativo,
                 proveedor: doc.proveedor_razon_social,
                 base: (doc.subtotal || 0) * factor,
@@ -167,7 +171,6 @@ export async function getTaxReport(year: number, month: number) {
                 tipo_cambio: tc,
                 estado_igv: doc.estado_igv,
                 doc_afectado: doc.doc_afectado,
-                // Valores convertidos para la fila espejo
                 base_soles: subtotalSoles * factor,
                 igv_soles: igvSoles * factor,
                 total_soles: totalSoles * factor
