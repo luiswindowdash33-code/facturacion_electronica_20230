@@ -148,7 +148,7 @@ export default function POSPage() {
     const branch = branches.find(b => b.id.toString() === branchId);
     if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }
     
-    // Series de 4 caracteres
+    // Series de 4 caracteres para F/B
     const prefixForSearch = ((forDocType === 'factura' ? 'F' : 'B') + branch.serie_prefijo).substring(0, 4);
 
     try {
@@ -180,9 +180,9 @@ export default function POSPage() {
       const branch = branches.find(b => b.id.toString() === branchId);
       if (!branch?.serie_prefijo) { setIsLoadingNcCorrelative(false); return; }
       
-      // Series de 4 caracteres: NF01 o NB01
-      const baseDocPrefix = forAffectedDocType === 'factura' ? 'NF' : 'NB';
-      const prefixForSearch = (baseDocPrefix + branch.serie_prefijo).substring(0, 4);
+      // FORMATO EXACTO REQUERIDO: NF01 o NB01 (4 caracteres)
+      const basePrefix = forAffectedDocType === 'factura' ? 'NF' : 'NB';
+      const prefixForSearch = (basePrefix + branch.serie_prefijo).substring(0, 4);
 
       try {
           const result = await getCorrelative('07', prefixForSearch, branchId);
@@ -398,7 +398,7 @@ export default function POSPage() {
                  existingCNItems.forEach(cnItem => { const code = cnItem.codigo_producto; returnedQuantities[code] = (returnedQuantities[code] || 0) + Math.abs(cnItem.cantidad); });
                  const originalItems = items.map(item => { const oQ = item.cantidad || 0; const rQ = returnedQuantities[item.codigo_producto] || 0; return { ...item, id: `orig-${item.codigo_producto}`, isCreditNoteItem: false, cantidad: oQ, availableQuantity: oQ - rQ, originalQuantity: oQ, igv_type: 'Gravado - Operación Onerosa', valor_unitario: item.valor_unitario } });
                  const combined = [...originalItems, ...existingCNItems.map(cnI => ({ ...cnI, id: `cn-${cnI.serie_correlativo_factura}-${cnI.codigo_producto}`, isCreditNoteItem: true, creditNoteOrigin: cnI.serie_correlativo_factura, cantidad: -Math.abs(cnI.cantidad), valor_unitario: Math.abs(cnI.valor_unitario), total_linea: -Math.abs(cnI.total_linea), motive: cnI.motive || 'Devuelto', igv_type: 'Gravado - Operación Onerosa' }))];
-                 setNcAffectedInvoice({ header, items: combined }); setCreditNoteItems(combined); toast({ title: 'Encontrado', description: 'Comprobante cargado.' });
+                 setAffectedInvoice({ header, items: combined }); setCreditNoteItems(combined); toast({ title: 'Encontrado', description: 'Comprobante cargado.' });
             }
         } catch (error: any) { toast({ variant: 'destructive', title: 'Error', description: error.message }); }
         finally { setIsSearchingNc(false); }

@@ -45,7 +45,7 @@ export function transformInvoiceData(query: any) {
   // --- DATOS DEL CLIENTE ---
   const clientData = query.client || {};
   const numDoc = clientData.numDoc || "";
-  const tipoDocCliente = clientData.tipoDoc || (typeof numDoc === 'string' && numDoc.length === 8 ? "1" : "6");
+  const tipoDocCliente = clientData.tipoDoc || (String(numDoc).length === 8 ? "1" : "6");
 
   const client = {
     "tipoDoc": tipoDocCliente,
