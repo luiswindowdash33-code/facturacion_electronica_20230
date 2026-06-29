@@ -181,21 +181,23 @@ export default function POSPage() {
       const branch = branches.find(b => b.id.toString() === branchId);
       if (!branch?.serie_prefijo) { setIsLoadingNcCorrelative(false); return; }
       
-      // CORRECCIÓN: FF/BB + Prefijo limpio (ej: S01 -> FFS1) para tener 4 caracteres exactos
+      // LOGICA: FF/BB + LetraSucursal + NumeroSerie (1-9)
       const basePrefix = forAffectedDocType === 'factura' ? 'FF' : 'BB';
-      const cleanPrefix = branch.serie_prefijo.replace('0', ''); 
-      const prefixForSearch = `${basePrefix}${cleanPrefix}`;
+      const branchChar = branch.serie_prefijo.charAt(0).toUpperCase();
+      const searchPrefix = `${basePrefix}${branchChar}`; // Ej: FFS
 
       try {
-          const result = await getCorrelative('07', prefixForSearch, branchId);
+          const result = await getCorrelative('07', searchPrefix, branchId);
           if (result.error) throw new Error(result.error);
           
+          let curS = 1;
           let nCorr = 1;
           if (result.data) {
+            curS = result.data.serie;
             nCorr = result.data.correlativo_actual + 1;
           }
           
-          setNcFullSerie(prefixForSearch); 
+          setNcFullSerie(`${searchPrefix}${curS}`); // Result: FFS1 (4 caracteres exactos)
           setNcCorrelative(nCorr);
 
       } catch (e: any) { toast({ variant: 'destructive', title: 'Error Correlativo NC', description: e.message }); }
@@ -394,7 +396,7 @@ export default function POSPage() {
                  setNcAffectedInvoice({ header, items: combined }); setCreditNoteItems(combined); toast({ title: 'Encontrado', description: 'Comprobante cargado.' });
             }
         } catch (error: any) { toast({ variant: 'destructive', title: 'Error', description: error.message }); }
-        finally { setIsSearchingNc(false); }
+        finally { setIsSearchingCb(false); }
     };
 
     const handleCreditNoteItemChange = (itemId: string, newQuantity: number) => {
@@ -561,13 +563,33 @@ export default function POSPage() {
                   <div className="space-y-2 flex-shrink-0"><Label>Reembolso</Label><Select value={ncReimbursementMethod} onValueChange={setNcReimbursementMethod} required disabled={ncMotive === '01'}><SelectTrigger><SelectValue placeholder={ncMotive === '01' ? 'Anulación' : "Reembolso..."}/></SelectTrigger><SelectContent>{Object.entries(reimbursementMethods).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent></Select></div>
               </div>
           ) : (
-            <><div className="flex-shrink-0 space-y-1"><div className="flex items-center justify-between"><Label className="text-xs">Cliente</Label></div><div className="flex items-center gap-2 flex-wrap sm:flex-nowrap"><Input placeholder="DNI/RUC" className="w-28 flex-shrink-0 h-9" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient} /><Input placeholder="Nombre" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-grow h-9" /><Button variant="outline" size="icon" onClick={handleOpenClientModal} disabled={isSearchingClient || isGenericClient} className="h-9 w-9 flex-shrink-0">{isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}</Button><div className="flex items-center space-x-1 pl-1"><Switch id="generic-client-switch" checked={isGenericClient} onCheckedChange={setIsGenericClient} /><Label htmlFor="generic-client-switch" className="text-xs">Varios</Label></div></div></div>
-            <div className="flex-1 border rounded-md min-h-0 flex flex-col"><div className="flex-shrink-0"><Table><TableHeader className="sticky top-0 bg-muted z-10"><TableRow><TableHead className="p-1 w-[70px]">Cant.</TableHead><TableHead className="p-1">Producto</TableHead><TableHead className="p-1 text-right w-[85px]">Total S/</TableHead><TableHead className="p-1 text-center w-[40px]">-</TableHead></TableRow></TableHeader></Table></div>
-              <div className="overflow-y-auto flex-1"><Table><TableBody>{cartItems.length > 0 ? cartItems.map(item => (
-                              <TableRow key={item.id}><TableCell className="p-1 w-[70px]"><Input type="number" value={item.quantity === 0 ? '' : item.quantity} onChange={(e) => handleItemChange(item.id, e.target.value)} className="h-8 w-16 text-center" /></TableCell><TableCell className="p-1"><p className="font-semibold text-sm leading-tight">{item.description}</p><p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p></TableCell><TableCell className="p-1 font-bold text-right w-[85px]">{ (item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell><TableCell className="p-1 text-center w-[40px]"><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}><XCircle className="h-4 w-4"/></Button></TableCell></TableRow>
-                          )) : (<TableRow><TableCell colSpan={4} className="h-32 text-center text-muted-foreground"><div className="flex flex-col items-center justify-center gap-2"><ShoppingCart className="h-8 w-8" /><span>Carrito vacío</span></div></TableCell></TableRow>)}</TableBody></Table></div></div>
-            <div className="border-t mt-auto pt-2 space-y-2 flex-shrink-0"><Label className="font-semibold text-xs">Pago</Label>{payments.map((p, i) => (<div key={p.id} className="flex gap-2 items-center"><Select value={p.method} onValueChange={(v) => setPayments(prev => prev.map(pay => pay.id === p.id ? { ...pay, method: v } : pay))}><SelectTrigger className="h-9"><SelectValue /></SelectTrigger><SelectContent>{paymentMethods.map(pm => <SelectItem key={pm.id} value={pm.id}>{pm.label}</SelectItem>)}</SelectContent></Select><Input type="number" placeholder="Monto" value={p.amount} onChange={(e) => setPayments(prev => prev.map(pay => pay.id === p.id ? { ...pay, amount: e.target.value } : pay))} className="w-full h-9"/>{payments.length > 1 ? (<Button variant="ghost" size="icon" onClick={() => setPayments(prev => prev.filter(pay => pay.id !== p.id))} className="h-9 w-9"><XCircle className="h-4 w-4 text-destructive" /></Button>) : (<Button variant="outline" size="icon" onClick={() => setPayments([...payments, { id: Date.now(), method: 'Tarjeta', amount: '' }])} className="h-9 w-9 flex-shrink-0"><Plus className="h-4 w-4" /></Button>)}</div>))}</div>
-          </>)}
+            <>
+              <div className="flex-shrink-0 space-y-1">
+                <div className="flex items-center justify-between"><Label className="text-xs">Cliente</Label></div>
+                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                  <Input placeholder="DNI/RUC" className="w-28 flex-shrink-0 h-9" value={currentClient.num_doc || ''} onChange={(e) => setCurrentClient(p => ({...p, num_doc: e.target.value}))} disabled={isGenericClient} />
+                  <Input placeholder="Nombre" value={currentClient.name || ''} readOnly className="bg-muted/50 flex-grow h-9" />
+                  <Button variant="outline" size="icon" onClick={handleOpenClientModal} disabled={isSearchingClient || isGenericClient} className="h-9 w-9 flex-shrink-0">{isSearchingClient ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}</Button>
+                  <div className="flex items-center space-x-1 pl-1"><Switch id="generic-client-switch" checked={isGenericClient} onCheckedChange={setIsGenericClient} /><Label htmlFor="generic-client-switch" className="text-xs">Varios</Label></div>
+                </div>
+              </div>
+              
+              {detractionInfo && (
+                <div className="bg-amber-50 border border-amber-200 p-2 rounded-md flex items-start gap-2 animate-in fade-in zoom-in duration-300">
+                    <AlertCircle className="h-4 w-4 text-amber-600 mt-0.5" />
+                    <div className="text-[10px] leading-tight text-amber-800">
+                        <p className="font-bold">FACTURA SUJETA A DETRACCIÓN ({detractionInfo.percentage}%)</p>
+                        <p>Monto: S/ {detractionInfo.amount.toFixed(2)} | Actividad: {detractionInfo.code}</p>
+                    </div>
+                </div>
+              )}
+
+              <div className="flex-1 border rounded-md min-h-0 flex flex-col"><div className="flex-shrink-0"><Table><TableHeader className="sticky top-0 bg-muted z-10"><TableRow><TableHead className="p-1 w-[70px]">Cant.</TableHead><TableHead className="p-1">Producto</TableHead><TableHead className="p-1 text-right w-[85px]">Total S/</TableHead><TableHead className="p-1 text-center w-[40px]">-</TableHead></TableRow></TableHeader></Table></div>
+                <div className="overflow-y-auto flex-1"><Table><TableBody>{cartItems.length > 0 ? cartItems.map(item => (
+                                <TableRow key={item.id}><TableCell className="p-1 w-[70px]"><Input type="number" value={item.quantity === 0 ? '' : item.quantity} onChange={(e) => handleItemChange(item.id, e.target.value)} className="h-8 w-16 text-center" /></TableCell><TableCell className="p-1"><p className="font-semibold text-sm leading-tight">{item.description}</p><p className="text-xs text-muted-foreground">S/ {(item.unitPrice * 1.18).toFixed(2)}</p></TableCell><TableCell className="p-1 font-bold text-right w-[85px]">{ (item.quantity * item.unitPrice * 1.18).toFixed(2)}</TableCell><TableCell className="p-1 text-center w-[40px]"><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleItemDelete(item.id)}><XCircle className="h-4 w-4"/></Button></TableCell></TableRow>
+                            )) : (<TableRow><TableCell colSpan={4} className="h-32 text-center text-muted-foreground"><div className="flex flex-col items-center justify-center gap-2"><ShoppingCart className="h-8 w-8" /><span>Carrito vacío</span></div></TableCell></TableRow>)}</TableBody></Table></div></div>
+              <div className="border-t mt-auto pt-2 space-y-2 flex-shrink-0"><Label className="font-semibold text-xs">Pago</Label>{payments.map((p, i) => (<div key={p.id} className="flex gap-2 items-center"><Select value={p.method} onValueChange={(v) => setPayments(prev => prev.map(pay => pay.id === p.id ? { ...pay, method: v } : pay))}><SelectTrigger className="h-9"><SelectValue /></SelectTrigger><SelectContent>{paymentMethods.map(pm => <SelectItem key={pm.id} value={pm.id}>{pm.label}</SelectItem>)}</SelectContent></Select><Input type="number" placeholder="Monto" value={p.amount} onChange={(e) => setPayments(prev => prev.map(pay => pay.id === p.id ? { ...pay, amount: e.target.value } : pay))} className="w-full h-9"/>{payments.length > 1 ? (<Button variant="ghost" size="icon" onClick={() => setPayments(prev => prev.filter(pay => pay.id !== p.id))} className="h-9 w-9"><XCircle className="h-4 w-4 text-destructive" /></Button>) : (<Button variant="outline" size="icon" onClick={() => setPayments([...payments, { id: Date.now(), method: 'Tarjeta', amount: '' }])} className="h-9 w-9 flex-shrink-0"><Plus className="h-4 w-4" /></Button>)}</div>))}</div>
+            </>)}
           <div className="border-t pt-1 space-y-1 flex-shrink-0">{docType === 'nota-credito' ? (<><div className="flex justify-between font-bold text-2xl text-primary"><span>TOTAL</span><span>S/ {ncTotal.toFixed(2)}</span></div></>) : (<><div className="flex justify-between font-bold text-2xl text-primary"><span>TOTAL</span><span>S/ {total.toFixed(2)}</span></div>{cartItems.length > 0 && paymentStatus && <div className={cn("flex justify-between font-bold p-1 rounded-md text-lg", paymentStatus.color)}><span className="capitalize">{paymentStatus.label}</span><span className="font-mono">{paymentStatus.text}</span></div>}</>)}<Button className="w-full h-12 text-base" size="lg" disabled={isEmissionButtonDisabled} onClick={handleSubmit}>{isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Procesando...</> : `Procesar ${docType === 'nota-credito' ? 'N.C.' : 'Venta'}`}</Button></div>
       </div>
       <div className={cn("lg:col-span-3 p-2 md:p-4 flex flex-col h-screen", docType === 'nota-credito' && "opacity-20 pointer-events-none")}>

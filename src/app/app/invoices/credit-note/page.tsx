@@ -77,7 +77,7 @@ export default function CreditNotePage() {
         return { total: currentTotal, subTotal: gravadas, igv: currentIgv };
     }, [creditNoteItems]);
 
-    const isEmissionButtonDisabled = isLoading || processingStatus !== 'processing' && (!affectedInvoice || !motive || (motive !== '01' && !reimbursementMethod) || total <= 0);
+    const isEmissionButtonDisabled = isLoading || (processingStatus !== 'processing' && (!affectedInvoice || !motive || (motive !== '01' && !reimbursementMethod) || total <= 0));
 
     const fetchCorrelative = useCallback(async (user: any, docType: string, branchId: string) => {
         if (!allBranches.length) return;
@@ -85,19 +85,24 @@ export default function CreditNotePage() {
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }
         
-        // CORRECCIÓN: FF/BB + Prefijo limpio (ej: S01 -> FFS1) para tener 4 caracteres exactos
-        const baseDocPrefix = docType === 'factura' ? 'FF' : 'BB';
-        const cleanPrefix = branch.serie_prefijo.replace('0', ''); 
-        const finalSerie = `${baseDocPrefix}${cleanPrefix}`;
+        // LOGICA: FF + LetraSucursal + NumeroSerie (1-9)
+        const basePrefix = docType === 'factura' ? 'FF' : 'BB';
+        const branchChar = branch.serie_prefijo.charAt(0).toUpperCase();
+        const searchPrefix = `${basePrefix}${branchChar}`; // Ej: FFS
         
         try {
-            const result = await getCorrelative("07", finalSerie, branchId);
+            const result = await getCorrelative("07", searchPrefix, branchId);
             if (result.error) throw new Error(result.error);
             
+            let serieNum = 1;
             let nCorr = 1;
-            if (result.data) { nCorr = result.data.correlativo_actual + 1; }
+            if (result.data) {
+                serieNum = result.data.serie;
+                nCorr = result.data.correlativo_actual + 1;
+            }
             
-            setCreditNoteSeriePrefix(finalSerie); 
+            // FFS + 1 = FFS1 (4 caracteres exactos)
+            setCreditNoteSeriePrefix(`${searchPrefix}${serieNum}`); 
             setCreditNoteCorrelativo(nCorr);
         } catch (error: any) { toast({ variant: 'destructive', title: 'Error Correlativo', description: error.message }); }
         finally { setIsLoadingCorrelative(false); }
@@ -181,8 +186,7 @@ export default function CreditNotePage() {
         const documentNumber = `${creditNoteSeriePrefix}-${String(creditNoteCorrelativo).padStart(8, '0')}`;
         setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' }); setIsConfirmationModalOpen(true);
         
-        const sunatConfigResult = await getSunatConfig();
-        const sunatConfig = sunatConfigResult.data;
+        const sunatConfig = (await getSunatConfig()).data;
         const companyData = allBranches.find(b => b.id.toString() === branchIdStr);
         const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
         const totalWords = numberToWords(total);
@@ -214,7 +218,7 @@ export default function CreditNotePage() {
         };
 
         try {
-            const result = await emitInvoiceDirectly(transformInvoiceData(rawData), Number(branchIdStr));
+            const result = await emitInvoiceDirectly(rawData, Number(branchIdStr));
             if (result.error) { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); }
             else if (result.data?.sunat_success) { 
                 setProcessingStatus('success'); 

@@ -305,13 +305,11 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
                 doc_afectado: isNC ? doc.numDocfectado : null,
                 fecha_emision: doc.fechaEmision,
                 Ruc: doc.client.numDoc,
-                // NUEVOS CAMPOS DE DETRACCIÓN (SE GUARDAN AQUÍ)
                 detraccion_monto: isDetraccion ? (doc.detraccion?.mount || 0) : 0,
                 detraccion_porcentaje: isDetraccion ? (doc.detraccion?.percent || 0) : 0,
                 detraccion_codigo: isDetraccion ? (doc.detraccion?.codBienDetraccion || null) : null
             };
 
-            // ES VITAL QUE serie_correlativo TENGA UN UNIQUE CONSTRAINT EN SUPABASE PARA EL ON CONFLICT
             const { error: error1 } = await supabase.from('FACTURACION_SUNAT').upsert(headerData, { onConflict: 'serie_correlativo' });
             if (error1) throw new Error(`Error en Tabla Facturación: ${error1.message}`);
 
@@ -349,8 +347,9 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
             }
 
             // ACTUALIZACIÓN DE CORRELATIVO
-            const realPrefix = doc.serie.substring(0, doc.serie.length - 2);
-            await updateCorrelative(doc.tipoDoc, realPrefix, String(tienda_id));
+            // LOGICA: Si la serie es FFS1, el prefijo para buscar en Supabase es FFS
+            const prefixToUpdate = doc.serie.substring(0, doc.serie.length - 1);
+            await updateCorrelative(doc.tipoDoc, prefixToUpdate, String(tienda_id));
         }
 
         return { data: sunatResult, error: null };
