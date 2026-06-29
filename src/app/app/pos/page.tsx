@@ -181,22 +181,21 @@ export default function POSPage() {
       const branch = branches.find(b => b.id.toString() === branchId);
       if (!branch?.serie_prefijo) { setIsLoadingNcCorrelative(false); return; }
       
-      // Lógica de 4 caracteres: FF + Prefijo (ej: S01 -> FFS1)
+      // CORRECCIÓN: FF/BB + Prefijo limpio (ej: S01 -> FFS1) para tener 4 caracteres exactos
       const basePrefix = forAffectedDocType === 'factura' ? 'FF' : 'BB';
-      const cleanPrefix = branch.serie_prefijo.replace(/0+/, '');
+      const cleanPrefix = branch.serie_prefijo.replace('0', ''); 
       const prefixForSearch = `${basePrefix}${cleanPrefix}`;
 
       try {
           const result = await getCorrelative('07', prefixForSearch, branchId);
           if (result.error) throw new Error(result.error);
           
-          let curS = 1; let nCorr = 1;
+          let nCorr = 1;
           if (result.data) {
-            curS = result.data.serie;
             nCorr = result.data.correlativo_actual + 1;
           }
           
-          setNcFullSerie(`${prefixForSearch}${String(curS).padStart(2, '0')}`);
+          setNcFullSerie(prefixForSearch); 
           setNcCorrelative(nCorr);
 
       } catch (e: any) { toast({ variant: 'destructive', title: 'Error Correlativo NC', description: e.message }); }
@@ -413,7 +412,7 @@ export default function POSPage() {
         const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
         
         const rawData = {
-          tipoDoc: "07", serie: ncFullSerie.substring(0, 4), correlativo: String(ncCorrelative).padStart(8, '0'), fechaEmision: new Date().toISOString(),
+          tipoDoc: "07", serie: ncFullSerie, correlativo: String(ncCorrelative).padStart(8, '0'), fechaEmision: new Date().toISOString(),
           tipDocAfectado: ncAffectedInvoice.header.tipo_comprobante, numDocfectado: ncAffectedInvoice.header.serie_correlativo,
           codMotivo: ncMotive, desMotivo: creditNoteMotives[ncMotive],
           legends: [{ code: "1000", value: numberToWords(ncTotal) }],
