@@ -85,13 +85,20 @@ export default function CreditNotePage() {
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }
         const baseDocPrefix = docType === 'factura' ? 'FF' : 'BB';
-        const finalSeriePrefix = `${baseDocPrefix}${branch.serie_prefijo}`;
+        
+        // CORRECCIÓN SUNAT: La serie debe ser exactamente de 4 caracteres.
+        // Truncamos el prefijo de sucursal si es necesario.
+        const finalSeriePrefix = (baseDocPrefix + branch.serie_prefijo).substring(0, 4);
+        
         try {
             const result = await getCorrelative("07", finalSeriePrefix, branchId);
             if (result.error) throw new Error(result.error);
-            let curS = 1; let nCorr = 1;
-            if (result.data) { curS = result.data.serie; nCorr = result.data.correlativo_actual + 1; }
-            setCreditNoteSeriePrefix(finalSeriePrefix); setCreditNoteSerie(String(curS).padStart(2, '0')); setCreditNoteCorrelativo(nCorr);
+            let nCorr = 1;
+            if (result.data) { nCorr = result.data.correlativo_actual + 1; }
+            
+            setCreditNoteSeriePrefix(finalSeriePrefix); 
+            setCreditNoteSerie(""); // No usamos serie numérica adicional para no exceder 4 caracteres
+            setCreditNoteCorrelativo(nCorr);
         } catch (error: any) { toast({ variant: 'destructive', title: 'Error Correlativo', description: error.message }); }
         finally { setIsLoadingCorrelative(false); }
     }, [toast, allBranches]);
@@ -178,7 +185,8 @@ export default function CreditNotePage() {
         }
         
         setIsLoading(true); setProcessingStatus('processing');
-        const fullSerie = `${creditNoteSeriePrefix}${creditNoteSerie}`;
+        // Aseguramos que la serie final sea exactamente de 4 caracteres
+        const fullSerie = (creditNoteSeriePrefix + creditNoteSerie).substring(0, 4);
         const documentNumber = `${fullSerie}-${String(creditNoteCorrelativo).padStart(8, '0')}`;
         setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' }); setIsConfirmationModalOpen(true);
         
@@ -258,14 +266,14 @@ export default function CreditNotePage() {
                 </div>
                 <div className="space-y-6">
                     {userData?.role === 'Administrador' && ( <div className="space-y-2"><Label><Store className="h-4 w-4 inline mr-2"/>Tienda</Label><Select value={selectedBranchId} onValueChange={setSelectedBranchId}><SelectTrigger><SelectValue placeholder="Tienda..." /></SelectTrigger><SelectContent>{allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>)}</SelectContent></Select></div> )}
-                    <Card><CardHeader><CardTitle>Emisión</CardTitle></CardHeader><CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end"><div className="space-y-2"><Label>Fecha</Label><Popover><PopoverTrigger asChild><Button type="button" variant="outline" className="w-full text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{date ? format(date, "dd/MM/yyyy") : 'Fecha'}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent></Popover></div><div className="space-y-2"><Label>Número</Label><div className="flex gap-2"><Input value={isLoadingCorrelative ? '...' : (creditNoteSerie ? `${creditNoteSeriePrefix}${creditNoteSerie}` : '—')} readOnly className="bg-muted/50"/><Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo ? String(creditNoteCorrelativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/></div></div></CardContent></Card>
+                    <Card><CardHeader><CardTitle>Emisión</CardTitle></CardHeader><CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end"><div className="space-y-2"><Label>Fecha</Label><Popover><PopoverTrigger asChild><Button type="button" variant="outline" className="w-full text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{date ? format(date, "dd/MM/yyyy") : 'Fecha'}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent></Popover></div><div className="space-y-2"><Label>Número</Label><div className="flex gap-2"><Input value={isLoadingCorrelative ? '...' : (creditNoteSeriePrefix ? (creditNoteSeriePrefix + creditNoteSerie).substring(0, 4) : '—')} readOnly className="bg-muted/50"/><Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo ? String(creditNoteCorrelativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/></div></div></CardContent></Card>
                     <Card><CardHeader><CardTitle>Totales</CardTitle></CardHeader><CardContent className="space-y-2"><div className="flex justify-between text-sm"><span>Base:</span><span>S/ {subTotal.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span>IGV (18%):</span><span>S/ {igv.toFixed(2)}</span></div><div className="border-t my-2"></div><div className="flex justify-between font-bold text-base"><span>TOTAL:</span><span>S/ {total.toFixed(2)}</span></div></CardContent></Card>
                     <Button type="submit" className="w-full" size="lg" disabled={isEmissionButtonDisabled}>{isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Emitir Nota de Crédito'}</Button>
                 </div>
             </form>
             {confirmationData && ( <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); }}><DialogContent className="sm:max-w-md"><DialogHeader className="items-center text-center"><div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : (processingStatus === 'error' || processingStatus === 'timeout') ? 'bg-red-100' : 'bg-blue-100' )}>{processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}{processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}{(processingStatus === 'error' || processingStatus === 'timeout') && <AlertTriangle className="h-8 w-8 text-red-500" />}</div><DialogTitle className="text-xl">{processingStatus === 'processing' ? 'Procesando...' : (processingStatus === 'success' ? 'Aceptada' : 'Error')}</DialogTitle></DialogHeader><div className="p-4 text-center"><div className="text-muted-foreground mb-4">N° <Badge variant="secondary">{confirmationData.documentNumber}</Badge></div>{processingStatus === 'error' && (
                 <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
-                    {confirmationData.errorDetails?.estado_sunat && <p className="font-bold text-destructive uppercase">{confirmationData.errorDetails.estado_sunat}</p>}
+                    {confirmationData.errorDetails?.estado_sunat && <p className="font-bold text-destructive uppercase text-center">{confirmationData.errorDetails.estado_sunat}</p>}
                     {confirmationData.errorDetails?.mensaje_sunat && <div className="flex items-start gap-3"><MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" /><div><p className="font-bold text-red-800">SUNAT:</p><p className="text-red-700">{confirmationData.errorDetails.mensaje_sunat}</p></div></div>}
                     {confirmationData.errorDetails?.analisis_detallado?.solucion_automatica && <div className="flex items-start gap-3"><ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" /><div><p className="font-bold text-green-800">Solución:</p><p className="text-green-700">{confirmationData.errorDetails.analisis_detallado.solucion_automatica}</p></div></div>}
                 </div>

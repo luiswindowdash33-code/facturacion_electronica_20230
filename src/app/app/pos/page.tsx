@@ -148,19 +148,19 @@ export default function POSPage() {
     const branch = branches.find(b => b.id.toString() === branchId);
     if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }
     
-    const prefixForSearch = (forDocType === 'factura' ? 'F' : 'B') + branch.serie_prefijo;
+    // CORRECCIÓN SUNAT: Serie de exactamente 4 caracteres
+    const prefixForSearch = ((forDocType === 'factura' ? 'F' : 'B') + branch.serie_prefijo).substring(0, 4);
 
     try {
         const result = await getCorrelative(forDocType === 'factura' ? '01' : '03', prefixForSearch, branchId);
         if (result.error) throw new Error(result.error);
         
-        let curS = 1; let nCorr = 1;
+        let nCorr = 1;
         if (result.data) {
-            curS = result.data.serie;
             nCorr = result.data.correlativo_actual + 1;
         }
         
-        setFullSerieString(`${prefixForSearch}${String(curS).padStart(2, '0')}`);
+        setFullSerieString(prefixForSearch);
         setCorrelative(nCorr);
         
     } catch (e: any) { toast({ variant: 'destructive', title: 'Error Correlativo', description: e.message }); }
@@ -180,19 +180,19 @@ export default function POSPage() {
       const branch = branches.find(b => b.id.toString() === branchId);
       if (!branch?.serie_prefijo) { setIsLoadingNcCorrelative(false); return; }
       
-      const prefixForSearch = (forAffectedDocType === 'factura' ? 'FF' : 'BB') + branch.serie_prefijo;
+      // CORRECCIÓN SUNAT: Serie de exactamente 4 caracteres
+      const prefixForSearch = ((forAffectedDocType === 'factura' ? 'FF' : 'BB') + branch.serie_prefijo).substring(0, 4);
 
       try {
           const result = await getCorrelative('07', prefixForSearch, branchId);
           if (result.error) throw new Error(result.error);
           
-          let curS = 1; let nCorr = 1;
+          let nCorr = 1;
           if (result.data) {
-            curS = result.data.serie;
             nCorr = result.data.correlativo_actual + 1;
           }
           
-          setNcFullSerie(`${prefixForSearch}${String(curS).padStart(2, '0')}`);
+          setNcFullSerie(prefixForSearch);
           setNcCorrelative(nCorr);
 
       } catch (e: any) { toast({ variant: 'destructive', title: 'Error Correlativo NC', description: e.message }); }
@@ -345,7 +345,7 @@ export default function POSPage() {
     
     const rawData: any = {
       tipoOperacion: detractionInfo ? "1001" : "0101",
-      tipoDoc: docType === 'factura' ? '01' : '03', serie: fullSerieString.substring(0, 4), correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
+      tipoDoc: docType === 'factura' ? '01' : '03', serie: fullSerieString, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
       legends: [{ code: "1000", value: numberToWords(total) }],
       client: { tipoDoc: isGenericClient ? '0' : (currentClient.num_doc?.length === 11 ? '6' : '1'), numDoc: currentClient.num_doc, rznSocial: currentClient.name, address: { direccion: currentClient.address || '-', ubigeo: currentClient.ubigeo } },
       company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name, address: { direccion: companyData.direccion, ubigeo: companyData.razon_social } },
@@ -419,7 +419,7 @@ export default function POSPage() {
         
         const rawData = {
           tipoOperacion: "0101",
-          tipoDoc: "07", serie: ncFullSerie.substring(0, 4), correlativo: String(ncCorrelative).padStart(8, '0'), fechaEmision: new Date().toISOString(),
+          tipoDoc: "07", serie: ncFullSerie, correlativo: String(ncCorrelative).padStart(8, '0'), fechaEmision: new Date().toISOString(),
           tipDocAfectado: ncAffectedInvoice.header.tipo_comprobante, numDocfectado: ncAffectedInvoice.header.serie_correlativo,
           codMotivo: ncMotive, desMotivo: creditNoteMotives[ncMotive],
           legends: [{ code: "1000", value: numberToWords(ncTotal) }],

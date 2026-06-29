@@ -258,9 +258,9 @@ export async function updateCorrelative(tipo_documento: string, prefix: string, 
  */
 export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
     try {
-        // ASEGURAR QUE tipoDoc ESTÉ PRESENTE PARA EL MAPEO
-        if (!rawPayload.tipoDoc && rawPayload.tipo_doc) {
-            rawPayload.tipoDoc = rawPayload.tipo_doc;
+        // Aseguramos que la serie del payload no exceda los 4 caracteres permitidos por SUNAT
+        if (rawPayload.serie) {
+            rawPayload.serie = rawPayload.serie.substring(0, 4);
         }
 
         const mapped = transformInvoiceData(rawPayload);
@@ -348,8 +348,8 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
                 if (error3) throw new Error(`Error en Tabla Pagos: ${error3.message}`);
             }
 
-            const realPrefix = doc.serie.substring(0, doc.serie.length - 2);
-            await updateCorrelative(doc.tipoDoc, realPrefix, String(tienda_id));
+            // Usamos la serie completa de 4 caracteres para actualizar el correlativo
+            await updateCorrelative(doc.tipoDoc, doc.serie, String(tienda_id));
         }
 
         return { data: sunatResult, error: null };

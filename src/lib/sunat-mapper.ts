@@ -20,22 +20,28 @@ export function transformInvoiceData(query: any) {
   const formatToPeruTime = (dateString?: string | Date) => {
     if (!dateString) return null;
     const date = new Date(dateString);
-    const offset = -5 * 60; // GMT-5
+    const offset = -5 * 60; // Offset en minutos para GMT-5 (Lima, Perú)
     const peruTime = new Date(date.getTime() + (date.getTimezoneOffset() + offset) * 60000);
     return peruTime.toISOString().slice(0, 19) + "-05:00";
   };
 
   // --- VALIDACIÓN INICIAL ---
-  // Aceptar tipoDoc o tipo_doc para mayor robustez
-  const tipoDoc = query.tipoDoc || query.tipo_doc;
-  if (!tipoDoc) throw new Error("El campo 'tipoDoc' es requerido");
-  if (!query.serie || !query.correlativo) throw new Error("Los campos 'serie' y 'correlativo' son requeridos");
+  const tipoDoc = query.tipoDoc;
+  if (!tipoDoc) {
+    throw new Error("El campo 'tipoDoc' es requerido");
+  }
+
+  if (!query.serie || !query.correlativo) {
+    throw new Error("Los campos 'serie' y 'correlativo' son requeridos");
+  }
 
   const urls = getUrls(tipoDoc);
 
   // --- GENERACIÓN DE FECHAS ---
   const fechaEmision = formatToPeruTime(query.fechaEmision || new Date());
-  const fecVencimientoFormatted = query.fecVencimiento ? formatToPeruTime(query.fecVencimiento) : fechaEmision;
+  const fecVencimientoFormatted = query.fecVencimiento 
+    ? formatToPeruTime(query.fecVencimiento)
+    : fechaEmision;
 
   // --- DATOS DEL CLIENTE ---
   const clientData = query.client || {};
