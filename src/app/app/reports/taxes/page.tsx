@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -250,10 +251,10 @@ export default function TaxesReportPage() {
                                 <div className="space-y-1">
                                     <p className="text-[10px] font-bold text-red-400 uppercase tracking-tighter">IGV Ventas Pendiente</p>
                                     <p className="text-2xl font-black tabular-nums">{formatCurrency(liquidation.igvVentasPendiente)}</p>
-                                    <div className="flex flex-wrap gap-2 mt-1 opacity-80">
-                                        {liquidation.counts.sales.f > 0 && <span className="text-[9px] font-bold bg-white/10 px-1.5 py-0.5 rounded border border-white/5">{liquidation.counts.sales.f} Fact.</span>}
-                                        {liquidation.counts.sales.b > 0 && <span className="text-[9px] font-bold bg-white/10 px-1.5 py-0.5 rounded border border-white/5">{liquidation.counts.sales.b} Bol.</span>}
-                                        {liquidation.counts.sales.nc > 0 && <span className="text-[9px] font-bold bg-red-900/40 px-1.5 py-0.5 rounded border border-red-500/20">{liquidation.counts.sales.nc} NC.</span>}
+                                    <div className="flex flex-wrap gap-2 mt-2">
+                                        {liquidation.counts.sales.f > 0 && <span className="text-[11px] font-bold bg-white/10 px-2 py-0.5 rounded border border-white/10">{liquidation.counts.sales.f} Facturas</span>}
+                                        {liquidation.counts.sales.b > 0 && <span className="text-[11px] font-bold bg-white/10 px-2 py-0.5 rounded border border-white/10">{liquidation.counts.sales.b} Boletas</span>}
+                                        {liquidation.counts.sales.nc > 0 && <span className="text-[11px] font-bold bg-red-900/40 px-2 py-0.5 rounded border border-red-500/20">{liquidation.counts.sales.nc} Notas de Crédito</span>}
                                     </div>
                                 </div>
                                 
@@ -261,9 +262,9 @@ export default function TaxesReportPage() {
                                 <div className="space-y-1">
                                     <p className="text-[10px] font-bold text-emerald-400 uppercase tracking-tighter">(-) Compras Disponible</p>
                                     <p className="text-2xl font-black tabular-nums">{formatCurrency(liquidation.igvComprasDisponible)}</p>
-                                    <div className="flex flex-wrap gap-2 mt-1 opacity-80">
-                                        {liquidation.counts.purchases.f > 0 && <span className="text-[9px] font-bold bg-white/10 px-1.5 py-0.5 rounded border border-white/5">{liquidation.counts.purchases.f} Fact.</span>}
-                                        {liquidation.counts.purchases.nc > 0 && <span className="text-[9px] font-bold bg-red-900/40 px-1.5 py-0.5 rounded border border-red-500/20">{liquidation.counts.purchases.nc} NC.</span>}
+                                    <div className="flex flex-wrap gap-2 mt-2">
+                                        {liquidation.counts.purchases.f > 0 && <span className="text-[11px] font-bold bg-white/10 px-2 py-0.5 rounded border border-white/10">{liquidation.counts.purchases.f} Facturas</span>}
+                                        {liquidation.counts.purchases.nc > 0 && <span className="text-[11px] font-bold bg-red-900/40 px-2 py-0.5 rounded border border-red-500/20">{liquidation.counts.purchases.nc} Notas de Crédito</span>}
                                     </div>
                                 </div>
 
@@ -271,8 +272,8 @@ export default function TaxesReportPage() {
                                 <div className="space-y-1">
                                     <p className="text-[10px] font-bold text-blue-400 uppercase tracking-tighter">(-) Detracciones Dispo.</p>
                                     <p className="text-2xl font-black tabular-nums">{formatCurrency(liquidation.detraccionDisponible)}</p>
-                                    <div className="flex mt-1 opacity-80">
-                                        {liquidation.counts.detractions > 0 && <span className="text-[9px] font-bold bg-blue-900/40 px-2 py-0.5 rounded border border-blue-500/20">{liquidation.counts.detractions} Depósitos BN</span>}
+                                    <div className="flex mt-2">
+                                        {liquidation.counts.detractions > 0 && <span className="text-[11px] font-bold bg-blue-900/40 px-3 py-0.5 rounded border border-blue-500/20">{liquidation.counts.detractions} Depósitos BN</span>}
                                     </div>
                                 </div>
 
