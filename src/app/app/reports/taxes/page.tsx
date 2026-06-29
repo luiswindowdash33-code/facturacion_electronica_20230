@@ -184,7 +184,7 @@ export default function TaxesReportPage() {
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
                     <Card className="lg:col-span-1 border-primary/20 shadow-md">
                         <CardHeader className="pb-2 bg-primary/5">
-                            <CardTitle className="text-xs font-black uppercase tracking-widest text-primary flex items-center gap-2"><CalendarDays className="h-4 w-4"/> 1. Vencimientos</CardTitle>
+                            <CardTitle className="text-xs font-black uppercase tracking-widest text-primary flex items-center gap-2"><CalendarDays className="h-4 w-4"/> Vencimientos</CardTitle>
                         </CardHeader>
                         <CardContent className="pt-4 space-y-4">
                             {reportData.rucMissing ? (
@@ -372,6 +372,9 @@ export default function TaxesReportPage() {
                                     <TableRow className="bg-slate-900 hover:bg-slate-800">
                                         <TableHead className="text-white text-[10px] font-black uppercase h-12">FECHA VENTA</TableHead>
                                         <TableHead className="text-white text-[10px] font-black uppercase">COMPROBANTE</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase text-right">BASE IMPONIBLE</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase text-right">IGV / IPM</TableHead>
+                                        <TableHead className="text-white text-[10px] font-black uppercase text-right">IMPORTE TOTAL</TableHead>
                                         <TableHead className="text-white text-[10px] font-black uppercase text-right">MONTO DETRACCIÓN</TableHead>
                                         <TableHead className="text-white text-[10px] font-black uppercase text-center">ESTADO BN</TableHead>
                                         <TableHead className="text-white text-[10px] font-black uppercase text-center">ACCIÓN</TableHead>
@@ -380,17 +383,20 @@ export default function TaxesReportPage() {
                                 <TableBody>
                                     {reportData.details.sales.filter(s => s.detraccion_monto > 0).map((item) => (
                                         <TableRow key={item.id} className="hover:bg-muted/30">
-                                            <TableCell className="font-medium text-xs py-3">{format(new Date(item.date), 'dd/MM/yyyy')}</TableCell>
-                                            <TableCell className="text-xs font-mono font-bold">{item.document}</TableCell>
+                                            <TableCell className="font-medium text-[10px] py-3">{format(new Date(item.date), 'dd/MM/yyyy')}</TableCell>
+                                            <TableCell className="text-[10px] font-mono font-bold">{item.document}</TableCell>
+                                            <TableCell className="text-right font-bold tabular-nums text-[11px]">{item.base.toFixed(2)}</TableCell>
+                                            <TableCell className="text-right font-black tabular-nums text-[11px]">{item.igv.toFixed(2)}</TableCell>
+                                            <TableCell className="text-right font-black tabular-nums text-[11px]">{item.total.toFixed(2)}</TableCell>
                                             <TableCell className="text-right font-black tabular-nums text-sm text-blue-600">{formatCurrency(item.detraccion_monto)}</TableCell>
                                             <TableCell className="text-center">
-                                                <Badge className={cn("font-black text-[10px] py-1 px-3", item.estado_detraccion === 'USADO' ? "bg-emerald-100 text-emerald-700 border-emerald-200" : "bg-blue-100 text-blue-700 border-blue-200")}>{item.estado_detraccion || 'DISPONIBLE'}</Badge>
+                                                <Badge className={cn("font-black text-[9px] py-1 px-3", item.estado_detraccion === 'USADO' ? "bg-emerald-100 text-emerald-700 border-emerald-200" : "bg-blue-100 text-blue-700 border-blue-200")}>{item.estado_detraccion || 'DISPONIBLE'}</Badge>
                                             </TableCell>
                                             <TableCell className="text-center">
                                                 {item.estado_detraccion === 'USADO' ? (
                                                     <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-red-600" onClick={() => setRevertDialog({ open: true, id: item.id, type: 'sales_det' })}><Trash2 className="h-4 w-4" /></Button>
                                                 ) : (
-                                                    <Button size="sm" variant="outline" className="h-8 border-blue-600 text-blue-600 font-bold text-[10px]" disabled={updatingId === `${item.id}-sales_det`} onClick={() => handleUpdateStatus(item.id, 'sales_det', 'USADO')}>
+                                                    <Button size="sm" variant="outline" className="h-8 border-blue-600 text-blue-600 font-bold text-[10px] px-2" disabled={updatingId === `${item.id}-sales_det`} onClick={() => handleUpdateStatus(item.id, 'sales_det', 'USADO')}>
                                                         {updatingId === `${item.id}-sales_det` ? <Loader2 className="h-3 w-3 animate-spin"/> : <Save className="h-3 w-3 mr-1"/>} MARCAR
                                                     </Button>
                                                 )}
