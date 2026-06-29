@@ -76,7 +76,7 @@ export default function CreditNotePage() {
         return { total: currentTotal, subTotal: gravadas, igv: currentIgv };
     }, [creditNoteItems]);
 
-    const isEmissionButtonDisabled = isLoading || processingStatus !== 'processing' && (!affectedInvoice || !motive || (motive !== '01' && !reimbursementMethod) || total <= 0);
+    const isEmissionButtonDisabled = isLoading || processingStatus !== 'idle' || (!affectedInvoice || !motive || (motive !== '01' && !reimbursementMethod) || total <= 0);
 
     const fetchCorrelative = useCallback(async (user: any, docType: string, branchId: string) => {
         if (!allBranches.length) return;
@@ -174,13 +174,11 @@ export default function CreditNotePage() {
         const documentNumber = `${fullSerie}-${String(creditNoteCorrelativo).padStart(8, '0')}`;
         setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' }); setIsConfirmationModalOpen(true);
         
-        const sunatConfigResult = await getSunatConfig();
-        const sunatConfig = sunatConfigResult.data;
         const companyData = allBranches.find(b => b.id.toString() === branchIdStr);
         const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
         const totalWords = numberToWords(total);
 
-        // PASAR RAW DATA (SIN TRANSFORMAR) PARA QUE EL SERVIDOR LO HAGA UNA SOLA VEZ
+        // PASAR RAW DATA (CON tipoDoc EXPLICITO)
         const rawData = {
           tipoDoc: "07", 
           serie: fullSerie, 
@@ -197,12 +195,6 @@ export default function CreditNotePage() {
             rznSocial: affectedInvoice.header.cliente_nombre, 
             address: { direccion: '-', ubigeo: affectedInvoice.header.Ruc === '-' ? companyData?.razon_social : affectedInvoice.header.cliente_ubigeo } 
           },
-          company: { 
-            ruc: sunatConfig.ruc, 
-            razonSocial: sunatConfig.razon_social, 
-            nombreComercial: companyData?.name, 
-            address: { direccion: companyData?.direccion, ubigeo: companyData?.razon_social } 
-          },
           details: itemsToSubmit.map(item => ({ 
             codProducto: item.codigo_producto, 
             descripcion: item.descripcion_producto, 
@@ -210,13 +202,7 @@ export default function CreditNotePage() {
             mtoValorUnitario: item.valor_unitario, 
             tipAfeIgv: "10" 
           })),
-          payments: [{ monto: total, metodo_pago: motive === '01' ? 'Anulacion' : reimbursementMethod }],
-          config: { 
-            certificado: sunatConfig.certificate_pem, 
-            usuario_sol: sunatConfig.sol_user, 
-            clave_sol: sunatConfig.sol_pass, 
-            entorno: sunatConfig.environment 
-          }
+          payments: [{ monto: total, metodo_pago: motive === '01' ? 'Anulacion' : reimbursementMethod }]
         };
 
         try {
@@ -227,8 +213,7 @@ export default function CreditNotePage() {
             }
             else if (result.data?.sunat_success) { 
                 setProcessingStatus('success'); 
-                setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: result.data.xml_request_base64 || null, lastErrorId: null }); 
-                if (sunatConfig.logo_base64) setLogoForPrint(sunatConfig.logo_base64); 
+                setLastSubmittedInvoice({ serie_correlativo: documentNumber, xml_request_base64: null, lastErrorId: null }); 
                 fetchCorrelative(userData, affectedDocType, branchIdStr); 
             }
             else { 
@@ -260,7 +245,7 @@ export default function CreditNotePage() {
             </form>
             {confirmationData && ( <Dialog open={isConfirmationModalOpen} onOpenChange={(isOpen) => { if (!isOpen) handleCloseConfirmationModal(); }}><DialogContent className="sm:max-w-md"><DialogHeader className="items-center text-center"><div className={cn("rounded-full p-3", processingStatus === 'success' ? 'bg-green-100' : (processingStatus === 'error' || processingStatus === 'timeout') ? 'bg-red-100' : 'bg-blue-100' )}>{processingStatus === 'processing' && <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />}{processingStatus === 'success' && <CheckCircle className="h-8 w-8 text-green-500" />}{(processingStatus === 'error' || processingStatus === 'timeout') && <AlertTriangle className="h-8 w-8 text-red-500" />}</div><DialogTitle className="text-xl">{processingStatus === 'processing' ? 'Procesando...' : (processingStatus === 'success' ? 'Aceptada' : 'Error')}</DialogTitle></DialogHeader><div className="p-4 text-center"><div className="text-muted-foreground mb-4">N° <Badge variant="secondary">{confirmationData.documentNumber}</Badge></div>{processingStatus === 'error' && (
                 <div className="space-y-3 rounded-md border bg-red-50/50 p-4 text-left text-sm">
-                    {confirmationData.errorDetails?.estado_sunat && <p className="text-center font-bold text-destructive text-base uppercase">{confirmationData.errorDetails.estado_sunat}</p>}
+                    {confirmationData.errorDetails?.estado_sunat && <p className="font-bold text-destructive uppercase">{confirmationData.errorDetails.estado_sunat}</p>}
                     {confirmationData.errorDetails?.mensaje_sunat && <div className="flex items-start gap-3"><MessageSquareWarning className="h-5 w-5 flex-shrink-0 text-red-500" /><div><p className="font-bold text-red-800">SUNAT:</p><p className="text-red-700">{confirmationData.errorDetails.mensaje_sunat}</p></div></div>}
                     {confirmationData.errorDetails?.analisis_detallado?.solucion_automatica && <div className="flex items-start gap-3"><ShieldCheck className="h-5 w-5 flex-shrink-0 text-green-600" /><div><p className="font-bold text-green-800">Solución:</p><p className="text-green-700">{confirmationData.errorDetails.analisis_detallado.solucion_automatica}</p></div></div>}
                 </div>

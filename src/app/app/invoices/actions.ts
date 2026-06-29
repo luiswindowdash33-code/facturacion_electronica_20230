@@ -258,7 +258,11 @@ export async function updateCorrelative(tipo_documento: string, prefix: string, 
  */
 export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
     try {
-        // LA TRANSFORMACIÓN SE HACE AQUÍ EN EL SERVIDOR UNA SOLA VEZ
+        // ASEGURAR QUE tipoDoc ESTÉ PRESENTE PARA EL MAPEO
+        if (!rawPayload.tipoDoc && rawPayload.tipo_doc) {
+            rawPayload.tipoDoc = rawPayload.tipo_doc;
+        }
+
         const mapped = transformInvoiceData(rawPayload);
         const targetUrl = mapped.urlsApi.send;
 
@@ -288,7 +292,6 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
             const signo = isNC ? -1 : 1;
             const serie_correlativo = `${doc.serie}-${doc.correlativo}`;
 
-            // 1. TABLA: FACTURACION_SUNAT
             const headerData = {
                 serie_correlativo: serie_correlativo,
                 tipo_comprobante: doc.tipoDoc,
@@ -306,7 +309,6 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
                 doc_afectado: isNC ? doc.numDocfectado : null,
                 fecha_emision: doc.fechaEmision,
                 Ruc: doc.client.numDoc,
-                // NUEVOS CAMPOS DE DETRACCIÓN (SE GUARDAN AQUÍ)
                 detraccion_monto: isDetraccion ? (doc.detraccion?.mount || 0) : 0,
                 detraccion_porcentaje: isDetraccion ? (doc.detraccion?.percent || 0) : 0,
                 detraccion_codigo: isDetraccion ? (doc.detraccion?.codBienDetraccion || null) : null
@@ -315,7 +317,6 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
             const { error: error1 } = await supabase.from('FACTURACION_SUNAT').upsert(headerData, { onConflict: 'serie_correlativo' });
             if (error1) throw new Error(`Error en Tabla Facturación: ${error1.message}`);
 
-            // 2. TABLA: DETALLE_PRODUCTOS
             if (Array.isArray(doc.details)) {
                 const itemsToInsert = doc.details.map((producto: any) => {
                     const total_linea = producto.cantidad * producto.mtoPrecioUnitario * signo;
@@ -334,7 +335,6 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
                 if (error2) throw new Error(`Error en Tabla Productos: ${error2.message}`);
             }
 
-            // 3. TABLA: DETALLE_PAGOS
             const pagosData = (mapped.pagos || []).map((p: any) => ({
                 fecha_emision: p.fecha_emision,
                 serie_correlativo_factura: serie_correlativo,
@@ -348,7 +348,6 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
                 if (error3) throw new Error(`Error en Tabla Pagos: ${error3.message}`);
             }
 
-            // ACTUALIZACIÓN DE CORRELATIVO
             const realPrefix = doc.serie.substring(0, doc.serie.length - 2);
             await updateCorrelative(doc.tipoDoc, realPrefix, String(tienda_id));
         }

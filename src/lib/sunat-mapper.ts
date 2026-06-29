@@ -24,7 +24,7 @@ export function transformInvoiceData(query: any) {
     } else if (tipoDoc === "07") {
       return { send: `${baseUrl}/notacredito.php` };
     }
-    throw new Error("Tipo de documento no soportado");
+    return { send: `${baseUrl}/factura.php` }; // Fallback
   };
 
   // --- FUNCIÓN PARA FORMATEAR FECHAS ---
@@ -36,14 +36,17 @@ export function transformInvoiceData(query: any) {
     return peruTime.toISOString().slice(0, 19) + "-05:00";
   };
 
-  // --- VALIDACIÓN ---
-  if (!query.tipoDoc) throw new Error("El campo 'tipoDoc' es requerido");
-  if (!query.serie || !query.correlativo) throw new Error("Los campos 'serie' y 'correlativo' son requeridos");
-
-  const tipoDoc = query.tipoDoc;
+  // --- VALIDACIÓN FLEXIBLE ---
+  const tipoDoc = query.tipoDoc || query.tipo_doc || "01";
   const serie = query.serie;
   const correlativo = query.correlativo;
   const tipoOperacion = query.tipoOperacion || "0101";
+
+  if (!serie || !correlativo) {
+    console.error("Faltan campos críticos en query:", query);
+    throw new Error("Los campos 'serie' y 'correlativo' son requeridos");
+  }
+
   const urls = getUrls(tipoDoc, tipoOperacion);
 
   // --- FECHAS ---
@@ -71,9 +74,9 @@ export function transformInvoiceData(query: any) {
   // --- EMPRESA ---
   const companyData = query.company || {};
   const company = {
-    "ruc": String(companyData.ruc || "20415800369"),
-    "razonSocial": companyData.razonSocial || "LUIS LOPEZ SAC",
-    "nombreComercial": companyData.nombreComercial || "LUIS LOPEZ SAC",
+    "ruc": String(companyData.ruc || ""),
+    "razonSocial": companyData.razonSocial || "",
+    "nombreComercial": companyData.nombreComercial || "",
     "address": {
       "direccion": companyData.address?.direccion || "Direccion empresa",
       "provincia": companyData.address?.provincia || "LIMA",
@@ -85,7 +88,7 @@ export function transformInvoiceData(query: any) {
 
   const configData = query.config || {};
 
-  // --- DETLLES ---
+  // --- DETALLES ---
   const inputDetails = Array.isArray(query.details) ? query.details : [];
   if (inputDetails.length === 0) throw new Error("Debe proporcionar al menos un ítem en los detalles");
 
@@ -139,7 +142,6 @@ export function transformInvoiceData(query: any) {
     "value": query.legends?.find((l: any) => l.code === "1000")?.value || `SON ${mtoImpVenta.toFixed(2)} SOLES`
   }];
 
-  // Si es detracción, agregar leyenda obligatoria 2006 (SPOT)
   if (tipoOperacion === "1001") {
       legends.push({
           "code": "2006",
@@ -175,14 +177,13 @@ export function transformInvoiceData(query: any) {
       "config": configData
     };
 
-    // Agregar objeto detracción si corresponde
     if (tipoOperacion === "1001" && query.detraccion) {
         documentoSunat.detraccion = {
             "codBienDetraccion": query.detraccion.codBienDetraccion,
             "codMedioPago": "001",
-            "ctaBanco": String(query.detraccion.ctaBanco).replace(/[^0-9]/g, ''), // Limpieza estricta de guiones
+            "ctaBanco": String(query.detraccion.ctaBanco).replace(/[^0-9]/g, ''),
             "percent": parseInt(query.detraccion.percent, 10),
-            "mount": Math.round(query.detraccion.mount) // Redondeo a entero exacto según solicitud
+            "mount": Math.round(query.detraccion.mount)
         };
     }
   } else if (tipoDoc === "03") {
@@ -208,11 +209,6 @@ export function transformInvoiceData(query: any) {
       "config": configData
     };
   } else if (tipoDoc === "07") {
-    const guias = query.guias ? query.guias.map((g: any) => ({
-      "tipoDoc": g.tipoDoc || "09",
-      "nroDoc": g.nroDoc || "0001-213"
-    })) : [];
-
     documentoSunat = {
       "ublVersion": "2.1",
       "tipoDoc": tipoDoc,
@@ -220,11 +216,10 @@ export function transformInvoiceData(query: any) {
       "correlativo": correlativo,
       "fechaEmision": fechaEmision,
       "tipDocAfectado": query.tipDocAfectado || "01",
-      "numDocfectado": query.numDocfectado || `${query.serieReferencia || "F001"}-${query.correlativoReferencia || "1"}`,
+      "numDocfectado": query.numDocfectado || "",
       "codMotivo": query.codMotivo || "01",
       "desMotivo": query.desMotivo || "ANULACION DE LA OPERACION",
       "tipoMoneda": "PEN",
-      "guias": guias,
       "client": client,
       "company": company,
       "mtoOperGravadas": round(mtoOperGravadas),
@@ -257,32 +252,23 @@ export function transformInvoiceData(query: any) {
       pagosData.push({
         fecha_emision: fechaEmision,
         serie_correlativo_factura: serie_correlativo_factura,
-        metodo_pago: documentoSunat.formaPago.tipo,
+        metodo_pago: "Contado",
         monto: round(mtoImpVenta),
         doc_afectado: null
       });
     }
   } else if (tipoDoc === "07") {
     const payments = query.payments || [];
-    if (payments.length > 0) {
-      payments.forEach((p: any) => {
-        pagosData.push({
-          fecha_emision: fechaEmision,
-          serie_correlativo_factura: serie_correlativo_factura,
-          metodo_pago: p.metodo_pago || 'Contado',
-          monto: -Math.abs(round(p.monto || mtoImpVenta)),
-          doc_afectado: query.numDocfectado || null
-        });
-      });
-    } else {
-      pagosData.push({
-        fecha_emision: fechaEmision,
-        serie_correlativo_factura: serie_correlativo_factura,
-        metodo_pago: 'Contado',
-        monto: -Math.abs(round(mtoImpVenta)),
-        doc_afectado: query.numDocfectado || null
-      });
-    }
+    const mainAmount = payments.length > 0 ? payments[0].monto : mtoImpVenta;
+    const mainMethod = payments.length > 0 ? payments[0].metodo_pago : 'Contado';
+    
+    pagosData.push({
+      fecha_emision: fechaEmision,
+      serie_correlativo_factura: serie_correlativo_factura,
+      metodo_pago: mainMethod,
+      monto: -Math.abs(round(mainAmount)),
+      doc_afectado: query.numDocfectado || null
+    });
   }
 
   return {
