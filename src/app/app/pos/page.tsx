@@ -1,7 +1,6 @@
-
 'use client';
 
-import { ArrowLeft, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, Trash2, Archive, MessageSquareWarning, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Search, XCircle, ShoppingCart, FileText, Receipt, FileMinus, Plus, CheckCircle, Loader2, AlertTriangle, PackageSearch, Store, Trash2, Archive, MessageSquareWarning, ShieldCheck, AlertCircle } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from "@/components/ui/input";
@@ -30,8 +29,8 @@ import { InvoiceDialog } from '@/components/invoices/invoice-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { CreditNoteItem } from "@/components/invoices/credit-note-items-table";
 import { ScrollArea } from '@/components/ui/scroll-area';
+import detraccionesData from '@/lib/detracciones.json';
 import { transformInvoiceData } from '@/lib/sunat-mapper';
-
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -87,6 +86,7 @@ export default function POSPage() {
   const [allBranches, setAllBranches] = useState<any[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
   const [logoForPrint, setLogoForPrint] = useState<string | null>(null);
+  const [sunatConfig, setSunatConfig] = useState<any>(null);
 
   // NC State
   const [ncAffectedDocType, setNcAffectedDocType] = useState<'factura' | 'boleta'>('factura');
@@ -112,6 +112,15 @@ export default function POSPage() {
     const currentTotal = Math.round((gravadas * 1.18 + exoneradas + inafectas) * 100) / 100;
     return { total: currentTotal };
   }, [cartItems]);
+
+  const detractionInfo = useMemo(() => {
+    if (docType !== 'factura' || !sunatConfig?.detraccion_codigo || !sunatConfig?.bancos_json?.BN) return null;
+    const activity = detraccionesData.find(d => d.code === sunatConfig.detraccion_codigo);
+    if (!activity || total <= activity.minAmount) return null;
+    
+    const amount = Math.round(total * (activity.percentage / 100));
+    return { ...activity, amount };
+  }, [total, docType, sunatConfig]);
   
     const { ncTotal } = useMemo(() => {
         if (creditNoteItems.length === 0) return { ncTotal: 0 };
@@ -131,7 +140,6 @@ export default function POSPage() {
     if (!branchId) return;
     setIsLoadingCorrelative(true); setCorrelative(null); setFullSerieString('');
     
-    // Si aún no cargan las tiendas, las cargamos rápido para no trabar el POS
     let branches = allBranches;
     if (branches.length === 0) {
         const { data } = await supabaseClient.from('empresas').select('*');
@@ -147,7 +155,6 @@ export default function POSPage() {
         const result = await getCorrelative(forDocType === 'factura' ? '01' : '03', prefixForSearch, branchId);
         if (result.error) throw new Error(result.error);
         
-        // LOGICA DE RESPALDO: Si no hay registro, iniciamos en 01-00000001
         let curS = 1; let nCorr = 1;
         if (result.data) {
             curS = result.data.serie;
@@ -174,7 +181,10 @@ export default function POSPage() {
       const branch = branches.find(b => b.id.toString() === branchId);
       if (!branch?.serie_prefijo) { setIsLoadingNcCorrelative(false); return; }
       
-      const prefixForSearch = (forAffectedDocType === 'factura' ? 'FF' : 'BB') + branch.serie_prefijo;
+      // Lógica de 4 caracteres: FF + Prefijo (ej: S01 -> FFS1)
+      const basePrefix = forAffectedDocType === 'factura' ? 'FF' : 'BB';
+      const cleanPrefix = branch.serie_prefijo.replace(/0+/, '');
+      const prefixForSearch = `${basePrefix}${cleanPrefix}`;
 
       try {
           const result = await getCorrelative('07', prefixForSearch, branchId);
@@ -199,15 +209,16 @@ export default function POSPage() {
         if (storedUser) {
             try {
                 const user = JSON.parse(storedUser); setUserData(user);
-                
-                // Establecer tienda de inmediato para el colaborador para que fetchCorrelative no espere
-                if (user.role === 'Colaborador' && user.tienda_id) {
-                    setSelectedBranchId(user.tienda_id.toString());
-                }
+                if (user.role === 'Colaborador' && user.tienda_id) setSelectedBranchId(user.tienda_id.toString());
 
-                const { data: branchesData, error } = await supabaseClient.from('empresas').select('*');
-                if (error) throw new Error('No se pudieron cargar las tiendas.');
-                setAllBranches(branchesData || []);
+                const [branchesRes, configRes] = await Promise.all([
+                    supabaseClient.from('empresas').select('*'),
+                    getSunatConfig()
+                ]);
+
+                if (branchesRes.error) throw new Error('No se pudieron cargar las tiendas.');
+                setAllBranches(branchesRes.data || []);
+                if (configRes.data) setSunatConfig(configRes.data);
                 
                 const productsResult = await getProducts(user.role === 'Colaborador' ? user.tienda_id : undefined);
                 if(productsResult.error) throw new Error(productsResult.error);
@@ -319,8 +330,6 @@ export default function POSPage() {
     setConfirmationData({ documentType: docType === 'factura' ? 'Factura' : 'Boleta', documentNumber });
     setIsConfirmationModalOpen(true);
     
-    const sunatConfigResult = await getSunatConfig();
-    const sunatConfig = sunatConfigResult.data;
     const companyData = allBranches.find(b => b.id.toString() === branchId);
     const formattedDate = formatInTimeZone(new Date(), 'America/Lima', "yyyy-MM-dd'T'HH:mm:ssXXX");
     

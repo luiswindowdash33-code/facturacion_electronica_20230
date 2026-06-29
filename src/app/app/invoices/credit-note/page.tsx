@@ -85,8 +85,12 @@ export default function CreditNotePage() {
         setIsLoadingCorrelative(true); setCreditNoteCorrelativo(null); setCreditNoteSerie(''); setCreditNoteSeriePrefix('');
         const branch = allBranches.find(b => b.id.toString() === branchId);
         if (!branch?.serie_prefijo) { setIsLoadingCorrelative(false); return; }
+        
+        // Lógica de 4 caracteres: FF + Prefijo (ej: S01 -> FFS1)
         const baseDocPrefix = docType === 'factura' ? 'FF' : 'BB';
-        const finalSeriePrefix = `${baseDocPrefix}${branch.serie_prefijo}`;
+        const cleanPrefix = branch.serie_prefijo.replace(/0+/, ''); 
+        const finalSeriePrefix = `${baseDocPrefix}${cleanPrefix}`;
+        
         try {
             const result = await getCorrelative("07", finalSeriePrefix, branchId);
             if (result.error) throw new Error(result.error);
@@ -208,11 +212,8 @@ export default function CreditNotePage() {
           config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }
         };
 
-        const finalPayload = transformInvoiceData(rawData);
-        console.log("=== JSON FINAL PARA PHP (LIMPIO) ===", finalPayload);
-
         try {
-            const result = await emitInvoiceDirectly(finalPayload, Number(branchIdStr));
+            const result = await emitInvoiceDirectly(transformInvoiceData(rawData), Number(branchIdStr));
             if (result.error) { setProcessingStatus('error'); setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); }
             else if (result.data?.sunat_success) { 
                 setProcessingStatus('success'); 
@@ -236,7 +237,7 @@ export default function CreditNotePage() {
                 </div>
                 <div className="space-y-6">
                     {userData?.role === 'Administrador' && ( <div className="space-y-2"><Label><Store className="h-4 w-4 inline mr-2"/>Tienda</Label><Select value={selectedBranchId} onValueChange={setSelectedBranchId}><SelectTrigger><SelectValue placeholder="Tienda..." /></SelectTrigger><SelectContent>{allBranches.map(branch => <SelectItem key={branch.id} value={branch.id.toString()}>{branch.name}</SelectItem>)}</SelectContent></Select></div> )}
-                    <Card><CardHeader><CardTitle>Emisión</CardTitle></CardHeader><CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end"><div className="space-y-2"><Label>Fecha</Label><Popover><PopoverTrigger asChild><Button type="button" variant="outline" className="w-full text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{date ? format(date, "dd/MM/yyyy") : 'Fecha'}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent></Popover></div><div className="space-y-2"><Label>Número</Label><div className="flex gap-2"><Input value={isLoadingCorrelative ? '...' : (creditNoteSerie ? `${creditNoteSeriePrefix}${creditNoteSerie}` : '—')} readOnly className="bg-muted/50"/><Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo ? String(creditNoteCorrelativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/></div></div></CardContent></Card>
+                    <Card><CardHeader><CardTitle>Emisión</CardTitle></CardHeader><CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end"><div className="space-y-2"><Label>Fecha</Label><Popover><PopoverTrigger asChild><Button type="button" variant="outline" className="w-full text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{date ? format(date, "dd/MM/yyyy") : 'Fecha'}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={date} onSelect={setDate} initialFocus /></PopoverContent></Popover></div><div className="space-y-2"><Label>Número</Label><div className="flex gap-2"><Input value={isLoadingCorrelative ? '...' : (creditNoteSeriePrefix ? `${creditNoteSeriePrefix}${creditNoteSerie}` : '—')} readOnly className="bg-muted/50"/><Input value={isLoadingCorrelative ? '...' : (creditNoteCorrelativo ? String(creditNoteCorrelativo).padStart(8, '0') : '—')} readOnly className="bg-muted/50"/></div></div></CardContent></Card>
                     <Card><CardHeader><CardTitle>Totales</CardTitle></CardHeader><CardContent className="space-y-2"><div className="flex justify-between text-sm"><span>Base:</span><span>S/ {subTotal.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span>IGV (18%):</span><span>S/ {igv.toFixed(2)}</span></div><div className="border-t my-2"></div><div className="flex justify-between font-bold text-base"><span>TOTAL:</span><span>S/ {total.toFixed(2)}</span></div></CardContent></Card>
                     <Button type="submit" className="w-full" size="lg" disabled={isEmissionButtonDisabled}>{isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Emitir Nota de Crédito'}</Button>
                 </div>
