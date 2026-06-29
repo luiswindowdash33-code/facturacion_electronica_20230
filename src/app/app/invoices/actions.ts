@@ -49,7 +49,7 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
   try {
     const { data: invoiceData, error: invoiceError } = await supabase
       .from('FACTURACION_SUNAT')
-      .select('cliente_nombre, Ruc, total, subtotal, igv, forma_pago, serie_correlativo, fecha_emision, tipo_comprobante')
+      .select('cliente_nombre, Ruc, total, subtotal, igv, forma_pago, serie_correlativo, fecha_emision, tipo_comprobante, cliente_ubigeo')
       .eq('serie_correlativo', serieCorrelativo)
       .in('tipo_comprobante', ['01', '03'])
       .single();
@@ -113,25 +113,9 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
         }
     }
 
-    let clientData = null;
-    if (invoiceData.Ruc && invoiceData.Ruc !== '-') {
-        const { data: client, error: clientError } = await supabase
-            .from('clients')
-            .select('ubigeo')
-            .eq('num_doc', invoiceData.Ruc)
-            .single();
-
-        if (!clientError && client) clientData = client;
-    }
-    
-    const enrichedHeader = {
-        ...invoiceData,
-        cliente_ubigeo: clientData?.ubigeo || null,
-    };
-
     return {
       data: {
-        header: enrichedHeader,
+        header: invoiceData,
         items: mainItemsData || [],
         creditNoteItems: creditNoteItemsData,
       },
@@ -287,7 +271,6 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
             const signo = isNC ? -1 : 1;
             const serie_correlativo = `${doc.serie}-${doc.correlativo}`;
 
-            // 1. TABLA: FACTURACION_SUNAT
             const headerData = {
                 serie_correlativo: serie_correlativo,
                 tipo_comprobante: doc.tipoDoc,
@@ -295,9 +278,9 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
                 forma_pago: doc.formaPago ? doc.formaPago.tipo : 'Contado',
                 cliente_documento: doc.client.tipoDoc,
                 cliente_nombre: doc.client.rznSocial,
-                subtotal: signo * Math.abs(doc.mtoOperGravadas),
-                igv: signo * Math.abs(doc.totalImpuestos),
-                total: signo * Math.abs(doc.mtoImpVenta),
+                subtotal: Math.round(signo * Math.abs(doc.mtoOperGravadas) * 100) / 100,
+                igv: Math.round(signo * Math.abs(doc.totalImpuestos) * 100) / 100,
+                total: Math.round(signo * Math.abs(doc.mtoImpVenta) * 100) / 100,
                 sunat_success: true,
                 sunat_cdr_zip_base64: sunatResult.xml_cdr || null,
                 xml_request_base64: sunatResult.xml_firmado || null,
@@ -313,10 +296,9 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
             const { error: error1 } = await supabase.from('FACTURACION_SUNAT').upsert(headerData, { onConflict: 'serie_correlativo' });
             if (error1) throw new Error(`Error en Tabla Facturación: ${error1.message}`);
 
-            // 2. TABLA: DETALLE_PRODUCTOS
             if (Array.isArray(doc.details)) {
                 const itemsToInsert = doc.details.map((producto: any) => {
-                    const total_linea = producto.cantidad * producto.mtoPrecioUnitario * signo;
+                    const total_linea = Math.round(producto.cantidad * producto.mtoPrecioUnitario * signo * 100) / 100;
                     return {
                         fecha_emision: doc.fechaEmision,
                         codigo_producto: producto.codProducto,
@@ -332,7 +314,6 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
                 if (error2) throw new Error(`Error en Tabla Productos: ${error2.message}`);
             }
 
-            // 3. TABLA: DETALLE_PAGOS
             const pagosData = (mapped.pagos || []).map((p: any) => ({
                 fecha_emision: p.fecha_emision,
                 serie_correlativo_factura: serie_correlativo,

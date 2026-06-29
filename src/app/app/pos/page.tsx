@@ -30,7 +30,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { CreditNoteItem } from "@/components/invoices/credit-note-items-table";
 import { ScrollArea } from '@/components/ui/scroll-area';
 import detraccionesData from '@/lib/detracciones.json';
-import { transformInvoiceData } from '@/lib/sunat-mapper';
 
 type ProcessingStatus = 'idle' | 'processing' | 'success' | 'error' | 'timeout';
 const ACTIVE_USER_STORAGE_KEY = 'facturapro_active_user';
@@ -161,7 +160,7 @@ export default function POSPage() {
             nCorr = result.data.correlativo_actual + 1;
         }
         
-        setFullSerieString(`${prefixForSearch}${String(curS).padStart(2, '0')}`);
+        setFullSerieString(`${prefixForSearch}${curS}`);
         setCorrelative(nCorr);
         
     } catch (e: any) { toast({ variant: 'destructive', title: 'Error Correlativo', description: e.message }); }
@@ -181,7 +180,7 @@ export default function POSPage() {
       const branch = branches.find(b => b.id.toString() === branchId);
       if (!branch?.serie_prefijo) { setIsLoadingNcCorrelative(false); return; }
       
-      // LOGICA: FF/BB + LetraSucursal + NumeroSerie (1-9)
+      // LOGICA: FF/BB + LetraSucursal (e.g., FFS)
       const basePrefix = forAffectedDocType === 'factura' ? 'FF' : 'BB';
       const branchChar = branch.serie_prefijo.charAt(0).toUpperCase();
       const searchPrefix = `${basePrefix}${branchChar}`; // Ej: FFS
@@ -197,7 +196,7 @@ export default function POSPage() {
             nCorr = result.data.correlativo_actual + 1;
           }
           
-          setNcFullSerie(`${searchPrefix}${curS}`); // Result: FFS1 (4 caracteres exactos)
+          setNcFullSerie(`${searchPrefix}${curS}`); // Ej: FFS1
           setNcCorrelative(nCorr);
 
       } catch (e: any) { toast({ variant: 'destructive', title: 'Error Correlativo NC', description: e.message }); }
@@ -238,7 +237,6 @@ export default function POSPage() {
     setCurrentClient({ num_doc: '', name: '', address: '', ubigeo: '' });
     setCartItems([]); setPayments([{ id: Date.now(), method: 'Efectivo', amount: '' }]);
     setIsGenericClient(false); setLastSubmittedInvoice(null); setProcessingStatus('idle'); setConfirmationData(null); setLogoForPrint(null);
-    setNcAffectedInvoice(null); setCreditNoteItems([]); setNcSearchValues({ serie: '', correlativo: '' }); setNcMotive(''); setNcReimbursementMethod('');
     if (selectedBranchId) { if (docType === 'nota-credito') fetchNCCorrelative(selectedBranchId, ncAffectedDocType); else fetchCorrelative(selectedBranchId, docType as 'factura' | 'boleta'); }
   }, [selectedBranchId, docType, ncAffectedDocType, fetchCorrelative, fetchNCCorrelative]);
 
@@ -348,8 +346,9 @@ export default function POSPage() {
         finalPayments[finalPayments.length - 1].monto = Math.round((finalPayments[finalPayments.length - 1].monto + (total - totalAcumulado)) * 100) / 100;
     }
     
-    const rawData = {
-      tipoDoc: docType === 'factura' ? '01' : '03', serie: fullSerieString.substring(0, 4), correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
+    const rawData: any = {
+      tipoOperacion: detractionInfo ? "1001" : "0101",
+      tipoDoc: docType === 'factura' ? '01' : '03', serie: fullSerieString, correlativo: String(correlative).padStart(8, '0'), fechaEmision: formattedDate,
       legends: [{ code: "1000", value: numberToWords(total) }],
       client: { tipoDoc: isGenericClient ? '0' : (currentClient.num_doc?.length === 11 ? '6' : '1'), numDoc: currentClient.num_doc, rznSocial: currentClient.name, address: { direccion: currentClient.address || '-', ubigeo: currentClient.ubigeo } },
       company: { ruc: sunatConfig.ruc, razonSocial: sunatConfig.razon_social, nombreComercial: companyData.name, address: { direccion: companyData.direccion, ubigeo: companyData.razon_social } },
@@ -357,8 +356,17 @@ export default function POSPage() {
       payments: finalPayments, config: { certificado: sunatConfig.certificate_pem, usuario_sol: sunatConfig.sol_user, clave_sol: sunatConfig.sol_pass, entorno: sunatConfig.environment }
     };
 
+    if (detractionInfo) {
+        rawData.detraccion = {
+            codBienDetraccion: detractionInfo.code,
+            ctaBanco: sunatConfig.bancos_json.BN,
+            percent: detractionInfo.percentage,
+            mount: detractionInfo.amount
+        };
+    }
+
     try {
-        const result = await emitInvoiceDirectly(transformInvoiceData(rawData), Number(branchId));
+        const result = await emitInvoiceDirectly(rawData, Number(branchId));
         if (result.error) { 
             setProcessingStatus('error'); 
             setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); 
@@ -396,7 +404,7 @@ export default function POSPage() {
                  setNcAffectedInvoice({ header, items: combined }); setCreditNoteItems(combined); toast({ title: 'Encontrado', description: 'Comprobante cargado.' });
             }
         } catch (error: any) { toast({ variant: 'destructive', title: 'Error', description: error.message }); }
-        finally { setIsSearchingCb(false); }
+        finally { setIsSearchingNc(false); }
     };
 
     const handleCreditNoteItemChange = (itemId: string, newQuantity: number) => {
@@ -409,11 +417,11 @@ export default function POSPage() {
         setIsLoading(true); setProcessingStatus('processing');
         const documentNumber = `${ncFullSerie}-${String(ncCorrelative).padStart(8, '0')}`;
         setConfirmationData({ documentNumber, documentType: 'Nota de Crédito' }); setIsConfirmationModalOpen(true);
-        const sunatConfig = (await getSunatConfig()).data;
         const companyData = allBranches.find(b => b.id.toString() === branchId);
         const itemsToSubmit = creditNoteItems.filter(item => !item.isCreditNoteItem && item.cantidad > 0);
         
         const rawData = {
+          tipoOperacion: "0101",
           tipoDoc: "07", serie: ncFullSerie, correlativo: String(ncCorrelative).padStart(8, '0'), fechaEmision: new Date().toISOString(),
           tipDocAfectado: ncAffectedInvoice.header.tipo_comprobante, numDocfectado: ncAffectedInvoice.header.serie_correlativo,
           codMotivo: ncMotive, desMotivo: creditNoteMotives[ncMotive],
@@ -426,7 +434,7 @@ export default function POSPage() {
         };
 
         try {
-            const result = await emitInvoiceDirectly(transformInvoiceData(rawData), Number(branchId));
+            const result = await emitInvoiceDirectly(rawData, Number(branchId));
             if (result.error) { 
                 setProcessingStatus('error'); 
                 setConfirmationData(prev => ({ ...prev!, errorDetails: { mensaje_sunat: result.error } })); 
