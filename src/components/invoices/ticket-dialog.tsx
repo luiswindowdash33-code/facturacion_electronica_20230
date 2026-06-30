@@ -151,6 +151,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const { data: dbPayments } = await supabaseClient.from('DETALLE_PAGOS').select('metodo_pago, monto').eq('serie_correlativo_factura', serieCorrelativo);
         if (dbPayments) paymentDetails = dbPayments.map(p => ({ method: p.metodo_pago, amount: p.monto }));
 
+        const discrepancyNode = docNode.getElementsByTagName('cac:DiscrepancyResponse')[0];
+
         setParsedData({
           company: {
             ruc: companyRuc,
@@ -163,8 +165,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             horaEmision: getTagValue(docNode, 'cbc:IssueTime'),
             tipoDocCod,
             tipoDoc: tipoDocString,
-            docAfectado: isCreditNote ? getTagValue(docNode.getElementsByTagName('cac:DiscrepancyResponse')[0], 'cbc:ReferenceID') : undefined,
-            motivoEmision: isCreditNote ? getTagValue(docNode.getElementsByTagName('cac:DiscrepancyResponse')[0], 'cbc:Description') : undefined,
+            docAfectado: isCreditNote ? getTagValue(discrepancyNode, 'cbc:ReferenceID') : undefined,
+            motivoEmision: isCreditNote ? getTagValue(discrepancyNode, 'cbc:Description') : undefined,
             digestValue: getTagValue(xmlDoc, 'DigestValue'),
           },
           client: {
@@ -244,7 +246,12 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                 <p>{invoice.tipoDoc}</p>
                 <p>{invoice.serieCorrelativo}</p>
             </div>
-            {invoice.docAfectado && <p className="mt-1">MODIFICA: {invoice.docAfectado}</p>}
+            {invoice.docAfectado && (
+              <div style={{ marginTop: '5px', fontSize: '8pt' }}>
+                <p><strong>MODIFICA:</strong> {invoice.docAfectado}</p>
+                <p><strong>MOTIVO:</strong> {invoice.motivoEmision}</p>
+              </div>
+            )}
             <div className="divider border-t border-dashed border-black my-2"></div>
             <p className="uppercase"><span className="font-bold">CLIENTE:</span> {client.rznSocial}</p>
             <p className="uppercase"><span className="font-bold">{client.tipoDoc}:</span> {client.numDoc}</p>

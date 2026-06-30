@@ -177,6 +177,15 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         const issueDate = getTagValue(docNode, 'cbc:IssueDate');
         const digestValue = getTagValue(docNode.querySelector('ds\\:DigestValue, DigestValue'), 'ds:DigestValue');
         
+        // --- DATA ESPECÍFICA DE NOTA DE CRÉDITO ---
+        let docAfectado = '';
+        let motivoEmision = '';
+        if (isCreditNote) {
+            const discrepancyNode = docNode.getElementsByTagName('cac:DiscrepancyResponse')[0];
+            docAfectado = getTagValue(discrepancyNode, 'cbc:ReferenceID');
+            motivoEmision = getTagValue(discrepancyNode, 'cbc:Description');
+        }
+
         // --- DETRACCIÓN ---
         const paymentTerms = Array.from(docNode.getElementsByTagName('cac:PaymentTerms'));
         const detTerms = paymentTerms.find(node => getTagValue(node, 'cbc:ID') === 'Detraccion');
@@ -225,6 +234,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             tipoDoc: tipoDocString,
             tipoDocCod,
             digestValue,
+            docAfectado,
+            motivoEmision,
             ruc: companyRuc,
           },
           client: {
@@ -280,6 +291,13 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
     let logoHtml = parsedData?.company.logoBase64 
         ? `<img src="${parsedData.company.logoBase64}" style="width: 160px; height: 112px; object-fit: contain; display: block;" />`
         : `<div style="width: 160px; height: 112px; border: 1.5px dashed #ccc; display: flex; align-items: center; justify-content: center; color: #999; font-weight: bold;">LOGO</div>`;
+
+    const motiveHtml = parsedData?.invoice.docAfectado ? `
+      <div style="margin-top: 10px; border: 1px solid #000; padding: 6px; font-size: 11px;">
+        <p style="margin: 0;"><strong>Documento que modifica:</strong> ${parsedData.invoice.docAfectado}</p>
+        <p style="margin: 4px 0 0 0;"><strong>Motivo o sustento:</strong> ${parsedData.invoice.motivoEmision}</p>
+      </div>
+    ` : '';
 
     const detHtml = parsedData?.detraction ? `
       <div style="margin-top: 15px; border: 1px solid #000; padding: 0; font-size: 10px;">
@@ -374,6 +392,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                     </div>
                 </div>
             </div>
+
+            ${motiveHtml}
 
             <table>
                 <thead>
@@ -530,6 +550,16 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
                      </div>
                 </div>
             </div>
+
+            {invoice.docAfectado && (
+                <div className="mt-4 border border-black text-[13px] bg-gray-50/50">
+                    <div className="font-bold bg-gray-100 pt-0 pb-2 px-2">DETALLES DE LA NOTA DE CRÉDITO</div>
+                    <div className="p-3">
+                        <p><strong>Documento que modifica:</strong> {invoice.docAfectado}</p>
+                        <p className="mt-1"><strong>Motivo o sustento:</strong> {invoice.motivoEmision}</p>
+                    </div>
+                </div>
+            )}
 
             <table className="w-full mt-6 border-collapse border border-gray-400 text-[13px]">
                 <thead className="bg-gray-100 font-bold text-center">
