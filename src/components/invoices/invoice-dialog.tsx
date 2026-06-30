@@ -164,7 +164,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         
         const taxTotalNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
         
-        // CORRECCIÓN: Intentar leer de ambos nodos posibles para el total
         let monetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0] || docNode.getElementsByTagName('cac:RequestedMonetaryTotal')[0];
 
         const totalIgv = parseFloat(getTagValue(taxTotalNode, 'cbc:TaxAmount') || '0');
@@ -178,10 +177,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         const [serie, numero] = serieCorrelativo.split('-');
         const issueDate = getTagValue(docNode, 'cbc:IssueDate');
         
-        // CORRECCIÓN: Búsqueda más robusta del DigestValue (Código Hash)
         const digestValue = xmlDoc.getElementsByTagName('ds:DigestValue')[0]?.textContent || xmlDoc.getElementsByTagName('DigestValue')[0]?.textContent || 'N/A';
         
-        // --- DATA ESPECÍFICA DE NOTA DE CRÉDITO ---
         let docAfectado = '';
         let motivoEmision = '';
         if (isCreditNote) {
@@ -190,7 +187,6 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             motivoEmision = getTagValue(discrepancyNode, 'cbc:Description');
         }
 
-        // --- DETRACCIÓN ---
         const detTerms = Array.from(docNode.getElementsByTagName('cac:PaymentTerms')).find(node => getTagValue(node, 'cbc:ID') === 'Detraccion');
         const detMeans = Array.from(docNode.getElementsByTagName('cac:PaymentMeans')).find(node => getTagValue(node, 'cbc:ID') === 'Detraccion');
 
@@ -248,7 +244,7 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
           items,
           totals: { gravada: totalGravada, igv: totalIgv, total: totalVenta, leyenda },
           payment: {
-            formaPago: getTagValue(docNode, 'cac:PaymentTerms/cbc:PaymentMeansID'),
+            formaPago: getTagValue(docNode, 'cac:PaymentTerms[1]/cbc:PaymentMeansID') || 'CONTADO',
             guiaRemision: null,
           },
           detraction,

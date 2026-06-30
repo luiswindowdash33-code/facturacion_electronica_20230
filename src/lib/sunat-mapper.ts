@@ -72,7 +72,7 @@ export function transformInvoiceData(query: any) {
       "provincia": companyData.address?.provincia || "LIMA",
       "departamento": companyData.address?.departamento || "LIMA",
       "distrito": companyData.address?.distrito || "LIMA",
-      "ubigueo": companyData.address?.ubigeo || "150101"
+      "ubigueo": companyData.address?.ubigueo || "150101"
     }
   };
 
@@ -159,7 +159,8 @@ export function transformInvoiceData(query: any) {
       "mtoImpVenta": mtoImpVenta,
       "details": details,
       "legends": legends,
-      "config": configData
+      "config": configData,
+      "detraccion": query.detraccion || null
     };
   } else if (tipoDoc === "03") {
     documentoSunat = {
@@ -181,7 +182,8 @@ export function transformInvoiceData(query: any) {
       "mtoImpVenta": mtoImpVenta,
       "details": details,
       "legends": legends,
-      "config": configData
+      "config": configData,
+      "detraccion": query.detraccion || null
     };
   } else if (tipoDoc === "07") {
     documentoSunat = {

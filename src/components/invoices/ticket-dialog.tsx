@@ -130,10 +130,8 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         
         const taxTotalNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
         
-        // CORRECCIÓN: Intentar leer de ambos nodos posibles para el total
         const monetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0] || docNode.getElementsByTagName('cac:RequestedMonetaryTotal')[0];
 
-        // --- DETRACCIÓN ---
         const detTerms = Array.from(docNode.getElementsByTagName('cac:PaymentTerms')).find(n => getTagValue(n, 'cbc:ID') === 'Detraccion');
         const detMeans = Array.from(docNode.getElementsByTagName('cac:PaymentMeans')).find(n => getTagValue(n, 'cbc:ID') === 'Detraccion');
         let det;
@@ -186,7 +184,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             leyenda: Array.from(docNode.getElementsByTagName('cbc:Note')).find(n => getAttributeValue(n, 'languageLocaleID') === '1000')?.textContent || '',
           },
           payment: {
-            condVenta: getTagValue(docNode, 'cac:PaymentTerms/cbc:PaymentMeansID') || 'CONTADO',
+            condVenta: getTagValue(docNode, 'cac:PaymentTerms[1]/cbc:PaymentMeansID') || 'CONTADO',
             payments: paymentDetails,
           },
           detraction: det,
