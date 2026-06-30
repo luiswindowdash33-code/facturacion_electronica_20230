@@ -163,19 +163,23 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         const clientTipoDocCod = customerParty.getElementsByTagName('cac:PartyIdentification')[0]?.getElementsByTagName('cbc:ID')[0]?.getAttribute('schemeID') || (clientNumDoc.length === 11 ? '6' : '1');
         
         const taxTotalNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
-        let legalMonetaryTotalNode = docNode.getElementsByTagName(isCreditNote ? 'cac:RequestedMonetaryTotal' : 'cac:LegalMonetaryTotal')[0];
+        
+        // CORRECCIÓN: Intentar leer de ambos nodos posibles para el total
+        let monetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0] || docNode.getElementsByTagName('cac:RequestedMonetaryTotal')[0];
 
         const totalIgv = parseFloat(getTagValue(taxTotalNode, 'cbc:TaxAmount') || '0');
-        const totalVenta = parseFloat(getTagValue(legalMonetaryTotalNode, 'cbc:PayableAmount') || '0');
+        const totalVenta = parseFloat(getTagValue(monetaryTotalNode, 'cbc:PayableAmount') || '0');
         const totalGravada = isCreditNote 
             ? parseFloat(getTagValue(taxTotalNode?.getElementsByTagName('cac:TaxSubtotal')[0], 'cbc:TaxableAmount') || '0')
-            : parseFloat(getTagValue(legalMonetaryTotalNode, 'cbc:LineExtensionAmount') || '0');
+            : parseFloat(getTagValue(monetaryTotalNode, 'cbc:LineExtensionAmount') || '0');
 
         const leyenda = Array.from(docNode.getElementsByTagName('cbc:Note')).find(node => node.getAttribute('languageLocaleID') === '1000')?.textContent?.trim() || '';
 
         const [serie, numero] = serieCorrelativo.split('-');
         const issueDate = getTagValue(docNode, 'cbc:IssueDate');
-        const digestValue = getTagValue(docNode.querySelector('ds\\:DigestValue, DigestValue'), 'ds:DigestValue');
+        
+        // CORRECCIÓN: Búsqueda más robusta del DigestValue (Código Hash)
+        const digestValue = xmlDoc.getElementsByTagName('ds:DigestValue')[0]?.textContent || xmlDoc.getElementsByTagName('DigestValue')[0]?.textContent || 'N/A';
         
         // --- DATA ESPECÍFICA DE NOTA DE CRÉDITO ---
         let docAfectado = '';
@@ -187,10 +191,8 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
         }
 
         // --- DETRACCIÓN ---
-        const paymentTerms = Array.from(docNode.getElementsByTagName('cac:PaymentTerms'));
-        const detTerms = paymentTerms.find(node => getTagValue(node, 'cbc:ID') === 'Detraccion');
-        const paymentMeans = Array.from(docNode.getElementsByTagName('cac:PaymentMeans'));
-        const detMeans = paymentMeans.find(node => getTagValue(node, 'cbc:ID') === 'Detraccion');
+        const detTerms = Array.from(docNode.getElementsByTagName('cac:PaymentTerms')).find(node => getTagValue(node, 'cbc:ID') === 'Detraccion');
+        const detMeans = Array.from(docNode.getElementsByTagName('cac:PaymentMeans')).find(node => getTagValue(node, 'cbc:ID') === 'Detraccion');
 
         let detraction;
         if (detTerms) {
@@ -645,10 +647,10 @@ export function InvoiceDialog({ isOpen, onClose, xmlBase64, logoBase64 }: Invoic
             disabled={loading || isExporting} 
             className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-lg transition-all active:scale-95"
           >
-            {isExporting ? <Loader2 className="h-4 w-4 animate-spin mr-2"/> : <FileDown className="h-4 w-4 mr-2"/>} 
+            {isExporting ? <Loader2 className="h-4 w-4 animate-spin mr-2"/> : <FileDown className="mr-2 h-4 w-4 mr-2"/>} 
             Descargar PDF A4
           </Button>
-          <Button onClick={handlePrint} disabled={loading} className="w-full sm:w-auto"><Printer className="h-4 w-4 mr-2"/>Imprimir</Button>
+          <Button onClick={handlePrint} disabled={loading} className="w-full sm:w-auto"><Printer className="mr-2 h-4 w-4 mr-2"/>Imprimir</Button>
           <Button variant="outline" onClick={onClose} className="w-full sm:w-auto">Cerrar</Button>
         </DialogFooter>
       </DialogContent>

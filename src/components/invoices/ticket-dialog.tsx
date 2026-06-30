@@ -129,7 +129,9 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         const clientTipoDocCod = clientPartyIdNode ? getAttributeValue(clientPartyIdNode.getElementsByTagName('cbc:ID')[0], 'schemeID') : '';
         
         const taxTotalNode = docNode.getElementsByTagName('cac:TaxTotal')[0];
-        const monetaryTotalNode = docNode.getElementsByTagName(isCreditNote ? 'cac:RequestedMonetaryTotal' : 'cac:LegalMonetaryTotal')[0];
+        
+        // CORRECCIÓN: Intentar leer de ambos nodos posibles para el total
+        const monetaryTotalNode = docNode.getElementsByTagName('cac:LegalMonetaryTotal')[0] || docNode.getElementsByTagName('cac:RequestedMonetaryTotal')[0];
 
         // --- DETRACCIÓN ---
         const detTerms = Array.from(docNode.getElementsByTagName('cac:PaymentTerms')).find(n => getTagValue(n, 'cbc:ID') === 'Detraccion');
@@ -152,6 +154,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
         if (dbPayments) paymentDetails = dbPayments.map(p => ({ method: p.metodo_pago, amount: p.monto }));
 
         const discrepancyNode = docNode.getElementsByTagName('cac:DiscrepancyResponse')[0];
+        const digestValue = xmlDoc.getElementsByTagName('ds:DigestValue')[0]?.textContent || xmlDoc.getElementsByTagName('DigestValue')[0]?.textContent || 'N/A';
 
         setParsedData({
           company: {
@@ -167,7 +170,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             tipoDoc: tipoDocString,
             docAfectado: isCreditNote ? getTagValue(discrepancyNode, 'cbc:ReferenceID') : undefined,
             motivoEmision: isCreditNote ? getTagValue(discrepancyNode, 'cbc:Description') : undefined,
-            digestValue: getTagValue(xmlDoc, 'DigestValue'),
+            digestValue,
           },
           client: {
             numDoc: clientNumDoc,
@@ -187,7 +190,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
             payments: paymentDetails,
           },
           detraction: det,
-          qrData: `${companyRuc}|${tipoDocCod}|${serieCorrelativo.split('-')[0]}|${serieCorrelativo.split('-')[1]}|${parseFloat(getTagValue(taxTotalNode, 'cbc:TaxAmount') || '0').toFixed(2)}|${parseFloat(getTagValue(monetaryTotalNode, 'cbc:PayableAmount') || '0').toFixed(2)}|${getTagValue(docNode, 'cbc:IssueDate')}|${clientTipoDocCod}|${clientNumDoc}|${getTagValue(xmlDoc, 'DigestValue')}`,
+          qrData: `${companyRuc}|${tipoDocCod}|${serieCorrelativo.split('-')[0]}|${serieCorrelativo.split('-')[1]}|${parseFloat(getTagValue(taxTotalNode, 'cbc:TaxAmount') || '0').toFixed(2)}|${parseFloat(getTagValue(monetaryTotalNode, 'cbc:PayableAmount') || '0').toFixed(2)}|${getTagValue(docNode, 'cbc:IssueDate')}|${clientTipoDocCod}|${clientNumDoc}|${digestValue}`,
         });
 
       } catch (error: any) {
@@ -241,7 +244,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                 <p className="font-bold">RUC: {company.ruc}</p>
                 <p className="uppercase" style={{fontSize: '7pt'}}>{company.direccion}</p>
             </div>
-            <div className="divider border-t border-dashed border-black my-2"></div>
+            <div className="divider border-top-1 border-dashed border-black my-2"></div>
             <div className="text-center uppercase font-bold">
                 <p>{invoice.tipoDoc}</p>
                 <p>{invoice.serieCorrelativo}</p>
@@ -252,19 +255,19 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                 <p><strong>MOTIVO:</strong> {invoice.motivoEmision}</p>
               </div>
             )}
-            <div className="divider border-t border-dashed border-black my-2"></div>
+            <div className="divider border-top-1 border-dashed border-black my-2"></div>
             <p className="uppercase"><span className="font-bold">CLIENTE:</span> {client.rznSocial}</p>
             <p className="uppercase"><span className="font-bold">{client.tipoDoc}:</span> {client.numDoc}</p>
             <div className="grid grid-cols-2 mt-1">
                 <span>FECHA: {invoice.fechaEmision}</span>
                 <span className="text-right">{invoice.horaEmision}</span>
             </div>
-            <div className="divider border-t border-dashed border-black my-2"></div>
+            <div className="divider border-top-1 border-dashed border-black my-2"></div>
             <table className="w-full">
                 <thead><tr className="font-bold border-b border-black"><th className="text-left">CANT</th><th className="text-left">DESCRIPCIÓN</th><th className="text-right">TOTAL</th></tr></thead>
                 <tbody>{items.map((it, i) => <tr key={i}><td className="align-top">{it.quantity}</td><td className="uppercase">{it.description}</td><td className="text-right">{it.total.toFixed(2)}</td></tr>)}</tbody>
             </table>
-            <div className="divider border-t border-dashed border-black my-2"></div>
+            <div className="divider border-top-1 border-dashed border-black my-2"></div>
             <div className="space-y-1 font-bold">
                 <div className="flex justify-between"><span>GRAVADO:</span><span>S/ {totals.mtoOperGravadas.toFixed(2)}</span></div>
                 <div className="flex justify-between"><span>I.G.V:</span><span>S/ {totals.mtoIGV.toFixed(2)}</span></div>
@@ -281,7 +284,7 @@ export function TicketDialog({ isOpen, onClose, xmlBase64 }: TicketDialogProps) 
                 </div>
             )}
             <p className="mt-2 uppercase" style={{fontSize: '7pt'}}>{totals.leyenda}</p>
-            <div className="divider border-t border-dashed border-black my-2"></div>
+            <div className="divider border-top-1 border-dashed border-black my-2"></div>
             <p>CONDICIÓN: {payment.condVenta}</p>
             {payment.payments.map((p, i) => <p key={i} className="uppercase">{p.method}: S/ {p.amount.toFixed(2)}</p>)}
             <div className="flex flex-col items-center justify-center my-4"><canvas ref={qrCanvasRef} /></div>
