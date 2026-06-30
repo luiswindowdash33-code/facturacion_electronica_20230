@@ -47,9 +47,10 @@ export async function getCorrelative(tipoDocCod: string, prefix: string, activeB
 export async function getInvoiceDetails(serieCorrelativo: string) {
   const supabase = createSupabaseServerClient();
   try {
+    // 1. Obtener cabecera (sin el campo inexistente cliente_ubigeo)
     const { data: invoiceData, error: invoiceError } = await supabase
       .from('FACTURACION_SUNAT')
-      .select('cliente_nombre, Ruc, total, subtotal, igv, forma_pago, serie_correlativo, fecha_emision, tipo_comprobante, cliente_ubigeo')
+      .select('cliente_nombre, Ruc, total, subtotal, igv, forma_pago, serie_correlativo, fecha_emision, tipo_comprobante')
       .eq('serie_correlativo', serieCorrelativo)
       .in('tipo_comprobante', ['01', '03'])
       .single();
@@ -59,6 +60,17 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
         return { error: `No se encontró una Factura o Boleta con el número ${serieCorrelativo}.` };
       }
       throw invoiceError;
+    }
+
+    // 2. Obtener el ubigeo del cliente desde la tabla de clientes (donde sí existe)
+    let cliente_ubigeo = null;
+    if (invoiceData.Ruc && invoiceData.Ruc !== '-') {
+        const { data: client } = await supabase
+            .from('clients')
+            .select('ubigeo')
+            .eq('num_doc', invoiceData.Ruc)
+            .maybeSingle();
+        if (client) cliente_ubigeo = client.ubigeo;
     }
 
     const { data: mainItemsData, error: mainItemsError } = await supabase
@@ -115,7 +127,7 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
 
     return {
       data: {
-        header: invoiceData,
+        header: { ...invoiceData, cliente_ubigeo },
         items: mainItemsData || [],
         creditNoteItems: creditNoteItemsData,
       },
@@ -328,8 +340,6 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
             }
 
             // ACTUALIZACIÓN DE CORRELATIVO DINÁMICA
-            // Si la serie es 'FS01', el prefijo es 'FS' (los últimos 2 son la serie de número)
-            // Si la serie es 'FFS1', el prefijo es 'FFS' (el último 1 es la serie de número)
             const prefixToUpdate = isNC 
                 ? doc.serie.substring(0, doc.serie.length - 1) 
                 : doc.serie.substring(0, doc.serie.length - 2);
