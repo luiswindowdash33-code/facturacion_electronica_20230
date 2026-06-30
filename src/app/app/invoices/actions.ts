@@ -327,9 +327,13 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
                 if (error3) throw new Error(`Error en Tabla Pagos: ${error3.message}`);
             }
 
-            // ACTUALIZACIÓN DE CORRELATIVO
-            // LOGICA: Si la serie es FFS1, el prefijo para buscar en Supabase es FFS
-            const prefixToUpdate = doc.serie.substring(0, doc.serie.length - 1);
+            // ACTUALIZACIÓN DE CORRELATIVO DINÁMICA
+            // Si la serie es 'FS01', el prefijo es 'FS' (los últimos 2 son la serie de número)
+            // Si la serie es 'FFS1', el prefijo es 'FFS' (el último 1 es la serie de número)
+            const prefixToUpdate = isNC 
+                ? doc.serie.substring(0, doc.serie.length - 1) 
+                : doc.serie.substring(0, doc.serie.length - 2);
+            
             await updateCorrelative(doc.tipoDoc, prefixToUpdate, String(tienda_id));
         }
 
