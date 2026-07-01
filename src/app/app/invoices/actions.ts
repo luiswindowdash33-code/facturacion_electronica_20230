@@ -47,7 +47,6 @@ export async function getCorrelative(tipoDocCod: string, prefix: string, activeB
 export async function getInvoiceDetails(serieCorrelativo: string) {
   const supabase = createSupabaseServerClient();
   try {
-    // 1. Obtener cabecera (sin el campo inexistente cliente_ubigeo)
     const { data: invoiceData, error: invoiceError } = await supabase
       .from('FACTURACION_SUNAT')
       .select('cliente_nombre, Ruc, total, subtotal, igv, forma_pago, serie_correlativo, fecha_emision, tipo_comprobante')
@@ -62,7 +61,6 @@ export async function getInvoiceDetails(serieCorrelativo: string) {
       throw invoiceError;
     }
 
-    // 2. Obtener el ubigeo del cliente desde la tabla de clientes (donde sí existe)
     let cliente_ubigeo = null;
     if (invoiceData.Ruc && invoiceData.Ruc !== '-') {
         const { data: client } = await supabase
@@ -339,7 +337,6 @@ export async function emitInvoiceDirectly(rawPayload: any, tienda_id: number) {
                 if (error3) throw new Error(`Error en Tabla Pagos: ${error3.message}`);
             }
 
-            // ACTUALIZACIÓN DE CORRELATIVO DINÁMICA
             const prefixToUpdate = isNC 
                 ? doc.serie.substring(0, doc.serie.length - 1) 
                 : doc.serie.substring(0, doc.serie.length - 2);
